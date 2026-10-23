@@ -1,5 +1,12 @@
 # Lighting architecture and review log
 
+## Integrated into main - 2026-10-23
+
+Lighting commit `4505a57053e` is now fast-forwarded into `main` in E:/BoxxyViewer. The existing Pose Studio/Poser Link edits remain uncommitted and separate; their content was verified against the saved stash. This integration does not close the outstanding broader FPS, caching, UI/other-device or future-lighting gates. Earlier uncommitted labels are historical sprint records. Main Release and focused lighting/Pose Studio/Poser Link regressions pass, including staged preferences and shaders. Integration results are tracked in [the merge report](../doc/performance/2026-10-23-lighting-merge.md).
+
+Historical ignored output/ and .logs/ artifacts remain in E:/BoxxyViewer-Lighting; older relative artifact links should be resolved against that checkout. Keep the worktree until those artifacts are deliberately archived.
+
+
 ## Bounded resolve sprint - 2026-10-23 (scoped validation complete, uncommitted)
 
 Implemented conservative projected-volume bounds for extra projector resolve and 24-pixel separable PCSS cleanup support, with neutral clears, near-plane clipping and full-screen fallback. Release, native/GPU checks and 900 live diagnostic frames pass. Eighteen alternating MCP captures show extra-pair GPU cost 0.3082 -> 0.2107 ms at three shadows (31.6%), 0.5152 -> 0.4906 at four (4.8%), and 1.4316 -> 1.4102 at eight (1.5%). Retain the measured three-shadow improvement; no noticeable whole-frame/FPS gain is established, and the broader higher-count performance gate remains open. All 163 graphics controls, camera and Shared Environment restored; viewer closed. Caching stays parked/off. Reviewer paused, self-review. [Report and artifacts](../doc/performance/2026-10-23-lighting-bounded-resolve.md).
