@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from test_camera_smoothing import function
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -15,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def projection_cases():
     """Run the production depth fit; return matrices for rasterized GPU checks."""
     source = (ROOT / 'indra/newview/pipeline.cpp').read_text()
-    helper = source[source.index('static glm::mat4 extendSunShadowDepth('):source.index('void LLPipeline::generateSunShadow(')]
+    helper = function(ROOT / 'indra/newview/pipeline.cpp', 'static glm::mat4 extendSunShadowDepth(')
     cpp = r'''
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -84,13 +85,14 @@ int main() {
 
 def main():
     source = (ROOT / 'indra/newview/pipeline.cpp').read_text()
-    helper = source[source.index('static glm::mat4 extendSunShadowDepth('):source.index('void LLPipeline::generateSunShadow(')]
+    helper = function(ROOT / 'indra/newview/pipeline.cpp', 'static glm::mat4 extendSunShadowDepth(')
+    projector = function(ROOT / 'indra/newview/pipeline.cpp', 'void LLPipeline::updateProjectorShadowMatrices(')
     source = source[source.index('void LLPipeline::generateSunShadow('):]
     inverse = re.search(r'(?:const )?glm::\w+ inv_view = [^;]+;', source)[0]
     sun = re.search(r'mSunShadowMatrix\[j\] = [^;]+;', source)[0]
-    spot = re.search(r'mSunShadowMatrix\[i \+ 4\] = [^;]+;', source)[0]
+    spot = re.search(r'mSunShadowMatrix\[i \+ 4\] = [^;]+;', projector)[0]
     sun_inverse = re.search(r'mPCSSInverseMatrix\[j\] = [^;]+;', source)[0]
-    spot_inverse = re.search(r'mPCSSInverseMatrix\[i \+ 4\] = [^;]+;', source)[0]
+    spot_inverse = re.search(r'mPCSSInverseMatrix\[i \+ 4\] = [^;]+;', projector)[0]
     cpp = r'''
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -123,7 +125,11 @@ int main() {
                 float angle=.003f*frame, distance=3.f+frame*.08f;
                 auto saved_view=glm::lookAt(subject+glm::vec3(distance*std::sin(angle),-distance*std::cos(angle),2.f),subject,glm::vec3(0,0,1));
                 @INVERSE@
-                if(mode==2) { @SPOT@ @SPOT_INVERSE@ }
+                if(mode==2) {
+                    const auto inverse_view=inv_view; const auto to_texture=glm::dmat4(trans);
+                    struct {glm::mat4 projection,view;} content{proj[slot],view[slot]};
+                    @SPOT@ @SPOT_INVERSE@
+                }
                 else { @SUN@ @SUN_INVERSE@ }
                 // Independent light-space result: transform the receiver
                 // first, rather than forming a projected world translation.

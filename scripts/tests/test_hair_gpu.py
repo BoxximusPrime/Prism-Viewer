@@ -35,7 +35,7 @@ def run(sdl, gl):
         stages += [(0x8B30, text) for text in extras]
         for kind, source in stages:
             shader = gl.CreateShader(kind)
-            code = C.c_char_p(('#version 430 core\n' + FLAGS + '\n' + defines + source).encode())
+            code = C.c_char_p(('#version 430 core\n#define PROJECTOR_SHADOW_CAPACITY 2\n' + FLAGS + '\n' + defines + source).encode())
             gl.ShaderSource(shader, 1, C.byref(code), None)
             gl.CompileShader(shader)
             ok, log = I(), C.create_string_buffer(16384)
@@ -509,7 +509,7 @@ void main() {
     deferred_stubs = 'uniform int classic_mode;\n' + deferred_stubs
     struct = 'struct GBufferInfo { vec4 albedo; vec4 specular; vec3 normal; vec4 emissive; float gbufferFlag; float envIntensity; float sss; };\n'
     common_deferred = [deferred_stubs] + [read('class1/deferred/'+name+'.glsl')
-        for name in ('gbufferUtil','sssDepthUtil','shadowUtil')]
+        for name in ('gbufferUtil','shadowTextureUtil','sssDepthUtil','shadowUtil')]
     opaque_albedo = gpu.texture([.1,.04,.015,0]*(W*H))
     for entry in ('softenLightF','pointLightF','multiPointLightF','spotLightF'):
         local = entry != 'softenLightF'
@@ -561,22 +561,25 @@ void main() {
     settings=ET.parse(ROOT/'indra/newview/app_settings/settings.xml')
     keys={node.text for node in settings.findall('./map/key')}
     check(names == {name for name in keys if name.startswith('BoxxyHair')},'all Hair controls have settings')
-    content=controls.find('.//panel[@name="HairContent"]')
+    contents=[controls.find('.//panel[@name="'+name+'"]') for name in ("HairRenderingContent", "HairPhysicsContent")]
+    check(all(content is not None for content in contents), "Hair rendering and physics panels exist")
+    content=list(controls.iter())
     for name in ('BoxxyHairEnabled','BoxxyHairPhysicsEnabled','BoxxyHairNames'):
         node=next(n for n in content if n.get('name')==name)
         check(node.get('enabled_control') is None, name+' is independently usable')
     for node in content:
         dependency=node.get('enabled_control')
         check(not dependency or dependency in names, 'control depends on a removed setting')
-    rows=[node for node in content if int(node.get('top','0'))>=54]
-    check(all(int(a.get('top'))+int(a.get('height'))<=int(b.get('top')) for a,b in zip(rows,rows[1:])),
-          'Hair groups and controls do not overlap')
-    check(int(rows[-1].get('top'))+int(rows[-1].get('height'))<=int(content.get('height')),
-          'Hair controls fit inside the scroll content')
+    for panel_content in contents:
+        rows=[node for node in panel_content if int(node.get('top','0'))>=54]
+        check(all(int(a.get('top'))+int(a.get('height'))<=int(b.get('top')) for a,b in zip(rows,rows[1:])),
+              'Hair groups and controls do not overlap')
+        check(int(rows[-1].get('top'))+int(rows[-1].get('height'))<=int(panel_content.get('height')),
+              'Hair controls fit inside the scroll content')
     values=list(settings.find('./map'))
     configs={values[i].text:dict(zip([n.text for n in list(values[i+1])[::2]],
                                    [n.text for n in list(values[i+1])[1::2]])) for i in range(0,len(values),2)}
-    for node in content.findall('slider'):
+    for node in controls.findall('.//slider'):
         value=float(configs[node.get('control_name')]['Value'])
         check(float(node.get('min_val'))<=value<=float(node.get('max_val')), 'default outside slider range')
     variation=controls.find('.//slider[@name="BoxxyHairStrandVariation"]')
@@ -585,7 +588,7 @@ void main() {
     values=list(settings.find('./map'))
     config=values[next(i for i,n in enumerate(values) if n.tag=='key' and n.text=='BoxxyHairStrandVariation')+1]
     pairs=dict(zip([n.text for n in list(config)[::2]],[n.text for n in list(config)[1::2]]))
-    check(pairs['Value']=='1.0' and pairs['Persist']=='1','strand variation defaults to the existing look and persists')
+    check(pairs['Value']=='2.0' and pairs['Persist']=='1','strand variation default matches the current preset and persists')
     check('"BoxxyHairStrandVariation", {0, 2}' in (ROOT/'indra/newview/llviewerautomation_settings.inc').read_text(),
         'automation matches the slider range')
     check('"BoxxyHairStrandVariation"' in (ROOT/'indra/newview/llfloaterpreference.cpp').read_text(),
@@ -595,7 +598,7 @@ void main() {
         'brightness compensation exposes the shader range')
     config=values[next(i for i,n in enumerate(values) if n.tag=='key' and n.text=='BoxxyHairBrightnessCompensation')+1]
     pairs=dict(zip([n.text for n in list(config)[::2]],[n.text for n in list(config)[1::2]]))
-    check(pairs['Value']=='0.0' and pairs['Persist']=='1','brightness compensation preserves the existing appearance by default and persists')
+    check(pairs['Value']=='4.0' and pairs['Persist']=='1','brightness compensation default matches the current preset and persists')
     check('"BoxxyHairBrightnessCompensation", {0, 4}' in (ROOT/'indra/newview/llviewerautomation_settings.inc').read_text(),
         'brightness automation matches the slider bounds')
     check('"BoxxyHairBrightnessCompensation"' in (ROOT/'indra/newview/llfloaterpreference.cpp').read_text(),

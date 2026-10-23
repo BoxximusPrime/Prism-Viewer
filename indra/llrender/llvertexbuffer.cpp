@@ -29,6 +29,7 @@
 #include "llfasttimer.h"
 #include "llsys.h"
 #include "llvertexbuffer.h"
+#include "llrendersubmission.h"
 // #include "llrender.h"
 #include "llglheaders.h"
 #include "llrender.h"
@@ -890,6 +891,7 @@ void LLVertexBuffer::setLabel(const char* label) {
 
 void LLVertexBuffer::clone(LLVertexBuffer& target) const
 {
+    target.mContentRevision.changed();
     target.mTypeMask = mTypeMask;
     target.mIndicesType = mIndicesType;
     target.mIndicesStride = mIndicesStride;
@@ -907,6 +909,7 @@ void LLVertexBuffer::drawRange(U32 mode, U32 start, U32 end, U32 count, U32 indi
     llassert(mGLIndices == sGLRenderIndices);
     gGL.syncMatrices();
     STOP_GLERROR;
+    LLRenderSubmission::submit(mContentRevision, mode, start, end, count, indices_offset, mIndicesType);
     glDrawRangeElements(sGLMode[mode], start, end, count, mIndicesType,
         (GLvoid*) (indices_offset * (size_t) mIndicesStride));
     STOP_GLERROR;
@@ -914,6 +917,7 @@ void LLVertexBuffer::drawRange(U32 mode, U32 start, U32 end, U32 count, U32 indi
 
 void LLVertexBuffer::drawRangeFast(U32 mode, U32 start, U32 end, U32 count, U32 indices_offset) const
 {
+    LLRenderSubmission::submit(mContentRevision, mode, start, end, count, indices_offset, mIndicesType);
     glDrawRangeElements(sGLMode[mode], start, end, count, mIndicesType,
         (GLvoid*)(indices_offset * (size_t)mIndicesStride));
 }
@@ -933,6 +937,7 @@ void LLVertexBuffer::drawArrays(U32 mode, U32 first, U32 count) const
 
     gGL.syncMatrices();
     STOP_GLERROR;
+    LLRenderSubmission::submit(mContentRevision, mode, first, first + count, count, 0, 0);
     glDrawArrays(sGLMode[mode], first, count);
     STOP_GLERROR;
 }
@@ -1173,6 +1178,7 @@ bool LLVertexBuffer::createGLIndices(U32 size)
 
 void LLVertexBuffer::destroyGLBuffer()
 {
+    mContentRevision.changed();
     if (mGLBuffer || mMappedData)
     {
         LL_PROFILE_ZONE_SCOPED_CATEGORY_VERTEX;
@@ -1190,6 +1196,7 @@ void LLVertexBuffer::destroyGLBuffer()
 
 void LLVertexBuffer::destroyGLIndices()
 {
+    mContentRevision.changed();
     if (mGLIndices || mMappedIndexData)
     {
         LL_PROFILE_ZONE_SCOPED_CATEGORY_VERTEX;
@@ -1243,6 +1250,7 @@ bool LLVertexBuffer::updateNumIndices(U32 nindices)
 
 bool LLVertexBuffer::allocateBuffer(U32 nverts, U32 nindices)
 {
+    mContentRevision.changed();
     if (nverts < 0 || nindices < 0)
     {
         LL_ERRS() << "Bad vertex buffer allocation: " << nverts << " : " << nindices << LL_ENDL;
@@ -1366,6 +1374,7 @@ U8* LLVertexBuffer::mapIndexBuffer(U32 index, S32 count)
 //  dst -- mMappedData or mMappedIndexData
 void LLVertexBuffer::flush_vbo(GLenum target, U32 start, U32 end, void* data, U8* dst)
 {
+    mContentRevision.changed();
 #if LL_DARWIN || LL_ARM64
     if (gGLManager.mIsApple)
     {
@@ -1425,6 +1434,8 @@ void LLVertexBuffer::_unmapBuffer()
     {
         return;
     }
+
+    mContentRevision.changed(); // Includes Apple replacement uploads and lazy setBuffer flushes.
 
     struct SortMappedRegion
     {

@@ -709,16 +709,6 @@ void LLDrawPoolAlpha::renderAlpha(U32 mask, bool depth_only, bool rigged)
         end = gPipeline.endAlphaGroups();
     }
 
-    LLEnvironment& env = LLEnvironment::instance();
-    F32 water_height = env.getWaterHeight();
-
-    bool above_water = getType() == LLDrawPool::POOL_ALPHA_POST_WATER;
-    if (LLPipeline::sUnderWaterRender)
-    {
-        above_water = !above_water;
-    }
-
-
     for (LLCullResult::sg_iterator i = begin; i != end; ++i)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_DRAWPOOL("renderAlpha - group");
@@ -734,23 +724,7 @@ void LLDrawPoolAlpha::renderAlpha(U32 mask, bool depth_only, bool rigged)
             const LLVector4a* ext = bridge ? bridge->getSpatialExtents() : group->getExtents();
             FSExactOIT::setPreviewObject(bridge && bridge->mDrawable ? bridge->mDrawable->getVObj().get() : nullptr);
 
-            if (!LLPipeline::sRenderingHUDs && !FSExactOIT::previewActive()) // no world water clipping in isolated previews
-            {
-                if (above_water)
-                { // reject any spatial groups that have no part above water
-                    if (ext[1].getF32ptr()[2] < water_height)
-                    {
-                        continue;
-                    }
-                }
-                else
-                { // reject any spatial groups that he no part below water
-                    if (ext[0].getF32ptr()[2] > water_height)
-                    {
-                        continue;
-                    }
-                }
-            }
+            if (!LLPipeline::alphaGroupInWaterPass(ext, getType())) continue;
 
             static std::vector<LLDrawInfo*> emissives;
             static std::vector<LLDrawInfo*> rigged_emissives;
@@ -904,7 +878,8 @@ void LLDrawPoolAlpha::renderAlpha(U32 mask, bool depth_only, bool rigged)
                     }
                 }
 
-                if (params.mAvatar && !uploadMatrixPalette(params.mAvatar, params.mSkinInfo, lastAvatar, lastMeshId, lastAvatarShader, skipLastSkin))
+                if (params.mAvatar && (!LLRenderPass::hasRiggedPalette(params) ||
+                    !uploadMatrixPalette(params.mAvatar, params.mSkinInfo, lastAvatar, lastMeshId, lastAvatarShader, skipLastSkin)))
                 {
                     continue;
                 }

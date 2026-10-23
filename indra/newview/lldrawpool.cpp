@@ -290,6 +290,7 @@ bool LLFacePool::removeFace(LLFace *facep)
     removeFaceReference(facep);
 
     vector_replace_with_last(mDrawFace, facep);
+    mSavedDrawFace.erase(std::remove(mSavedDrawFace.begin(), mSavedDrawFace.end(), facep), mSavedDrawFace.end());
 
     return true;
 }
@@ -298,6 +299,18 @@ bool LLFacePool::removeFace(LLFace *facep)
 void LLFacePool::resetDrawOrders()
 {
     mDrawFace.resize(0);
+}
+
+void LLFacePool::saveDrawOrder()
+{
+    llassert(mSavedDrawFace.empty());
+    mSavedDrawFace.swap(mDrawFace);
+}
+
+void LLFacePool::restoreDrawOrder()
+{
+    mDrawFace.swap(mSavedDrawFace);
+    mSavedDrawFace.clear();
 }
 
 LLViewerTexture *LLFacePool::getTexture()
@@ -761,12 +774,12 @@ void LLRenderPass::applyModelMatrix(const LLDrawInfo& params)
     if (!LLPipeline::sShadowRender && LLGLSLShader::sCurBoundShaderPtr)
     {
         static LLCachedControl<bool> sss_enabled(gSavedSettings, "BoxxySSSEnabled", true);
-        static const LLStaticHashedString sss_object("sss_object"), ssgi_avatar("ssgi_avatar");
+        static const LLStaticHashedString sss_object("sss_object"), ssgi_avatar("ssgi_avatar"), hair_object("hair_object");
         LLGLSLShader::sCurBoundShaderPtr->uniform1f(ssgi_avatar, params.mSSGIAvatar ? 1.f : 0.f);
         const bool hair = params.mHair && !params.mFullbright &&
             !gCubeSnapshot && !LLPipeline::sImpostorRender && !LLPipeline::sRenderingHUDs &&
             LLVOVolume::isHairInRange(params.mHairObject);
-        LLGLSLShader::sCurBoundShaderPtr->uniform1f(LLStaticHashedString("hair_object"), hair ? 1.f : 0.f);
+        LLGLSLShader::sCurBoundShaderPtr->uniform1f(hair_object, hair ? 1.f : 0.f);
         if (hair) gPipeline.bindHairSettings(*LLGLSLShader::sCurBoundShaderPtr);
         const bool skin = params.mSSS && sss_enabled && !gCubeSnapshot && !LLPipeline::sImpostorRender;
         LLGLSLShader::sCurBoundShaderPtr->uniform1f(sss_object, skin ? 1.f : 0.f);
@@ -778,9 +791,10 @@ void LLRenderPass::applyModelMatrix(const LLDrawInfo& params)
     }
     applyModelMatrix(params.mModelMatrix, params.mModelXform);
     static LLCachedControl<bool> hair_physics(gSavedSettings, "BoxxyHairPhysicsEnabled", false);
+    static const LLStaticHashedString hair_root_radius("hair_root_radius");
     // applyModelMatrix already cleared the bend; ordinary geometry needs no guide setup.
     if (params.mHair && hair_physics && LLGLSLShader::sCurBoundShaderPtr &&
-        LLGLSLShader::sCurBoundShaderPtr->getUniformLocation(LLStaticHashedString("hair_root_radius")) >= 0)
+        LLGLSLShader::sCurBoundShaderPtr->getUniformLocation(hair_root_radius) >= 0)
     {
         applyHairDeform(getHairDeform(params));
     }
@@ -856,8 +870,9 @@ LLMatrix4 LLRenderPass::getModelMatrix(const LLMatrix4* model_matrix, const LLXf
 
 void LLRenderPass::applyModelMatrix(const LLMatrix4* model_matrix, const LLXformMatrix* model_xform)
 {
+    static const LLStaticHashedString hair_root_radius("hair_root_radius");
     if (LLGLSLShader::sCurBoundShaderPtr)
-        LLGLSLShader::sCurBoundShaderPtr->uniform1f(LLStaticHashedString("hair_root_radius"), 0.f);
+        LLGLSLShader::sCurBoundShaderPtr->uniform1f(hair_root_radius, 0.f);
     if (model_matrix != gGLLastMatrix)
     {
         gGLLastMatrix = model_matrix;
@@ -915,6 +930,11 @@ void LLRenderPass::pushBatchRange(LLDrawInfo& params, bool batch_textures, U32 s
                 {
                     gGL.getTexUnit(i)->bindFast(params.mTextureList[i]);
                 }
+                else if (LLPipeline::sShadowRender)
+                {
+                    // Sparse indexed batches must not inherit a previous draw's texture.
+                    gGL.getTexUnit(i)->bindFast(LLViewerFetchedTexture::sWhiteImagep);
+                }
             }
         }
         else
@@ -965,6 +985,12 @@ void LLRenderPass::pushUntexturedBatch(LLDrawInfo& params)
 }
 
 // static
+bool LLRenderPass::hasRiggedPalette(LLDrawInfo& params)
+{
+    return params.mAvatar && params.mSkinInfo &&
+        !params.mAvatar->updateSkinInfoMatrixPalette(params.mSkinInfo).mMatrixPalette.empty();
+}
+
 bool LLRenderPass::uploadMatrixPalette(LLDrawInfo& params)
 {
     // upload matrix palette to shader

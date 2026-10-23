@@ -26,6 +26,7 @@ namespace
 LLGLSLShader sSkinShader, sRefitShader, sCacheShader, sDebugShader;
 LLGLSLShader sGuideShader;
 U32 sGuides[2] = {}, sGuideTextures[2] = {}, sGuideFrames[2] = {};
+LLRenderContentRevision sGuideRevision[2];
 S32 sGuideCurrent = 0;
 S32 sGuideCount = 0, sGuideNodes = 9;
 F64 sGuideTime = 0.0;
@@ -559,6 +560,7 @@ bool fitGuides(const std::vector<LLVOVolume*>& hair, const std::vector<LLVOVolum
     data[1].w = F32(nodes);
     for (S32 slot = 0; slot < 2; ++slot)
     {
+        sGuideRevision[slot].changed();
         upload(sGuides[slot], data.size() * sizeof(glm::vec4), data.data(), GL_DYNAMIC_DRAW);
         if (!sGuideTextures[slot]) glGenTextures(1, &sGuideTextures[slot]);
         gGL.getTexUnit(0)->bindManual(LLTexUnit::TT_BUFFER, sGuideTextures[slot]);
@@ -720,6 +722,7 @@ void LLHairMesh::unloadShaders()
     sGuideShader.unload();
 #if !LL_DARWIN
     releaseGuideReadbacks();
+    for (auto& revision : sGuideRevision) revision.changed();
     if (sGuides[0]) glDeleteBuffers(2, sGuides);
     LLImageGL::deleteTextures(2, sGuideTextures);
 #endif
@@ -1042,6 +1045,7 @@ void LLHairMesh::updateGuides()
         }
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
     }
+    sGuideRevision[sGuideCurrent].changed();
     captureGuides(dt, history, fit, meshHistory, from_previous);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 6, 0);
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 5, 0);
@@ -1072,7 +1076,7 @@ void LLHairMesh::bindGuides(LLGLSLShader& shader, U32 frame, bool previous)
     const S32 slot = frame && frame == sGuideFrames[sGuideCurrent] ? sGuideCurrent :
         (frame && frame == sGuideFrames[1 - sGuideCurrent] ? 1 - sGuideCurrent : -1);
     const S32 channel = shader.enableTexture(previous ? LLShaderMgr::HAIR_PREVIOUS_GUIDES : LLShaderMgr::HAIR_GUIDES, LLTexUnit::TT_BUFFER);
-    if (channel >= 0 && slot >= 0) gGL.getTexUnit(channel)->bindManual(LLTexUnit::TT_BUFFER, sGuideTextures[slot]);
+    if (channel >= 0 && slot >= 0) gGL.getTexUnit(channel)->bindManualTracked(LLTexUnit::TT_BUFFER, sGuideTextures[slot], sGuideRevision[slot].watch());
     shader.uniform1i(LLStaticHashedString(previous ? "hair_previous_guide_active" : "hair_guide_active"), channel >= 0 && slot >= 0);
 }
 

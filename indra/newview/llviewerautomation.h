@@ -2,6 +2,9 @@
 #ifndef LL_LLVIEWERAUTOMATION_H
 #define LL_LLVIEWERAUTOMATION_H
 
+class LLUUID;
+class LLSD;
+
 namespace LLViewerAutomation
 {
     void processRequests();
@@ -9,10 +12,18 @@ namespace LLViewerAutomation
     void beginCPUFrame();
     void endCPUFrame();
     void beginFrame();
-    void endFrame();
+    void endMainView(); // Pre-present main metrics; idempotent for no-swap fallback.
+    void endFrame(); // After all post-main GPU scopes have closed.
     void cleanup();
     // Nonzero only during a bounded capture; also identifies consecutive captures.
     double captureStarted();
+    // Bounded frame diagnostics; inactive captures do no collection or GL work.
+    bool wantsProjectorBenefit();
+    bool beginProjectorBenefit();
+    void recordProjectorBenefit(const LLSD& evidence);
+    void recordProjectorFade(float amount, float frame_seconds);
+    void recordShadowEvent(const char* event, int slot = -1);
+    void recordProjectorCandidate(const LLUUID& id, float score, const char* reason, bool nominated);
 
     // Inclusive main-thread wall time; inactive captures and worker threads are ignored.
     class CPUScope

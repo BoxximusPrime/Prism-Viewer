@@ -886,6 +886,10 @@ void settings_setup_listeners()
     setting_setup_signal_listener(gSavedSettings, "RenderAnisotropicLevel", handleAnisotropicFilteringChanged);
     gSavedSettings.getControl("RenderAnisotropicLevel")->getValidateSignal()->connect(boost::bind(&validateAnisotropicFiltering, _2));
     setting_setup_signal_listener(gSavedSettings, "RenderShadowResolutionScale", handleShadowsResized);
+    setting_setup_signal_listener(gSavedSettings, "RenderProjectorShadowCount", handleShadowsResized);
+    setting_setup_signal_listener(gSavedSettings, "RenderProjectorShadowResolution", handleShadowsResized);
+    setting_setup_signal_listener(gSavedSettings, "RenderProjectorShadowAutoResolution", handleShadowsResized);
+    setting_setup_signal_listener(gSavedSettings, "RenderProjectorShadowMemoryMB", handleShadowsResized);
     setting_setup_signal_listener(gSavedSettings, "RenderGlow", handleReleaseGLBufferChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderGlow", handleSetShaderChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderGlowResolutionPow", handleReleaseGLBufferChanged);
@@ -922,6 +926,7 @@ void settings_setup_listeners()
     setting_setup_signal_listener(gSavedSettings, "RenderHeroProbeResolution", handleHeroProbeResolutionChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderShadowDetail", handleSetShaderChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderAlphaProjectors", handleSetShaderChanged);
+    setting_setup_signal_listener(gSavedSettings, "RenderProjectorShadowArray", handleSetShaderChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderDeferredSSAO", handleSetShaderChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderGTAOEnabled", handleSetShaderChanged);
     setting_setup_signal_listener(gSavedSettings, "RenderSSGIEnabled", handleSetShaderChanged);

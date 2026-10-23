@@ -23,9 +23,12 @@
  * $/LicenseInfo$
  */
 
+// Cancel world translation before projection to preserve high-altitude depth.
+uniform mat4 modelview_matrix;
+uniform mat4 projection_matrix;
+
 uniform mat3 normal_matrix;
 uniform mat4 texture_matrix0;
-uniform mat4 modelview_projection_matrix;
 
 in vec3 position;
 in vec4 diffuse_color;
@@ -45,11 +48,9 @@ out vec3 vary_position;
 
 void passTextureIndex();
 
-uniform mat4 modelview_matrix;
 
 #ifdef HAS_SKIN
 mat4 getObjectSkinnedTransform();
-uniform mat4 projection_matrix;
 
 #endif
 
@@ -73,7 +74,7 @@ void main()
     vary_normal = normalize((mat3(mat) * normal));
 #else
     vary_position = (modelview_matrix * vec4(hair_position.xyz, 1.0)).xyz;
-    gl_Position = modelview_projection_matrix * vec4(hair_position.xyz, 1.0);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(hair_position.xyz, 1.0));
     vary_normal = normalize(normal_matrix * normal);
     vary_hair_tangent = vec4(normal_matrix * tangent.xyz, tangent.w);
 #endif

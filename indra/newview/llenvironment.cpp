@@ -2534,6 +2534,13 @@ void LLEnvironment::clearExperienceEnvironment(LLUUID experience_id, LLSettingsB
 
 }
 
+void LLEnvironment::restoreLocalEnvironment(const DayInstance::ptr_t& environment)
+{
+    mEnvironments[ENV_LOCAL] = environment;
+    mSignalEnvChanged(ENV_LOCAL, VERSION_CLEANUP);
+    gPipeline.mReflectionMapManager.reset();
+}
+
 void LLEnvironment::setSharedEnvironment()
 {
     clearEnvironment(LLEnvironment::ENV_LOCAL);

@@ -65,6 +65,8 @@ LLRenderTarget::LLRenderTarget() :
     mFBO(0),
     mDepth(0),
     mUseDepth(false),
+    mGenerateMipMaps(LLTexUnit::TMG_NONE),
+    mMipLevels(1),
     mUsage(LLTexUnit::TT_TEXTURE)
 {
 }
@@ -74,8 +76,64 @@ LLRenderTarget::~LLRenderTarget()
     release();
 }
 
+bool LLRenderTarget::copyDepthTo(LLRenderTarget& destination)
+{
+    if (!mDepth || !destination.mDepth || !mFBO || !destination.mFBO ||
+        this == &destination || sBoundTarget != &destination ||
+        mResX != destination.mResX || mResY != destination.mResY) return false;
+    gGL.flush();
+#if !LL_DARWIN
+    // Image copies avoid the driver's depth-blit conversion path for identical D24 storage.
+    if (gGLManager.mGLVersion >= 4.29f && glCopyImageSubData &&
+        (mUsage == LLTexUnit::TT_TEXTURE || (mUsage == LLTexUnit::TT_TEXTURE_ARRAY && mDepthLayers == 1)) &&
+        (destination.mUsage == LLTexUnit::TT_TEXTURE || destination.mUsage == LLTexUnit::TT_TEXTURE_ARRAY))
+    {
+        GLint layer = 0;
+        const bool array = destination.mUsage == LLTexUnit::TT_TEXTURE_ARRAY;
+        if (array)
+            glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                GL_FRAMEBUFFER_ATTACHMENT_TEXTURE_LAYER, &layer);
+        glCopyImageSubData(mDepth, mUsage == LLTexUnit::TT_TEXTURE_ARRAY ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D,
+            0, 0, 0, 0, destination.mDepth,
+            array ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D, 0, 0, 0, layer, mResX, mResY, 1);
+        return glGetError() == GL_NO_ERROR;
+    }
+#endif
+    GLint previous_read = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous_read);
+    LLGLDisable scissor(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, mFBO);
+    glBlitFramebuffer(0, 0, mResX, mResY, 0, 0, mResX, mResY, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    const bool copied = glGetError() == GL_NO_ERROR;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, previous_read);
+    return copied;
+}
+
+bool LLRenderTarget::swapResources(LLRenderTarget& other)
+{
+    if (isBoundInStack() || other.isBoundInStack()) return false;
+    std::swap(mResX, other.mResX);
+    std::swap(mResY, other.mResY);
+    std::swap(mTex, other.mTex);
+    std::swap(mInternalFormat, other.mInternalFormat);
+    std::swap(mFBO, other.mFBO);
+    std::swap(mDepth, other.mDepth);
+    std::swap(mDepthLayers, other.mDepthLayers);
+    std::swap(mUseDepth, other.mUseDepth);
+    std::swap(mGenerateMipMaps, other.mGenerateMipMaps);
+    std::swap(mMipLevels, other.mMipLevels);
+    std::swap(mUsage, other.mUsage);
+    return true;
+}
+
 void LLRenderTarget::resize(U32 resx, U32 resy)
 {
+    if (mUsage == LLTexUnit::TT_TEXTURE_ARRAY)
+    {
+        if (!allocateDepthArray(resx, resy, mDepthLayers))
+            LL_WARNS() << "Unable to resize depth array; retaining previous target." << LL_ENDL;
+        return;
+    }
     //for accounting, get the number of pixels added/subtracted
     S32 pix_diff = (resx*resy)-(mResX*mResY);
 
@@ -105,6 +163,7 @@ void LLRenderTarget::resize(U32 resx, U32 resy)
 bool LLRenderTarget::allocate(U32 resx, U32 resy, U32 color_fmt, bool depth, LLTexUnit::eTextureType usage, LLTexUnit::eTextureMipGeneration generateMipMaps)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DISPLAY;
+    if (usage != LLTexUnit::TT_TEXTURE || isBoundInStack()) return false;
     llassert(usage == LLTexUnit::TT_TEXTURE);
     llassert(!isBoundInStack());
 
@@ -149,8 +208,101 @@ bool LLRenderTarget::allocate(U32 resx, U32 resy, U32 color_fmt, bool depth, LLT
     return addColorAttachment(color_fmt);
 }
 
+bool LLRenderTarget::allocateDepthArray(U32 resx, U32 resy, U32 layers)
+{
+    if (isBoundInStack() || !resx || !resy || !layers) return false;
+    GLint max_size = 0, max_layers = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size);
+    glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &max_layers);
+    if (max_size <= 0 || max_layers <= 0 || resx > U32(max_size) ||
+        resy > U32(max_size) || layers > U32(max_layers)) return false;
+    const U64 pixels = U64(resx)*resy;
+    // Include old + candidate storage in the existing 32-bit global accounting limit.
+    if (pixels > U64(U32_MAX)/4/layers) return false;
+    const U32 bytes = U32(pixels*4*layers);
+    if (bytes > U32_MAX-sBytesAllocated) return false;
+
+    gGL.flush();
+    GLint previous_draw = 0, previous_read = 0, previous_texture = 0;
+    GLboolean previous_depth_mask = GL_FALSE;
+    GLdouble previous_clear_depth = 1.;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &previous_draw);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previous_read);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &previous_texture);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &previous_depth_mask);
+    glGetDoublev(GL_DEPTH_CLEAR_VALUE, &previous_clear_depth);
+    GLuint texture = 0, framebuffer = 0;
+    LLImageGL::generateTextures(1, &texture);
+    glGenFramebuffers(1, &framebuffer);
+    clear_glerror();
+    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT24, resx, resy, layers,
+        0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    bool complete = texture && framebuffer && glGetError() == GL_NO_ERROR;
+    if (complete)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glDrawBuffer(GL_NONE);
+        glReadBuffer(GL_NONE);
+        LLGLDisable scissor(GL_SCISSOR_TEST);
+        glDepthMask(GL_TRUE);
+        glClearDepth(1.);
+        for (U32 layer = 0; layer < layers && complete; ++layer)
+        {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, texture, 0, layer);
+            complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+            if (complete) glClear(GL_DEPTH_BUFFER_BIT);
+            complete = complete && glGetError() == GL_NO_ERROR;
+        }
+    }
+    glDepthMask(previous_depth_mask);
+    glClearDepth(previous_clear_depth);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previous_draw);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, previous_read);
+    // Raw temporary binding leaves the LLTexUnit cache and active unit unchanged.
+    glBindTexture(GL_TEXTURE_2D_ARRAY, previous_texture);
+    if (!complete)
+    {
+        if (framebuffer) glDeleteFramebuffers(1, &framebuffer);
+        if (texture) LLImageGL::deleteTextures(1, &texture);
+        return false;
+    }
+    release();
+    mResX = resx; mResY = resy; mDepthLayers = layers;
+    mDepth = texture; mFBO = framebuffer; mUseDepth = true;
+    mUsage = LLTexUnit::TT_TEXTURE_ARRAY;
+    mGenerateMipMaps = LLTexUnit::TMG_NONE; mMipLevels = 1;
+    sBytesAllocated += bytes;
+    return true;
+}
+
+bool LLRenderTarget::bindDepthLayer(U32 layer)
+{
+    if (mUsage != LLTexUnit::TT_TEXTURE_ARRAY || !mDepth || layer >= mDepthLayers || isBoundInStack())
+        return false;
+    bindTarget();
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, mDepth, 0, layer);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE || glGetError() != GL_NO_ERROR)
+    {
+        flush();
+        return false;
+    }
+    return true;
+}
+
 void LLRenderTarget::setColorAttachment(LLImageGL* img, LLGLuint use_name)
 {
+    if (mUsage == LLTexUnit::TT_TEXTURE_ARRAY)
+    {
+        LL_WARNS() << "Depth arrays cannot accept 2D color attachments." << LL_ENDL;
+        return;
+    }
     LL_PROFILE_ZONE_SCOPED;
     llassert(img != nullptr); // img must not be null
     llassert(sUseFBO); // FBO support must be enabled
@@ -200,6 +352,7 @@ void LLRenderTarget::releaseColorAttachment()
 
 bool LLRenderTarget::addColorAttachment(U32 color_fmt)
 {
+    if (mUsage == LLTexUnit::TT_TEXTURE_ARRAY) return false;
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DISPLAY;
     llassert(!isBoundInStack());
 
@@ -316,6 +469,11 @@ bool LLRenderTarget::allocateDepth()
 
 void LLRenderTarget::shareDepthBuffer(LLRenderTarget& target)
 {
+    if (mUsage == LLTexUnit::TT_TEXTURE_ARRAY || target.mUsage == LLTexUnit::TT_TEXTURE_ARRAY)
+    {
+        LL_WARNS() << "Layered depth cannot be shared through the 2D attachment API." << LL_ENDL;
+        return;
+    }
     llassert(!isBoundInStack());
 
     if (!mFBO || !target.mFBO)
@@ -358,7 +516,7 @@ void LLRenderTarget::release()
 
         mDepth = 0;
 
-        sBytesAllocated -= mResX*mResY*4;
+        sBytesAllocated -= mResX*mResY*4*mDepthLayers;
     }
     else if (mFBO)
     {
@@ -410,6 +568,7 @@ void LLRenderTarget::release()
     mInternalFormat.clear();
 
     mResX = mResY = 0;
+    mDepthLayers = 1;
 }
 
 void LLRenderTarget::bindTarget()

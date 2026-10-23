@@ -42,6 +42,7 @@
 #include "llrect.h"
 #include "llappviewer.h" // for gFrameTimeSeconds
 #include "llvieweroctree.h"
+#include "llshadowcastermembership.h"
 #include <unordered_set>
 
 class LLCamera;
@@ -182,6 +183,8 @@ public:
 
     const LLVector3& getBounds(LLVector3& min, LLVector3& max) const;
     virtual void updateSpatialExtents();
+    LLShadowCasterMembership::Bounds publishShadowCasterBounds();
+    LLShadowCasterMembership::Movement mShadowMovement;
     virtual void updateBinRadius();
 
     void setRenderType(S32 type)                { mRenderType = type; }

@@ -21,7 +21,7 @@ def main():
     volume = (ROOT / "indra/newview/llvovolume.cpp").read_text()
     particle = (ROOT / "indra/newview/llvopartgroup.cpp").read_text()
     primitive = (ROOT / "indra/newview/gltf/primitive.cpp").read_text()
-    volume_bounds = block(volume, "    if (type == LLRenderPass::PASS_ALPHA && !rigged)")
+    volume_bounds = block(volume, "    if (!rigged)")
     particle_bounds = block(particle, "        for (U32 corner = 0; corner < 4; ++corner)")
     preparation = primitive[primitive.index("    mAlphaBounds = {};"):primitive.index("    createOctree();", primitive.index("    mAlphaBounds = {};"))]
     harness = r'''
@@ -47,9 +47,9 @@ struct LLVector4a {
 struct Region { LLVector3 origin; LLVector3 getOriginAgent() const { return origin; } };
 struct Drawable { bool active; Region region; bool isActive() const { return active; } const Region* getRegion() const { return &region; } };
 struct Face { LLVector4a mExtents[2]; };
-struct Draw { LLAlphaLightSelection::Bounds mAlphaLightBounds; };
+struct Draw { LLAlphaLightSelection::Bounds mReceiverLightBounds; };
 struct LLRenderPass { enum { PASS_ALPHA=1, PASS_OPAQUE=2 }; };
-void addVolume(int type, bool rigged, const Drawable* drawable, const Face* facep, Draw* info) {
+void addVolume(int, bool rigged, const Drawable* drawable, const Face* facep, Draw* info) {
 ''' + volume_bounds + r'''
 }
 void addParticle(LLVector4a* light_vertices, const std::vector<Draw*>& draw_vec) {
@@ -78,10 +78,10 @@ int main() {
     Draw batch;
     addVolume(LLRenderPass::PASS_ALPHA,false,&static_object,&a,&batch);
     addVolume(LLRenderPass::PASS_ALPHA,false,&static_object,&b,&batch);
-    assert((batch.mAlphaLightBounds.min == Vec3{1,-4,-2}));
-    assert((batch.mAlphaLightBounds.max == Vec3{10,4,10}));
+    assert((batch.mReceiverLightBounds.min == Vec3{1,-4,-2}));
+    assert((batch.mReceiverLightBounds.max == Vec3{10,4,10}));
     std::array<float,16> model{1,0,0,0, 0,1,0,0, 0,0,1,0, 256,-512,32,1};
-    Bounds agent = transform(batch.mAlphaLightBounds,model);
+    Bounds agent = transform(batch.mReceiverLightBounds,model);
     assert(contains(agent,{257,-510,35}) && contains(agent,{266,-509,42}));
     // Moving geometry keeps its root-local box, then follows the current model.
     Drawable moving{true, {{256,-512,32}}};
@@ -89,19 +89,21 @@ int main() {
     Draw active;
     addVolume(LLRenderPass::PASS_ALPHA,false,&moving,&local,&active);
     model = {0,2,0,0, -3,0,0,0, 0,0,.5f,0, 10,20,30,1};
-    agent = transform(active.mAlphaLightBounds,model);
+    agent = transform(active.mReceiverLightBounds,model);
     assert(contains(agent,{7,24,31.5f}) && contains(agent,{13,16,28.5f}));
     Draw skipped;
-    addVolume(LLRenderPass::PASS_OPAQUE,false,&moving,&local,&skipped);
+    Draw opaque;
+    addVolume(LLRenderPass::PASS_OPAQUE,false,&moving,&local,&opaque);
+    assert(opaque.mReceiverLightBounds.valid());
     addVolume(LLRenderPass::PASS_ALPHA,true,&moving,&local,&skipped);
-    assert(!skipped.mAlphaLightBounds.valid()); // live avatar bounds supply rigged coverage
+    assert(!skipped.mReceiverLightBounds.valid()); // live avatar bounds supply rigged coverage
     // The full ribbon/quad corners from two particles stay in the existing batch.
     LLVector4a corners[4]={{-3,-2,1},{3,-2,1},{3,2,1},{-3,2,1}};
     LLVector4a ribbon[4]={{-4,0,-1},{-4,1,-1},{8,1,9},{8,0,9}};
     Draw particles;
     addParticle(corners,{&particles}); addParticle(ribbon,{&particles});
-    assert((particles.mAlphaLightBounds.min == Vec3{-4,-2,-1}));
-    assert((particles.mAlphaLightBounds.max == Vec3{8,2,9}));
+    assert((particles.mReceiverLightBounds.min == Vec3{-4,-2,-1}));
+    assert((particles.mReceiverLightBounds.max == Vec3{8,2,9}));
     Primitive skin;
     skin.mPositions={{1,2,3},{-4,5,6}};
     skin.mWeights={{.25f,.75f,0,0},{1,0,0,0}};

@@ -1,3 +1,5 @@
+float shadowCompareLevel0(int index, vec3 coordinate);
+ivec2 shadowCompareSize(int index);
 /**
  * @file class1/deferred/shadowUtil.glsl
  *
@@ -64,7 +66,7 @@ void prepareSSSGeometry(vec3 pos)
 
 // Reconstruct one texel's entry distance. Sample at its center so the depth
 // comparison is binary, independent of the texture's nearest/linear filter.
-float sampleSSSTexelPath(sampler2DShadow depthMap, vec2 uv, vec4 start, vec4 step)
+float sampleSSSTexelPath(int depthMap, vec2 uv, vec4 start, vec4 step)
 {
     const float maxPath = 0.08;
     // A lit back-facing pixel has no trustworthy entry (open mesh, normal-map
@@ -72,9 +74,9 @@ float sampleSSSTexelPath(sampler2DShadow depthMap, vec2 uv, vec4 start, vec4 ste
     // Resolve at least the optical model's 0.5 mm minimum. Smaller differences
     // are indistinguishable from self-depth/receiver-slope rounding noise.
     vec4 surface = start + step * 0.0005;
-    if (textureLod(depthMap, vec3(uv, surface.z / surface.w - 1.0 / 16777216.0), 0.0) >= 0.5) return maxPath;
+    if (shadowCompareLevel0(depthMap, vec3(uv, surface.z / surface.w - 1.0 / 16777216.0)) >= 0.5) return maxPath;
     vec4 end = start + step * maxPath;
-    if (textureLod(depthMap, vec3(uv, end.z / end.w), 0.0) < 0.5) return maxPath;
+    if (shadowCompareLevel0(depthMap, vec3(uv, end.z / end.w)) < 0.5) return maxPath;
 
     float lo = 0.0;
     float hi = maxPath;
@@ -82,7 +84,7 @@ float sampleSSSTexelPath(sampler2DShadow depthMap, vec2 uv, vec4 start, vec4 ste
     {
         float mid = (lo + hi) * 0.5;
         vec4 probe = start + step * mid;
-        float visible = textureLod(depthMap, vec3(uv, probe.z / probe.w), 0.0);
+        float visible = shadowCompareLevel0(depthMap, vec3(uv, probe.z / probe.w));
         if (visible >= 0.5) hi = mid;
         else lo = mid;
     }
@@ -131,7 +133,7 @@ float sssGeometricBacklight(vec3 pos, vec3 lightDir)
 }
 
 // -1 means unavailable; 0.08 means opaque or no reliable light-facing entry.
-float sampleSSSShadowPath(sampler2DShadow depthMap, mat4 lightMatrix, vec3 pos, vec3 lightDir)
+float sampleSSSShadowPath(int depthMap, mat4 lightMatrix, vec3 pos, vec3 lightDir)
 {
     const float maxPath = 0.08;
     vec4 start = lightMatrix * vec4(pos, 1.0);
@@ -151,7 +153,7 @@ float sampleSSSShadowPath(sampler2DShadow depthMap, mat4 lightMatrix, vec3 pos, 
     // Filtering comparison results and then requiring 99.9% visibility chooses
     // the deepest contributing texel abruptly, even for a microscopic UV shift.
     // Interpolate reconstructed distances instead, including opaque neighbors.
-    vec2 size = vec2(textureSize(depthMap, 0));
+    vec2 size = vec2(shadowCompareSize(depthMap));
     vec2 grid = tc.xy * size - 0.5;
     vec2 base = floor(grid);
     vec2 f = fract(grid);

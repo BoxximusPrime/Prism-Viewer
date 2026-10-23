@@ -2035,6 +2035,7 @@ bool LLVOVolume::genBBoxes(bool force_global, bool should_update_octree_bounds)
             }
 
             mDrawable->setSpatialExtents(min, max);
+            mDrawable->publishShadowCasterBounds();
 
             if (avatar)
             {
@@ -6036,7 +6037,7 @@ void LLVolumeGeometryManager::registerFace(LLSpatialGroup* group, LLFace* facep,
         draw_info->validate();
     }
 
-    if (type == LLRenderPass::PASS_ALPHA && !rigged)
+    if (!rigged)
     {
         // genVolumeBBoxes adds the region origin for static faces; the vertex
         // buffer and mModelMatrix still use region-local coordinates.
@@ -6044,7 +6045,7 @@ void LLVolumeGeometryManager::registerFace(LLSpatialGroup* group, LLFace* facep,
         for (U32 edge = 0; edge < 2; ++edge)
         {
             const F32* point = facep->mExtents[edge].getF32ptr();
-            info->mAlphaLightBounds.include(LLAlphaLightSelection::Vec3{ point[0] - offset[0], point[1] - offset[1], point[2] - offset[2] });
+            info->mReceiverLightBounds.include(LLAlphaLightSelection::Vec3{ point[0] - offset[0], point[1] - offset[1], point[2] - offset[2] });
         }
     }
 

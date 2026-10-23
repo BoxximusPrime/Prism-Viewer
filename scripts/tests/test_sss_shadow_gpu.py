@@ -129,10 +129,10 @@ def run(sdl, gl):
             stubs += (SHADERS / "class1/environment/srgbF.glsl").read_text().split("vec3 ColorFromRadiance")[0]
         for kind, source in [(0x8B31, vertex), (0x8B30, fragment), (0x8B30, stubs)] + [
             (0x8B30, '#define HAIR_DENSITY_MAPS 1\n'+(SHADERS / f"class1/deferred/{name}.glsl").read_text())
-            for name in ("gbufferUtil", "sssDepthUtil", "shadowUtil", "hairUtil", "hairDepthUtil")
+            for name in ("gbufferUtil", "shadowTextureUtil", "sssDepthUtil", "shadowUtil", "hairUtil", "hairDepthUtil")
         ]:
             shader = gl.CreateShader(kind)
-            source = C.c_char_p(("#version 430 core\n" + flags + PREAMBLE + source).encode())
+            source = C.c_char_p(("#version 430 core\n#define PROJECTOR_SHADOW_CAPACITY 2\n" + flags + PREAMBLE + source).encode())
             gl.ShaderSource(shader, 1, C.byref(source), None)
             gl.CompileShader(shader)
             ok, log = I(), C.create_string_buffer(16384)
@@ -147,6 +147,7 @@ def run(sdl, gl):
         assert ok.value, log.value.decode()
         gl.UseProgram(result)
         uniform(result, "screen_res", 1, 1)
+        uniform(result, "projector_shadow_mask", 3, integer=True)
         for name, unit in (("diffuseRect",0), ("specularRect",2), ("lightMap",3)):
             uniform(result, name, unit, integer=True)
         for i in range(6):
@@ -1189,6 +1190,22 @@ def run(sdl, gl):
             assert pixel()==(0,0,0,0), (name,"transparent texel wrote a skin boundary")
             color_texture(0,[1,1,1,1])
             checks+=1
+        # Ordinary depth must ignore retained per-object capture values after pass reset.
+        uniform(prog,"sss_depth_pass",0,integer=True)
+        uniform(prog,"hair_depth_pass",0,integer=True)
+        uniform(prog,"sss_depth_id",0)
+        uniform(prog,"sss_depth_batch_count",0,integer=True)
+        uniform(prog,"hair_depth_object",0,integer=True)
+        uniform(prog,"hair_depth_blend",0,integer=True)
+        gl.ColorMask(1,1,1,1);gl.Clear(0x0100)
+        ordinary=pixel()
+        uniform(prog,"sss_depth_id",11)
+        uniform(prog,"sss_depth_batch_count",2,integer=True)
+        uniform(prog,"hair_depth_object",1,integer=True)
+        uniform(prog,"hair_depth_blend",1,integer=True)
+        gl.Clear(0x0100)
+        assert pixel()==ordinary and ordinary[0]>0, (name,"inactive capture state leaked")
+        checks+=1
         gl.DeleteProgram(prog)
     gl.Disable(0x0B71)
     gl.FramebufferTexture2D(FRAMEBUFFER,0x8D00,TEXTURE,0,0)

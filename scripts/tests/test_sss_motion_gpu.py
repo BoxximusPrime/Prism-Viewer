@@ -26,6 +26,7 @@ uniform float sss_penetration;
 uniform int sss_shadow_thickness;
 vec4 getPosition(vec2 tc) { return texture(position_map, tc); }
 '''
+    source += (SHADERS / 'shadowTextureUtil.glsl').read_text()
     source += (SHADERS / 'sssDepthUtil.glsl').read_text()
     for signature in ('vec3 getSSSTransmissionForPath(float nl, float strength, float path)',
                       'vec3 getSSSTransmission(float nl, float nv, float strength)',

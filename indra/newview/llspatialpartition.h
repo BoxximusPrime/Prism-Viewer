@@ -110,7 +110,7 @@ public:
     const LLXformMatrix* mModelXform = nullptr;
     // Union of the existing batch's faces, in the same space as its vertices.
     // Animated rigged draws use their avatar's live agent-space bounds instead.
-    LLAlphaLightSelection::Bounds mAlphaLightBounds;
+    LLAlphaLightSelection::Bounds mReceiverLightBounds;
     LLAlphaLightSelection::Selection mAlphaLightSelection;
     U32 mAlphaLightFrame = ~0U;
     // Only the main TAA motion pass updates this; shadow/probe draws cannot age it.
@@ -360,6 +360,7 @@ protected:
 public:
     LLPointer<LLVertexBuffer> mVertexBuffer;
     draw_map_t mDrawMap;
+    U64 mDrawMapGeneration = 0;
 
     bridge_list_t mBridgeList;
     buffer_map_t mBufferMap; //used by volume buffers to attempt to reuse vertex buffers
@@ -565,6 +566,9 @@ public:
     U32 getVisibleListSize()        { return mVisibleListSize; }
     U32 getVisibleBridgeSize()      { return mVisibleBridgeSize; }
     U32 getRenderMapSize(U32 type)  { return mRenderMapSize[type]; }
+
+    // Keep submitted batches alive across geometry rebuilds by intervening views.
+    std::vector<LLPointer<LLDrawInfo>> retainDrawInfos() const;
 
     void assertDrawMapsEmpty();
 

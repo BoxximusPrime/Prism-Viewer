@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def run(sdl, gl, lighting=False):
+    array_storage = lighting and "--array" in sys.argv
+    capacity = 8 if array_storage else 2
     for name, args in {
+        'TexImage3D': [U,I,I,I,I,I,I,U,U,C.c_void_p],
         'ActiveTexture': [U], 'Uniform4fv': [I,I,C.c_void_p], 'Uniform3f': [I,F,F,F], 'Uniform2f': [I,F,F],
         'UniformMatrix4fv': [I,I,C.c_ubyte,C.c_void_p], 'Disable': [U],
     }.items():
@@ -33,9 +36,10 @@ def run(sdl, gl, lighting=False):
         stages.append((0x8B30,(ROOT/'indra/newview/app_settings/shaders/class1'/file).read_text()))
     if lighting:
         stages.append((0x8B30,(ROOT/'indra/newview/app_settings/shaders/class1/deferred/volumeFogLightF.glsl').read_text()))
+        stages.append((0x8B30,(ROOT/'indra/newview/app_settings/shaders/class1/deferred/shadowTextureUtil.glsl').read_text()))
     for kind,source in stages:
         shader=gl.CreateShader(kind)
-        source=C.c_char_p(('#version 330 core\n'+('#define VF_LIGHTING 1\n' if lighting else '')+source).encode())
+        source=C.c_char_p((f'#version 330 core\n#define PROJECTOR_SHADOW_CAPACITY {capacity}\n'+('#define VF_LIGHTING 1\n' if lighting else '')+('#define PROJECTOR_SHADOW_ARRAY 1\n' if array_storage else '')+source).encode())
         gl.ShaderSource(shader,1,C.byref(source),None); gl.CompileShader(shader)
         ok,log=I(),C.create_string_buffer(16384)
         gl.GetShaderiv(shader,0x8B81,C.byref(ok)); gl.GetShaderInfoLog(shader,len(log),None,log)
@@ -88,6 +92,13 @@ def run(sdl, gl, lighting=False):
         shadow_textures=[]; projector_textures=[]
         for i in range(6):
             integer('pcssDepthMap'+str(i),2+i); shadow_textures.append(texture(2+i,(1,1,1,1)))
+        if array_storage:
+            projector_depths = [1.] * capacity
+            array_texture = obj(gl.GenTextures)
+            gl.ActiveTexture(0x84C0+6); gl.BindTexture(0x8C1A,array_texture)
+            gl.TexImage3D(0x8C1A,0,0x8814,1,1,capacity,0,RGBA,FLOAT,(F*(4*capacity))(*([1,0,0,0]*capacity)))
+            for param,value in ((0x2801,0x2600),(0x2800,0x2600),(0x2802,0x812F),(0x2803,0x812F)):
+                gl.TexParameteri(0x8C1A,param,value)
         for i in range(4):
             integer('alphaProjectionMap'+str(i),8+i); projector_textures.append(texture(8+i,(1,1,1,1)))
         array('shadow_clip',[(40,60,80,100)])
@@ -213,13 +224,19 @@ def run(sdl, gl, lighting=False):
         scalar('vf_anisotropy',0); vector('vf_sun_direction',0,0,-1)
 
         def upload_texture(unit,tex,color):
+            if array_storage and unit in (6,7) and tex == shadow_textures[unit-2]:
+                projector_depths[unit-6] = color[0]
+                gl.ActiveTexture(0x84C0+6); gl.BindTexture(0x8C1A,array_texture)
+                gl.TexImage3D(0x8C1A,0,0x8814,1,1,capacity,0,RGBA,FLOAT,
+                    (F*(4*capacity))(*(v for depth in projector_depths for v in (depth,0,0,0))))
+                return
             gl.ActiveTexture(0x84C0+unit); gl.BindTexture(TEXTURE,tex)
             gl.TexImage2D(TEXTURE,0,0x8814,1,1,0,RGBA,FLOAT,(F*4)(*color))
 
         # All samples map inside a synthetic shadow map, so changing its stored
         # depth has an unambiguous expected effect independently of scene depth.
         shadow_matrix=[0,0,0,0, 0,0,0,0, 0,0,0,0, .5,.5,.7,1]
-        matrices('shadow_matrix',shadow_matrix*6)
+        matrices('shadow_matrix',shadow_matrix*(4+capacity))
         integer('vf_shadow_mask',1)
         upload_texture(2,shadow_textures[0],(.2,0,0,0))
         check('sun blocked in air',render([white]),expected(6,color=(0,0,0)))
@@ -229,10 +246,10 @@ def run(sdl, gl, lighting=False):
         upload_texture(2,shadow_textures[0],(1,0,0,0))
         check('sun clear depth',render([white]),expected(6,color=(1,1,1)))
         outside=shadow_matrix[:]; outside[12]=1.1
-        matrices('shadow_matrix',outside*6)
+        matrices('shadow_matrix',outside*(4+capacity))
         upload_texture(2,shadow_textures[0],(.2,0,0,0))
         check('outside shadow coverage',render([white]),expected(6,color=(1,1,1)))
-        matrices('shadow_matrix',shadow_matrix*6)
+        matrices('shadow_matrix',shadow_matrix*(4+capacity))
         array('shadow_clip',[(10,20,40,100)]); integer('vf_shadow_mask',3)
         mixed=render([white])
         assert expected(6,color=(0,0,0))[0]<mixed[0]<expected(6,color=(1,1,1))[0]; checks+=1
@@ -252,7 +269,7 @@ def run(sdl, gl, lighting=False):
         # Integrate an independent depth-plane occluder reference, including
         # the last cascade's fade, for centred and oblique camera rays.
         depth_plane=shadow_matrix[:]; depth_plane[10]=-1/64; depth_plane[14]=0
-        matrices('shadow_matrix',depth_plane*6)
+        matrices('shadow_matrix',depth_plane*(4+capacity))
         integer('vf_shadow_mask',15); array('shadow_clip',[(16,32,48,64)])
         scalar('vf_far',1024)
         for ray_depth in (1.,.8):
@@ -274,7 +291,7 @@ def run(sdl, gl, lighting=False):
                     check('long fog near shadow '+str((ray_depth,boundary,steps)),
                           render([box(0,1024,density,(1,1,1),half_x=2048)]),wanted,.035)
         matrices('inv_proj',inverse); scalar('vf_far',far); integer('vf_steps',32)
-        matrices('shadow_matrix',shadow_matrix*6)
+        matrices('shadow_matrix',shadow_matrix*(4+capacity))
         for i in range(4): upload_texture(2+i,shadow_textures[i],(1,0,0,0))
         integer('vf_shadow_mask',0); array('shadow_clip',[(40,60,80,100)])
         vector('vf_sun_color',0,0,0)
@@ -393,6 +410,17 @@ def run(sdl, gl, lighting=False):
         lights([(0,0,-1,30)],metadata=[(0,1,0,0)])
         upload_texture(7,shadow_textures[5],(.2,0,0,0))
         check('second projector shadow slot',render([white]),expected(6,color=(0,0,0)))
+        if array_storage:
+            for slot in range(capacity):
+                projector_depths[:] = [1.] * capacity
+                projector_depths[slot] = .2
+                upload_texture(6,shadow_textures[4],(projector_depths[0],0,0,0))
+                lights([(0,0,-1,30)],metadata=[(0,slot,0,0)])
+                integer('vf_shadow_mask',1 << (slot+4))
+                check('isolated global projector '+str(slot),render([white]),expected(6,color=(0,0,0)))
+                integer('vf_shadow_mask',0)
+                check('invalid global projector '+str(slot),render([white]),point_reference(7,13,.5,(0,0,-1),30),.002)
+            upload_texture(6,shadow_textures[4],(.2,0,0,0))
         integer('vf_shadow_mask',16)
         lights([(0,0,-1,30)],metadata=[(0,0,.5,0)])
         check('projector shadow fade',render([white]),point_reference(7,13,.5,(0,0,-1),30,(.5,.5,.5)),.002)
@@ -503,7 +531,7 @@ def run(sdl, gl, lighting=False):
         vector('vf_ambient',0,0,0); vector('vf_sun_color',1,1,1)
         ground(distance=60)
         check('ground directional illumination',render([]),expected(60,.025,tint))
-        matrices('shadow_matrix',shadow_matrix*6)
+        matrices('shadow_matrix',shadow_matrix*(4+capacity))
         upload_texture(2,shadow_textures[0],(.2,0,0,0)); integer('vf_shadow_mask',1)
         array('shadow_clip',[(100,200,300,400)])
         check('ground receives shadow',render([]),expected(60,.025,(0,0,0)))
@@ -540,7 +568,7 @@ vec4 getNorm(vec2 p) { return vec4(0.0,0.0,1.0,0.0); }
         reference_stages.append((0x8B30,(ROOT/'indra/newview/app_settings/shaders/class1'/file).read_text()))
     for kind,source in reference_stages:
         shader=gl.CreateShader(kind)
-        source=C.c_char_p(('#version 330 core\n'+source).encode())
+        source=C.c_char_p((f'#version 330 core\n#define PROJECTOR_SHADOW_CAPACITY {capacity}\n'+source).encode())
         gl.ShaderSource(shader,1,C.byref(source),None); gl.CompileShader(shader)
         gl.GetShaderiv(shader,0x8B81,C.byref(ok)); gl.GetShaderInfoLog(shader,len(log),None,log)
         assert ok.value,log.value.decode()

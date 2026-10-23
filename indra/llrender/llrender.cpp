@@ -85,7 +85,8 @@ static const GLenum sGLTextureType[] =
     GL_TEXTURE_CUBE_MAP_ARRAY,
     GL_TEXTURE_2D_MULTISAMPLE,
     GL_TEXTURE_3D,
-    GL_TEXTURE_BUFFER
+    GL_TEXTURE_BUFFER,
+    GL_TEXTURE_2D_ARRAY
 };
 
 static const GLint sGLAddressMode[] =
@@ -194,6 +195,7 @@ void LLTexUnit::bindFast(LLTexture* texture)
     glActiveTexture(GL_TEXTURE0 + mIndex);
     gGL.mCurrTextureUnitIndex = mIndex;
     mCurrTexture = gl_tex->getTexName();
+    mBoundContent = gl_tex->watchContent();
     mCurrTexType = gl_tex->getTarget();
     if (!mCurrTexture)
     {
@@ -247,6 +249,7 @@ bool LLTexUnit::bind(LLTexture* texture, bool for_rendering, bool forceBind)
                         setTextureFilteringOption(gl_tex->mFilterOption);
                     }
                 }
+                mBoundContent = gl_tex->watchContent();
             }
             else
             {
@@ -283,14 +286,13 @@ bool LLTexUnit::bind(LLImageGL* texture, bool for_rendering, bool forceBind, S32
     stop_glerror();
     if (mIndex < 0) return false;
 
-    U32 texname = usename ? usename : texture->getTexName();
-
     if(!texture)
     {
         LL_DEBUGS() << "NULL LLTexUnit::bind texture" << LL_ENDL;
         return false;
     }
 
+    U32 texname = usename ? usename : texture->getTexName();
     if(!texname)
     {
         if(LLImageGL::sDefaultGLTexture && LLImageGL::sDefaultGLTexture->getTexName())
@@ -326,6 +328,7 @@ bool LLTexUnit::bind(LLImageGL* texture, bool for_rendering, bool forceBind, S32
 
     stop_glerror();
 
+    mBoundContent = texname == texture->getTexName() ? texture->watchContent() : LLRenderContentRevision::Watch{};
     return true;
 }
 
@@ -357,6 +360,7 @@ bool LLTexUnit::bind(LLCubeMap* cubeMap)
                 setTextureAddressMode(cubeMap->mImages[0]->mAddressMode);
                 setTextureFilteringOption(cubeMap->mImages[0]->mFilterOption);
             }
+            mBoundContent = {};
             return true;
         }
         else
@@ -365,6 +369,7 @@ bool LLTexUnit::bind(LLCubeMap* cubeMap)
             return false;
         }
     }
+    mBoundContent = {};
     return true;
 }
 
@@ -406,6 +411,7 @@ bool LLTexUnit::bindManual(eTextureType type, U32 texture, bool hasMips)
         glBindTexture(sGLTextureType[type], texture);
         mHasMipMaps = hasMips;
     }
+    mBoundContent = {};
     return true;
 }
 
@@ -424,6 +430,7 @@ void LLTexUnit::unbind(eTextureType type)
     if (mCurrTexType == type)
     {
         mCurrTexture = 0;
+        mBoundContent = {};
 
         if (type == LLTexUnit::TT_TEXTURE)
         {
@@ -445,6 +452,7 @@ void LLTexUnit::unbindFast(eTextureType type)
     if (mCurrTexType == type)
     {
         mCurrTexture = 0;
+        mBoundContent = {};
 
         if (type == LLTexUnit::TT_TEXTURE)
         {

@@ -91,7 +91,7 @@ struct LLViewerCamera {
     code += r'''
 struct LLAgentCamera {
     LLVector3d mAnimationCameraStartGlobal, mAnimationFocusStartGlobal, mFocusGlobal;
-    bool mCameraAnimating=false;
+    bool mCameraAnimating=false, mReturningToAvatarBeforeMovement=true;
     float mAnimationDuration=0;
     struct Timer { int resets=0; void reset() { ++resets; } } mAnimationTimer;
     void setAnimationDuration(float duration) { mAnimationDuration=duration; }
@@ -137,6 +137,7 @@ int main() {
         assert(near(agent_camera.mAnimationCameraStartGlobal.x,10));
         assert(near(agent_camera.mAnimationFocusStartGlobal.x,20));
         assert(agent_camera.mCameraAnimating && near(agent_camera.mAnimationDuration,.4));
+        assert(!agent_camera.mReturningToAvatarBeforeMovement);
         c.prepareCameraSmoothing();
         // The first frame of each newly started legacy transition has t=0.
         c.origin=lerp(agent_camera.mAnimationCameraStartGlobal,LLVector3d{10,20,30},0.f);

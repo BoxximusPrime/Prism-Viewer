@@ -56,6 +56,14 @@ public:
         CAMERA_SUN_SHADOW3,
         CAMERA_SPOT_SHADOW0,
         CAMERA_SPOT_SHADOW1,
+        // Keep independent focused captures out of projector visibility/occlusion state.
+        CAMERA_SPOT_SHADOW_END = CAMERA_SPOT_SHADOW0 + 8,
+        CAMERA_HAIR_SHADOW0 = CAMERA_SPOT_SHADOW_END,
+        CAMERA_HAIR_SHADOW1,
+        CAMERA_HAIR_SHADOW2,
+        CAMERA_SKIN_SHADOW0,
+        CAMERA_SKIN_SHADOW1,
+        CAMERA_SKIN_SHADOW2,
         CAMERA_WATER0,
         CAMERA_WATER1,
         NUM_CAMERAS

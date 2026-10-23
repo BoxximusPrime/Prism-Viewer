@@ -475,8 +475,10 @@ bool LLDrawPoolBump::bindBumpMap(U8 bump_code, LLViewerTexture* texture, S32 cha
     {
         if (channel == -2)
         {
-            gGL.getTexUnit(1)->bindFast(bump);
-            gGL.getTexUnit(0)->bindFast(bump);
+            // Shared shader helpers also own samplers; follow the program's channel assignment.
+            if (diffuse_channel < 0 || bump_channel < 0) return false;
+            gGL.getTexUnit(bump_channel)->bindFast(bump);
+            gGL.getTexUnit(diffuse_channel)->bindFast(bump);
         }
         else
         {
@@ -507,6 +509,8 @@ void LLDrawPoolBump::beginBump()
     }
 
     shader->bind();
+    diffuse_channel = shader->enableTexture(LLShaderMgr::DIFFUSE_MAP);
+    bump_channel = shader->enableTexture(LLShaderMgr::BUMP_MAP);
 
     gGL.setSceneBlendType(LLRender::BT_MULT_X2);
     stop_glerror();
@@ -528,7 +532,10 @@ void LLDrawPoolBump::renderBump(U32 pass)
 //static
 void LLDrawPoolBump::endBump(U32 pass)
 {
+    shader->disableTexture(LLShaderMgr::DIFFUSE_MAP);
+    shader->disableTexture(LLShaderMgr::BUMP_MAP);
     LLGLSLShader::unbind();
+    diffuse_channel = bump_channel = -1;
 
     gGL.setSceneBlendType(LLRender::BT_ALPHA);
 }

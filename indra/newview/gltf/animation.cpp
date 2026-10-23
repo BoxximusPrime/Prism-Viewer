@@ -395,6 +395,7 @@ Skin::~Skin()
 {
     if (mUBO)
     {
+        mUBORevision->changed();
         glDeleteBuffers(1, &mUBO);
     }
 }
@@ -452,6 +453,7 @@ void Skin::uploadMatrixPalette(Asset& asset)
         mp[idx + 11] = m[14];
     }
 
+    mUBORevision->changed();
     glBindBuffer(GL_UNIFORM_BUFFER, mUBO);
     glBufferData(GL_UNIFORM_BUFFER, glmp.size() * sizeof(F32), glmp.data(), GL_STREAM_DRAW);
     glBindBuffer(GL_UNIFORM_BUFFER, 0);

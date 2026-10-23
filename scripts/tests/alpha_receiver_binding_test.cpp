@@ -133,6 +133,13 @@ struct LLPipeline {
     std::map<LLDrawable*,AlphaProjectorData> mAlphaProjectorCache;
     struct {float mLightScale=.25f;}mReflectionMapManager;
     LLDrawable* mShadowSpotLight[2]{};float mSpotLightFade[2]{.2f,.7f};
+    void checkHardwareLightAdmission() {}
+    void checkReceiverLightAdmission(LLDrawable*) {}
+    int getProjectorShadowIndex(LLDrawable* d) const {
+        if (!d || d->dead || !d->volume || d->volume->projectorShadowsDisabled()) return -1;
+        for (int i=0;i<2;++i) if (mShadowSpotLight[i]==d) return i;
+        return -1;
+    }
     void updateAlphaLights(){++snapshots;}
     ProjectorParams getProjectorParams(LLDrawable* d){++projectionCalls;float n=float(d->volume->id+1);
         ProjectorParams p;p.matrix=glm::translate(glm::mat4(1.f),glm::vec3(n,n*2,n*3));

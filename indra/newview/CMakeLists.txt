@@ -909,6 +909,11 @@ set(viewer_HEADER_FILES
     llfloaterareasearch.h
     llareasearchquery.h
     llalphalightselection.h
+    llprojectorshadowcache.h
+    llprojectorshadowdiagnostics.h
+    llshadowcastermembership.h
+    llprojectorshadowbudget.h
+    llprojectorshadowselection.h
     llfloateravatarwelcomepack.h
     llfloaterbvhpreview.h
     llfloateraddpaymentmethod.h

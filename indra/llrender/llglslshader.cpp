@@ -27,6 +27,7 @@
 #include "linden_common.h"
 
 #include "llglslshader.h"
+#include "llrendersubmission.h"
 
 #include "llshadermgr.h"
 #include "llfile.h"
@@ -376,7 +377,14 @@ void LLGLSLShader::unloadInternal()
 
         for (GLsizei i = 0; i < count; i++)
         {
-            if (glIsShader(obj[i]))
+            const auto* manager = LLShaderMgr::instance();
+            const auto cached = [&](const auto& objects)
+            {
+                return std::any_of(objects.begin(), objects.end(),
+                    [&](const auto& entry) { return entry.second == obj[i]; });
+            };
+            // The cache owns shared objects across program fallback and unload.
+            if (!cached(manager->mVertexShaderObjects) && !cached(manager->mFragmentShaderObjects) && glIsShader(obj[i]))
             {
                 glDeleteShader(obj[i]);
             }
@@ -514,6 +522,12 @@ bool LLGLSLShader::finishShader(bool success)
     if (success)
     {
         success = mapUniforms();
+    }
+    if (success && mActiveTextureChannels + llmax(mFeatures.mIndexedTextureChannels, 0) >
+        llmin(gGLManager.mNumTextureImageUnits, S32(LL_NUM_TEXTURE_LAYERS)))
+    {
+        LL_SHADER_LOADING_WARNS() << "Sampler assignment exceeds texture-unit capacity: " << mName << LL_ENDL;
+        success = false;
     }
     if (!success)
     {
@@ -838,6 +852,178 @@ void LLGLSLShader::mapUniform(GLint index)
     }
 }
 
+namespace
+{
+const char* samplerTypeName(GLenum type)
+{
+    switch (type)
+    {
+#define SAMPLER_TYPE(name) case GL_##name: return #name
+        SAMPLER_TYPE(SAMPLER_1D); SAMPLER_TYPE(SAMPLER_2D); SAMPLER_TYPE(SAMPLER_3D);
+        SAMPLER_TYPE(SAMPLER_CUBE); SAMPLER_TYPE(SAMPLER_1D_SHADOW); SAMPLER_TYPE(SAMPLER_2D_SHADOW);
+        SAMPLER_TYPE(SAMPLER_2D_RECT); SAMPLER_TYPE(SAMPLER_2D_RECT_SHADOW);
+        SAMPLER_TYPE(SAMPLER_1D_ARRAY); SAMPLER_TYPE(SAMPLER_2D_ARRAY);
+        SAMPLER_TYPE(SAMPLER_1D_ARRAY_SHADOW); SAMPLER_TYPE(SAMPLER_2D_ARRAY_SHADOW);
+        SAMPLER_TYPE(SAMPLER_CUBE_SHADOW); SAMPLER_TYPE(SAMPLER_BUFFER);
+        SAMPLER_TYPE(SAMPLER_2D_MULTISAMPLE); SAMPLER_TYPE(SAMPLER_2D_MULTISAMPLE_ARRAY);
+        SAMPLER_TYPE(SAMPLER_CUBE_MAP_ARRAY); SAMPLER_TYPE(SAMPLER_CUBE_MAP_ARRAY_SHADOW);
+        SAMPLER_TYPE(INT_SAMPLER_1D); SAMPLER_TYPE(INT_SAMPLER_2D); SAMPLER_TYPE(INT_SAMPLER_3D);
+        SAMPLER_TYPE(INT_SAMPLER_CUBE); SAMPLER_TYPE(INT_SAMPLER_2D_RECT); SAMPLER_TYPE(INT_SAMPLER_BUFFER);
+        SAMPLER_TYPE(INT_SAMPLER_1D_ARRAY); SAMPLER_TYPE(INT_SAMPLER_2D_ARRAY);
+        SAMPLER_TYPE(INT_SAMPLER_2D_MULTISAMPLE); SAMPLER_TYPE(INT_SAMPLER_2D_MULTISAMPLE_ARRAY);
+        SAMPLER_TYPE(INT_SAMPLER_CUBE_MAP_ARRAY);
+        SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_1D); SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_2D);
+        SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_3D); SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_CUBE);
+        SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_2D_RECT); SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_BUFFER);
+        SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_1D_ARRAY); SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_2D_ARRAY);
+        SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE); SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE_ARRAY);
+        SAMPLER_TYPE(UNSIGNED_INT_SAMPLER_CUBE_MAP_ARRAY);
+#undef SAMPLER_TYPE
+    default: return nullptr;
+    }
+}
+}
+
+LLSD LLGLSLShader::getResourceReport()
+{
+    LLSD report;
+    report["schema_version"] = 1;
+    report["vendor"] = reinterpret_cast<const char*>(glGetString(GL_VENDOR));
+    report["renderer"] = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+    report["gl_version"] = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    report["glsl_version"] = reinterpret_cast<const char*>(glGetString(GL_SHADING_LANGUAGE_VERSION));
+    report["limits"]["viewer_texture_units"] = (S32)LL_NUM_TEXTURE_LAYERS;
+    for (const auto& limit : std::initializer_list<std::pair<const char*, GLenum>>{
+        {"fragment_samplers", GL_MAX_TEXTURE_IMAGE_UNITS}, {"vertex_samplers", GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS},
+        {"combined_samplers", GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS}, {"texture_size", GL_MAX_TEXTURE_SIZE},
+        {"array_layers", GL_MAX_ARRAY_TEXTURE_LAYERS}, {"fragment_uniform_components", GL_MAX_FRAGMENT_UNIFORM_COMPONENTS},
+        {"uniform_block_bytes", GL_MAX_UNIFORM_BLOCK_SIZE}, {"color_attachments", GL_MAX_COLOR_ATTACHMENTS}})
+    {
+        GLint value = 0;
+        glGetIntegerv(limit.second, &value);
+        report["limits"][limit.first] = value;
+    }
+    const std::pair<const char*, GLenum> stage_limits[] = {
+        {"geometry_samplers", GL_MAX_GEOMETRY_TEXTURE_IMAGE_UNITS},
+        {"tess_control_samplers", GL_MAX_TESS_CONTROL_TEXTURE_IMAGE_UNITS},
+        {"tess_evaluation_samplers", GL_MAX_TESS_EVALUATION_TEXTURE_IMAGE_UNITS},
+        {"compute_samplers", GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS}};
+    for (S32 i = 0; i < 4; ++i)
+    {
+        const F32 required = i == 0 ? 3.2f : i == 3 ? 4.3f : 4.f;
+        if (gGLManager.mGLVersion < required) continue;
+        GLint value = 0;
+        glGetIntegerv(stage_limits[i].second, &value);
+        report["limits"][stage_limits[i].first] = value;
+    }
+#if LL_DARWIN
+    const bool stage_queries = false;
+#else
+    const bool stage_queries = gGLManager.mGLVersion >= 4.3f && glGetProgramResourceiv && glGetProgramResourceIndex;
+#endif
+    report["stage_references_available"] = stage_queries;
+    report["inactive_note"] = "Only active uniforms have reflected types/sizes. Missing names may be undeclared or optimized out; array sizes are active elements, not source declarations.";
+    report["validation_scope"] = "Linked program resources and current sampler assignments; not texture completeness, framebuffer completeness or draw-time validation.";
+    report["global_defines"] = LLSD::emptyMap();
+    for (const auto& define : sGlobalDefines) report["global_defines"][define.first] = define.second;
+    report["programs"] = LLSD::emptyArray();
+    for (const auto* shader : sInstances)
+    {
+        if (!shader->mProgramObject) continue;
+        const GLuint program = shader->mProgramObject;
+        LLSD item;
+        item["name"] = shader->mName;
+        item["hash"] = shader->mShaderHash;
+        item["level"] = shader->mShaderLevel;
+        item["cached_binary"] = shader->mUsingBinaryProgram;
+        item["indexed_channels"] = shader->mFeatures.mIndexedTextureChannels;
+        item["mapped_channel_span"] = shader->mActiveTextureChannels;
+        GLint linked = 0, count = 0, length = 0;
+        glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        glGetProgramiv(program, GL_ACTIVE_UNIFORMS, &count);
+        glGetProgramiv(program, GL_ACTIVE_UNIFORM_MAX_LENGTH, &length);
+        item["linked"] = linked == GL_TRUE;
+        item["defines"] = LLSD::emptyMap();
+        for (const auto& define : shader->mDefines) item["defines"][define.first] = define.second;
+        item["sources"] = LLSD::emptyArray();
+        for (const auto& source : shader->mShaderFiles)
+        {
+            LLSD file;
+            file["path"] = source.first;
+            file["stage"] = (S32)source.second;
+            item["sources"].append(file);
+        }
+        item["samplers"] = LLSD::emptyArray();
+        item["uniform_arrays"] = LLSD::emptyArray();
+        std::vector<GLchar> name(llmax(length, 1));
+        for (GLint index = 0; index < count; ++index)
+        {
+            GLint size = 0;
+            GLenum type = 0;
+            glGetActiveUniform(program, index, (GLsizei)name.size(), nullptr, &size, &type, name.data());
+            const char* sampler = samplerTypeName(type);
+            if (!sampler && size <= 1) continue;
+            const std::string uniform(name.data());
+            LLSD entry;
+            entry["name"] = uniform;
+            entry["type"] = (S32)type;
+            entry["active_size"] = size;
+            if (!sampler) { item["uniform_arrays"].append(entry); continue; }
+            entry["sampler_type"] = sampler;
+            std::string base = uniform;
+            const auto array_start = base.find("[0]");
+            if (array_start != std::string::npos) base.erase(array_start, 3);
+            const auto& reserved = LLShaderMgr::instance()->mReservedUniforms;
+            auto found = std::find(reserved.begin(), reserved.end(), base);
+            entry["mapping"] = "explicit_or_unmapped";
+            if (found != reserved.end())
+            {
+                entry["mapping"] = "reserved";
+                const auto mapped = std::distance(reserved.begin(), found);
+                entry["mapped_unit"] = mapped < (S32)shader->mTexture.size() ? shader->mTexture[mapped] : -1;
+            }
+            for (S32 i = 0; i < shader->mFeatures.mIndexedTextureChannels; ++i)
+            {
+                if (uniform == llformat("tex%d", i))
+                {
+                    entry["mapping"] = "indexed";
+                    entry["mapped_unit"] = i;
+                }
+            }
+            entry["units"] = LLSD::emptyArray();
+            for (GLint element = 0; element < size; ++element)
+            {
+                std::string element_name = uniform;
+                if (array_start != std::string::npos) element_name.replace(array_start, 3, llformat("[%d]", element));
+                else if (size > 1) element_name += llformat("[%d]", element);
+                const GLint location = glGetUniformLocation(program, element_name.c_str());
+                GLint unit = -1;
+                if (location >= 0) glGetUniformiv(program, location, &unit);
+                entry["units"].append(unit);
+            }
+#if !LL_DARWIN
+            if (stage_queries)
+            {
+                const GLenum properties[] = {GL_REFERENCED_BY_VERTEX_SHADER, GL_REFERENCED_BY_FRAGMENT_SHADER,
+                    GL_REFERENCED_BY_GEOMETRY_SHADER, GL_REFERENCED_BY_TESS_CONTROL_SHADER,
+                    GL_REFERENCED_BY_TESS_EVALUATION_SHADER, GL_REFERENCED_BY_COMPUTE_SHADER};
+                const char* stages[] = {"vertex", "fragment", "geometry", "tess_control", "tess_evaluation", "compute"};
+                GLint referenced[6] = {};
+                const GLuint resource = glGetProgramResourceIndex(program, GL_UNIFORM, uniform.c_str());
+                if (resource != GL_INVALID_INDEX)
+                {
+                    glGetProgramResourceiv(program, GL_UNIFORM, resource, 6, properties, 6, nullptr, referenced);
+                    for (S32 i = 0; i < 6; ++i) entry["stages"][stages[i]] = referenced[i] != 0;
+                }
+            }
+#endif
+            item["samplers"].append(entry);
+        }
+        report["programs"].append(item);
+    }
+    return report;
+}
+
 void LLGLSLShader::clearPermutations()
 {
     mDefines.clear();
@@ -864,12 +1050,14 @@ GLint LLGLSLShader::mapUniformTextureChannel(GLint location, GLenum type, GLint 
 
     if ((type >= GL_SAMPLER_1D && type <= GL_SAMPLER_2D_RECT_SHADOW) ||
         type == GL_SAMPLER_2D_MULTISAMPLE ||
+        type == GL_SAMPLER_2D_ARRAY || type == GL_SAMPLER_2D_ARRAY_SHADOW ||
         type == GL_SAMPLER_CUBE_MAP_ARRAY || type == GL_SAMPLER_BUFFER)
     {   //this here is a texture
         GLint ret = mActiveTextureChannels;
         if (size == 1)
         {
             glUniform1i(location, mActiveTextureChannels);
+            mArraySnapshot.values.erase(location);
             mActiveTextureChannels++;
         }
         else
@@ -902,6 +1090,7 @@ bool LLGLSLShader::mapUniforms()
     mUniformMap.clear();
     mTexture.clear();
     mValue.clear();
+    mArraySnapshot.values.clear();
     //initialize arrays
     mUniform.resize(LLShaderMgr::instance()->mReservedUniforms.size(), -1);
     mTexture.resize(LLShaderMgr::instance()->mReservedUniforms.size(), -1);
@@ -1378,6 +1567,7 @@ void LLGLSLShader::uniform1i(U32 index, GLint x)
             if (iter == mValue.end() || iter->second.mV[0] != x)
             {
                 glUniform1i(mUniform[index], x);
+                mArraySnapshot.values.erase(mUniform[index]);
                 mValue[mUniform[index]] = LLVector4((F32)x, 0.f, 0.f, 0.f);
             }
         }
@@ -1404,6 +1594,7 @@ void LLGLSLShader::uniform1f(U32 index, GLfloat x)
             if (iter == mValue.end() || iter->second.mV[0] != x)
             {
                 glUniform1f(mUniform[index], x);
+                mArraySnapshot.values.erase(mUniform[index]);
                 mValue[mUniform[index]] = LLVector4(x, 0.f, 0.f, 0.f);
             }
         }
@@ -1418,6 +1609,7 @@ void LLGLSLShader::fastUniform1f(U32 index, GLfloat x)
     llassert(mUniform.size() <= index);
     llassert(mUniform[index] >= 0);
     glUniform1f(mUniform[index], x);
+    mArraySnapshot.values.erase(mUniform[index]);
 }
 
 void LLGLSLShader::uniform2f(U32 index, GLfloat x, GLfloat y)
@@ -1441,6 +1633,7 @@ void LLGLSLShader::uniform2f(U32 index, GLfloat x, GLfloat y)
             if (iter == mValue.end() || shouldChange(iter->second, vec))
             {
                 glUniform2f(mUniform[index], x, y);
+                mArraySnapshot.values.erase(mUniform[index]);
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1468,6 +1661,7 @@ void LLGLSLShader::uniform3f(U32 index, GLfloat x, GLfloat y, GLfloat z)
             if (iter == mValue.end() || shouldChange(iter->second, vec))
             {
                 glUniform3f(mUniform[index], x, y, z);
+                mArraySnapshot.values.erase(mUniform[index]);
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1495,6 +1689,7 @@ void LLGLSLShader::uniform4f(U32 index, GLfloat x, GLfloat y, GLfloat z, GLfloat
             if (iter == mValue.end() || shouldChange(iter->second, vec))
             {
                 glUniform4f(mUniform[index], x, y, z, w);
+                mArraySnapshot.values.erase(mUniform[index]);
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1522,6 +1717,7 @@ void LLGLSLShader::uniform1iv(U32 index, U32 count, const GLint* v)
             if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
             {
                 glUniform1iv(mUniform[index], count, v);
+                mArraySnapshot.upload(mUniform[index], 12, false, size_t(count) * 1, v, LLRenderSubmission::observing());
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1549,6 +1745,7 @@ void LLGLSLShader::uniform4iv(U32 index, U32 count, const GLint* v)
             if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
             {
                 glUniform1iv(mUniform[index], count, v);
+                mArraySnapshot.upload(mUniform[index], 12, false, size_t(count) * 1, v, LLRenderSubmission::observing());
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1577,6 +1774,7 @@ void LLGLSLShader::uniform1fv(U32 index, U32 count, const GLfloat* v)
             if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
             {
                 glUniform1fv(mUniform[index], count, v);
+                mArraySnapshot.upload(mUniform[index], 11, false, size_t(count) * 1, v, LLRenderSubmission::observing());
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1604,6 +1802,7 @@ void LLGLSLShader::uniform2fv(U32 index, U32 count, const GLfloat* v)
             if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
             {
                 glUniform2fv(mUniform[index], count, v);
+                mArraySnapshot.upload(mUniform[index], 21, false, size_t(count) * 2, v, LLRenderSubmission::observing());
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1631,6 +1830,7 @@ void LLGLSLShader::uniform3fv(U32 index, U32 count, const GLfloat* v)
             if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
             {
                 glUniform3fv(mUniform[index], count, v);
+                mArraySnapshot.upload(mUniform[index], 31, false, size_t(count) * 3, v, LLRenderSubmission::observing());
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1659,6 +1859,7 @@ void LLGLSLShader::uniform4fv(U32 index, U32 count, const GLfloat* v)
             {
                 LL_PROFILE_ZONE_SCOPED_CATEGORY_SHADER;
                 glUniform4fv(mUniform[index], count, v);
+                mArraySnapshot.upload(mUniform[index], 41, false, size_t(count) * 4, v, LLRenderSubmission::observing());
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1687,6 +1888,7 @@ void LLGLSLShader::uniform4uiv(U32 index, U32 count, const GLuint* v)
             {
                 LL_PROFILE_ZONE_SCOPED_CATEGORY_SHADER;
                 glUniform4uiv(mUniform[index], count, v);
+                mArraySnapshot.upload(mUniform[index], 43, false, size_t(count) * 4, v, LLRenderSubmission::observing());
                 mValue[mUniform[index]] = vec;
             }
         }
@@ -1710,6 +1912,7 @@ void LLGLSLShader::uniformMatrix2fv(U32 index, U32 count, GLboolean transpose, c
         if (mUniform[index] >= 0)
         {
             glUniformMatrix2fv(mUniform[index], count, transpose, v);
+            mArraySnapshot.upload(mUniform[index], 1041, transpose, size_t(count) * 4, v, LLRenderSubmission::observing());
         }
     }
 }
@@ -1731,6 +1934,7 @@ void LLGLSLShader::uniformMatrix3fv(U32 index, U32 count, GLboolean transpose, c
         if (mUniform[index] >= 0)
         {
             glUniformMatrix3fv(mUniform[index], count, transpose, v);
+            mArraySnapshot.upload(mUniform[index], 1091, transpose, size_t(count) * 9, v, LLRenderSubmission::observing());
         }
     }
 }
@@ -1752,6 +1956,7 @@ void LLGLSLShader::uniformMatrix3x4fv(U32 index, U32 count, GLboolean transpose,
         if (mUniform[index] >= 0)
         {
             glUniformMatrix3x4fv(mUniform[index], count, transpose, v);
+            mArraySnapshot.upload(mUniform[index], 1121, transpose, size_t(count) * 12, v, LLRenderSubmission::observing());
         }
     }
 }
@@ -1773,6 +1978,7 @@ void LLGLSLShader::uniformMatrix4fv(U32 index, U32 count, GLboolean transpose, c
         if (mUniform[index] >= 0)
         {
             glUniformMatrix4fv(mUniform[index], count, transpose, v);
+            mArraySnapshot.upload(mUniform[index], 1161, transpose, size_t(count) * 16, v, LLRenderSubmission::observing());
         }
     }
 }
@@ -1847,6 +2053,7 @@ void LLGLSLShader::uniform1i(const LLStaticHashedString& uniform, GLint v)
         if (iter == mValue.end() || shouldChange(iter->second, vec))
         {
             glUniform1i(location, v);
+            mArraySnapshot.values.erase(location);
             mValue[location] = vec;
         }
     }
@@ -1865,6 +2072,7 @@ void LLGLSLShader::uniform1iv(const LLStaticHashedString& uniform, U32 count, co
         {
             LL_PROFILE_ZONE_SCOPED_CATEGORY_SHADER;
             glUniform1iv(location, count, v);
+            mArraySnapshot.upload(location, 12, false, size_t(count) * 1, v, LLRenderSubmission::observing());
             mValue[location] = vec;
         }
     }
@@ -1883,6 +2091,7 @@ void LLGLSLShader::uniform4iv(const LLStaticHashedString& uniform, U32 count, co
         {
             LL_PROFILE_ZONE_SCOPED_CATEGORY_SHADER;
             glUniform4iv(location, count, v);
+            mArraySnapshot.upload(location, 42, false, size_t(count) * 4, v, LLRenderSubmission::observing());
             mValue[location] = vec;
         }
     }
@@ -1900,6 +2109,7 @@ void LLGLSLShader::uniform2i(const LLStaticHashedString& uniform, GLint i, GLint
         if (iter == mValue.end() || shouldChange(iter->second, vec))
         {
             glUniform2i(location, i, j);
+            mArraySnapshot.values.erase(location);
             mValue[location] = vec;
         }
     }
@@ -1918,6 +2128,7 @@ void LLGLSLShader::uniform1f(const LLStaticHashedString& uniform, GLfloat v)
         if (iter == mValue.end() || shouldChange(iter->second, vec))
         {
             glUniform1f(location, v);
+            mArraySnapshot.values.erase(location);
             mValue[location] = vec;
         }
     }
@@ -1935,6 +2146,7 @@ void LLGLSLShader::uniform2f(const LLStaticHashedString& uniform, GLfloat x, GLf
         if (iter == mValue.end() || shouldChange(iter->second, vec))
         {
             glUniform2f(location, x, y);
+            mArraySnapshot.values.erase(location);
             mValue[location] = vec;
         }
     }
@@ -1953,6 +2165,7 @@ void LLGLSLShader::uniform3f(const LLStaticHashedString& uniform, GLfloat x, GLf
         if (iter == mValue.end() || shouldChange(iter->second, vec))
         {
             glUniform3f(location, x, y, z);
+            mArraySnapshot.values.erase(location);
             mValue[location] = vec;
         }
     }
@@ -1970,6 +2183,7 @@ void LLGLSLShader::uniform4f(const LLStaticHashedString& uniform, GLfloat x, GLf
         if (iter == mValue.end() || shouldChange(iter->second, vec))
         {
             glUniform4f(location, x, y, z, w);
+            mArraySnapshot.values.erase(location);
             mValue[location] = vec;
         }
     }
@@ -1987,6 +2201,7 @@ void LLGLSLShader::uniform1fv(const LLStaticHashedString& uniform, U32 count, co
         if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
         {
             glUniform1fv(location, count, v);
+            mArraySnapshot.upload(location, 11, false, size_t(count) * 1, v, LLRenderSubmission::observing());
             mValue[location] = vec;
         }
     }
@@ -2004,6 +2219,7 @@ void LLGLSLShader::uniform2fv(const LLStaticHashedString& uniform, U32 count, co
         if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
         {
             glUniform2fv(location, count, v);
+            mArraySnapshot.upload(location, 21, false, size_t(count) * 2, v, LLRenderSubmission::observing());
             mValue[location] = vec;
         }
     }
@@ -2021,6 +2237,7 @@ void LLGLSLShader::uniform3fv(const LLStaticHashedString& uniform, U32 count, co
         if (iter == mValue.end() || shouldChange(iter->second, vec) || count != 1)
         {
             glUniform3fv(location, count, v);
+            mArraySnapshot.upload(location, 31, false, size_t(count) * 3, v, LLRenderSubmission::observing());
             mValue[location] = vec;
         }
     }
@@ -2039,6 +2256,7 @@ void LLGLSLShader::uniform4fv(const LLStaticHashedString& uniform, U32 count, co
         {
             LL_PROFILE_ZONE_SCOPED_CATEGORY_SHADER;
             glUniform4fv(location, count, v);
+            mArraySnapshot.upload(location, 41, false, size_t(count) * 4, v, LLRenderSubmission::observing());
             mValue[location] = vec;
         }
     }
@@ -2057,6 +2275,7 @@ void LLGLSLShader::uniform4uiv(const LLStaticHashedString& uniform, U32 count, c
         {
             LL_PROFILE_ZONE_SCOPED_CATEGORY_SHADER;
             glUniform4uiv(location, count, v);
+                mArraySnapshot.upload(location, 43, false, size_t(count) * 4, v, LLRenderSubmission::observing());
             mValue[location] = vec;
         }
     }
@@ -2071,6 +2290,7 @@ void LLGLSLShader::uniformMatrix4fv(const LLStaticHashedString& uniform, U32 cou
     {
         stop_glerror();
         glUniformMatrix4fv(location, count, transpose, v);
+        mArraySnapshot.upload(location, 1161, transpose, size_t(count) * 16, v, LLRenderSubmission::observing());
         stop_glerror();
     }
 }
@@ -2158,3 +2378,23 @@ void LLGLSLShader::setLabel(const char* label) {
     LL_LABEL_OBJECT_GL(GL_PROGRAM, mProgramObject, strlen(label), label);
 }
 #endif
+
+// Only suppress dependencies when the uploaded branch control proves no access.
+bool LLGLSLShader::isSamplerInactiveForShadow(U32 uniform)
+{
+    const auto known_zero = [&](const char* name)
+    {
+        const GLint location = getUniformLocation(LLStaticHashedString(name));
+        const auto value = mValue.find(location);
+        return location >= 0 && value != mValue.end() && value->second.mV[0] == 0.f;
+    };
+    if (uniform == LLShaderMgr::HAIR_GUIDES)
+        return known_zero("hair_guide_active") || known_zero("hair_root_radius");
+    if (uniform == LLShaderMgr::HAIR_BOUNDS && known_zero("hair_depth_pass"))
+    {
+        for (const auto& source : mShaderFiles)
+            if (source.second == GL_FRAGMENT_SHADER && source.first.find("deferred/shadow") == 0)
+                return true;
+    }
+    return false;
+}

@@ -23,13 +23,14 @@
  * $/LicenseInfo$
  */
 
-uniform mat4 texture_matrix0;
-#if defined(HAS_SKIN)
+// Cancel world translation before projection to preserve high-altitude depth.
 uniform mat4 modelview_matrix;
 uniform mat4 projection_matrix;
+
+uniform mat4 texture_matrix0;
+#if defined(HAS_SKIN)
 mat4 getObjectSkinnedTransform();
 #else
-uniform mat4 modelview_projection_matrix;
 #endif
 
 uniform vec4[2] texture_base_color_transform;
@@ -67,7 +68,7 @@ void main()
     pos = projection_matrix * pos;
 #else
     vec4 pre_pos = vec4(hair_position.xyz, 1.0);
-    vec4 pos = modelview_projection_matrix * pre_pos;
+    vec4 pos = projection_matrix * (modelview_matrix * pre_pos);
 #endif
 
     target_pos_x = 0.5 * (shadow_target_width - 1.0) * pos.x;

@@ -29,6 +29,7 @@
 #include "llsingleton.h"
 #include "llviewerobject.h"
 #include "gltf/common.h"
+#include "llalphalightselection.h"
 #include <functional>
 
 class LLVOVolume;
@@ -56,13 +57,16 @@ namespace LL
         // variant - bitmask according to LLGLSLShader::GLTFVariant flags
         void render(U8 variant);
 
-        void render(LL::GLTF::Asset& asset, U8 variant);
+        void render(LL::GLTF::Asset& asset, U8 variant, const glm::mat4& asset_to_agent);
+        static LLAlphaLightSelection::Bounds getReceiverLightBounds(const GLTF::Asset& asset, const GLTF::Node& node,
+            const GLTF::Primitive& primitive, bool rigged, const glm::mat4& asset_to_agent);
 
         // bind the given material for rendering
         void bind(LL::GLTF::Asset& asset, LL::GLTF::Material& material);
         void bindTexture(LL::GLTF::Asset& asset, LL::GLTF::TextureType texture_type, LL::GLTF::TextureInfo& info, LLViewerTexture* fallback);
         void renderOpaque();
         void renderAlpha();
+        void visitReceivers(const std::function<void(const LLAlphaLightSelection::Bounds&)>& visitor, bool opaque = false);
 
         LLDrawable* lineSegmentIntersect(const LLVector4a& start, const LLVector4a& end,
             bool pick_transparent,

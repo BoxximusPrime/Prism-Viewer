@@ -1514,18 +1514,20 @@ bool LLAppViewer::doFrame()
 
                 LLViewerAutomation::beginFrame();
                 display();
+                LLViewerAutomation::endMainView(); // Also closes a main view that did not swap.
 
                 {
                     LLPerfStats::RecordSceneTime T(LLPerfStats::StatType_t::RENDER_IDLE);
                     LL_PROFILE_ZONE_NAMED_CATEGORY_APP("df Snapshot");
                     LL_AUTOMATION_CPU_SCOPE("render.post_present");
+                    LL_AUTOMATION_GPU_SCOPE("render.post_present");
                     pingMainloopTimeout("Main:Snapshot");
                     gPipeline.mReflectionMapManager.update();
                     LLFloaterSnapshot::update(); // take snapshots
                     LLFloaterSimpleSnapshot::update();
-                    LLViewerAutomation::endFrame();
-                    gGLActive = false;
                 }
+                LLViewerAutomation::endFrame();
+                gGLActive = false;
 
                 if (LLViewerStatsRecorder::instanceExists())
                 {

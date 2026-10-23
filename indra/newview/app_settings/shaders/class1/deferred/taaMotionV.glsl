@@ -1,9 +1,9 @@
-// TAA geometry motion. Previous skinning is evaluated at the current mesh vertex;
-// a root transform alone cannot describe a dancing avatar's arms and legs.
-uniform mat4 modelview_projection_matrix;
+// Cancel world translation before projection to preserve high-altitude depth.
 uniform mat4 modelview_matrix;
 uniform mat4 projection_matrix;
-uniform mat4 taa_previous_mvp;
+// TAA geometry motion. Previous skinning is evaluated at the current mesh vertex;
+// a root transform alone cannot describe a dancing avatar's arms and legs.
+uniform mat4 taa_previous_projection;
 uniform mat4 taa_previous_modelview;
 in vec3 position;
 out vec4 previous_clip;
@@ -46,7 +46,7 @@ void main()
     gl_Position = projection_matrix * current_position;
     vec4 old_position = vec4(previousSkinnedPosition(), 1);
 #else
-    gl_Position = modelview_projection_matrix * vec4(getHairDeformedPosition(position), 1);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(getHairDeformedPosition(position), 1));
     vec4 old_position = vec4(position, 1);
 #endif
     if (hair_previous_guide_active!=0)
@@ -58,6 +58,6 @@ void main()
         old_position.xyz=hairGuidePosition(old_position.xyz,hair_previous_local_from_model,
             hair_previous_model_from_local,hair_previous_root_radius,hair_previous_guides);
     }
-    previous_clip = taa_previous_mvp * old_position;
+    previous_clip = taa_previous_projection * (taa_previous_modelview * old_position);
     previous_depth = -(taa_previous_modelview * old_position).z;
 }

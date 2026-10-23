@@ -27,6 +27,7 @@
 #ifndef LL_LLVERTEXBUFFER_H
 #define LL_LLVERTEXBUFFER_H
 
+#include "llrendercontentrevision.h"
 #include "llgl.h"
 #include "v2math.h"
 #include "v3math.h"
@@ -91,6 +92,11 @@ typedef std::list<LLVertexBufferData> buffer_data_list_t;
 
 class LLVertexBuffer final : public LLRefCount
 {
+public:
+    U64 getContentRevision() const { return mContentRevision.get(); }
+    LLRenderContentRevision::Watch watchContent() const { return mContentRevision.watch(); }
+private:
+    LLRenderContentRevision mContentRevision;
 public:
     struct MappedRegion
     {

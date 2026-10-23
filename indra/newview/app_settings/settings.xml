@@ -373,9 +373,16 @@
     <key>Type</key><string>Boolean</string>
     <key>Value</key><integer>1</integer>
   </map>
+  <key>RenderPCSSDebugPair</key>
+  <map>
+    <key>Comment</key><string>PCSS diagnostic projector pair: 0 includes sun/moon and projectors 1-2; 1-3 show projector pairs 3-4, 5-6, 7-8; 4-11 isolate individual projector slots 1-8 without sun/moon. Unavailable slots are unshadowed. Session only.</string>
+    <key>Persist</key><integer>0</integer>
+    <key>Type</key><string>S32</string>
+    <key>Value</key><integer>0</integer>
+  </map>
   <key>RenderPCSSDebug</key>
   <map>
-    <key>Comment</key><string>Show white opaque/alpha-masked geometry with filtered sun/moon and projector shadow visibility only. Overlapping shadows show the darkest visibility. Requires PCSS; session-only diagnostic.</string>
+    <key>Comment</key><string>Show white opaque/alpha-masked geometry with filtered visibility from the selected projector pair (pair zero includes sun/moon). Overlapping shadows show the darkest visibility. Requires PCSS; session-only diagnostic.</string>
     <key>Persist</key><integer>0</integer>
     <key>Type</key><string>Boolean</string>
     <key>Value</key><integer>0</integer>
@@ -8572,6 +8579,77 @@
       <string>Boolean</string>
       <key>Value</key>
       <integer>1</integer>
+    </map>
+    <key>RenderProjectorShadowCount</key>
+    <map>
+      <key>Comment</key><string>Maximum simultaneous projector shadows, clamped to the active backend limit (array 8, legacy 2). Resizes storage without shader reload.</string>
+      <key>Persist</key><integer>1</integer>
+      <key>Type</key><string>S32</string>
+      <key>Value</key><integer>2</integer>
+    </map>
+    <key>RenderProjectorCacheMode</key>
+    <map>
+      <key>Comment</key><string>Experimental projector cache: 0 off, 1 forced-refresh validation, 2 reuse audited rigid depth after preparation, 3 also reuse preparation, 4 cache stable opaque depth and draw remaining casters fresh. Extra static storage stays within the projector memory budget.</string>
+      <key>Persist</key><integer>1</integer>
+      <key>Type</key><string>S32</string>
+      <key>Value</key><integer>0</integer>
+    </map>
+    <key>RenderProjectorCacheCompareDepth</key>
+    <map>
+      <key>Comment</key>
+      <string>Diagnostic full-depth comparison of consecutive fresh projector renders up to 1024 pixels per side. Requires RenderProjectorCacheDiagnostics. Synchronous GPU readback; do not use for performance measurement. Never enables reuse.</string>
+      <key>Persist</key><integer>0</integer>
+      <key>Type</key><string>Boolean</string>
+      <key>Value</key><integer>0</integer>
+    </map>
+    <key>RenderProjectorCacheDiagnostics</key>
+    <map>
+      <key>Comment</key><string>Experimental projector capture-input observations. Always renders fresh depth; unchanged observed metadata is not proof of cache validity.</string>
+      <key>Persist</key><integer>0</integer>
+      <key>Type</key><string>Boolean</string>
+      <key>Value</key><integer>0</integer>
+    </map>
+    <key>RenderProjectorShadowResolution</key>
+    <map>
+      <key>Comment</key><string>Projector depth resolution ceiling in pixels (256-8192). Zero restores window-relative resolution without count scaling or the independent depth budget. Positive values may be reduced by automatic count scaling and the memory allowance.</string>
+      <key>Persist</key><integer>1</integer>
+      <key>Type</key><string>S32</string>
+      <key>Value</key><integer>2048</integer>
+    </map>
+    <key>RenderProjectorShadowBoundedResolve</key>
+    <map>
+      <key>Comment</key><string>Bound extra projector PCSS resolve and cleanup to conservative screen coverage.</string>
+      <key>Persist</key><integer>0</integer>
+      <key>Type</key><string>Boolean</string>
+      <key>Value</key><integer>1</integer>
+    </map>
+    <key>RenderProjectorShadowAutoResolution</key>
+    <map>
+      <key>Comment</key><string>Scale independent projector resolution with the device-clamped maximum shadow count, keeping approximately two ceiling-sized maps worth of texels with a 256 pixel floor. Uses the configured limit, not changing scene occupancy.</string>
+      <key>Persist</key><integer>1</integer>
+      <key>Type</key><string>Boolean</string>
+      <key>Value</key><integer>1</integer>
+    </map>
+    <key>RenderProjectorShadowMemoryMB</key>
+    <map>
+      <key>Comment</key><string>Projector depth allowance in MiB, including neutral fallbacks and resize overlap. Applies only with independent projector resolution. Screen-space visibility and sun/focused shadows are separate.</string>
+      <key>Persist</key><integer>1</integer>
+      <key>Type</key><string>S32</string>
+      <key>Value</key><integer>64</integer>
+    </map>
+    <key>RenderProjectorShadowArray</key>
+    <map>
+      <key>Comment</key><string>Use depth-array projector shadow storage; disable for legacy comparison (reloads shaders).</string>
+      <key>Persist</key><integer>0</integer>
+      <key>Type</key><string>Boolean</string>
+      <key>Value</key><integer>1</integer>
+    </map>
+    <key>RenderProjectorBenefitMode</key>
+    <map>
+      <key>Comment</key><string>Projector selection comparison: 0 projected area, 1 receiver benefit peak, 2 receiver benefit luminance. Unknown or budget-limited frames retain projected area.</string>
+      <key>Persist</key><integer>0</integer>
+      <key>Type</key><string>S32</string>
+      <key>Value</key><integer>1</integer>
     </map>
     <key>RenderAlphaReceiverLights</key>
     <map>

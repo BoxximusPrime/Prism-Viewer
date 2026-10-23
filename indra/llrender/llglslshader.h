@@ -29,6 +29,7 @@
 
 #include "llgl.h"
 #include "llrender.h"
+#include "lluniformsnapshot.h"
 #include "llstaticstringtable.h"
 #include <boost/json.hpp>
 #include <unordered_map>
@@ -181,6 +182,8 @@ public:
     void unload();
     void clearStats();
     void dumpStats(boost::json::object& stats);
+    // Read linked resources on the GL thread, outside timed rendering. Does not bind programs.
+    static LLSD getResourceReport();
 
     // place query objects for profiling if profiling is enabled
     // if for_runtime is true, will place timer query only whether or not profiling is enabled
@@ -240,6 +243,7 @@ public:
     //GLint getUniformLocation(const std::string& uniform);
     GLint getUniformLocation(const LLStaticHashedString& uniform);
     GLint getUniformLocation(U32 index);
+    bool isSamplerInactiveForShadow(U32 uniform);
 
     GLint getAttribLocation(U32 attrib);
     GLint mapUniformTextureChannel(GLint location, GLenum type, GLint size);
@@ -310,6 +314,8 @@ public:
     std::vector<GLint> mUniform;   //lookup table of uniform enum to uniform location
     LLStaticStringTable<GLint> mUniformMap; //lookup map of uniform name to uniform location
     typedef std::unordered_map<GLint, LLVector4> uniform_value_map_t;
+    LLUniformSnapshot mArraySnapshot;
+    std::vector<LLRenderContentRevision::Watch> mDeformationBuffers;
     uniform_value_map_t mValue; //lookup map of uniform location to last known value
     std::vector<GLint> mTexture;
     S32 mTotalUniformSize;

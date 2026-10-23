@@ -23,7 +23,10 @@
  * $/LicenseInfo$
  */
 
-uniform mat4 modelview_projection_matrix;
+// Cancel world translation before projection to preserve high-altitude depth.
+uniform mat4 modelview_matrix;
+uniform mat4 projection_matrix;
+
 
 in vec3 position;
 
@@ -38,5 +41,5 @@ void main()
 #endif
 
     //transform vertex
-    gl_Position = modelview_projection_matrix*vec4(hair_position.xyz, 1.0);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(hair_position.xyz, 1.0));
 }

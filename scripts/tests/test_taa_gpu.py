@@ -505,7 +505,7 @@ def run(sdl,gl):
         gl.UseProgram(prog); gl.UniformMatrix3x4fv(gl.GetUniformLocation(prog,name.encode()),2,False,(F*24)(*data))
     for prog in (depth_prog,skinned):
         gpu.matrix(prog,'modelview_matrix',identity); gpu.matrix(prog,'projection_matrix',projection)
-    gpu.matrix(skinned,'taa_previous_modelview',identity); gpu.matrix(skinned,'taa_previous_mvp',projection)
+    gpu.matrix(skinned,'taa_previous_modelview',identity); gpu.matrix(skinned,'taa_previous_projection',projection)
     gpu.uniform(skinned,'taa_rcp_res',1/W,1/H); gpu.uniform(skinned,'taa_jitter',0,0); gpu.uniform(skinned,'taa_reactive',0)
     gl.FramebufferTexture2D(FRAMEBUFFER,0x8D00,TEXTURE,depth,0)
     gl.TexBuffer=C.WINFUNCTYPE(None,U,U,U)(sdl.SDL_GL_GetProcAddress(b'glTexBuffer'))

@@ -797,6 +797,7 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
         LLViewerCamera::sCurCameraID = LLViewerCamera::CAMERA_WORLD;
         LLPipeline::sUnderWaterRender = LLViewerCamera::getInstance()->cameraUnderWater();
         gPipeline.updateCull(*LLViewerCamera::getInstance(), result);
+        gPipeline.prepareLocalLights(*LLViewerCamera::getInstance());
         stop_glerror();
 
         LLGLState::checkStates();
@@ -820,14 +821,6 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
             LLHairMesh::updateGuides();
             if (!for_snapshot)
             {
-                if (gFrameCount > 1 && !for_snapshot)
-                { //for some reason, ATI 4800 series will error out if you
-                  //try to generate a shadow before the first frame is through
-                    gPipeline.generateSunShadow(*LLViewerCamera::getInstance());
-                    gPipeline.generateSSSDepth(*LLViewerCamera::getInstance());
-                    gPipeline.generateHairDepth(*LLViewerCamera::getInstance());
-                }
-
                 LLVertexBuffer::unbind();
 
                 LLGLState::checkStates();
@@ -915,6 +908,15 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
                 gPipeline.rebuildPools();
                 stop_glerror();
             }
+        }
+
+        // Shadow sorting may replace group draw maps; retain the main batches through submission.
+        const auto main_draw_infos = result.retainDrawInfos();
+
+        if (!for_snapshot && gFrameCount > 1)
+        {
+            gPipeline.prepareReceiverLightAdmission();
+            gPipeline.generateMainShadowMaps(*LLViewerCamera::getInstance());
         }
 
         LLSceneMonitor::getInstance()->fetchQueryResult();
@@ -1682,7 +1684,7 @@ void swap()
     if (gDisplaySwapBuffers)
     {
         // Timestamp the submitted view before presentation can wait on VSync.
-        LLViewerAutomation::endFrame();
+        LLViewerAutomation::endMainView();
         LL_AUTOMATION_CPU_SCOPE("render.present");
         gViewerWindow->getWindow()->swapBuffers();
     }
@@ -1870,7 +1872,7 @@ static void draw_ui_backdrop(const LLRect& rect, F32 sigma, F32 corner, F32 alph
     {
         LLGLDisable scissor(GL_SCISSOR_TEST);
         LLGLDisable blend(GL_BLEND);
-        LLGLDisable depth(GL_DEPTH_TEST);
+        LLGLDepthTest depth(GL_FALSE);
         LLGLDisable cull(GL_CULL_FACE);
         gGL.setColorMask(true, true);
 

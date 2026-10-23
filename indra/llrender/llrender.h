@@ -31,6 +31,7 @@
 
 #ifndef LL_LLGLRENDER_H
 #define LL_LLGLRENDER_H
+#include "llrendercontentrevision.h"
 
 //#include "linden_common.h"
 
@@ -76,6 +77,7 @@ public:
         TT_MULTISAMPLE_TEXTURE, // see GL_ARB_texture_multisample
         TT_TEXTURE_3D,          // standard 3D Texture
         TT_BUFFER,              // Buffer texture (no filtering or wrapping)
+        TT_TEXTURE_ARRAY,       // Array of 2D textures
         TT_NONE,                // No texture type is currently enabled
     } eTextureType;
 
@@ -222,6 +224,12 @@ public:
 
     static U32 getInternalType(eTextureType type);
 
+    bool bindManualTracked(eTextureType type, U32 name, LLRenderContentRevision::Watch content)
+    {
+        if (!bindManual(type, name)) return false;
+        mBoundContent = std::move(content); return true;
+    }
+    LLRenderContentRevision::Watch getBoundContent() const { return mBoundContent.refreshed(); }
     U32 getCurrTexture(void) { return mCurrTexture; }
 
     eTextureType getCurrType(void) { return mCurrTexType; }
@@ -233,6 +241,7 @@ protected:
 
     S32                 mIndex;
     U32                 mCurrTexture;
+    LLRenderContentRevision::Watch mBoundContent;
     eTextureType        mCurrTexType;
     bool                mHasMipMaps;
 

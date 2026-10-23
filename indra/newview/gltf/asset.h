@@ -238,6 +238,7 @@ namespace LL
             S32 mSkeleton = INVALID_INDEX;
 
             U32 mUBO = 0;
+            std::shared_ptr<LLRenderContentRevision> mUBORevision = std::make_shared<LLRenderContentRevision>();
             std::vector<S32> mJoints;
             std::string mName;
             std::vector<mat4> mInverseBindMatricesData;
@@ -397,9 +398,11 @@ namespace LL
 
             // UBO for storing node transforms
             U32 mNodesUBO = 0;
+            std::shared_ptr<LLRenderContentRevision> mNodesUBORevision = std::make_shared<LLRenderContentRevision>();
 
             // UBO for storing material data
             U32 mMaterialsUBO = 0;
+            std::shared_ptr<LLRenderContentRevision> mMaterialsUBORevision = std::make_shared<LLRenderContentRevision>();
             bool mLoadIntoVRAM = false;
 
             std::vector<std::string> mUnsupportedExtensions;

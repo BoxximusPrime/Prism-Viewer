@@ -26,6 +26,7 @@
 /*[EXTRA_CODE_HERE]*/
 
 out vec4 frag_color;
+uniform int projector_pair_only;
 
 //class 2, shadows, no SSAO
 
@@ -50,7 +51,7 @@ void main()
     preparePCSSDepth(pos.xyz, norm.xyz, pos_screen);
 
     vec4 col;
-    col.r = sampleDirectionalShadow(pos.xyz, norm.xyz, pos_screen);
+    col.r = projector_pair_only != 0 ? 1.0 : sampleDirectionalShadow(pos.xyz, norm.xyz, pos_screen);
     col.g = 1.0f;
     col.b = sampleSpotShadow(pos.xyz, norm.xyz, 0, pos_screen);
     col.a = sampleSpotShadow(pos.xyz, norm.xyz, 1, pos_screen);

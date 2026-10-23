@@ -336,6 +336,7 @@ bool LLShaderMgr::attachShaderFeatures(LLGLSLShader * shader)
         (features->hasReflectionProbes && gGLManager.mNumTextureImageUnits >= 24))
     {
         if (!shader->attachFragmentObject("deferred/sssDepthUtil.glsl")) return false;
+        if (!shader->attachFragmentObject("deferred/shadowTextureUtil.glsl")) return false;
     }
 
     if (features->hasFullGBuffer)
@@ -1083,13 +1084,11 @@ GLuint LLShaderMgr::loadShaderFile(const std::string& filename, S32 & shader_lev
     //successfully loaded, save results
     if (ret)
     {
-        // Add shader file to map
-        if (type == GL_VERTEX_SHADER) {
-            mVertexShaderObjects[filename] = ret;
-        }
-        else if (type == GL_FRAGMENT_SHADER) {
-            mFragmentShaderObjects[filename] = ret;
-        }
+        auto& objects = type == GL_VERTEX_SHADER ? mVertexShaderObjects : mFragmentShaderObjects;
+        auto previous = objects.find(filename);
+        // Attached programs retain displaced objects until their last detach.
+        if (previous != objects.end()) glDeleteShader(previous->second);
+        objects[filename] = ret;
         shader_level = try_gpu_class;
     }
     else

@@ -331,7 +331,7 @@ void main(){moved=getHairDeformedPosition(sample_position);vec2 p[3]=vec2[3](vec
 #undef main
 void main(){productionMain();vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec4(p[gl_VertexID],0,1);}'''
     temporal=gpu.program('in vec4 previous_clip;out vec4 frag_color;void main(){frag_color=previous_clip;}',vertex)
-    for name in ('taa_previous_mvp','taa_previous_modelview','modelview_projection_matrix','hair_previous_local_from_model','hair_previous_model_from_local'):
+    for name in ('taa_previous_projection','taa_previous_modelview','modelview_projection_matrix','hair_previous_local_from_model','hair_previous_model_from_local'):
         gpu.matrix(temporal,name,identity)
     gpu.uniform(temporal,'hair_previous_guide_active',1,integer=True)
     gpu.uniform(temporal,'hair_previous_guides',29,integer=True)

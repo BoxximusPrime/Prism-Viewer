@@ -404,6 +404,7 @@ public:
                         const F32* sss_depth_batches = nullptr, U32 sss_depth_batch_count = 0);
     void pushUntexturedBatch(LLDrawInfo& params);
     void pushBumpBatch(LLDrawInfo& params, bool texture, bool batch_textures = false);
+    static bool hasRiggedPalette(LLDrawInfo& params);
     static bool uploadMatrixPalette(LLDrawInfo& params);
     static bool uploadMatrixPalette(LLVOAvatar* avatar, LLMeshSkinInfo* skinInfo);
     static bool uploadMatrixPalette(LLVOAvatar* avatar, LLMeshSkinInfo* skinInfo, const LLVOAvatar*& lastAvatar, U64& lastMeshId, bool& skipLastSkin);
@@ -438,6 +439,8 @@ public:
     virtual bool verify() const;        // Verify that all data in the draw pool is correct!
 
     virtual void resetDrawOrders();
+    void saveDrawOrder();
+    void restoreDrawOrder();
     void resetAll();
 
     void destroy();
@@ -458,6 +461,7 @@ public:
     friend class LLPipeline;
 public:
     face_array_t    mDrawFace;
+    face_array_t    mSavedDrawFace;
     face_array_t    mMoveFace;
     face_array_t    mReferences;
 

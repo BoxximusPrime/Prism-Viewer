@@ -85,7 +85,21 @@ def run(sdl, gl):
         assert all(abs(pixel[i] - expected) < 2e-5 for i in range(3)), (label, list(pixel), expected)
         assert pixel[3] == 0, (label, "diagnostic must not add glow")
         assert gl.GetError() == 0, label
-    print(f"PASS: {len(cases)} PCSS diagnostic GPU cases")
+    # Individual lanes exclude both directional visibility and the other projector.
+    for channel,values,fade,expected in [
+        (1,(0,0,.5,0),(0,0),.73535698),
+        (2,(0,0,0,.5),(0,0),.73535698),
+        (1,(0,0,0,0),(1,0),1),
+        (2,(0,0,0,0),(0,1),1)]:
+        for unit,tex,rgba in [(0,shadows,values),(1,depth,(.5,0,0,1))]:
+            gl.ActiveTexture(0x84C0+unit);upload(tex,rgba)
+        gl.Uniform1i(gl.GetUniformLocation(prog,b"projector_channel"),channel)
+        gl.Uniform2f(gl.GetUniformLocation(prog,b"projector_fade"),*fade)
+        gl.DrawArrays(0x0004,0,3)
+        pixel=(F*4)();gl.ReadPixels(0,0,1,1,RGBA,FLOAT,pixel)
+        assert all(abs(pixel[i]-expected)<2e-5 for i in range(3)),(channel,list(pixel))
+        assert gl.GetError()==0
+    print(f"PASS: {len(cases)+4} PCSS diagnostic GPU cases")
 
 
 if __name__ == "__main__":

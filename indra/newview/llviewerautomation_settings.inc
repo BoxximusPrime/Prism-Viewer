@@ -1,4 +1,19 @@
-// Scalar bounds from panel_preferences_graphics1.xml; update alongside UI range changes.
+// Scalar bounds from graphics UI/settings; update alongside range changes.
+        {"RenderLocalLightCount", {0, 4096}}, // Automation safety bound, not a renderer capacity.
+        {"RenderAlphaProjectors", {0, 1}},
+        {"RenderAlphaReceiverLights", {0, 1}},
+        {"RenderProjectorBenefitMode", {0, 2}},
+        {"RenderProjectorCacheMode", {0, 4}},
+        {"RenderProjectorCacheDiagnostics", {0, 1}},
+        {"RenderProjectorCacheCompareDepth", {0, 1}},
+        {"RenderProjectorShadowArray", {0, 1}},
+        {"RenderProjectorShadowCount", {0, 8}},
+        {"RenderProjectorShadowResolution", {0, 8192}},
+        {"RenderProjectorShadowAutoResolution", {0, 1}},
+        {"RenderProjectorShadowBoundedResolve", {0, 1}},
+        {"RenderProjectorShadowMemoryMB", {1, 1024}},
+        {"RenderExactOIT", {0, 1}},
+        {"RenderReflectionProbeLevel", {0, 3}},
         {"MaxFPS", {0, 1000}},
         {"BoxxyHairEnabled", {0, 1}},
         {"BoxxyHairPhysicsEnabled", {0, 1}},
@@ -83,6 +98,7 @@
         {"RenderPCSSBias", {0, 30}},
         {"RenderPCSSCleanup", {0, 3}},
         {"RenderPCSSDebug", {0, 1}},
+        {"RenderPCSSDebugPair", {0, 11}},
         {"RenderPCSSEnabled", {0, 1}},
         {"RenderPCSSLightSize", {0.1, 10}},
         {"RenderPCSSMaxSoftness", {0.05, 3}},

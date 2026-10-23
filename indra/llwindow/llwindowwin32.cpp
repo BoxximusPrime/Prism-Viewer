@@ -2511,7 +2511,15 @@ LRESULT CALLBACK LLWindowWin32::mainWindowProc(HWND h_wnd, UINT u_msg, WPARAM w_
         case WM_TIMER:
         {
             LL_PROFILE_ZONE_NAMED_CATEGORY_WIN32("mwp - WM_TIMER");
-            WINDOW_IMP_POST(window_imp->mCallbacks->handleTimerEvent(window_imp));
+            // Coalesce timer ticks while the main thread is compiling shaders.
+            if (!window_imp->mTimerEventPending.exchange(true))
+            {
+                window_imp->post([window_imp]()
+                {
+                    window_imp->mTimerEventPending.store(false);
+                    window_imp->mCallbacks->handleTimerEvent(window_imp);
+                });
+            }
             break;
         }
 

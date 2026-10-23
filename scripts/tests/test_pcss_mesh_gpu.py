@@ -67,11 +67,11 @@ def run(sdl, gl):
         prog = gl.CreateProgram()
         sources = [(0x8B31, vertex), (0x8B30, fragment)]
         if helpers:
-            sources += [(0x8B30, (SHADERS / (name + '.glsl')).read_text()) for name in ('shadowUtil', 'pcssUtil', 'sssDepthUtil')]
+            sources += [(0x8B30, (SHADERS / (name + '.glsl')).read_text()) for name in ('shadowUtil', 'pcssUtil', 'shadowTextureUtil','sssDepthUtil')]
         for kind, source in sources:
             shader = gl.CreateShader(kind)
             version = 330 if '--glsl330' in sys.argv else 430
-            src = C.c_char_p((f'#version {version} core\n#define SUN_SHADOW\n#define PCSS_SHADOW\n' + source).encode())
+            src = C.c_char_p((f'#version {version} core\n#define PROJECTOR_SHADOW_CAPACITY 2\n#define SUN_SHADOW\n#define PCSS_SHADOW\n' + source).encode())
             gl.ShaderSource(shader, 1, C.byref(src), None)
             gl.CompileShader(shader)
             ok, log = I(), C.create_string_buffer(16384)
@@ -402,10 +402,10 @@ def run(sdl, gl):
     # exit faces. This reproduces the sharp triangle cutouts on uneven roofs:
     # the old geometric horizon stamped black facets over a clear shadow map.
     horizon=program('''void main() { vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3)); gl_Position=vec4(p[gl_VertexID],0,1); }''',
-        get_pos + '''uniform sampler2D rawDepth; uniform mat4 test_light, test_inverse;
+        get_pos + '''uniform sampler2D pcssDepthMap0; uniform mat4 test_light, test_inverse;
             uniform float source_radius, normal_sign;
             uniform float stripe_span, stripe_nl;
-            float pcssShadow(sampler2D depthMap, mat4 lightMatrix, mat4 inverseMatrix,
+            float pcssShadow(int depthMap, mat4 lightMatrix, mat4 inverseMatrix,
                 vec4 start, vec3 normal, vec3 lightDir, float sourceRadius);
             out vec4 color;
             void main() {
@@ -416,7 +416,7 @@ def run(sdl, gl):
                     n=vec3(stripe_nl,0,sqrt(1.0-stripe_nl*stripe_nl));
                     p.y=(gl_FragCoord.x/256.0-.5)*stripe_span;
                 }
-                float s=pcssShadow(rawDepth,test_light,test_inverse,test_light*p,n,vec3(1,0,0),source_radius);
+                float s=pcssShadow(0,test_light,test_inverse,test_light*p,n,vec3(1,0,0),source_radius);
                 color=vec4(s,0,0,1);
             }''', True)
     gl.BindFramebuffer(0x8D40,shadow_fbo)
@@ -426,7 +426,7 @@ def run(sdl, gl):
     gl.FramebufferTexture2D(0x8D40,0x8D00,0x0DE1,0,0)
     gl.Disable(0x0B71)
     gl.UseProgram(horizon)
-    uniform(horizon,'rawDepth',1,integer=True)
+    uniform(horizon,'pcssDepthMap0',1,integer=True)
     uniform(horizon,'pcss_params',math.tan(math.radians(5)),1,.005,0)
     uniform(horizon,'pcss_quality',2,integer=True)
     for source_radius in (0,.5):

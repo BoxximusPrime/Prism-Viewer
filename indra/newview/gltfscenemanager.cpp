@@ -25,6 +25,8 @@
  */
 
 #include "llviewerprecompiledheaders.h"
+#include "llrendersubmission.h"
+#include "llshadowcastermembership.h"
 
 // <AS:Chanayane> Exact OIT
 #include "fsexactoit.h"
@@ -339,6 +341,7 @@ void GLTFSceneManager::load(const std::string& filename)
             obj->markForUpdate();
             if (std::find(mObjects.begin(), mObjects.end(), obj) == mObjects.end())
             {
+                LLShadowCasterMembership::changed(LLShadowCasterMembership::INSERT);
                 mObjects.push_back(obj);
             }
             LLFloaterReg::showInstance("gltf_asset_editor");
@@ -352,6 +355,7 @@ void GLTFSceneManager::load(const std::string& filename)
 
 GLTFSceneManager::~GLTFSceneManager()
 {
+    LLShadowCasterMembership::changed(LLShadowCasterMembership::REMOVE);
     mObjects.clear();
 }
 
@@ -409,6 +413,7 @@ void GLTFSceneManager::onGLTFBinLoadComplete(const LLUUID& id, LLAssetType::ETyp
                                 GLTFSceneManager& mgr = GLTFSceneManager::instance();
                                 if (std::find(mgr.mObjects.begin(), mgr.mObjects.end(), obj) == mgr.mObjects.end())
                                 {
+                                    LLShadowCasterMembership::changed(LLShadowCasterMembership::INSERT);
                                     GLTFSceneManager::instance().mObjects.push_back(obj);
                                 }
                             }
@@ -489,6 +494,7 @@ void GLTFSceneManager::update()
     {
         if (mObjects[i]->isDead() || mObjects[i]->mGLTFAsset == nullptr)
         {
+            LLShadowCasterMembership::changed(LLShadowCasterMembership::REMOVE);
             mObjects.erase(mObjects.begin() + i);
             --i;
             continue;
@@ -621,6 +627,7 @@ void GLTFSceneManager::render(U8 variant)
     {
         if (mObjects[i]->isDead() || mObjects[i]->mGLTFAsset == nullptr)
         {
+            LLShadowCasterMembership::changed(LLShadowCasterMembership::REMOVE);
             mObjects.erase(mObjects.begin() + i);
             --i;
             continue;
@@ -636,13 +643,91 @@ void GLTFSceneManager::render(U8 variant)
         gGL.loadMatrix(gGLModelView);
         gGL.multMatrix(mat.getF32ptr());
 
-        render(*asset, variant);
+        render(*asset, variant, glm::make_mat4(mat.getF32ptr()));
 
         gGL.popMatrix();
     }
 }
 
-void GLTFSceneManager::render(Asset& asset, U8 variant)
+void GLTFSceneManager::visitReceivers(const std::function<void(const LLAlphaLightSelection::Bounds&)>& visitor, bool opaque)
+{
+    if (!gSavedSettings.getBOOL("RenderCanUseGLTFPBROpaqueShaders")) return;
+    const auto& program = opaque ? gGLTFPBRMetallicRoughnessProgram : FSExactOIT::gltfProgram(gGLTFPBRMetallicRoughnessProgram);
+    for (const auto& object : mObjects)
+    {
+        if (object->isDead() || !object->mGLTFAsset) continue;
+        const Asset& asset = *object->mGLTFAsset;
+        const auto transform = object->getGLTFAssetToAgentTransform();
+        const glm::mat4 asset_to_agent = glm::make_mat4(transform.getF32ptr());
+        for (bool rigged : {false, true})
+        for (bool multi_uv : {false, true})
+        {
+            const U8 variant = (opaque ? 0 : LLGLSLShader::GLTFVariant::ALPHA_BLEND) |
+                (rigged ? LLGLSLShader::GLTFVariant::RIGGED : 0) |
+                (multi_uv ? LLGLSLShader::GLTFVariant::MULTI_UV : 0);
+            if (program.mGLTFVariants.size() <= variant) continue;
+            for (const auto& data : asset.mRenderData)
+            for (const auto& batch : data.mBatches[variant])
+            for (const auto& primitive_data : batch.mPrimitives)
+            {
+                const auto& node = asset.mNodes[primitive_data.mNodeIndex];
+                const auto& primitive = asset.mMeshes[node.mMesh].mPrimitives[primitive_data.mPrimitiveIndex];
+                if (primitive.mVertexBuffer.isNull()) continue;
+                visitor(getReceiverLightBounds(asset, node, primitive, rigged, asset_to_agent));
+            }
+        }
+    }
+}
+
+LLAlphaLightSelection::Bounds GLTFSceneManager::getReceiverLightBounds(const Asset& asset, const Node& node,
+    const Primitive& primitive, bool rigged, const glm::mat4& asset_to_agent)
+{
+    auto matrix_array = [](const glm::mat4& matrix)
+    {
+        std::array<float, 16> values;
+        std::copy_n(glm::value_ptr(matrix), 16, values.begin());
+        return values;
+    };
+    LLAlphaLightSelection::Bounds receiver;
+    if (!rigged)
+    {
+        receiver = LLAlphaLightSelection::transform(primitive.mAlphaBounds,
+            matrix_array(asset_to_agent * node.mAssetMatrix));
+    }
+    else if (primitive.mAlphaSkinBoundsValid && node.mSkin >= 0 && size_t(node.mSkin) < asset.mSkins.size())
+    {
+        const Skin& skin = asset.mSkins[node.mSkin];
+        bool valid = primitive.mAlphaJointBounds.size() <= skin.mJoints.size() &&
+            primitive.mAlphaJointBounds.size() <= skin.mInverseBindMatricesData.size();
+        LLAlphaLightSelection::Bounds asset_receiver;
+        for (size_t joint = 0; valid && joint < primitive.mAlphaJointBounds.size(); ++joint)
+        {
+            if (!primitive.mAlphaJointBounds[joint].valid()) continue;
+            const S32 joint_node = skin.mJoints[joint];
+            if (joint_node < 0 || size_t(joint_node) >= asset.mNodes.size()) { valid = false; break; }
+            const auto box = LLAlphaLightSelection::transform(primitive.mAlphaJointBounds[joint],
+                matrix_array(asset.mNodes[joint_node].mAssetMatrix * skin.mInverseBindMatricesData[joint]));
+            if (!box.valid()) { valid = false; break; }
+            asset_receiver.include(box);
+        }
+        if (valid && asset_receiver.valid())
+        {
+            // Including the origin and max sum also encloses tiny
+            // normalization roundoff in the uploaded weights.
+            if (primitive.mAlphaWeightRoundoff)
+                asset_receiver.include(LLAlphaLightSelection::Vec3{{0, 0, 0}});
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                asset_receiver.min[axis] *= primitive.mAlphaWeightMaxSum;
+                asset_receiver.max[axis] *= primitive.mAlphaWeightMaxSum;
+            }
+            receiver = LLAlphaLightSelection::transform(asset_receiver, matrix_array(asset_to_agent));
+        }
+    }
+    return receiver;
+}
+
+void GLTFSceneManager::render(Asset& asset, U8 variant, const glm::mat4& asset_to_agent)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_GLTF;
     const bool receiver_lit = (variant & LLGLSLShader::GLTFVariant::ALPHA_BLEND) &&
@@ -650,15 +735,6 @@ void GLTFSceneManager::render(Asset& asset, U8 variant)
     std::optional<LLAlphaLightScope> alpha_light_scope;
     if (receiver_lit) alpha_light_scope.emplace();
     const bool receiver_active = alpha_light_scope && alpha_light_scope->active();
-    const glm::mat4 asset_to_agent = receiver_active ?
-        glm::inverse(get_current_modelview()) * gGL.getModelviewMatrix() : glm::mat4(1.f);
-    auto matrix_array = [](const glm::mat4& matrix)
-    {
-        std::array<float, 16> values;
-        std::copy_n(glm::value_ptr(matrix), 16, values.begin());
-        return values;
-    };
-
     static LLCachedControl<bool> can_use_shaders(gSavedSettings, "RenderCanUseGLTFPBROpaqueShaders", true);
     if (!can_use_shaders)
     {
@@ -784,47 +860,23 @@ void GLTFSceneManager::render(Asset& asset, U8 variant)
                 {
                     LL_PROFILE_ZONE_NAMED_CATEGORY_GLTF("gltfdc - push vb");
 
-                    if (receiver_active)
+                    if (receiver_lit)
                     {
-                        LLAlphaLightSelection::Bounds receiver;
-                        if (!rigged)
-                        {
-                            receiver = LLAlphaLightSelection::transform(primitive.mAlphaBounds,
-                                matrix_array(asset_to_agent * node.mAssetMatrix));
-                        }
-                        else if (primitive.mAlphaSkinBoundsValid && node.mSkin >= 0 && size_t(node.mSkin) < asset.mSkins.size())
-                        {
-                            const Skin& skin = asset.mSkins[node.mSkin];
-                            bool valid = primitive.mAlphaJointBounds.size() <= skin.mJoints.size() &&
-                                primitive.mAlphaJointBounds.size() <= skin.mInverseBindMatricesData.size();
-                            LLAlphaLightSelection::Bounds asset_receiver;
-                            for (size_t joint = 0; valid && joint < primitive.mAlphaJointBounds.size(); ++joint)
-                            {
-                                if (!primitive.mAlphaJointBounds[joint].valid()) continue;
-                                const S32 joint_node = skin.mJoints[joint];
-                                if (joint_node < 0 || size_t(joint_node) >= asset.mNodes.size()) { valid = false; break; }
-                                const auto box = LLAlphaLightSelection::transform(primitive.mAlphaJointBounds[joint],
-                                    matrix_array(asset.mNodes[joint_node].mAssetMatrix * skin.mInverseBindMatricesData[joint]));
-                                if (!box.valid()) { valid = false; break; }
-                                asset_receiver.include(box);
-                            }
-                            if (valid && asset_receiver.valid())
-                            {
-                                // Including the origin and max sum also encloses tiny
-                                // normalization roundoff in the uploaded weights.
-                                if (primitive.mAlphaWeightRoundoff)
-                                    asset_receiver.include(LLAlphaLightSelection::Vec3{{0, 0, 0}});
-                                for (int axis = 0; axis < 3; ++axis)
-                                {
-                                    asset_receiver.min[axis] *= primitive.mAlphaWeightMaxSum;
-                                    asset_receiver.max[axis] *= primitive.mAlphaWeightMaxSum;
-                                }
-                                receiver = LLAlphaLightSelection::transform(asset_receiver, matrix_array(asset_to_agent));
-                            }
-                        }
+                        const auto receiver = receiver_active ? getReceiverLightBounds(asset, node, primitive, rigged, asset_to_agent) : LLAlphaLightSelection::Bounds{};
                         gPipeline.bindAlphaLights(*LLGLSLShader::sCurBoundShaderPtr, receiver);
                     }
 
+                    if (LLRenderSubmission::observing())
+                    {
+                        auto& dependencies = LLGLSLShader::sCurBoundShaderPtr->mDeformationBuffers;
+                        dependencies = {asset.mMaterialsUBO ? asset.mMaterialsUBORevision->watch() : LLRenderContentRevision::Watch{}};
+                        if (rigged)
+                        {
+                            auto& skin = asset.mSkins[node.mSkin];
+                            dependencies.push_back(skin.mUBO ? skin.mUBORevision->watch() : LLRenderContentRevision::Watch{});
+                        }
+                        else dependencies.push_back(asset.mNodesUBO ? asset.mNodesUBORevision->watch() : LLRenderContentRevision::Watch{});
+                    }
                     primitive.mVertexBuffer->drawRangeFast(primitive.mGLMode, primitive.mVertexOffset, primitive.mVertexOffset + primitive.getVertexCount() - 1, primitive.getIndexCount(), primitive.mIndexOffset);
                 }
             }
@@ -1038,6 +1090,7 @@ LLDrawable* GLTFSceneManager::lineSegmentIntersect(const LLVector4a& start, cons
     {
         if (mObjects[i]->isDead() || mObjects[i]->mGLTFAsset == nullptr || !mObjects[i]->getVolume())
         {
+            LLShadowCasterMembership::changed(LLShadowCasterMembership::REMOVE);
             mObjects.erase(mObjects.begin() + i);
             --i;
             continue;

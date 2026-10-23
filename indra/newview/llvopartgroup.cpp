@@ -916,7 +916,7 @@ void LLParticlePartition::getGeometry(LLSpatialGroup* group)
         for (U32 corner = 0; corner < 4; ++corner)
         {
             const F32* point = light_vertices[corner].getF32ptr();
-            draw_vec.back()->mAlphaLightBounds.include(LLAlphaLightSelection::Vec3{ point[0], point[1], point[2] });
+            draw_vec.back()->mReceiverLightBounds.include(LLAlphaLightSelection::Vec3{ point[0], point[1], point[2] });
         }
     }
 

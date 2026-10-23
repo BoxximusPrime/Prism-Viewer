@@ -32,7 +32,12 @@
 // </AS:Chanayane>
 
 #include "pipeline.h"
+#include "llrendersubmission.h"
+#include "llprojectorshadowselection.h"
+#include "llprojectorshadowbudget.h"
 #include "llviewerautomation.h"
+#include "llprojectorbenefit.h"
+#include "llprojectorresolvebounds.h"
 #include "llvolumefog.h"
 
 // library includes
@@ -420,6 +425,10 @@ LLPipeline::LLPipeline() :
     mLightMask(0),
     mLightMovingMask(0)
 {
+    for (U32 i = 0; i < SHADOW_MATRIX_COUNT; ++i)
+    {
+        mSunShadowMatrix[i] = mPCSSInverseMatrix[i] = mShadowModelview[i] = mShadowProjection[i] = glm::mat4(1);
+    }
     mNoiseMap = 0;
     mTrueNoiseMap = 0;
     mLightFunc = 0;
@@ -518,10 +527,7 @@ void LLPipeline::init()
     // Enable features
     LLViewerShaderMgr::instance()->setShaders();
 
-    for (U32 i = 0; i < 2; ++i)
-    {
-        mSpotLightFade[i] = 1.f;
-    }
+    for (auto& slot : mProjectorSlots) slot.fade = 1.f;
 
     if (mCubeVB.isNull())
     {
@@ -667,6 +673,8 @@ LLPipeline::~LLPipeline()
 
 void LLPipeline::cleanup()
 {
+    mDeferredLightAdmission.clear();
+    mLocalLightFrame = ~0U;
     mAlphaLightCandidates.clear();
     mAlphaAvatarLights.clear();
     mAlphaProjectorCache.clear();
@@ -790,9 +798,8 @@ void LLPipeline::requestResizeShadowTexture()
 
 void LLPipeline::resizeShadowTexture()
 {
-    releaseSunShadowTargets();
-    releaseSpotShadowTargets();
-    allocateShadowBuffer(mRT->width, mRT->height);
+    if (!allocateShadowBuffer(mRT->width, mRT->height))
+        LL_WARNS("Shadows") << "Shadow resize failed; retaining usable storage." << LL_ENDL;
     gResizeShadowTexture = false;
 }
 
@@ -816,7 +823,6 @@ void LLPipeline::resizeScreenTexture()
             FSExactOIT::retainNodePoolOnNextRelease();
             releaseScreenBuffers();
             releaseSunShadowTargets();
-            releaseSpotShadowTargets();
             allocateScreenBuffer(resX,resY);
             gResizeScreenTexture = false;
         }
@@ -948,9 +954,11 @@ bool LLPipeline::allocateScreenBufferInternal(U32 resX, U32 resY)
     else
     {
         mRT->deferredLight.release();
+        mRT->projectorVisibility.clear();
     }
 
-    allocateShadowBuffer(output_x, output_y);
+    if (!allocateShadowBuffer(output_x, output_y))
+        LL_WARNS("Shadows") << "Shadow allocation failed; preserving screen resolution." << LL_ENDL;
 
     if (!gCubeSnapshot) // hack to not re-allocate various targets for cube snapshots
     {
@@ -1132,24 +1140,143 @@ bool LLPipeline::allocateScreenBufferInternal(U32 resX, U32 resY)
 // must be even to avoid a stripe in the horizontal shadow blur
 inline U32 BlurHappySize(U32 x, F32 scale) { return U32( x * scale + 16.0f) & ~0xF; }
 
+static bool allocateShadowDepth2D(LLRenderTarget& target, U32 width, U32 height)
+{
+    if (!target.allocate(width, height, 0, true)) return false;
+    target.bindTarget();
+    const bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (complete)
+    {
+        LLGLDisable scissor(GL_SCISSOR_TEST);
+        LLGLDepthTest depth(GL_TRUE, GL_TRUE, GL_ALWAYS);
+        GLdouble previous_clear = 1.;
+        glGetDoublev(GL_DEPTH_CLEAR_VALUE, &previous_clear);
+        glClearDepth(1.);
+        target.clear(GL_DEPTH_BUFFER_BIT);
+        glClearDepth(previous_clear);
+    }
+    target.flush();
+    if (!complete) target.release();
+    return complete;
+}
+
+void LLPipeline::configureProjectorShadowStorage()
+{
+    if (!allocateShadowDepth2D(mNeutralShadowDepth, 1, 1))
+        LL_ERRS("Shadows") << "Cannot initialize minimal shadow depth storage." << LL_ENDL;
+    gGL.getTexUnit(0)->bind(&mNeutralShadowDepth, true);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    mProjectorShadowArray = false;
+    mProjectorStorageStatus = "legacy_requested";
+    if (gSavedSettings.getBOOL("RenderProjectorShadowArray"))
+    {
+        GLint layers = 0;
+        glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &layers);
+        mProjectorShadowArray = layers >= 2 && mNeutralSpotShadowArray.allocateDepthArray(1, 1, 2);
+        mProjectorStorageStatus = mProjectorShadowArray ? "array_initialized" : "array_unavailable_legacy_fallback";
+    }
+}
+
+U64 LLPipeline::getProjectorDepthBytes() const
+{
+    U64 bytes = 0;
+    for (const auto* target : {&mSpotShadowArray, &mSpotShadow[0], &mSpotShadow[1],
+                               &mNeutralShadowDepth, &mNeutralSpotShadowArray})
+        if (target->getDepth())
+            bytes += U64(target->getWidth())*target->getHeight()*target->getDepthLayers()*4;
+    for (const auto& slot : mProjectorSlots)
+        if (slot.stableDepth && slot.stableDepth->getDepth())
+            bytes += U64(slot.stableDepth->getWidth()) * slot.stableDepth->getHeight() * 4;
+    return bytes;
+}
+
 bool LLPipeline::allocateShadowBuffer(U32 resX, U32 resY)
 {
+    if (!gCubeSnapshot)
+    {
+        ++mProjectorShadowResourceGeneration;
+        invalidateProjectorShadowContent();
+        for (auto& slot : mProjectorSlots)
+        {
+            slot.stableDepth.reset(); slot.opaqueObservations.clear(); slot.cache.valid = false;
+        }
+    }
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DISPLAY;
     S32 shadow_detail = RenderShadowDetail;
+    U32 projector_count = U32(llclamp(gSavedSettings.getS32("RenderProjectorShadowCount"),
+        0, S32(getProjectorShadowCapacity())));
+    for (const auto& target : mRT->shadow)
+        if (target.isBoundInStack())
+        {
+            mProjectorStorageStatus = "shadow_resize_rejected_bound_target";
+            return false;
+        }
+    if (!gCubeSnapshot)
+        for (U32 i = 0; i < 2; ++i)
+            if (getSpotShadowTarget(i)->isBoundInStack())
+            {
+                mProjectorStorageStatus = "shadow_resize_rejected_bound_target";
+                return false;
+            }
 
-    F32 scale = gCubeSnapshot ? 1.0f : llmax(0.f, RenderShadowResolutionScale); // Don't scale probe shadow maps
+    F32 scale = gCubeSnapshot ? 1.0f : RenderShadowResolutionScale;
+    GLint maximum_size = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum_size);
+    if (!std::isfinite(scale) || scale <= 0.f || !resX || !resY || maximum_size <= 16 ||
+        F64(resX)*scale + 16. > maximum_size || F64(resY)*scale + 16. > maximum_size)
+    {
+        mProjectorStorageStatus = "invalid_shadow_dimensions_retained_previous";
+        return false;
+    }
     U32 sun_shadow_map_width = BlurHappySize(resX, scale);
     U32 sun_shadow_map_height = BlurHappySize(resY, scale);
+    const U64 sun_bytes = shadow_detail > 0 ? U64(sun_shadow_map_width)*sun_shadow_map_height*16 : 0;
+    U32 spot_size = U32(F64(resX)*scale);
+    const S32 independent_side = gSavedSettings.getS32("RenderProjectorShadowResolution");
+    const bool budgeted = !gCubeSnapshot && independent_side > 0;
+    const U64 budget = U64(llclamp(gSavedSettings.getS32("RenderProjectorShadowMemoryMB"), 1, 1024))*1024*1024;
+    bool reuse_projector_storage = false;
+    if (budgeted)
+    {
+        // Reserve both neutral fallbacks, including the shared one-texel 2D image.
+        const auto plan = LLProjectorShadowBudget::plan(projector_count, U32(independent_side),
+            U32(maximum_size), budget, 12, gSavedSettings.getBOOL("RenderProjectorShadowAutoResolution"));
+        spot_size = plan.side;
+        projector_count = plan.count;
+        reuse_projector_storage = projector_count > 0 && mProjectorSlots.size() == projector_count;
+        if (mProjectorShadowArray)
+            reuse_projector_storage = reuse_projector_storage && mSpotShadowArray.getDepth() &&
+                mSpotShadowArray.getWidth() == spot_size && mSpotShadowArray.getHeight() == spot_size &&
+                mSpotShadowArray.getDepthLayers() == projector_count;
+        else
+            for (U32 i = 0; i < projector_count; ++i)
+                reuse_projector_storage = reuse_projector_storage && mSpotShadow[i].getDepth() &&
+                    mSpotShadow[i].getWidth() == spot_size && mSpotShadow[i].getHeight() == spot_size;
+        // Snapshot/resize requests for the existing bank must not retire its owners.
+        if (!reuse_projector_storage && getProjectorDepthBytes() + plan.bytes > budget)
+            releaseSpotShadowTargets();
+    }
+    const U64 spot_bytes = !gCubeSnapshot && shadow_detail > 1 && !reuse_projector_storage ? U64(spot_size)*spot_size*4*projector_count : 0;
+    if (sun_bytes + spot_bytes > U64(U32_MAX)-LLRenderTarget::sBytesAllocated)
+    {
+        mProjectorStorageStatus = "shadow_peak_memory_limit_retained_previous";
+        return false;
+    }
+
 
     if (shadow_detail > 0)
     { //allocate 4 sun shadow maps
-        for (U32 i = 0; i < 4; i++)
+        LLRenderTarget replacement[4];
+        for (auto& target : replacement)
         {
-            if (!mRT->shadow[i].allocate(sun_shadow_map_width, sun_shadow_map_height, 0, true))
+            if (!allocateShadowDepth2D(target, sun_shadow_map_width, sun_shadow_map_height))
             {
+                mProjectorStorageStatus = "directional_allocation_failed_retained_previous";
                 return false;
             }
         }
+        for (U32 i = 0; i < 4; ++i) mRT->shadow[i].swapResources(replacement[i]);
     }
     else
     {
@@ -1161,24 +1288,54 @@ bool LLPipeline::allocateShadowBuffer(U32 resX, U32 resY)
 
     if (!gCubeSnapshot) // hack to not allocate spot shadow maps during ReflectionMapManager init
     {
-        U32 width = (U32)(resX * scale);
+        U32 width = spot_size;
+        mProjectorDepthPeakBytes = getProjectorDepthBytes() + spot_bytes;
         U32 height = width;
 
-        if (shadow_detail > 1)
-        { //allocate two spot shadow maps
+        if (shadow_detail > 1 && projector_count > 0)
+        { // Commit slot capacity only after replacement storage is complete.
             U32 spot_shadow_map_width = width;
             U32 spot_shadow_map_height = height;
-            for (U32 i = 0; i < 2; i++)
+            if (reuse_projector_storage)
             {
-                if (!mSpotShadow[i].allocate(spot_shadow_map_width, spot_shadow_map_height, 0, true))
+                mProjectorStorageStatus = "ready";
+            }
+            else if (mProjectorShadowArray)
+            {
+                bool allocated = mSpotShadowArray.allocateDepthArray(width, height, projector_count);
+                mProjectorStorageStatus = allocated ? "ready" :
+                    (mSpotShadowArray.getDepth() ? "resize_failed_retained_previous" : "allocation_failed_projectors_disabled");
+                if (allocated) mProjectorSlots.resize(projector_count);
+                if (!allocated) LL_WARNS("Shadows") << mProjectorStorageStatus << LL_ENDL;
+            }
+            else
+            {
+                LLRenderTarget replacement[2];
+                bool complete = true;
+                for (U32 i = 0; i < projector_count; ++i)
                 {
-                    return false;
+                    if (!allocateShadowDepth2D(replacement[i], spot_shadow_map_width, spot_shadow_map_height))
+                    {
+                        complete = false;
+                        break;
+                    }
                 }
+                if (complete)
+                {
+                    for (U32 i = 0; i < 2; ++i)
+                        complete &= mSpotShadow[i].swapResources(replacement[i]);
+                    mProjectorSlots.resize(projector_count);
+                }
+                mProjectorStorageStatus = complete ?
+                    (gSavedSettings.getBOOL("RenderProjectorShadowArray") ? "array_unavailable_legacy_fallback" : "ready") :
+                    "legacy_allocation_failed_retained_previous";
+                if (!complete) LL_WARNS("Shadows") << mProjectorStorageStatus << LL_ENDL;
             }
         }
         else
         {
             releaseSpotShadowTargets();
+            mProjectorStorageStatus = "projectors_disabled";
         }
     }
 
@@ -1206,14 +1363,14 @@ bool LLPipeline::allocateShadowBuffer(U32 resX, U32 resY)
         for (U32 i = 0; i < 2; i++)
         {
             LLRenderTarget* shadow_target = getSpotShadowTarget(i);
-            if (shadow_target)
+            if (shadow_target && shadow_target->getDepth())
             {
                 gGL.getTexUnit(0)->bind(shadow_target, true);
                 gGL.getTexUnit(0)->setTextureFilteringOption(LLTexUnit::TFO_ANISOTROPIC);
                 gGL.getTexUnit(0)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
 
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+                glTexParameteri(LLTexUnit::getInternalType(shadow_target->getUsage()), GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+                glTexParameteri(LLTexUnit::getInternalType(shadow_target->getUsage()), GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
             }
         }
     }
@@ -1348,6 +1505,8 @@ void LLPipeline::refreshCachedSettings()
 
 void LLPipeline::releaseGLBuffers()
 {
+    mNeutralSpotShadowArray.release();
+    mNeutralShadowDepth.release();
     assertInitialized();
 
     if (mPCSSSampler)
@@ -1392,6 +1551,8 @@ void LLPipeline::releaseGLBuffers()
 
     mSceneMap.release();
     mVolumeFog.release();
+    mVolumeFogPreparedFrame = ~0U;
+    mVolumeFogPrepared = false;
     mVolumeFogAlphaReady = false;
     mVolumeFogVolumes.clear();
     mVolumeFogResolved.release();
@@ -1509,6 +1670,7 @@ void LLPipeline::releaseScreenBuffers()
     mRT->screen.release();
     mRT->deferredScreen.release();
     mRT->deferredLight.release();
+    mRT->projectorVisibility.clear();
     // <AS:Chanayane> Release Exact OIT screen resources, optionally retaining its node pool.
     FSExactOIT::releaseResources();
     LLHairMesh::release();
@@ -1517,10 +1679,12 @@ void LLPipeline::releaseScreenBuffers()
     mAuxillaryRT.screen.release();
     mAuxillaryRT.deferredScreen.release();
     mAuxillaryRT.deferredLight.release();
+    mAuxillaryRT.projectorVisibility.clear();
 
     mHeroProbeRT.screen.release();
     mHeroProbeRT.deferredScreen.release();
     mHeroProbeRT.deferredLight.release();
+    mHeroProbeRT.projectorVisibility.clear();
 }
 
 void LLPipeline::releaseSunShadowTarget(U32 index)
@@ -1541,6 +1705,10 @@ void LLPipeline::releaseSpotShadowTargets()
 {
     if (!gCubeSnapshot) // hack to avoid freeing spot shadows during ReflectionMapManager init
     {
+        ++mProjectorShadowResourceGeneration;
+        invalidateProjectorShadowContent();
+        mProjectorSlots.clear();
+        mSpotShadowArray.release();
         for (U32 i = 0; i < 2; i++)
         {
             mSpotShadow[i].release();
@@ -1550,6 +1718,22 @@ void LLPipeline::releaseSpotShadowTargets()
 
 void LLPipeline::createGLBuffers()
 {
+    if (!mNeutralShadowDepth.getDepth())
+    {
+        if (!allocateShadowDepth2D(mNeutralShadowDepth, 1, 1))
+            LL_ERRS("Shadows") << "Cannot recreate minimal shadow depth storage." << LL_ENDL;
+        gGL.getTexUnit(0)->bind(&mNeutralShadowDepth, true);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    }
+    if (mProjectorShadowArray && !mNeutralSpotShadowArray.getDepth() &&
+        !mNeutralSpotShadowArray.allocateDepthArray(1, 1, 2))
+    {
+        LL_WARNS("Shadows") << "Neutral array recreation failed; rebuilding legacy shaders." << LL_ENDL;
+        gSavedSettings.setBOOL("RenderProjectorShadowArray", false);
+        return;
+    }
+
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE;
     stop_glerror();
     assertInitialized();
@@ -2113,6 +2297,7 @@ void LLPipeline::allocDrawable(LLViewerObject *vobj)
 
 void LLPipeline::unlinkDrawable(LLDrawable *drawable)
 {
+    LLShadowCasterMembership::changed(LLShadowCasterMembership::REMOVE);
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE;
 
     assertInitialized();
@@ -2142,6 +2327,8 @@ void LLPipeline::unlinkDrawable(LLDrawable *drawable)
     }
 
     mLights.erase(drawablep);
+    mDeferredLightAdmission.erase(std::remove(mDeferredLightAdmission.begin(),
+        mDeferredLightAdmission.end(), drawablep), mDeferredLightAdmission.end());
 
     for (light_set_t::iterator iter = mNearbyLights.begin();
                 iter != mNearbyLights.end(); iter++)
@@ -2153,16 +2340,23 @@ void LLPipeline::unlinkDrawable(LLDrawable *drawable)
         }
     }
 
-    for (U32 i = 0; i < 2; ++i)
+    for (U32 i = 0; i < std::size(mProjectorSlots); ++i)
     {
-        if (mShadowSpotLight[i] == drawablep)
+        if (mProjectorSlots[i].owner == drawablep)
         {
-            mShadowSpotLight[i] = NULL;
+            mProjectorSlots[i].owner = NULL;
+            mProjectorSlots[i].fade = 0.f;
+            mProjectorSlots[i].content.owner = nullptr;
+            mProjectorSlots[i].preparedGroups.clear();
+            mProjectorSlots[i].preparedDraws.clear();
+            mProjectorSlots[i].cache.valid = false;
+            mProjectorSlots[i].stableDepth.reset();
+            mProjectorSlots[i].opaqueObservations.clear();
         }
 
-        if (mTargetShadowSpotLight[i] == drawablep)
+        if (mProjectorSlots[i].pendingOwner == drawablep)
         {
-            mTargetShadowSpotLight[i] = NULL;
+            mProjectorSlots[i].pendingOwner = NULL;
         }
     }
 }
@@ -3214,6 +3408,7 @@ void LLPipeline::markMoved(LLDrawable *drawablep, bool damped_motion)
         return;
     }
 
+    drawablep->mShadowMovement.begin();
     if (drawablep->getParent())
     {
         //ensure that parent drawables are moved first
@@ -3324,6 +3519,17 @@ void LLPipeline::markTextured(LLDrawable *drawablep)
 {
     if (drawablep && !drawablep->isDead() && assertInitialized())
     {
+        LLShadowCasterMembership::Bounds bounds;
+        auto* group = drawablep->getSpatialGroup();
+        if (drawablep->isStatic() && group && group->getSpatialPartition() &&
+            !group->getSpatialPartition()->asBridge())
+        {
+            const auto* extents = drawablep->getSpatialExtents();
+            bounds.known = true;
+            for (unsigned axis = 0; axis < 3; ++axis)
+            { bounds.min[axis] = extents[0][axis]; bounds.max[axis] = extents[1][axis]; }
+        }
+        LLShadowCasterMembership::changed(LLShadowCasterMembership::REBUILD, bounds);
         mRetexturedList.insert(drawablep);
     }
 }
@@ -3373,6 +3579,7 @@ void LLPipeline::markRebuild(LLSpatialGroup* group)
 {
     if (group && !group->isDead() && group->getSpatialPartition())
     {
+        LLShadowCasterMembership::changed(LLShadowCasterMembership::REBUILD);
         if (!group->hasState(LLSpatialGroup::IN_BUILD_Q1))
         {
             llassert_always(!mGroupQ1Locked);
@@ -3387,6 +3594,7 @@ void LLPipeline::markRebuild(LLDrawable *drawablep, LLDrawable::EDrawableFlags f
 {
     if (drawablep && !drawablep->isDead() && assertInitialized())
     {
+        LLShadowCasterMembership::changed(LLShadowCasterMembership::REBUILD);
         if (!drawablep->isState(LLDrawable::IN_REBUILD_Q))
         {
             mBuildQ1.push_back(drawablep);
@@ -4291,14 +4499,7 @@ U32 LLPipeline::sCurRenderPoolType = 0 ;
 
 void LLPipeline::renderGeomDeferred(LLCamera& camera, bool do_occlusion)
 {
-    if (mRT == &mMainRT && !gCubeSnapshot && !sImpostorRender && !sRenderingHUDs)
-        mVolumeFogAlphaReady = false;
-    // Allocate before any atmospheric uniforms are bound. If allocation fails,
-    // useGroundFog() leaves the normal haze active for this frame.
-    if (gSavedSettings.getBOOL("RenderGroundFog") && !gCubeSnapshot && !sReflectionRender &&
-        !sImpostorRender && !sRenderingHUDs && !sUnderWaterRender && mRT == &mMainRT)
-        prepareVolumeFog(!gSavedSettings.getBOOL("RenderVolumeFog") ||
-            gSavedSettings.getF32("RenderVolumeFogIntensity") <= 0.f || LLVolumeFog::collect().empty());
+    prepareVolumeFogForView();
     mVolumeCloudsActive = false;
     mWaterLightingReady = false;
     if (!gCubeSnapshot && !sImpostorRender && mRT == &mMainRT)
@@ -4486,7 +4687,7 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
     // do water haze just before pre water alpha
     U32 water_haze_pass = LLDrawPool::POOL_ALPHA_PRE_WATER;
 
-    calcNearbyLights(camera);
+    prepareLocalLights(camera);
     setupHWLights();
 
     gGL.setSceneBlendType(LLRender::BT_ALPHA);
@@ -5914,6 +6115,88 @@ static F32 calc_light_dist(LLVOVolume* light, const LLVector3& cam_pos, F32 max_
     return dist;
 }
 
+void LLPipeline::advanceNearbyLightFades()
+{
+    const F32 elapsed = gFrameIntervalSeconds.value();
+    const F32 dt = llfinite(elapsed) ? llclamp(elapsed, 0.f, 0.25f) : 0.f;
+    for (const auto& light : mNearbyLights)
+    {
+        if (light.fade >= 0.f) light.fade = llmin(light.fade + dt, LIGHT_FADE_TIME);
+        else light.fade = llmax(light.fade - dt, -LIGHT_FADE_TIME);
+    }
+}
+
+std::vector<LLPipeline::HardwareLight> LLPipeline::collectHardwareLights(F32 light_scale) const
+{
+    std::vector<HardwareLight> admitted;
+    static LLCachedControl<S32> local_count(gSavedSettings, "RenderLocalLightCount", 256);
+    const S32 limit = llclamp(S32(local_count), 0, 6);
+    for (const auto& nearby : mNearbyLights)
+    {
+        if (S32(admitted.size()) >= limit) break;
+        LLDrawable* drawable = nearby.drawable;
+        if (!drawable || drawable->isDead() || !drawable->isState(LLDrawable::LIGHT)) continue;
+        auto* light = drawable->getVOVolume();
+        if (!light || !light->getIsLight() || light->isHUDAttachment() ||
+            (light->isAttachment() && !sRenderAttachedLights)) continue;
+        auto* avatar = light->getAvatar();
+        if (avatar && (avatar->isTooComplex() || avatar->isInMuteList() || avatar->isTooSlow())) continue;
+        if (!llfinite(nearby.fade)) continue;
+        const F32 fade = llclamp(nearby.fade >= 0.f ? nearby.fade / LIGHT_FADE_TIME :
+            1.f + nearby.fade / LIGHT_FADE_TIME, 0.f, 1.f);
+        LLColor4 color = light->getLightLinearColor() * (light_scale * fade);
+        color.mV[3] = 0.f;
+        const LLVector3 position = light->getRenderPosition();
+        const F32 radius = light->getLightRadius() * (sRenderDeferred ? 1.5f : 1.f);
+        if (!position.isFinite() || !llfinite(radius) || radius <= .001f ||
+            !llfinite(color.magVecSquared()) || color.magVecSquared() < .001f) continue;
+        admitted.push_back({drawable, color, position, radius});
+    }
+    return admitted;
+}
+
+void LLPipeline::checkHardwareLightAdmission()
+{
+    for (U32 slot = 2; slot < 8; ++slot) checkReceiverLightAdmission(mHWLightDrawable[slot]);
+}
+
+void LLPipeline::prepareLocalLights(LLCamera& camera)
+{
+    if (gSnapshot || !isMainShadowView() || LLApp::isExiting() || mLocalLightFrame == gFrameCount) return;
+    LL_AUTOMATION_CPU_SCOPE("lighting.prepare");
+    advanceNearbyLightFades();
+    calcNearbyLights(camera);
+    mDeferredLightAdmission = collectDeferredLights(camera, 1.f);
+    mLocalLightFrame = gFrameCount;
+}
+
+std::vector<LLPointer<LLDrawable>> LLPipeline::collectDeferredLights(LLCamera& camera, F32 light_scale) const
+{
+    std::vector<LLPointer<LLDrawable>> admitted;
+    static LLCachedControl<S32> local_count(gSavedSettings, "RenderLocalLightCount", 256);
+    S32 visited = 0;
+    for (const auto& nearby : mNearbyLights)
+    {
+        // Preserve the receiver's cap-before-filter semantics, including point lights.
+        if (++visited > local_count) break;
+        LLDrawable* drawable = nearby.drawable;
+        if (!drawable || drawable->isDead() || !drawable->isState(LLDrawable::LIGHT)) continue;
+        auto* volume = drawable->getVOVolume();
+        if (!volume || !volume->getIsLight() || volume->isHUDAttachment() ||
+            (volume->isAttachment() && !sRenderAttachedLights)) continue;
+        const LLVector3 position = drawable->getPositionAgent();
+        const F32 radius = volume->getLightRadius() * 1.5f;
+        const LLColor3 color = volume->getLightLinearColor() * light_scale;
+        if (!position.isFinite() || !llfinite(radius) || radius <= 0.001f ||
+            !llfinite(color.magVecSquared()) || color.magVecSquared() < 0.001f) continue;
+        LLVector4a center, size;
+        center.load3(position.mV);
+        size.splat(radius);
+        if (camera.AABBInFrustumNoFarClip(center, size) != 0) admitted.emplace_back(drawable);
+    }
+    return admitted;
+}
+
 void LLPipeline::calcNearbyLights(LLCamera& camera)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DRAWPOOL;
@@ -5978,7 +6261,7 @@ void LLPipeline::calcNearbyLights(LLCamera& camera)
 
             F32 dist = calc_light_dist(volight, cam_pos, max_dist);
             F32 fade = light->fade;
-            // actual fade gets decreased/increased by setupHWLights
+            // Fade time advances once at main-frame source preparation.
             // light->fade value is 'time'.
             // >=0 and light will become visible as value increases
             // <0 and light will fade out
@@ -6198,126 +6481,67 @@ void LLPipeline::setupHWLights()
 
     mLightMovingMask = 0;
 
-    static LLCachedControl<S32> local_light_count(gSavedSettings, "RenderLocalLightCount", 256);
-
-    if (local_light_count >= 1)
+    for (const auto& admitted : collectHardwareLights(light_scale))
     {
-        for (light_set_t::iterator iter = mNearbyLights.begin();
-             iter != mNearbyLights.end(); ++iter)
+        LLDrawable* drawable = admitted.drawable;
+        auto* light = drawable->getVOVolume();
+        const LLColor4& light_color = admitted.color;
+        const LLVector4 light_pos_gl(admitted.position, 1.f);
+        const F32 adjusted_radius = admitted.radius;
+        if (drawable->isState(LLDrawable::ACTIVE)) mLightMovingMask |= 1 << cur_light;
+
+        F32 x = (3.f * (1.f + (light->getLightFalloff() * 2.0f)));  // why this magic?  probably trying to match a historic behavior.
+        F32 linatten = x / adjusted_radius;                         // % of brightness at radius
+
+        mHWLightColors[cur_light] = light_color;
+        mHWLightDrawable[cur_light] = drawable;
+        LLLightState* light_state = gGL.getLight(cur_light);
+
+        light_state->setPosition(light_pos_gl);
+        light_state->setDiffuse(light_color);
+        light_state->setAmbient(LLColor4::black);
+        light_state->setConstantAttenuation(0.f);
+        light_state->setSize(light->getLightRadius() * 1.5f);
+        light_state->setFalloff(light->getLightFalloff(DEFERRED_LIGHT_FALLOFF));
+
+        if (sRenderDeferred)
         {
-            LLDrawable* drawable = iter->drawable;
-            LLVOVolume* light = drawable->getVOVolume();
-            if (!light)
-            {
-                continue;
-            }
-
-            if (light->isAttachment())
-            {
-                if (!sRenderAttachedLights)
-                {
-                    continue;
-                }
-            }
-
-            if (drawable->isState(LLDrawable::ACTIVE))
-            {
-                mLightMovingMask |= (1<<cur_light);
-            }
-
-            //send linear light color to shader
-            LLColor4  light_color = light->getLightLinearColor() * light_scale;
-            light_color.mV[3] = 0.0f;
-
-            F32 fade = iter->fade;
-            if (fade < LIGHT_FADE_TIME)
-            {
-                // fade in/out light
-                if (fade >= 0.f)
-                {
-                    fade = fade / LIGHT_FADE_TIME;
-                    ((Light*) (&(*iter)))->fade += gFrameIntervalSeconds.value();
-                }
-                else
-                {
-                    fade = 1.f + fade / LIGHT_FADE_TIME;
-                    ((Light*) (&(*iter)))->fade -= gFrameIntervalSeconds.value();
-                }
-                fade = llclamp(fade,0.f,1.f);
-                light_color *= fade;
-            }
-
-            if (light_color.magVecSquared() < 0.001f)
-            {
-                continue;
-            }
-
-            LLVector3 light_pos(light->getRenderPosition());
-            LLVector4 light_pos_gl(light_pos, 1.0f);
-
-            F32 adjusted_radius = light->getLightRadius() * (sRenderDeferred ? 1.5f : 1.0f);
-            if (adjusted_radius <= 0.001f)
-            {
-                continue;
-            }
-
-            F32 x = (3.f * (1.f + (light->getLightFalloff() * 2.0f)));  // why this magic?  probably trying to match a historic behavior.
-            F32 linatten = x / adjusted_radius;                         // % of brightness at radius
-
-            mHWLightColors[cur_light] = light_color;
-            mHWLightDrawable[cur_light] = drawable;
-            LLLightState* light_state = gGL.getLight(cur_light);
-
-            light_state->setPosition(light_pos_gl);
-            light_state->setDiffuse(light_color);
-            light_state->setAmbient(LLColor4::black);
-            light_state->setConstantAttenuation(0.f);
-            light_state->setSize(light->getLightRadius() * 1.5f);
-            light_state->setFalloff(light->getLightFalloff(DEFERRED_LIGHT_FALLOFF));
-
-            if (sRenderDeferred)
-            {
-                light_state->setLinearAttenuation(linatten);
-                light_state->setQuadraticAttenuation(light->getLightFalloff(DEFERRED_LIGHT_FALLOFF) + 1.f); // get falloff to match for forward deferred rendering lights
-            }
-            else
-            {
-                light_state->setLinearAttenuation(linatten);
-                light_state->setQuadraticAttenuation(0.f);
-            }
-
-
-            if (light->isLightSpotlight() // directional (spot-)light
-                && (LLPipeline::sRenderDeferred || RenderSpotLightsInNondeferred)) // these are only rendered as GL spotlights if we're in deferred rendering mode *or* the setting forces them on
-            {
-                LLQuaternion quat = light->getRenderRotation();
-                LLVector3 at_axis(0,0,-1); // this matches deferred rendering's object light direction
-                at_axis *= quat;
-
-                light_state->setSpotDirection(at_axis);
-                light_state->setSpotCutoff(90.f);
-                light_state->setSpotExponent(2.f);
-
-                LLVector3 spotParams = light->getSpotLightParams();
-
-                const LLColor4 specular(0.f, 0.f, 0.f, spotParams[2]);
-                light_state->setSpecular(specular);
-            }
-            else // omnidirectional (point) light
-            {
-                light_state->setSpotExponent(0.f);
-                light_state->setSpotCutoff(180.f);
-
-                // we use specular.z = 1.0 as a cheap hack for the shaders to know that this is omnidirectional rather than a spotlight
-                const LLColor4 specular(0.f, 0.f, 1.f, 0.f);
-                light_state->setSpecular(specular);
-            }
-            cur_light++;
-            if (cur_light >= 8)
-            {
-                break; // safety
-            }
+            light_state->setLinearAttenuation(linatten);
+            light_state->setQuadraticAttenuation(light->getLightFalloff(DEFERRED_LIGHT_FALLOFF) + 1.f); // get falloff to match for forward deferred rendering lights
         }
+        else
+        {
+            light_state->setLinearAttenuation(linatten);
+            light_state->setQuadraticAttenuation(0.f);
+        }
+
+
+        if (light->isLightSpotlight() // directional (spot-)light
+            && (LLPipeline::sRenderDeferred || RenderSpotLightsInNondeferred)) // these are only rendered as GL spotlights if we're in deferred rendering mode *or* the setting forces them on
+        {
+            LLQuaternion quat = light->getRenderRotation();
+            LLVector3 at_axis(0,0,-1); // this matches deferred rendering's object light direction
+            at_axis *= quat;
+
+            light_state->setSpotDirection(at_axis);
+            light_state->setSpotCutoff(90.f);
+            light_state->setSpotExponent(2.f);
+
+            LLVector3 spotParams = light->getSpotLightParams();
+
+            const LLColor4 specular(0.f, 0.f, 0.f, spotParams[2]);
+            light_state->setSpecular(specular);
+        }
+        else // omnidirectional (point) light
+        {
+            light_state->setSpotExponent(0.f);
+            light_state->setSpotCutoff(180.f);
+
+            // we use specular.z = 1.0 as a cheap hack for the shaders to know that this is omnidirectional rather than a spotlight
+            const LLColor4 specular(0.f, 0.f, 1.f, 0.f);
+            light_state->setSpecular(specular);
+        }
+        ++cur_light;
     }
     for ( ; cur_light < 8 ; cur_light++)
     {
@@ -8805,6 +9029,7 @@ void LLPipeline::renderTAAMotion(bool for_ssgi)
     {
         auto& shader = gTAAMotionProgram[rigged];
         shader.bind();
+        shader.uniformMatrix4fv(LLStaticHashedString("taa_previous_projection"), 1, false, glm::value_ptr(mTAAPreviousProjection));
         shader.uniform2f(LLStaticHashedString("taa_rcp_res"), 1.f / mTAAMotion.getWidth(), 1.f / mTAAMotion.getHeight());
         shader.uniform2f(LLStaticHashedString("taa_jitter"), mTAAJitter.x, mTAAJitter.y);
         for (U32 type : types)
@@ -8835,8 +9060,6 @@ void LLPipeline::renderTAAMotion(bool for_ssgi)
                 }
                 glm::mat4 previous_mv(glm::translate(glm::dmat4(mTAAPreviousView),
                     glm::dvec3(previous_origin.mV[0], previous_origin.mV[1], previous_origin.mV[2])) * glm::dmat4(previous_model));
-                glm::mat4 previous_mvp = mTAAPreviousProjection * previous_mv;
-                shader.uniformMatrix4fv(LLStaticHashedString("taa_previous_mvp"), 1, false, glm::value_ptr(previous_mvp));
                 shader.uniformMatrix4fv(LLStaticHashedString("taa_previous_modelview"), 1, false, glm::value_ptr(previous_mv));
                 // Negative alpha permits static-detail retention. Avatars, active
                 // objects, flexi and animated textures always use strict rejection.
@@ -9201,6 +9424,7 @@ void LLPipeline::bindLightFunc(LLGLSLShader& shader)
 
 void LLPipeline::bindShadowMaps(LLGLSLShader& shader)
 {
+    shader.uniform1i(LLStaticHashedString("projector_shadow_layer_base"), 0);
     static LLCachedControl<bool> pcss_enabled(gSavedSettings, "RenderPCSSEnabled", false);
     static LLCachedControl<F32> pcss_angle(gSavedSettings, "RenderPCSSLightSize", 0.53f);
     static LLCachedControl<F32> pcss_radius(gSavedSettings, "RenderPCSSMaxSoftness", 1.f);
@@ -9226,21 +9450,28 @@ void LLPipeline::bindShadowMaps(LLGLSLShader& shader)
         llclamp(F32(pcss_minimum), 0.f, llmin(max_radius, 0.5f)));
     shader.uniform1f(projector_radius, llclamp(F32(pcss_projector_size), 0.01f, 2.f) * 0.5f);
     shader.uniform1i(enabled, pcss ? 1 : 0);
+    S32 projector_mask = 0;
+    for (U32 i = 0; i < mProjectorSlots.size(); ++i)
+        if (getProjectorShadowIndex(mProjectorSlots[i].owner) == S32(i)) projector_mask |= 1 << i;
+    shader.uniform1i(LLStaticHashedString("projector_shadow_mask"), projector_mask);
     shader.uniform1i(quality, llclamp(S32(pcss_quality), 0, 2));
     shader.uniform1f(raster_error, subpixel_error);
-    shader.uniformMatrix4fv(inverse, 6, false, glm::value_ptr(mPCSSInverseMatrix[0]));
+    shader.uniformMatrix4fv(inverse, 4 + getProjectorShadowCapacity(), false, glm::value_ptr(mPCSSInverseMatrix[0]));
 
     for (U32 i = 0; i < 6; i++)
     {
         LLRenderTarget* shadow_target = i < 4 ? getSunShadowTarget(i) : getSpotShadowTarget(i - 4);
+        if (i >= 4 && mProjectorShadowArray && !shadow_target->getDepth())
+            shadow_target = &mNeutralSpotShadowArray;
+        if (!shadow_target || !shadow_target->getDepth()) shadow_target = &mNeutralShadowDepth;
         if (shadow_target)
         {
-            S32 channel = shader.enableTexture(LLShaderMgr::DEFERRED_SHADOW0 + i, LLTexUnit::TT_TEXTURE);
+            S32 channel = shader.enableTexture(LLShaderMgr::DEFERRED_SHADOW0 + i, shadow_target->getUsage());
             if (channel > -1)
             {
                 gGL.getTexUnit(channel)->bind(shadow_target, true);
             }
-            channel = shader.enableTexture(LLShaderMgr::PCSS_DEPTH0 + i, LLTexUnit::TT_TEXTURE);
+            channel = shader.enableTexture(LLShaderMgr::PCSS_DEPTH0 + i, shadow_target->getUsage());
             if (channel > -1)
             {
                 if (!mPCSSSampler)
@@ -9471,18 +9702,7 @@ void LLPipeline::bindDeferredShader(LLGLSLShader& shader, LLRenderTarget* light_
 
     stop_glerror();
 
-    F32 mat[16*6];
-    for (U32 i = 0; i < 16; i++)
-    {
-        mat[i] = glm::value_ptr(mSunShadowMatrix[0])[i];
-        mat[i+16] = glm::value_ptr(mSunShadowMatrix[1])[i];
-        mat[i+32] = glm::value_ptr(mSunShadowMatrix[2])[i];
-        mat[i+48] = glm::value_ptr(mSunShadowMatrix[3])[i];
-        mat[i+64] = glm::value_ptr(mSunShadowMatrix[4])[i];
-        mat[i+80] = glm::value_ptr(mSunShadowMatrix[5])[i];
-    }
-
-    shader.uniformMatrix4fv(LLShaderMgr::DEFERRED_SHADOW_MATRIX, 6, false, mat);
+    shader.uniformMatrix4fv(LLShaderMgr::DEFERRED_SHADOW_MATRIX, 4 + getProjectorShadowCapacity(), false, glm::value_ptr(mSunShadowMatrix[0]));
 
     stop_glerror();
 
@@ -9577,8 +9797,8 @@ void LLPipeline::bindDeferredShader(LLGLSLShader& shader, LLRenderTarget* light_
 
     shader.uniform3fv(LLShaderMgr::DEFERRED_SUN_DIR, 1, mTransformedSunDir.mV);
     shader.uniform3fv(LLShaderMgr::DEFERRED_MOON_DIR, 1, mTransformedMoonDir.mV);
-    shader.uniform2f(LLShaderMgr::DEFERRED_SHADOW_RES, (GLfloat)mRT->shadow[0].getWidth(), (GLfloat)mRT->shadow[0].getHeight());
-    shader.uniform2f(LLShaderMgr::DEFERRED_PROJ_SHADOW_RES, (GLfloat)mSpotShadow[0].getWidth(), (GLfloat)mSpotShadow[0].getHeight());
+    shader.uniform2f(LLShaderMgr::DEFERRED_SHADOW_RES, (GLfloat)llmax(mRT->shadow[0].getWidth(), 1U), (GLfloat)llmax(mRT->shadow[0].getHeight(), 1U));
+    shader.uniform2f(LLShaderMgr::DEFERRED_PROJ_SHADOW_RES, (GLfloat)getSpotShadowTarget(0)->getWidth(), (GLfloat)getSpotShadowTarget(0)->getHeight());
     shader.uniform1f(LLShaderMgr::DEFERRED_DEPTH_CUTOFF, RenderEdgeDepthCutoff);
     shader.uniform1f(LLShaderMgr::DEFERRED_NORM_CUTOFF, RenderEdgeNormCutoff);
 
@@ -9627,11 +9847,226 @@ LLVector4 pow4fsrgb(LLVector4 v, F32 f)
     return v;
 }
 
+namespace
+{
+class ProjectorScissor
+{
+    LLGLState mState;
+    GLint mPrevious[4];
+    bool mBounded;
+public:
+    explicit ProjectorScissor(const LLProjectorResolve::Rect* bounds)
+        : mState(GL_SCISSOR_TEST, bounds ? GL_TRUE : GL_FALSE), mBounded(bounds != nullptr)
+    {
+        if (bounds)
+        {
+            glGetIntegerv(GL_SCISSOR_BOX, mPrevious);
+            glScissor(bounds->left, bounds->bottom,
+                std::max(0, bounds->right-bounds->left), std::max(0, bounds->top-bounds->bottom));
+        }
+    }
+    ~ProjectorScissor() { if (mBounded) glScissor(mPrevious[0], mPrevious[1], mPrevious[2], mPrevious[3]); }
+};
+}
+
+void LLPipeline::filterShadowVisibility(LLRenderTarget& target, LLRenderTarget& scratch,
+    bool cleanup_shadows, bool cleanup_only, const LLProjectorResolve::Rect* bounds)
+{
+    llassert(&target != &scratch);
+    static LLCachedControl<F32> pcss_cleanup(gSavedSettings, "RenderPCSSCleanup", 1.5f);
+    LLProjectorResolve::Rect horizontal, vertical;
+    if (bounds)
+    {
+        horizontal = bounds->expanded(LLProjectorResolve::CLEANUP_RADIUS, 0, target.getWidth(), target.getHeight());
+        vertical = horizontal.expanded(0, LLProjectorResolve::CLEANUP_RADIUS, target.getWidth(), target.getHeight());
+    }
+    // soften direct lighting lightmap
+    LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("renderDeferredLighting - soften shadow");
+    LL_PROFILE_GPU_ZONE("soften shadow");
+    LL_AUTOMATION_GPU_SCOPE("lighting.shadow_filter");
+    // blur lightmap
+    scratch.bindTarget();
+    glClearColor(1, 1, 1, 1);
+    { LLGLDisable scissor(GL_SCISSOR_TEST); scratch.clear(GL_COLOR_BUFFER_BIT); }
+    glClearColor(0, 0, 0, 0);
+
+    bindDeferredShader(gDeferredBlurLightProgram, &target);
+    gDeferredBlurLightProgram.uniform1f(LLStaticHashedString("pcss_cleanup"),
+        cleanup_shadows ? llclamp(F32(pcss_cleanup), 0.f, 3.f) : 0.f);
+    gDeferredBlurLightProgram.uniform1i(LLStaticHashedString("pcss_cleanup_only"),
+        cleanup_only);
+
+    LLVector3 go = RenderShadowGaussian;
+    const U32 kern_length = 4;
+    F32       blur_size = RenderShadowBlurSize;
+    F32       dist_factor = RenderShadowBlurDistFactor;
+
+    // sample symmetrically with the middle sample falling exactly on 0.0
+    F32 x = 0.f;
+
+    LLVector3 gauss[32];  // xweight, yweight, offset
+
+    for (U32 i = 0; i < kern_length; i++)
+    {
+        gauss[i].mV[0] = llgaussian(x, go.mV[0]);
+        gauss[i].mV[1] = llgaussian(x, go.mV[1]);
+        gauss[i].mV[2] = x;
+        x += 1.f;
+    }
+
+    gDeferredBlurLightProgram.uniform2f(sDelta, 1.f, 0.f);
+    gDeferredBlurLightProgram.uniform1f(sDistFactor, dist_factor);
+    gDeferredBlurLightProgram.uniform3fv(sKern, kern_length, gauss[0].mV);
+    gDeferredBlurLightProgram.uniform1f(sKernScale, blur_size * (kern_length / 2.f - 0.5f));
+
+    {
+        ProjectorScissor scissor(bounds ? &horizontal : nullptr);
+        LLGLDisable   blend(GL_BLEND);
+        LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+    }
+
+    scratch.flush();
+    unbindDeferredShader(gDeferredBlurLightProgram);
+
+    bindDeferredShader(gDeferredBlurLightProgram, &scratch);
+
+    target.bindTarget();
+
+    gDeferredBlurLightProgram.uniform2f(sDelta, 0.f, 1.f);
+
+    {
+        ProjectorScissor scissor(bounds ? &vertical : nullptr);
+        LLGLDisable   blend(GL_BLEND);
+        LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+    }
+    target.flush();
+    unbindDeferredShader(gDeferredBlurLightProgram);
+}
+
+void LLPipeline::renderOpaqueProjectorPairs(LLRenderTarget& scratch, bool cleanup, bool legacy_blur)
+{
+    const U32 extra_pairs = mProjectorShadowArray && mProjectorSlots.size() > 2 ?
+        U32((mProjectorSlots.size() - 1) / 2) : 0;
+    static LLCachedControl<bool> bounded(gSavedSettings, "RenderProjectorShadowBoundedResolve", true);
+    const bool can_bound = bounded && RenderShadowDetail > 0 && gSavedSettings.getBOOL("RenderPCSSEnabled") &&
+        gGLManager.mNumTextureImageUnits >= 32 && !gCubeSnapshot && !sImpostorRender;
+    auto& pairs = mRT->projectorVisibility;
+    pairs.resize(extra_pairs);
+    for (U32 pair = 0; pair < extra_pairs; ++pair)
+    {
+        if (!pairs[pair]) pairs[pair] = std::make_unique<RenderTargetPack::ProjectorVisibility>();
+        auto& output = *pairs[pair];
+        output.ready = false;
+        const U32 base = (pair + 1) * 2;
+        S32 mask = 0;
+        glm::mat4 matrices[6], inverse[6];
+        std::copy_n(mSunShadowMatrix, 6, matrices);
+        std::copy_n(mPCSSInverseMatrix, 6, inverse);
+        const glm::dmat4 receiver_inverse = glm::inverse(glm::dmat4(get_current_modelview()));
+        const glm::dmat4 to_texture(0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, 0.5, 0.5, 0.5, 1);
+        for (U32 channel = 0; channel < 2; ++channel)
+        {
+            const U32 slot = base + channel;
+            if (slot >= mProjectorSlots.size() || getProjectorShadowIndex(mProjectorSlots[slot].owner) != S32(slot)) continue;
+            const auto& content = mProjectorSlots[slot].content;
+            matrices[4 + channel] = glm::mat4(to_texture * glm::dmat4(content.projection) *
+                glm::dmat4(content.view) * receiver_inverse);
+            inverse[4 + channel] = glm::mat4(glm::inverse(glm::dmat4(matrices[4 + channel])));
+            mask |= 1 << channel;
+        }
+        if (!mask) continue;
+        auto& target = output.target;
+        const U32 width = mRT->deferredLight.getWidth(), height = mRT->deferredLight.getHeight();
+        if (!target.isComplete() || target.getWidth() != width || target.getHeight() != height)
+        {
+            LLRenderTarget replacement;
+            if (U64(width) * height * 8 > U64(U32_MAX) - LLRenderTarget::sBytesAllocated ||
+                !replacement.allocate(width, height, GL_RGBA16F) || !target.swapResources(replacement))
+            {
+                LL_WARNS_ONCE("Shadows") << "Opaque projector pair unavailable; rendering its lights without shadows." << LL_ENDL;
+                continue;
+            }
+        }
+        LLProjectorResolve::Rect bounds;
+        if (can_bound)
+        {
+            for (U32 channel = 0; channel < 2; ++channel)
+                if (mask & (1 << channel)) bounds.include(LLProjectorResolve::project(
+                    glm::dmat4(get_current_projection()) * glm::inverse(glm::dmat4(matrices[4+channel])), width, height));
+        }
+        const auto* region = can_bound && !bounds.full(width, height) ? &bounds : nullptr;
+        LL_AUTOMATION_GPU_SCOPE("lighting.projector_pair_resolve");
+        target.bindTarget();
+        if (region)
+        {
+            LLGLDisable scissor(GL_SCISSOR_TEST);
+            glClearColor(1, 1, 1, 1);
+            target.clear(GL_COLOR_BUFFER_BIT);
+            glClearColor(0, 0, 0, 0);
+        }
+        LLGLSLShader& shader = gCubeSnapshot ? gDeferredSunProbeProgram : gDeferredSunProgram;
+        // The resolve never reads its output; default lightMap stays on the base pair.
+        bindDeferredShader(shader);
+        shader.uniform1i(LLStaticHashedString("projector_pair_only"), 1);
+        shader.uniform1i(LLStaticHashedString("projector_shadow_layer_base"), base);
+        shader.uniform1i(LLStaticHashedString("projector_shadow_mask"), mask);
+        shader.uniformMatrix4fv(LLShaderMgr::DEFERRED_SHADOW_MATRIX, 6, false, glm::value_ptr(matrices[0]));
+        shader.uniformMatrix4fv(LLStaticHashedString("pcss_inverse_matrix"), 6, false, glm::value_ptr(inverse[0]));
+        shader.uniform2f(LLShaderMgr::DEFERRED_SCREEN_RES, F32(width), F32(height));
+        {
+            ProjectorScissor scissor(region);
+            LLGLDisable blend(GL_BLEND);
+            LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
+            mScreenTriangleVB->setBuffer();
+            mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        }
+        unbindDeferredShader(shader);
+        target.flush();
+        if (!gCubeSnapshot && (cleanup || legacy_blur))
+            filterShadowVisibility(target, scratch, cleanup, true, region);
+        output.ready = true;
+    }
+}
+
+LLRenderTarget* LLPipeline::getOpaqueProjectorVisibility(U32 pair)
+{
+    if (pair == 0) return mRT->deferredLight.isComplete() ? &mRT->deferredLight : nullptr;
+    const auto& pairs = mRT->projectorVisibility;
+    if (pair <= pairs.size() && pairs[pair - 1] && pairs[pair - 1]->ready && pairs[pair - 1]->target.isComplete())
+        return &pairs[pair - 1]->target;
+    return nullptr;
+}
+
+void LLPipeline::bindOpaqueProjectorVisibility(LLGLSLShader& shader, LLDrawable* drawable)
+{
+    S32 slot = getProjectorShadowIndex(drawable);
+    LLRenderTarget* target = getOpaqueProjectorVisibility(slot >= 0 ? U32(slot / 2) : 0);
+    if (!target)
+    {
+        slot = -1;
+        target = getOpaqueProjectorVisibility(0);
+    }
+    // Rebind even for unshadowed lights and transitions back to the base pair.
+    if (target)
+        shader.bindTexture(LLShaderMgr::DEFERRED_LIGHT, target, false, LLTexUnit::TFO_POINT);
+    else
+    {
+        shader.bindTexture(LLShaderMgr::DEFERRED_LIGHT, LLViewerFetchedTexture::sWhiteImagep);
+        slot = -1;
+    }
+    shader.uniform1i(LLShaderMgr::PROJECTOR_SHADOW_INDEX, slot < 0 ? -1 : slot % 2);
+}
+
 void LLPipeline::renderDeferredLighting()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE;
     LL_PROFILE_GPU_ZONE("renderDeferredLighting");
     LL_AUTOMATION_GPU_SCOPE("lighting.total");
+    prepareLocalLights(*LLViewerCamera::getInstance());
     if (mRT == &mMainRT && !gCubeSnapshot && !sImpostorRender) mPCSSDebugReady = false;
     if (mRT == &mMainRT && !gCubeSnapshot && !sImpostorRender) mSSGIReady = false;
     if (!sCull)
@@ -9727,6 +10162,7 @@ void LLPipeline::renderDeferredLighting()
 
                 LLGLSLShader& sun_shader = gCubeSnapshot ? gDeferredSunProbeProgram : gDeferredSunProgram;
                 bindDeferredShader(sun_shader, deferred_light_target);
+                sun_shader.uniform1i(LLStaticHashedString("projector_pair_only"), 0);
                 mScreenTriangleVB->setBuffer();
                 glClearColor(1, 1, 1, 1);
                 deferred_light_target->clear(GL_COLOR_BUFFER_BIT);
@@ -9755,70 +10191,11 @@ void LLPipeline::renderDeferredLighting()
             (!isGTAOActive() || (RenderShadowDetail > 0 && !pcss_active));
         if (!gCubeSnapshot && (cleanup_shadows || legacy_blur))
         {
-            // soften direct lighting lightmap
-            LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("renderDeferredLighting - soften shadow");
-            LL_PROFILE_GPU_ZONE("soften shadow");
-            LL_AUTOMATION_GPU_SCOPE("lighting.shadow_filter");
-            // blur lightmap
-            screen_target->bindTarget();
-            glClearColor(1, 1, 1, 1);
-            screen_target->clear(GL_COLOR_BUFFER_BIT);
-            glClearColor(0, 0, 0, 0);
-
-            bindDeferredShader(gDeferredBlurLightProgram);
-            gDeferredBlurLightProgram.uniform1f(LLStaticHashedString("pcss_cleanup"),
-                cleanup_shadows ? llclamp(F32(pcss_cleanup), 0.f, 3.f) : 0.f);
-            gDeferredBlurLightProgram.uniform1i(LLStaticHashedString("pcss_cleanup_only"),
+            filterShadowVisibility(*deferred_light_target, *screen_target, cleanup_shadows,
                 !RenderDeferredSSAO || isGTAOActive());
-
-            LLVector3 go = RenderShadowGaussian;
-            const U32 kern_length = 4;
-            F32       blur_size = RenderShadowBlurSize;
-            F32       dist_factor = RenderShadowBlurDistFactor;
-
-            // sample symmetrically with the middle sample falling exactly on 0.0
-            F32 x = 0.f;
-
-            LLVector3 gauss[32];  // xweight, yweight, offset
-
-            for (U32 i = 0; i < kern_length; i++)
-            {
-                gauss[i].mV[0] = llgaussian(x, go.mV[0]);
-                gauss[i].mV[1] = llgaussian(x, go.mV[1]);
-                gauss[i].mV[2] = x;
-                x += 1.f;
-            }
-
-            gDeferredBlurLightProgram.uniform2f(sDelta, 1.f, 0.f);
-            gDeferredBlurLightProgram.uniform1f(sDistFactor, dist_factor);
-            gDeferredBlurLightProgram.uniform3fv(sKern, kern_length, gauss[0].mV);
-            gDeferredBlurLightProgram.uniform1f(sKernScale, blur_size * (kern_length / 2.f - 0.5f));
-
-            {
-                LLGLDisable   blend(GL_BLEND);
-                LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
-                mScreenTriangleVB->setBuffer();
-                mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
-            }
-
-            screen_target->flush();
-            unbindDeferredShader(gDeferredBlurLightProgram);
-
-            bindDeferredShader(gDeferredBlurLightProgram, screen_target);
-
-            deferred_light_target->bindTarget();
-
-            gDeferredBlurLightProgram.uniform2f(sDelta, 0.f, 1.f);
-
-            {
-                LLGLDisable   blend(GL_BLEND);
-                LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
-                mScreenTriangleVB->setBuffer();
-                mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
-            }
-            deferred_light_target->flush();
-            unbindDeferredShader(gDeferredBlurLightProgram);
         }
+
+        renderOpaqueProjectorPairs(*screen_target, cleanup_shadows, legacy_blur);
 
         // Save the exact filtered visibility while the opaque depth mask and
         // shadow lightmap are still intact. Later transparency changes depth,
@@ -9841,11 +10218,26 @@ void LLPipeline::renderDeferredLighting()
                 LLGLDepthTest depth(GL_FALSE, GL_FALSE);
                 mPCSSDebug.bindTarget();
                 gPCSSDebugProgram.bind();
-                gPCSSDebugProgram.bindTexture(LLShaderMgr::DIFFUSE_MAP, deferred_light_target, false, LLTexUnit::TFO_POINT);
+                const S32 selection = llclamp(gSavedSettings.getS32("RenderPCSSDebugPair"), 0,
+                    S32(PROJECTOR_SHADOW_RENDER_CAPACITY + PROJECTOR_SHADOW_RENDER_CAPACITY / 2 - 1));
+                const S32 single_slot = selection - S32(PROJECTOR_SHADOW_RENDER_CAPACITY / 2);
+                const U32 pair = single_slot >= 0 ? U32(single_slot / 2) : U32(selection);
+                gPCSSDebugProgram.uniform1i(LLStaticHashedString("projector_channel"),
+                    single_slot >= 0 ? single_slot % 2 + 1 : 0);
+                auto* visibility = getOpaqueProjectorVisibility(pair);
+                if (visibility)
+                    gPCSSDebugProgram.bindTexture(LLShaderMgr::DIFFUSE_MAP, visibility, false, LLTexUnit::TFO_POINT);
+                else
+                    gPCSSDebugProgram.bindTexture(LLShaderMgr::DIFFUSE_MAP, LLViewerFetchedTexture::sWhiteImagep);
+                const U32 first = pair * 2;
+                const auto fade = [&](U32 slot)
+                {
+                    return visibility && slot < mProjectorSlots.size() &&
+                        getProjectorShadowIndex(mProjectorSlots[slot].owner) == S32(slot) ? 1.f - mProjectorSlots[slot].fade : 1.f;
+                };
                 gPCSSDebugProgram.bindTexture(LLShaderMgr::DEFERRED_DEPTH, &mRT->deferredScreen, true, LLTexUnit::TFO_POINT);
                 gPCSSDebugProgram.uniform2f(LLStaticHashedString("projector_fade"),
-                    RenderShadowDetail > 1 && mShadowSpotLight[0].notNull() ? 1.f - mSpotLightFade[0] : 1.f,
-                    RenderShadowDetail > 1 && mShadowSpotLight[1].notNull() ? 1.f - mSpotLightFade[1] : 1.f);
+                    fade(first), fade(first + 1));
                 mScreenTriangleVB->setBuffer();
                 mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
                 gPCSSDebugProgram.unbindTexture(LLShaderMgr::DIFFUSE_MAP);
@@ -9930,14 +10322,6 @@ void LLPipeline::renderDeferredLighting()
             LLDrawable::drawable_list_t fullscreen_spot_lights;
             LLSettingsSky::ptr_t        psky        = LLEnvironment::instance().getCurrentSky();
 
-            if (!gCubeSnapshot)
-            {
-                for (U32 i = 0; i < 2; i++)
-                {
-                    mTargetShadowSpotLight[i] = NULL;
-                }
-            }
-
             std::list<LLVector4> light_colors;
 
             LLVertexBuffer::unbind();
@@ -9956,57 +10340,22 @@ void LLPipeline::renderDeferredLighting()
                 mCubeVB->setBuffer();
 
                 LLGLDepthTest depth(GL_TRUE, GL_FALSE);
-                // mNearbyLights already includes distance calculation and excludes muted avatars.
-                // It is calculated from mLights
-                // mNearbyLights also provides fade value to gracefully fade-out out of range lights
-                S32 count = 0;
-                for (light_set_t::iterator iter = mNearbyLights.begin(); iter != mNearbyLights.end(); ++iter)
+                // Main-view admission was prepared before shadows; probes query their own frustum.
+                const bool main_admission = isMainShadowView() && !gSnapshot;
+                const auto auxiliary_lights = main_admission ? std::vector<LLPointer<LLDrawable>>() :
+                    collectDeferredLights(*camera, light_scale);
+                const auto& admitted = main_admission ? mDeferredLightAdmission : auxiliary_lights;
+                for (const auto& light : admitted)
                 {
-                    count++;
-                    if (count > local_light_count)
-                    { //stop collecting lights once we hit the limit
-                        break;
-                    }
-
-                    LLDrawable * drawablep = iter->drawable;
-                    LLVOVolume * volume = drawablep->getVOVolume();
-                    if (!volume)
-                    {
-                        continue;
-                    }
-
-                    if (volume->isAttachment())
-                    {
-                        if (!sRenderAttachedLights)
-                        {
-                            continue;
-                        }
-                    }
-
+                    LLDrawable* drawablep = light;
+                    if (!drawablep || drawablep->isDead()) continue;
+                    LLVOVolume* volume = drawablep->getVOVolume();
+                    if (!volume || !volume->getIsLight()) continue;
                     LLVector4a center;
                     center.load3(drawablep->getPositionAgent().mV);
-                    const F32 *c = center.getF32ptr();
-                    F32        s = volume->getLightRadius() * 1.5f;
-
-                    // send light color to shader in linear space
-                    LLColor3 col = volume->getLightLinearColor() * light_scale;
-
-                    if (col.magVecSquared() < 0.001f)
-                    {
-                        continue;
-                    }
-
-                    if (s <= 0.001f)
-                    {
-                        continue;
-                    }
-
-                    LLVector4a sa;
-                    sa.splat(s);
-                    if (camera->AABBInFrustumNoFarClip(center, sa) == 0)
-                    {
-                        continue;
-                    }
+                    const F32* c = center.getF32ptr();
+                    const F32 s = volume->getLightRadius() * 1.5f;
+                    const LLColor3 col = volume->getLightLinearColor() * light_scale;
 
                     sVisibleLightCount++;
 
@@ -10080,6 +10429,7 @@ void LLPipeline::renderDeferredLighting()
                     sVisibleLightCount++;
 
                     setupSpotLight(gDeferredSpotLightProgram, drawablep);
+                    bindOpaqueProjectorVisibility(gDeferredSpotLightProgram, drawablep);
 
                     // send light color to shader in linear space
                     LLColor3 col = volume->getLightLinearColor() * light_scale;
@@ -10158,6 +10508,7 @@ void LLPipeline::renderDeferredLighting()
                     tc = mul_mat4_vec3(mat, tc);
 
                     setupSpotLight(gDeferredMultiSpotLightProgram, drawablep);
+                    bindOpaqueProjectorVisibility(gDeferredMultiSpotLightProgram, drawablep);
 
                     // send light color to shader in linear space
                     LLColor3 col = volume->getLightLinearColor() * light_scale;
@@ -10953,7 +11304,8 @@ void LLPipeline::renderVolumeClouds()
 
 bool LLPipeline::useGroundFog() const
 {
-    return gSavedSettings.getBOOL("RenderGroundFog") && !gCubeSnapshot && !sReflectionRender &&
+    return (gSnapshot || mVolumeFogPreparedFrame == gFrameCount) && mVolumeFogPrepared &&
+        gSavedSettings.getBOOL("RenderGroundFog") && !gCubeSnapshot && !sReflectionRender &&
         !sImpostorRender && !sRenderingHUDs && !sUnderWaterRender && mRT == &mMainRT &&
         gVolumeFogProgram.isComplete() && gVolumeFogCompositeProgram.isComplete() &&
         mVolumeFog.isComplete() && mVolumeFogComposite.isComplete() &&
@@ -10962,6 +11314,27 @@ bool LLPipeline::useGroundFog() const
         ((mVolumeFog.getWidth() == mRT->screen.getWidth() && mVolumeFog.getHeight() == mRT->screen.getHeight()) ||
          (mVolumeFogResolved.isComplete() && mVolumeFogResolved.getWidth() == mRT->screen.getWidth() &&
           mVolumeFogResolved.getHeight() == mRT->screen.getHeight()));
+}
+
+bool LLPipeline::prepareVolumeFogForView()
+{
+    if (!isMainShadowView()) return false;
+    if (!gSnapshot && mVolumeFogPreparedFrame == gFrameCount) return mVolumeFogPrepared;
+    mVolumeFogPreparedFrame = gSnapshot ? ~0U : gFrameCount;
+    mVolumeFogPrepared = false;
+    mVolumeFogAlphaReady = false;
+    mVolumeFogVolumes = gSavedSettings.getBOOL("RenderVolumeFog") &&
+        gSavedSettings.getF32("RenderVolumeFogIntensity") > 0.f ? LLVolumeFog::collect() : std::vector<LLVolumeFog::Volume>{};
+    const bool ground = gSavedSettings.getBOOL("RenderGroundFog") && !sUnderWaterRender;
+    if (!ground && mVolumeFogVolumes.empty())
+    {
+        mVolumeFog.release();
+        mVolumeFogResolved.release();
+        mVolumeFogComposite.release();
+        return false;
+    }
+    mVolumeFogPrepared = prepareVolumeFog(ground && mVolumeFogVolumes.empty());
+    return mVolumeFogPrepared;
 }
 
 bool LLPipeline::prepareVolumeFog(bool ground_only)
@@ -11102,21 +11475,10 @@ void LLPipeline::bindVolumeFogMedia(LLGLSLShader& shader, const std::vector<LLVo
 
 void LLPipeline::renderVolumeFog()
 {
-    static LLCachedControl<bool> enabled(gSavedSettings, "RenderVolumeFog", true);
-    static LLCachedControl<F32> intensity(gSavedSettings, "RenderVolumeFogIntensity", 1.f);
-    if (gCubeSnapshot || sReflectionRender || sImpostorRender || sRenderingHUDs || mRT != &mMainRT) return;
-    if (mVolumeFogAlphaReady) return; // already composited before blended geometry
+    if (!isMainShadowView() || mVolumeFogAlphaReady) return;
+    if (!prepareVolumeFogForView()) return;
     const bool ground = useGroundFog();
-    const auto volumes = enabled && intensity > 0.f ? LLVolumeFog::collect() : std::vector<LLVolumeFog::Volume>();
-    mVolumeFogVolumes = volumes;
-    if (volumes.empty() && !ground)
-    {
-        mVolumeFog.release();
-        mVolumeFogResolved.release();
-        mVolumeFogComposite.release();
-        return;
-    }
-    if (!prepareVolumeFog(ground && volumes.empty())) return;
+    const auto& volumes = mVolumeFogVolumes;
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE;
     LL_PROFILE_GPU_ZONE("volume fog");
     LL_AUTOMATION_GPU_SCOPE("volumetric_fog.total");
@@ -11491,13 +11853,83 @@ ProjectorParams getProjectorParams(LLDrawable* drawablep)
 }
 }
 
+std::vector<LLPointer<LLDrawable>> LLPipeline::collectVolumeFogLights(const std::vector<LLVolumeFog::Volume>& volumes)
+{
+    static LLCachedControl<S32> light_count(gSavedSettings, "RenderVolumeFogLightCount", 8);
+    static LLCachedControl<S32> local_light_count(gSavedSettings, "RenderLocalLightCount", 256);
+    static LLCachedControl<F32> strength(gSavedSettings, "RenderVolumeFogLightStrength", 0.1f);
+    struct FogLight
+    {
+        LLDrawable* drawable;
+        LLVector3 position;
+        LLColor3 color;
+        F32 radius, score;
+    };
+    std::vector<FogLight> candidates;
+    S32 visited = 0;
+    const S32 limit = llclamp(S32(light_count), 0, LLVolumeFog::MAX_LIGHTS);
+    if (limit > 0 && strength > 0.f)
+    for (const auto& nearby : mNearbyLights)
+    {
+        if (++visited > local_light_count) break;
+        LLDrawable* drawable = nearby.drawable;
+        if (!drawable || drawable->isDead() || !drawable->isState(LLDrawable::LIGHT)) continue;
+        auto* light = drawable->getVOVolume();
+        if (!light || !light->getIsLight() || light->isHUDAttachment() || (light->isAttachment() && !sRenderAttachedLights)) continue;
+        const F32 radius = light->getLightRadius() * 1.5f;
+        const LLColor3 color = light->getLightLinearColor();
+        if (radius <= 0.001f || !llfinite(radius) || !llfinite(color.magVecSquared()) || color.magVecSquared() < 0.001f) continue;
+        const LLVector3 position = drawable->getPositionAgent();
+        if (!position.isFinite()) continue;
+        F32 distance = F32_MAX;
+        if (useGroundFog() && (gSavedSettings.getBOOL("RenderGroundFogFollowEnvironment") ?
+            gSavedSettings.getF32("RenderGroundFogStrength") : gSavedSettings.getF32("RenderGroundFogDensity")) > 0.f)
+        {
+            const F32 top = llclamp(gSavedSettings.getF32("RenderGroundFogAltitude"), -500.f, 10000.f) +
+                6.f * llclamp(gSavedSettings.getF32("RenderGroundFogHeight"), 1.f, 200.f);
+            distance = llmax(0.f, llmax(LLEnvironment::instance().getWaterHeight() - position.mV[2], position.mV[2] - top));
+        }
+        for (const auto& volume : volumes)
+        {
+            LLVector3 local = (position - volume.center) * ~volume.rotation;
+            for (S32 axis = 0; axis < 3; ++axis)
+                local.mV[axis] = llmax(fabsf(local.mV[axis]) - volume.halfSize.mV[axis], 0.f);
+            distance = llmin(distance, local.length());
+        }
+        if (distance >= radius) continue;
+        const F32 coverage = 1.f - distance / radius;
+        const F32 camera_distance = (position - LLViewerCamera::instance().getOrigin()).length();
+        candidates.push_back({drawable, position, color, radius,
+            color.magVecSquared() * coverage * coverage / (1.f + camera_distance * 0.01f)});
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const FogLight& a, const FogLight& b)
+    {
+        if (a.score != b.score) return a.score > b.score;
+        return a.drawable->getVObj()->getID() < b.drawable->getVObj()->getID();
+    });
+
+    std::vector<LLPointer<LLDrawable>> admitted;
+    S32 projector_count = 0;
+    for (const auto& candidate : candidates)
+    {
+        if (S32(admitted.size()) >= limit) break;
+        if (candidate.drawable->getVOVolume()->isLightSpotlight())
+        {
+            if (projector_count >= LLVolumeFog::MAX_PROJECTORS) continue;
+            const auto projection = getProjectorParams(candidate.drawable);
+            if (!llfinite(projection.range) || projection.range <= 0.f) continue;
+            ++projector_count;
+        }
+        admitted.emplace_back(candidate.drawable);
+    }
+    return admitted;
+}
+
 void LLPipeline::bindVolumeFogLighting(LLGLSLShader& shader, const std::vector<LLVolumeFog::Volume>& volumes)
 {
     static LLCachedControl<S32> steps(gSavedSettings, "RenderVolumeFogSteps", 0);
     static LLCachedControl<S32> quality(gSavedSettings, "RenderVolumeFogQuality", 1);
     static LLCachedControl<bool> shadows(gSavedSettings, "RenderVolumeFogShadows", true);
-    static LLCachedControl<S32> light_count(gSavedSettings, "RenderVolumeFogLightCount", 8);
-    static LLCachedControl<S32> local_light_count(gSavedSettings, "RenderLocalLightCount", 256);
     static LLCachedControl<F32> ambient_floor(gSavedSettings, "RenderVolumeFogAmbient", 0.15f);
     static LLCachedControl<F32> strength(gSavedSettings, "RenderVolumeFogLightStrength", 0.1f);
     static LLCachedControl<F32> light_cap(gSavedSettings, "RenderVolumeFogLightCap", 0.1f);
@@ -11541,79 +11973,19 @@ void LLPipeline::bindVolumeFogLighting(LLGLSLShader& shader, const std::vector<L
 
     bindShadowMaps(shader);
     S32 shadow_mask = 0;
-    for (S32 i = 0; i < 6; ++i)
+    for (U32 i = 0; i < 4 + getProjectorShadowCapacity(); ++i)
     {
         auto* target = i < 4 ? getSunShadowTarget(i) : getSpotShadowTarget(i - 4);
         const bool available = target && target->isComplete() && target->getDepth() != 0;
-        if (shadows && available && (i < 4 ? (directional && RenderShadowDetail > 0 && i <= RenderShadowSplits) :
-                                               (RenderShadowDetail > 1 && mShadowSpotLight[i - 4].notNull())))
+        if (shadows && available && (i < 4 ? (directional && RenderShadowDetail > 0 && S32(i) <= RenderShadowSplits) :
+                                               (i - 4 < mProjectorSlots.size() && getProjectorShadowIndex(mProjectorSlots[i - 4].owner) == S32(i - 4))))
             shadow_mask |= 1 << i;
-        if (!available)
-        {
-            // All sampler units must remain complete even when a branch is off.
-            S32 channel = shader.enableTexture(LLShaderMgr::PCSS_DEPTH0 + i);
-            if (channel >= 0) gGL.getTexUnit(channel)->bind(LLViewerFetchedTexture::sWhiteImagep);
-        }
     }
     shader.uniform1i(LLStaticHashedString("vf_shadow_mask"), shadow_mask);
-    shader.uniformMatrix4fv(LLShaderMgr::DEFERRED_SHADOW_MATRIX, 6, false, glm::value_ptr(mSunShadowMatrix[0]));
+    shader.uniformMatrix4fv(LLShaderMgr::DEFERRED_SHADOW_MATRIX, 4 + getProjectorShadowCapacity(), false, glm::value_ptr(mSunShadowMatrix[0]));
     shader.uniform4fv(LLShaderMgr::DEFERRED_SHADOW_CLIP, 1, mSunClipPlanes.mV);
 
-    struct FogLight
-    {
-        LLDrawable* drawable;
-        LLVector3 position;
-        LLColor3 color;
-        F32 radius, score;
-        S32 shadow;
-    };
-    std::vector<FogLight> candidates;
-    S32 visited = 0;
-    const S32 limit = llclamp(S32(light_count), 0, LLVolumeFog::MAX_LIGHTS);
-    if (limit > 0 && strength > 0.f)
-    for (const auto& nearby : mNearbyLights)
-    {
-        if (++visited > local_light_count) break;
-        LLDrawable* drawable = nearby.drawable;
-        if (!drawable || drawable->isDead()) continue;
-        auto* light = drawable->getVOVolume();
-        if (!light || !light->getIsLight() || (light->isAttachment() && !sRenderAttachedLights)) continue;
-        const F32 radius = light->getLightRadius() * 1.5f;
-        const LLColor3 color = light->getLightLinearColor();
-        if (radius <= 0.001f || !llfinite(radius) || color.magVecSquared() < 0.001f) continue;
-        const LLVector3 position = drawable->getPositionAgent();
-        if (!position.isFinite()) continue;
-        F32 distance = F32_MAX;
-        if (useGroundFog() && (gSavedSettings.getBOOL("RenderGroundFogFollowEnvironment") ?
-            gSavedSettings.getF32("RenderGroundFogStrength") : gSavedSettings.getF32("RenderGroundFogDensity")) > 0.f)
-        {
-            const F32 top = llclamp(gSavedSettings.getF32("RenderGroundFogAltitude"), -500.f, 10000.f) +
-                6.f * llclamp(gSavedSettings.getF32("RenderGroundFogHeight"), 1.f, 200.f);
-            distance = llmax(0.f, llmax(LLEnvironment::instance().getWaterHeight() - position.mV[2], position.mV[2] - top));
-        }
-        for (const auto& volume : volumes)
-        {
-            LLVector3 local = (position - volume.center) * ~volume.rotation;
-            for (S32 axis = 0; axis < 3; ++axis)
-                local.mV[axis] = llmax(fabsf(local.mV[axis]) - volume.halfSize.mV[axis], 0.f);
-            distance = llmin(distance, local.length());
-        }
-        if (distance >= radius) continue;
-        S32 shadow = -1;
-        if (light->isLightSpotlight() && !light->projectorShadowsDisabled())
-            for (S32 i = 0; i < 2; ++i)
-                if (mShadowSpotLight[i] == drawable && (shadow_mask & (1 << (i + 4)))) shadow = i;
-        const F32 coverage = 1.f - distance / radius;
-        const F32 camera_distance = (position - LLViewerCamera::instance().getOrigin()).length();
-        candidates.push_back({drawable, position, color, radius,
-            color.magVecSquared() * coverage * coverage / (1.f + camera_distance * 0.01f), shadow});
-    }
-    std::sort(candidates.begin(), candidates.end(), [](const FogLight& a, const FogLight& b)
-    {
-        if ((a.shadow >= 0) != (b.shadow >= 0)) return a.shadow >= 0;
-        if (a.score != b.score) return a.score > b.score;
-        return a.drawable->getVObj()->getID() < b.drawable->getVObj()->getID();
-    });
+    const auto candidates = collectVolumeFogLights(volumes);
 
     glm::vec4 positions[LLVolumeFog::MAX_LIGHTS], colors[LLVolumeFog::MAX_LIGHTS], projectors[LLVolumeFog::MAX_LIGHTS];
     glm::mat4 matrices[LLVolumeFog::MAX_PROJECTORS];
@@ -11621,15 +11993,18 @@ void LLPipeline::bindVolumeFogLighting(LLGLSLShader& shader, const std::vector<L
     S32 count = 0, projector_count = 0;
     for (const auto& candidate : candidates)
     {
-        if (count >= limit) break;
-        auto* light = candidate.drawable->getVOVolume();
+        LLDrawable* drawable = candidate;
+        auto* light = drawable->getVOVolume();
+        const LLVector3 position = drawable->getPositionAgent();
+        const LLColor3 color = light->getLightLinearColor();
+        const F32 radius = light->getLightRadius() * 1.5f;
+        checkReceiverLightAdmission(drawable);
+        const S32 slot = getProjectorShadowIndex(drawable);
+        const S32 shadow = slot >= 0 && (shadow_mask & (1 << (slot + 4))) ? slot : -1;
         S32 projector = -1;
         if (light->isLightSpotlight())
         {
-            // Never turn an excess projector into an omnidirectional point light.
-            if (projector_count >= LLVolumeFog::MAX_PROJECTORS) continue;
-            const auto projection = getProjectorParams(candidate.drawable);
-            if (!llfinite(projection.range) || projection.range <= 0.f) continue;
+            const auto projection = getProjectorParams(drawable);
             LLViewerTexture* image = light->getLightTexture();
             if (!image) image = LLViewerFetchedTexture::sWhiteImagep;
             projector = projector_count++;
@@ -11641,12 +12016,12 @@ void LLPipeline::bindVolumeFogLighting(LLGLSLShader& shader, const std::vector<L
             if (channel >= 0) gGL.getTexUnit(channel)->bind(image);
             image->addTextureStats(16384.f);
         }
-        positions[count] = glm::vec4(view_position(candidate.position), candidate.radius);
+        positions[count] = glm::vec4(view_position(position), radius);
         // Same scale used to balance punctual lighting with PBR surfaces.
-        colors[count] = glm::vec4(candidate.color.mV[0] * 3.25f, candidate.color.mV[1] * 3.25f,
-            candidate.color.mV[2] * 3.25f, light->getLightFalloff(DEFERRED_LIGHT_FALLOFF));
-        projectors[count] = glm::vec4(F32(projector), F32(candidate.shadow),
-            candidate.shadow >= 0 ? 1.f - mSpotLightFade[candidate.shadow] : 1.f, 0.f);
+        colors[count] = glm::vec4(color.mV[0] * 3.25f, color.mV[1] * 3.25f,
+            color.mV[2] * 3.25f, light->getLightFalloff(DEFERRED_LIGHT_FALLOFF));
+        projectors[count] = glm::vec4(F32(projector), F32(shadow),
+            shadow >= 0 ? 1.f - mProjectorSlots[shadow].fade : 1.f, 0.f);
         ++count;
     }
     for (S32 i = projector_count; i < LLVolumeFog::MAX_PROJECTORS; ++i)
@@ -11670,10 +12045,158 @@ void LLPipeline::bindVolumeFogLighting(LLGLSLShader& shader, const std::vector<L
     }
 }
 
+bool LLPipeline::isMainShadowView() const
+{
+    return !gCubeSnapshot && !sReflectionRender && !sImpostorRender && !sRenderingHUDs && mRT == &mMainRT;
+}
+
+bool LLPipeline::canRenderProjectorShadows() const
+{
+    static LLCachedControl<S32> local_light_count(gSavedSettings, "RenderLocalLightCount", 256);
+    return sRenderDeferred && RenderShadowDetail > 1 && local_light_count > 0;
+}
+
+bool LLPipeline::isProjectorShadowEligible(LLDrawable* drawable) const
+{
+    if (!canRenderProjectorShadows() || !drawable || drawable->isDead() ||
+        !drawable->isState(LLDrawable::LIGHT)) return false;
+    LLVOVolume* volume = drawable->getVOVolume();
+    if (!volume || !volume->getIsLight() || !volume->isLightSpotlight() || volume->isHUDAttachment() ||
+        (!sRenderAttachedLights && volume->isAttachment())) return false;
+    LLVOAvatar* avatar = volume->getAvatar();
+    if (avatar && (avatar->isTooComplex() || avatar->isInMuteList() || avatar->isTooSlow())) return false;
+    return !volume->projectorShadowsDisabled();
+}
+
+S32 LLPipeline::getProjectorShadowIndex(LLDrawable* drawable) const
+{
+    if (isProjectorShadowEligible(drawable))
+        for (S32 i = 0; i < (S32)std::size(mProjectorSlots); ++i)
+            if (mProjectorSlots[i].owner == drawable && isProjectorShadowValid(i)) return i;
+    return -1;
+}
+
+bool LLPipeline::isProjectorShadowValid(U32 slot) const
+{
+    if (slot >= mProjectorSlots.size() || slot >= getProjectorShadowCapacity()) return false;
+    const auto& content = mProjectorSlots[slot].content;
+    const auto& target = mProjectorShadowArray ? mSpotShadowArray : mSpotShadow[slot];
+    const auto& cache = mProjectorSlots[slot].cache;
+    if (cache.reusedFrame == gFrameCount && !cache.unchangedSinceValidation()) return false;
+    return content.owner.notNull() && content.owner == mProjectorSlots[slot].owner &&
+        content.frame == gFrameCount && content.resourceGeneration == mProjectorShadowResourceGeneration &&
+        content.layer == (mProjectorShadowArray ? slot : 0) &&
+        content.resolution == target.getWidth() && content.resolution == target.getHeight() &&
+        target.getDepth() != 0 && target.getWidth() > 0 && target.getHeight() > 0;
+}
+
+void LLPipeline::invalidateProjectorShadowContent()
+{
+    for (auto& slot : mProjectorSlots) slot.content.owner = nullptr;
+}
+
+void LLPipeline::publishProjectorShadow(U32 slot, const glm::mat4& view, const glm::mat4& projection)
+{
+    if (slot >= mProjectorSlots.size() || slot >= getProjectorShadowCapacity()) return;
+    auto& content = mProjectorSlots[slot].content;
+    content.owner = mProjectorSlots[slot].owner;
+    content.layer = mProjectorShadowArray ? slot : 0;
+    content.resolution = getSpotShadowTarget(slot)->getWidth();
+    content.frame = gFrameCount;
+    content.resourceGeneration = mProjectorShadowResourceGeneration;
+    content.view = view;
+    content.projection = projection;
+}
+
+void LLPipeline::updateProjectorShadowMatrices(const glm::mat4& receiver_view)
+{
+    const glm::dmat4 inverse_view = glm::inverse(glm::dmat4(receiver_view));
+    const glm::dmat4 to_texture(0.5, 0.0, 0.0, 0.0,
+                              0.0, 0.5, 0.0, 0.0,
+                              0.0, 0.0, 0.5, 0.0,
+                              0.5, 0.5, 0.5, 1.0);
+    for (U32 i = 0; i < std::size(mProjectorSlots); ++i)
+    {
+        if (!isProjectorShadowValid(i)) continue;
+        const auto& content = mProjectorSlots[i].content;
+        mSunShadowMatrix[i + 4] = glm::mat4(to_texture * glm::dmat4(content.projection) *
+            glm::dmat4(content.view) * inverse_view);
+        mPCSSInverseMatrix[i + 4] = glm::mat4(glm::inverse(glm::dmat4(mSunShadowMatrix[i + 4])));
+    }
+}
+
+void LLPipeline::updateProjectorShadowEligibility()
+{
+    // Preview policy overrides and probe views must not retire the main view's owners.
+    if (!isMainShadowView()) return;
+    for (U32 i = 0; i < std::size(mProjectorSlots); ++i)
+    {
+        if (!isProjectorShadowEligible(mProjectorSlots[i].pendingOwner)) mProjectorSlots[i].pendingOwner = nullptr;
+        const bool no_receiver = !gSnapshot && mReceiverAdmissionFrame == gFrameCount &&
+            mProjectorSlots[i].owner.notNull() && mProjectorSlots[i].owner->getVObj() &&
+            !mReceiverAdmission.count(mProjectorSlots[i].owner->getVObj()->getID());
+        if (!isProjectorShadowEligible(mProjectorSlots[i].owner) || no_receiver)
+        {
+            if (mProjectorSlots[i].owner.notNull()) LLViewerAutomation::recordShadowEvent(no_receiver ? "projector_receiver_released" : "projector_ineligible_released", i);
+            mProjectorSlots[i].owner = nullptr;
+            mProjectorSlots[i].fade = 0.f;
+            mProjectorSlots[i].content.owner = nullptr;
+            mProjectorSlots[i].preparedGroups.clear();
+            mProjectorSlots[i].preparedDraws.clear();
+            mProjectorSlots[i].cache.valid = false;
+            mProjectorSlots[i].stableDepth.reset();
+            mProjectorSlots[i].opaqueObservations.clear();
+        }
+    }
+}
+
+F64 projectorSelectionPriority(F32 score, bool resident)
+{
+    // Pixel-area floor is applied before retention, so tiny lights cannot persist on the bonus alone.
+    if (!llfinite(score) || score < 1.f) return 0.;
+    return std::min(F64(score) * (resident ? 1.25 : 1.), F64(std::numeric_limits<F32>::max()));
+}
+
+F32 projectorFadeStep(F32 seconds)
+{
+    return llfinite(seconds) ? llclamp(seconds, 0.f, 0.1f) : 0.f;
+}
+
+void LLPipeline::nominateProjectorShadow(LLDrawable* drawable, const std::map<LLDrawable*, F32>* scores)
+{
+    if (gSnapshot || !isMainShadowView() || !isProjectorShadowEligible(drawable)) return;
+    auto* volume = drawable->getVOVolume();
+    volume->updateSpotLightPriority();
+    const F32 score = scores ? scores->at(drawable) : volume->getSpotLightPriority();
+    if (!projectorSelectionPriority(score, false)) return;
+    const auto priority = [&](LLDrawable* light)
+    {
+        return projectorSelectionPriority(scores ? scores->at(light) : light->getVOVolume()->getSpotLightPriority(),
+            LLProjectorShadowSelection::hasOwner(mProjectorSlots, light));
+    };
+    if (LLProjectorShadowSelection::hasPending(mProjectorSlots, drawable)) return;
+    LLDrawable* candidate = drawable;
+    for (auto& slot : mProjectorSlots)
+    {
+        auto& target = slot.pendingOwner;
+        if (!candidate) break;
+        auto* light = candidate->getVOVolume();
+        auto* incumbent = target.notNull() ? target->getVOVolume() : nullptr;
+        if (!incumbent || priority(candidate) > priority(target) ||
+            (priority(candidate) == priority(target) && light->getID() < incumbent->getID()))
+        {
+            LLDrawable* previous = target;
+            target = candidate;
+            candidate = previous;
+        }
+    }
+    LLViewerAutomation::recordProjectorCandidate(volume->getID(), F32(priority(drawable)), scores ? (mProjectorBenefitMode == 1 ? "ranked_receiver_benefit_peak_with_retention" : "ranked_receiver_benefit_luminance_with_retention") : "ranked_receiver_union_with_retention",
+        LLProjectorShadowSelection::hasPending(mProjectorSlots, drawable));
+}
+
 void LLPipeline::setupSpotLight(LLGLSLShader& shader, LLDrawable* drawablep)
 {
     LLVOVolume* volume = drawablep->getVOVolume();
-    const bool no_shadow = volume->projectorShadowsDisabled();
     const ProjectorParams projection = getProjectorParams(drawablep);
     shader.uniformMatrix4fv(LLShaderMgr::PROJECTOR_MATRIX, 1, false, glm::value_ptr(projection.matrix));
     shader.uniform1f(LLShaderMgr::PROJECTOR_NEAR, projection.nearClip);
@@ -11682,57 +12205,18 @@ void LLPipeline::setupSpotLight(LLGLSLShader& shader, LLDrawable* drawablep)
     shader.uniform3fv(LLShaderMgr::PROJECTOR_ORIGIN, 1, glm::value_ptr(projection.origin));
     shader.uniform1f(LLShaderMgr::PROJECTOR_RANGE, projection.range);
     shader.uniform1f(LLShaderMgr::PROJECTOR_AMBIANCE, projection.ambiance);
-    S32 s_idx = -1;
-
-    for (U32 i = 0; i < 2; i++)
-    {
-        if (!no_shadow && mShadowSpotLight[i] == drawablep)
-        {
-            s_idx = i;
-        }
-    }
+    const S32 s_idx = getProjectorShadowIndex(drawablep);
 
     shader.uniform1i(LLShaderMgr::PROJECTOR_SHADOW_INDEX, s_idx);
 
     if (s_idx >= 0)
     {
-        shader.uniform1f(LLShaderMgr::PROJECTOR_SHADOW_FADE, 1.f-mSpotLightFade[s_idx]);
+        shader.uniform1f(LLShaderMgr::PROJECTOR_SHADOW_FADE, 1.f-mProjectorSlots[s_idx].fade);
     }
     else
     {
         shader.uniform1f(LLShaderMgr::PROJECTOR_SHADOW_FADE, 1.f);
     }
-
-    // make sure we're not already targeting the same spot light with both shadow maps
-    llassert(mTargetShadowSpotLight[0] != mTargetShadowSpotLight[1] || mTargetShadowSpotLight[0].isNull());
-
-    if (!gCubeSnapshot && !no_shadow)
-    {
-        LLDrawable* potential = drawablep;
-        //determine if this light is higher priority than one of the existing spot shadows
-        F32 m_pri = volume->getSpotLightPriority();
-
-        for (U32 i = 0; i < 2; i++)
-        {
-            F32 pri = 0.f;
-
-            if (mTargetShadowSpotLight[i].notNull())
-            {
-                pri = mTargetShadowSpotLight[i]->getVOVolume()->getSpotLightPriority();
-            }
-
-            if (m_pri > pri)
-            {
-                LLDrawable* temp = mTargetShadowSpotLight[i];
-                mTargetShadowSpotLight[i] = potential;
-                potential = temp;
-                m_pri = pri;
-            }
-        }
-    }
-
-    // make sure we didn't end up targeting the same spot light with both shadow maps
-    llassert(mTargetShadowSpotLight[0] != mTargetShadowSpotLight[1] || mTargetShadowSpotLight[0].isNull());
 
     LLViewerTexture* img = volume->getLightTexture();
 
@@ -11807,16 +12291,7 @@ void LLPipeline::updateAlphaLights()
                 // Match alphaProjectorVars: texture X/Y, positive W and near Z.
                 // Its radial cutoff supplies the far limit; it does not reject Z>W.
                 const glm::mat4 matrix = getProjectorParams(drawable).agentMatrix;
-                const glm::vec4 x(matrix[0][0], matrix[1][0], matrix[2][0], matrix[3][0]);
-                const glm::vec4 y(matrix[0][1], matrix[1][1], matrix[2][1], matrix[3][1]);
-                const glm::vec4 z(matrix[0][2], matrix[1][2], matrix[2][2], matrix[3][2]);
-                const glm::vec4 w(matrix[0][3], matrix[1][3], matrix[2][3], matrix[3][3]);
-                const glm::vec4 planes[] = { x, w-x, y, w-y, z, w };
-                for (U32 p = 0; p < 6; ++p)
-                {
-                    const glm::vec4 plane = planes[p] / glm::length(glm::vec3(planes[p]));
-                    std::copy_n(glm::value_ptr(plane), 4, candidate.planes[p].begin());
-                }
+                candidate.planes = LLAlphaLightSelection::projectorPlanes(glm::value_ptr(matrix));
             }
             else
             {
@@ -11877,43 +12352,56 @@ void LLPipeline::restoreAlphaLightBaseline()
     mAlphaProjectorShader = nullptr;
 }
 
-void LLPipeline::bindAlphaLights(LLGLSLShader& shader, LLDrawInfo& draw, const LLVector4a* fallback_extents)
+bool LLPipeline::alphaGroupInWaterPass(const LLVector4a* extents, U32 pool_type)
 {
-    if (!mAlphaLightDepth) return;
-    LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("alpha receiver light selection");
+    if (pool_type == LLDrawPool::POOL_ALPHA_PRE_WATER && isWaterClip()) return false;
+    if (sRenderingHUDs || FSExactOIT::previewActive()) return true;
+    bool above = pool_type == LLDrawPool::POOL_ALPHA_POST_WATER;
+    if (sUnderWaterRender) above = !above;
+    const F32 water = LLEnvironment::instance().getWaterHeight();
+    return above ? extents[1].getF32ptr()[2] >= water : extents[0].getF32ptr()[2] <= water;
+}
+
+LLAlphaLightSelection::Bounds LLPipeline::getReceiverLightBounds(const LLDrawInfo& draw, const LLVector4a* fallback_extents)
+{
+    LLAlphaLightSelection::Bounds receiver;
+    if (draw.mAvatar)
+    {
+        const LLVector3* extents = draw.mAvatar->getLastAnimExtents();
+        receiver.min = { extents[0][0], extents[0][1], extents[0][2] };
+        receiver.max = { extents[1][0], extents[1][1], extents[1][2] };
+        if (extents[0] == LLVector3::zero && extents[1] == LLVector3::zero) receiver = {};
+    }
+    else
+    {
+        receiver = draw.mReceiverLightBounds;
+        if (draw.mModelMatrix)
+        {
+            std::array<F32, 16> matrix;
+            std::copy_n(&draw.mModelMatrix->mMatrix[0][0], 16, matrix.begin());
+            receiver = LLAlphaLightSelection::transform(receiver, matrix);
+        }
+    }
+    if (!receiver.valid() && fallback_extents)
+    {
+        const F32* min = fallback_extents[0].getF32ptr();
+        const F32* max = fallback_extents[1].getF32ptr();
+        receiver.min = { min[0], min[1], min[2] };
+        receiver.max = { max[0], max[1], max[2] };
+    }
+    return receiver;
+}
+
+bool LLPipeline::selectAlphaLights(LLDrawInfo& draw, const LLVector4a* fallback_extents)
+{
     if (draw.mAlphaLightFrame != mAlphaLightFrame)
     {
-        LLAlphaLightSelection::Bounds receiver;
-        if (draw.mAvatar)
-        {
-            const LLVector3* extents = draw.mAvatar->getLastAnimExtents();
-            receiver.min = { extents[0][0], extents[0][1], extents[0][2] };
-            receiver.max = { extents[1][0], extents[1][1], extents[1][2] };
-            if (extents[0] == LLVector3::zero && extents[1] == LLVector3::zero) receiver = {};
-        }
-        else
-        {
-            receiver = draw.mAlphaLightBounds;
-            if (draw.mModelMatrix)
-            {
-                std::array<F32, 16> matrix;
-                std::copy_n(&draw.mModelMatrix->mMatrix[0][0], 16, matrix.begin());
-                receiver = LLAlphaLightSelection::transform(receiver, matrix);
-            }
-        }
-        if (!receiver.valid() && fallback_extents)
-        {
-            const F32* min = fallback_extents[0].getF32ptr();
-            const F32* max = fallback_extents[1].getF32ptr();
-            receiver.min = { min[0], min[1], min[2] };
-            receiver.max = { max[0], max[1], max[2] };
-        }
+        const auto receiver = getReceiverLightBounds(draw, fallback_extents);
         static LLCachedControl<S32> local_count(gSavedSettings, "RenderLocalLightCount", 256);
         const U32 limit = llclamp(S32(local_count), 0, 6);
         if (!receiver.valid())
         {
-            bindAlphaLights(shader, receiver);
-            return;
+            return false;
         }
         if (draw.mAvatar)
         {
@@ -11928,17 +12416,26 @@ void LLPipeline::bindAlphaLights(LLGLSLShader& shader, LLDrawInfo& draw, const L
         }
         draw.mAlphaLightFrame = mAlphaLightFrame;
     }
-    bindAlphaLightSelection(shader, draw.mAlphaLightSelection);
+    return true;
+}
+
+void LLPipeline::bindAlphaLights(LLGLSLShader& shader, LLDrawInfo& draw, const LLVector4a* fallback_extents)
+{
+    if (!mAlphaLightDepth) { checkHardwareLightAdmission(); return; }
+    LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("alpha receiver light selection");
+    if (selectAlphaLights(draw, fallback_extents)) bindAlphaLightSelection(shader, draw.mAlphaLightSelection);
+    else bindAlphaLights(shader, LLAlphaLightSelection::Bounds{});
 }
 
 void LLPipeline::bindAlphaLights(LLGLSLShader& shader, const LLAlphaLightSelection::Bounds& receiver)
 {
-    if (!mAlphaLightDepth) return;
+    if (!mAlphaLightDepth) { checkHardwareLightAdmission(); return; }
     if (!receiver.valid())
     {
         if (std::find(mAlphaLightShaders.begin(), mAlphaLightShaders.end(), &shader) == mAlphaLightShaders.end())
             mAlphaLightShaders.push_back(&shader);
         restoreAlphaLightBaseline();
+        checkHardwareLightAdmission();
         bindAlphaProjectors(shader, true);
         return;
     }
@@ -11974,6 +12471,7 @@ void LLPipeline::bindAlphaLightSelection(LLGLSLShader& shader, const LLAlphaLigh
             state->setSpecular(LLColor4(0, 0, 1, 0));
             state->setSize(0.f);
             if (!light) continue;
+            checkReceiverLightAdmission(drawable);
             const F32 radius = light->getLightRadius() * 1.5f;
             state->setPosition(LLVector4(light->getRenderPosition(), 1.f), mAlphaLightView);
             state->setConstantAttenuation(0.f);
@@ -12065,11 +12563,8 @@ void LLPipeline::bindAlphaProjectors(LLGLSLShader& shader, bool update_uniforms)
                 origins[i].setVec(glm::value_ptr(projection.origin));
                 params[i] = glm::vec4(projection.focus, log2f(F32(llmax(image->getWidth(), 1))),
                                       projection.range, projection.ambiance);
-                for (U32 j = 0; j < 2; ++j)
-                {
-                    if (!gCubeSnapshot && !volume->projectorShadowsDisabled() && mShadowSpotLight[j] == drawable)
-                        shadows[i] = glm::vec2(F32(j), 1.f - mSpotLightFade[j]);
-                }
+                const S32 slot = gCubeSnapshot ? -1 : getProjectorShadowIndex(drawable);
+                if (slot >= 0) shadows[i] = glm::vec2(F32(slot), 1.f - mProjectorSlots[slot].fade);
                 if (mAlphaLightDepth) mAlphaProjectorCache.emplace(drawable,
                     AlphaProjectorData{ matrices[i], planes[i], normals[i], origins[i], params[i], shadows[i] });
             }
@@ -12132,16 +12627,15 @@ void LLPipeline::unbindDeferredShader(LLGLSLShader &shader)
 
     for (U32 i = 4; i < 6; i++)
     {
-        if (shader.disableTexture(LLShaderMgr::DEFERRED_SHADOW0+i) > -1)
-        {
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
-        }
+        shader.disableTexture(LLShaderMgr::DEFERRED_SHADOW0+i,
+            mProjectorShadowArray ? LLTexUnit::TT_TEXTURE_ARRAY : LLTexUnit::TT_TEXTURE);
     }
 
     for (U32 i = 0; i < 3; ++i) shader.disableTexture(LLShaderMgr::SSS_DEPTH0 + i);
     shader.disableTexture(LLShaderMgr::HAIR_BOUNDS);
     shader.disableTexture(LLShaderMgr::HAIR_DENSITY);
-    for (U32 i = 0; i < 6; ++i) shader.disableTexture(LLShaderMgr::PCSS_DEPTH0 + i);
+    for (U32 i = 0; i < 6; ++i) shader.disableTexture(LLShaderMgr::PCSS_DEPTH0 + i,
+        i >= 4 && mProjectorShadowArray ? LLTexUnit::TT_TEXTURE_ARRAY : LLTexUnit::TT_TEXTURE);
     shader.disableTexture(LLShaderMgr::DEFERRED_NOISE);
     shader.disableTexture(LLShaderMgr::DEFERRED_LIGHTFUNC);
 
@@ -12317,12 +12811,509 @@ static LLTrace::BlockTimerStatHandle FTM_SHADOW_ALPHA_TREE("Alpha Tree");
 static LLTrace::BlockTimerStatHandle FTM_SHADOW_ALPHA_GRASS("Alpha Grass");
 static LLTrace::BlockTimerStatHandle FTM_SHADOW_FULLBRIGHT_ALPHA_MASKED("Fullbright Alpha Masked");
 
-void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& shadow_cam, LLCullResult& result, bool depth_clamp)
+// Diagnostic-only full depth readback; never used to authorize reuse or measure performance.
+static std::vector<U32> readProjectorComparisonDepth(LLRenderTarget& target,
+    LLProjectorShadowDiagnostics::Record& record)
+{
+    record.depthStatus = "disabled";
+    static LLCachedControl<bool> observe(gSavedSettings, "RenderProjectorCacheDiagnostics", false);
+    static LLCachedControl<bool> compare(gSavedSettings, "RenderProjectorCacheCompareDepth", false);
+    if (!observe || !compare) return {};
+    if (target.getWidth() > 1024 || target.getHeight() > 1024 || !target.getDepth())
+    { record.depthStatus = "unsupported_size_or_storage"; return {}; }
+    LL_AUTOMATION_CPU_SCOPE("shadow.projector.depth_readback");
+    GLint buffer, alignment, row_length, skip_rows, skip_pixels, swap_bytes;
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &buffer);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &row_length);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &skip_rows);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &skip_pixels);
+    glGetIntegerv(GL_PACK_SWAP_BYTES, &swap_bytes);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_PACK_SWAP_BYTES, GL_FALSE);
+    std::vector<U32> depth(std::size_t(target.getWidth()) * target.getHeight());
+    glReadPixels(0, 0, target.getWidth(), target.getHeight(), GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, depth.data());
+    const GLenum error = glGetError();
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, buffer);
+    glPixelStorei(GL_PACK_ALIGNMENT, alignment);
+    glPixelStorei(GL_PACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_PACK_SKIP_ROWS, skip_rows);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, skip_pixels);
+    glPixelStorei(GL_PACK_SWAP_BYTES, swap_bytes);
+    if (error != GL_NO_ERROR)
+    {
+        LL_WARNS("ProjectorShadow") << "Diagnostic depth readback rejected GL error " << error << LL_ENDL;
+        record.depthStatus = "readback_error";
+        return {};
+    }
+    return depth;
+}
+
+LLProjectorShadowCache::Key LLPipeline::projectorCacheKey(U32 slot, const glm::mat4& view,
+    const glm::mat4& projection, LLCullResult* prepared, bool opaque_only)
+{
+    LL_AUTOMATION_CPU_SCOPE("shadow.projector.cache_validate");
+    LLProjectorShadowCache::Key key;
+    if (slot >= mProjectorSlots.size() || mProjectorSlots[slot].owner.isNull()) return key;
+    key.owner = mProjectorSlots[slot].owner->getVObj()->getID().asString();
+    key.shader = gDeferredShadowProgram.mShaderHash.asString();
+    key.resource = mProjectorShadowResourceGeneration;
+    key.side = getSpotShadowTarget(slot)->getWidth();
+    key.layer = mProjectorShadowArray ? slot : 0;
+    key.backend = mProjectorShadowArray ? 1 : 0;
+    std::copy_n(glm::value_ptr(view), 16, key.matrices.begin());
+    std::copy_n(glm::value_ptr(projection), 16, key.matrices.begin() + 16);
+    const auto origin = gAgent.getPosGlobalFromAgent(LLVector3::zero);
+    std::copy_n(origin.mdV, 3, key.origin.begin());
+    key.renderTypes.assign(std::begin(mRenderTypeEnabled), std::end(mRenderTypeEnabled));
+    GLint face = 0, winding = 0, polygon[2]{};
+    glGetIntegerv(GL_CULL_FACE_MODE, &face);
+    glGetIntegerv(GL_FRONT_FACE, &winding);
+    // Core contexts can return one mode; retain space for compatibility drivers returning two.
+    glGetIntegerv(GL_POLYGON_MODE, polygon);
+    GLfloat depth_range[2]{};
+    glGetFloatv(GL_DEPTH_RANGE, depth_range);
+    key.eligible = !gSnapshot && isMainShadowView() && RenderShadowDetail == 2 &&
+        gDeferredShadowProgram.isComplete() && face == GL_BACK && winding == GL_CCW && polygon[0] == GL_FILL && (polygon[1] == 0 || polygon[1] == GL_FILL) &&
+        depth_range[0] == 0.f && depth_range[1] == 1.f &&
+        !glIsEnabled(GL_POLYGON_OFFSET_FILL) && !glIsEnabled(GL_SCISSOR_TEST) &&
+        !glIsEnabled(GL_RASTERIZER_DISCARD) && !glIsEnabled(GL_DEPTH_CLAMP) &&
+        (opaque_only || LL::GLTFSceneManager::instance().mObjects.empty());
+    for (U32 clip = 0; clip < 8; ++clip) key.eligible &= !glIsEnabled(GL_CLIP_DISTANCE0 + clip);
+    if (!prepared) return key;
+    key.eligible &= opaque_only || prepared->getVisibleListSize() == 0;
+    for (auto* pool : mPools)
+        if (!opaque_only && pool->isFacePool() && pool->getNumShadowPasses() > 0 &&
+            !static_cast<LLFacePool*>(pool)->mDrawFace.empty())
+        {
+            key.eligible = false;
+        }
+    key.emptyPreparation = prepared->getVisibleGroupsSize() == 0 && prepared->getDrawableGroupsSize() == 0 &&
+        prepared->getVisibleListSize() == 0;
+    if (!key.eligible) return key;
+    std::map<LLViewerTexture*, LLProjectorShadowCache::Texture> textures;
+    const auto texture_key = [&](LLViewerTexture* texture, LLProjectorShadowCache::Draw& value)
+    {
+        auto* image = texture ? texture->getGLTexture() : nullptr;
+        if (!image || !image->getTexName() || image->getTarget() != LLTexUnit::TT_TEXTURE)
+        { key.eligible = false; ++key.rejectedTextures; return; } // Missing/default substitutions stay fresh until resident.
+        texture->setActive();
+        image->updateBindStats();
+        auto found = textures.find(texture);
+        if (found == textures.end())
+        {
+            LLProjectorShadowCache::Texture dependency;
+            dependency.content = image->watchContent();
+            GLint bound = 0; glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+            glBindTexture(GL_TEXTURE_2D, image->getTexName());
+            const GLenum names[] = {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_MIN_FILTER,
+                GL_TEXTURE_MAG_FILTER, GL_TEXTURE_BASE_LEVEL, GL_TEXTURE_MAX_LEVEL};
+            for (U32 j = 0; j < 6; ++j) glGetTexParameteriv(GL_TEXTURE_2D, names[j], &dependency.sampler[j]);
+            dependency.sampler[6] = image->getAddressMode();
+            dependency.sampler[7] = image->getFilteringOption();
+            glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, dependency.sampler.data() + 8);
+            glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, &dependency.sampler[12]);
+            glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, &dependency.sampler[13]);
+            glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_MIN_LOD, &dependency.filtering[0]);
+            glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_MAX_LOD, &dependency.filtering[1]);
+            glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, &dependency.filtering[2]);
+            glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, dependency.filtering.data() + 3);
+            if (gGLManager.mHasAnisotropic)
+                glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, &dependency.filtering[7]);
+            dependency.filtering[8] = LLRender::sAnisotropicFilteringLevel;
+            glBindTexture(GL_TEXTURE_2D, bound);
+            found = textures.emplace(texture, std::move(dependency)).first;
+        }
+        value.textures.push_back(found->second);
+    };
+    for (U32 type = 0; type < LLRenderPass::NUM_RENDER_TYPES; ++type)
+    {
+        if (!prepared->getRenderMapSize(type)) continue;
+        if (opaque_only)
+        {
+            switch (type)
+            {
+            case LLRenderPass::PASS_SIMPLE: case LLRenderPass::PASS_FULLBRIGHT:
+            case LLRenderPass::PASS_SHINY: case LLRenderPass::PASS_BUMP:
+            case LLRenderPass::PASS_FULLBRIGHT_SHINY: case LLRenderPass::PASS_MATERIAL:
+            case LLRenderPass::PASS_MATERIAL_ALPHA_EMISSIVE: case LLRenderPass::PASS_SPECMAP:
+            case LLRenderPass::PASS_SPECMAP_EMISSIVE: case LLRenderPass::PASS_NORMMAP:
+            case LLRenderPass::PASS_NORMMAP_EMISSIVE: case LLRenderPass::PASS_NORMSPEC:
+            case LLRenderPass::PASS_NORMSPEC_EMISSIVE: case LLRenderPass::PASS_GLTF_PBR: break;
+            default: continue;
+            }
+        }
+        switch (type)
+        {
+        case LLRenderPass::PASS_GLOW: case LLRenderPass::PASS_GLOW_RIGGED:
+        case LLRenderPass::PASS_GLTF_GLOW: case LLRenderPass::PASS_GLTF_GLOW_RIGGED:
+        case LLRenderPass::PASS_POST_BUMP: case LLRenderPass::PASS_POST_BUMP_RIGGED:
+        case LLRenderPass::PASS_ALPHA_INVISIBLE: case LLRenderPass::PASS_ALPHA_INVISIBLE_RIGGED:
+            key.emptyPreparation = false; continue;
+        case LLRenderPass::PASS_SIMPLE: case LLRenderPass::PASS_FULLBRIGHT:
+        case LLRenderPass::PASS_SHINY: case LLRenderPass::PASS_BUMP:
+        case LLRenderPass::PASS_FULLBRIGHT_SHINY: case LLRenderPass::PASS_MATERIAL:
+        case LLRenderPass::PASS_MATERIAL_ALPHA_EMISSIVE: case LLRenderPass::PASS_SPECMAP:
+        case LLRenderPass::PASS_SPECMAP_EMISSIVE: case LLRenderPass::PASS_NORMMAP:
+        case LLRenderPass::PASS_NORMMAP_EMISSIVE: case LLRenderPass::PASS_NORMSPEC:
+        case LLRenderPass::PASS_NORMSPEC_EMISSIVE: case LLRenderPass::PASS_GLTF_PBR:
+        case LLRenderPass::PASS_ALPHA: case LLRenderPass::PASS_ALPHA_MASK:
+        case LLRenderPass::PASS_FULLBRIGHT_ALPHA_MASK: case LLRenderPass::PASS_MATERIAL_ALPHA_MASK:
+        case LLRenderPass::PASS_SPECMAP_MASK: case LLRenderPass::PASS_NORMMAP_MASK:
+        case LLRenderPass::PASS_NORMSPEC_MASK: case LLRenderPass::PASS_GLTF_PBR_ALPHA_MASK: break;
+        default:
+            key.eligible = false; ++key.rejectedPasses; return key;
+        }
+        for (auto it = prepared->beginRenderMap(type); it != prepared->endRenderMap(type); ++it)
+        {
+            const auto* draw = *it;
+            if (!draw || !draw->mVertexBuffer || draw->mAvatar || draw->mSkinInfo || draw->mHair ||
+                key.draws.size() >= 2048)
+            {
+                if (opaque_only) continue;
+                key.eligible = false; ++key.rejectedDraws; return key;
+            }
+            LLProjectorShadowCache::Draw value;
+            value.identity = reinterpret_cast<uintptr_t>(draw);
+            value.geometry = draw->mVertexBuffer->watchContent();
+            value.range = {type, draw->mStart, draw->mEnd, draw->mCount, draw->mOffset,
+                draw->mGLTFMaterial.notNull() && draw->mGLTFMaterial->mDoubleSided ? 1U : 0U};
+            LLVector3 model_origin;
+            const auto model = LLRenderPass::getModelMatrix(draw->mModelMatrix, draw->mModelXform, model_origin);
+            std::copy_n(&model.mMatrix[0][0], 16, value.model.begin());
+            std::copy_n(model_origin.mV, 3, value.model.begin() + 16);
+            LLGLSLShader* shader = &gDeferredShadowProgram;
+            const bool alpha = type == LLRenderPass::PASS_ALPHA;
+            const bool indexed = alpha || type == LLRenderPass::PASS_ALPHA_MASK || type == LLRenderPass::PASS_FULLBRIGHT_ALPHA_MASK;
+            const bool masked = indexed || type == LLRenderPass::PASS_MATERIAL_ALPHA_MASK ||
+                type == LLRenderPass::PASS_SPECMAP_MASK || type == LLRenderPass::PASS_NORMMAP_MASK ||
+                type == LLRenderPass::PASS_NORMSPEC_MASK || type == LLRenderPass::PASS_GLTF_PBR_ALPHA_MASK;
+            if (masked)
+            {
+                const LLMatrix4 identity;
+                const bool pbr = type == LLRenderPass::PASS_GLTF_PBR_ALPHA_MASK || (alpha && draw->mGLTFMaterial.notNull());
+                if (pbr && draw->mGLTFMaterial.isNull()) { key.eligible = false; ++key.rejectedDraws; return key; }
+                const bool multi = !pbr && indexed && draw->mTextureList.size() > 1;
+                const auto* uv = draw->mTextureMatrix && !multi ? draw->mTextureMatrix : &identity;
+                std::copy_n(&uv->mMatrix[0][0], 16, value.material.begin());
+                value.material[24] = alpha ? ALPHA_BLEND_CUTOFF : draw->mAlphaMaskCutoff;
+                if (pbr)
+                {
+                    shader = alpha ? &gDeferredShadowGLTFAlphaBlendProgram : &gDeferredShadowGLTFAlphaMaskProgram;
+                    auto& material = *draw->mGLTFMaterial;
+                    F32 packed[8];
+                    material.mTextureTransform[LLGLTFMaterial::GLTF_TEXTURE_INFO_BASE_COLOR].getPacked(packed);
+                    std::copy_n(packed, 8, value.material.begin() + 16);
+                    if (material.mAlphaMode == LLGLTFMaterial::ALPHA_MODE_MASK) value.material[24] = material.mAlphaCutoff;
+                    else if (!alpha) key.eligible = false; // A mask draw must explicitly set its cutoff.
+                    auto* base = draw->mTexture ? draw->mTexture.get() : material.mBaseColorTexture.get();
+                    texture_key(base ? base : LLViewerFetchedTexture::sWhiteImagep.get(), value);
+                }
+                else
+                {
+                    shader = type == LLRenderPass::PASS_FULLBRIGHT_ALPHA_MASK ? &gDeferredShadowFullbrightAlphaMaskProgram :
+                        indexed ? &gDeferredShadowAlphaMaskProgram : &gDeferredTreeShadowProgram;
+                    if (multi)
+                    {
+                        if (draw->mTextureList.size() > 32) key.eligible = false;
+                        else for (const auto& texture : draw->mTextureList)
+                            texture_key(texture ? texture.get() : LLViewerFetchedTexture::sWhiteImagep.get(), value);
+                    }
+                    else texture_key(draw->mTexture, value);
+                }
+                // Overlay filtering can remove otherwise identical alpha draws.
+                if (alpha && gSavedSettings.getBOOL("BoxxySSSEnabled") &&
+                    gSavedSettings.getF32("BoxxySSSStrength") > 0.f &&
+                    !gSavedSettings.getString("BoxxySSSOverlayNames").empty() &&
+                    LLDrawPoolAlpha::isSSSOverlayDraw(*draw)) continue;
+            }
+            // Opaque draws all use the shader identity already retained in the key header.
+            if (!opaque_only) value.shader = shader->mShaderHash.asString();
+            key.eligible &= shader->isComplete();
+            key.draws.push_back(std::move(value));
+        }
+    }
+    key.emptyPreparation &= key.draws.empty();
+    return key;
+}
+
+bool LLPipeline::reuseProjectorShadowPreparation(U32 index, const LLProjectorShadowCache::Key& header, LLCullResult& result, LLCamera& camera)
+{
+    auto& slot = mProjectorSlots[index];
+    const auto rejected = [&](const char* reason)
+    {
+        if (slot.cache.valid && gSavedSettings.getBOOL("RenderProjectorCacheDiagnostics") && gFrameCount % 120 == 0)
+            LL_INFOS("ProjectorCache") << "Slot " << index << " preparation fallback: " << reason
+                << " groups=" << result.getVisibleGroupsSize() << "/" << slot.preparedGroups.size()
+                << " drawable=" << result.getDrawableGroupsSize() << " visible=" << result.getVisibleListSize() << LL_ENDL;
+        return false;
+    };
+    if (!slot.cache.valid || !header.eligible || !slot.cache.captured.sameView(header) ||
+        slot.preparedGroups.empty() || result.getVisibleGroupsSize() != slot.preparedGroups.size() ||
+        result.getDrawableGroupsSize() || result.getVisibleListSize()) return rejected("view_or_lists");
+
+    // Shadow cameras do not state-sort bridges; fresh culling retains their traversal.
+    // Periodic LOD checks are bookkeeping, not proof that the prepared batches changed.
+    resetDrawOrders();
+    for (auto it = result.beginVisibleGroups(); it != result.endVisibleGroups(); ++it)
+    {
+        auto* group = *it;
+        if (group->isDead()) return rejected("dead_group");
+        if (RenderAutoHideSurfaceAreaLimit > 0.f &&
+            group->mSurfaceArea > RenderAutoHideSurfaceAreaLimit * llmax(group->mObjectBoxSize, 10.f))
+            return rejected("hidden_group");
+        group->checkOcclusion();
+        group->setVisible();
+        stateSort(group, camera);
+        group->rebuildMesh();
+    }
+    rebuildPriorityGroups();
+    if (!mMeshDirtyGroup.empty()) return rejected("mesh_publication");
+    U32 i = 0;
+    for (auto it = result.beginVisibleGroups(); it != result.endVisibleGroups(); ++it, ++i)
+    {
+        auto* group = *it;
+        const auto& saved = slot.preparedGroups[i];
+        if (group != saved.first || group->isDead() || group->mDrawMapGeneration != saved.second)
+            return rejected("group_identity_or_generation");
+        if (group->hasState(LLSpatialGroup::GEOM_DIRTY | LLSpatialGroup::MESH_DIRTY | LLSpatialGroup::NEW_DRAWINFO))
+            return rejected("dirty_group");
+    }
+    for (const auto& draw : slot.preparedDraws) result.pushDrawInfo(draw.first, draw.second);
+    LLVertexBuffer::flushBuffers();
+    slot.preparationReused = true;
+    ++slot.preparationHits;
+    return true;
+}
+
+void LLPipeline::rememberProjectorShadowPreparation(U32 index, LLCullResult& result)
+{
+    auto& slot = mProjectorSlots[index];
+    slot.preparedGroups.clear(); slot.preparedDraws.clear();
+    if (!slot.cache.valid || result.getVisibleGroupsSize() > 2048 ||
+        result.getDrawableGroupsSize() || result.getVisibleListSize()) return;
+    for (auto it = result.beginVisibleGroups(); it != result.endVisibleGroups(); ++it)
+    {
+        auto* group = *it;
+        if (RenderAutoHideSurfaceAreaLimit > 0.f &&
+            group->mSurfaceArea > RenderAutoHideSurfaceAreaLimit * llmax(group->mObjectBoxSize, 10.f))
+        { slot.preparedGroups.clear(); return; }
+        slot.preparedGroups.emplace_back(group, group->mDrawMapGeneration);
+    }
+    for (U32 type = 0; type < LLRenderPass::NUM_RENDER_TYPES; ++type)
+        for (auto it = result.beginRenderMap(type); it != result.endRenderMap(type); ++it)
+        {
+            if (slot.preparedDraws.size() == 2048)
+            { slot.preparedGroups.clear(); slot.preparedDraws.clear(); return; }
+            slot.preparedDraws.emplace_back(type, *it);
+        }
+}
+
+void LLPipeline::prepareProjectorShadowDiagnostics(const glm::mat4& view,
+    const glm::mat4& projection, LLCullResult& result)
+{
+    static LLCachedControl<bool> enabled(gSavedSettings, "RenderProjectorCacheDiagnostics", false);
+    if (!enabled || gSnapshot ||
+        !isMainShadowView() || mSSSDepthPass || mHairDepthPass || !RenderSpotLight) return;
+    LL_AUTOMATION_CPU_SCOPE("shadow.projector.cache_observe");
+    for (U32 i = 0; i < mProjectorSlots.size(); ++i)
+    {
+        auto& slot = mProjectorSlots[i];
+        if (slot.owner != RenderSpotLight) continue;
+        LLProjectorShadowDiagnostics::Snapshot snapshot;
+        snapshot.owner = RenderSpotLight->getVObj()->getID().asString();
+        snapshot.resource = mProjectorShadowResourceGeneration;
+        snapshot.contentEpoch = LLRenderContentRevision::epoch();
+        snapshot.side = getSpotShadowTarget(i)->getWidth();
+        snapshot.layer = mProjectorShadowArray ? i : 0;
+        snapshot.backend = mProjectorShadowArray ? 1 : 0;
+        std::copy_n(glm::value_ptr(view), 16, snapshot.matrices.begin());
+        std::copy_n(glm::value_ptr(projection), 16, snapshot.matrices.begin() + 16);
+        const auto origin = gAgent.getPosGlobalFromAgent(LLVector3::zero);
+        std::copy_n(origin.mdV, 3, snapshot.origin.begin());
+        // Ordinary projector shadows do not depth-clamp; their clip volume bounds all admitted casters.
+        const glm::mat4 inverse = glm::inverse(projection * view);
+        snapshot.volume.known = true;
+        snapshot.volume.min.fill(std::numeric_limits<double>::infinity());
+        snapshot.volume.max.fill(-std::numeric_limits<double>::infinity());
+        for (unsigned corner = 0; corner < 8; ++corner)
+        {
+            const glm::vec4 point = inverse * glm::vec4(corner & 1 ? 1.f : -1.f,
+                corner & 2 ? 1.f : -1.f, corner & 4 ? 1.f : -1.f, 1.f);
+            if (!std::isfinite(point.w) || point.w <= 0.f) { snapshot.volume.known = false; break; }
+            for (unsigned axis = 0; axis < 3; ++axis)
+            {
+                const double value = double(point[axis]) / point.w;
+                if (!std::isfinite(value)) snapshot.volume.known = false;
+                snapshot.volume.min[axis] = std::min(snapshot.volume.min[axis], value - 0.01);
+                snapshot.volume.max[axis] = std::max(snapshot.volume.max[axis], value + 0.01);
+            }
+        }
+        snapshot.visibleDrawables = result.getVisibleListSize();
+        // This is a conservative prepared census, not the actual submitted caster manifest.
+        for (U32 type = 0; type < LLRenderPass::NUM_RENDER_TYPES; ++type)
+        {
+            snapshot.passCounts.push_back(result.getRenderMapSize(type));
+            for (auto it = result.beginRenderMap(type); it != result.endRenderMap(type); ++it)
+            {
+                if (snapshot.batches.size() == snapshot.MAX_BATCHES)
+                { snapshot.overflow = true; break; }
+                const auto* draw = *it;
+                if (!draw) { snapshot.finite = false; continue; }
+                LLProjectorShadowDiagnostics::Batch batch;
+                batch.type = type; batch.start = draw->mStart; batch.end = draw->mEnd;
+                batch.count = draw->mCount; batch.offset = draw->mOffset;
+                batch.alphaMode = draw->mDiffuseAlphaMode; batch.cutoff = draw->mAlphaMaskCutoff;
+                batch.rigged = draw->mAvatar.notNull() || draw->mSkinInfo != nullptr;
+                batch.hair = draw->mHair;
+                batch.geometryRevision = draw->mVertexBuffer ? draw->mVertexBuffer->getContentRevision() : 0;
+                const auto texture_revision = [](LLViewerTexture* texture) -> U64
+                { return texture && texture->getGLTexture() ? texture->getGLTexture()->getContentRevision() : 0; };
+                batch.textureRevisions.push_back(texture_revision(draw->mTexture));
+                if (draw->mTextureList.size() > 32) snapshot.overflow = true;
+                for (std::size_t t = 0; t < llmin(draw->mTextureList.size(), std::size_t(32)); ++t)
+                    batch.textureRevisions.push_back(texture_revision(draw->mTextureList[t]));
+                if (draw->mGLTFMaterial)
+                    batch.textureRevisions.push_back(texture_revision(draw->mGLTFMaterial->mBaseColorTexture));
+                const LLMatrix4 identity;
+                std::copy_n(&(draw->mModelMatrix ? draw->mModelMatrix : &identity)->mMatrix[0][0], 16, batch.model.begin());
+                std::copy_n(&(draw->mTextureMatrix ? draw->mTextureMatrix : &identity)->mMatrix[0][0], 16, batch.texture.begin());
+                snapshot.add(std::move(batch));
+            }
+        }
+        slot.cacheDiagnostics.prepare(std::move(snapshot), gFrameCount);
+        break;
+    }
+}
+
+namespace
+{
+void observeProjectorSubmission(void* context, LLRenderContentRevision::Watch geometry,
+    const std::array<unsigned, 6>& range)
+{
+    auto& submitted = *static_cast<LLProjectorShadowDiagnostics::Submitted*>(context);
+    if (submitted.draws.size() == submitted.MAX_DRAWS) { submitted.overflow = true; return; }
+    LLProjectorShadowDiagnostics::SubmittedDraw draw;
+    draw.geometry = geometry; draw.range = range;
+    std::copy_n(glm::value_ptr(gGL.getModelviewMatrix()), 16, draw.matrices.begin());
+    std::copy_n(glm::value_ptr(gGL.getProjectionMatrix()), 16, draw.matrices.begin() + 16);
+    if (auto* shader = LLGLSLShader::sCurBoundShaderPtr)
+    {
+        draw.shader = shader->mName + ":" + shader->mShaderHash.asString();
+        draw.arrayUniforms = shader->mArraySnapshot.values;
+        draw.unknownDeformation = false;
+        if (shader->mFeatures.mGLTF)
+        {
+            draw.deformationBuffers = shader->mDeformationBuffers;
+            draw.unknownDeformation = draw.deformationBuffers.size() != 2;
+            for (const auto& buffer : draw.deformationBuffers)
+            {
+                draw.deformationRevisions.push_back(buffer.revision);
+                draw.unknownDeformation |= !buffer.revision || buffer.changed();
+            }
+        }
+        else if (shader->mFeatures.hasSkinning || shader->mFeatures.hasObjectSkinning)
+        {
+            const S32 palette = shader->getUniformLocation(LLShaderMgr::AVATAR_MATRIX);
+            draw.unknownDeformation = palette < 0 || draw.arrayUniforms.find(palette) == draw.arrayUniforms.end();
+        }
+        if (shader->mTexture.size() > LLShaderMgr::HAIR_GUIDES &&
+            shader->mTexture[LLShaderMgr::HAIR_GUIDES] >= 0 &&
+            !shader->isSamplerInactiveForShadow(LLShaderMgr::HAIR_GUIDES))
+        {
+            for (const char* name : {"hair_local_from_model", "hair_model_from_local"})
+            {
+                const S32 location = shader->getUniformLocation(LLStaticHashedString(name));
+                const auto value = draw.arrayUniforms.find(location);
+                draw.unknownDeformation |= value == draw.arrayUniforms.end() || value->second->words.size() != 16;
+            }
+        }
+        if (shader->mValue.size() > 1024) draw.unknown = true;
+        else
+        {
+            for (const auto& value : shader->mValue)
+                draw.uniforms.push_back({value.first, {value.second.mV[0], value.second.mV[1], value.second.mV[2], value.second.mV[3]}});
+            std::sort(draw.uniforms.begin(), draw.uniforms.end());
+        }
+        std::array<bool, LL_NUM_TEXTURE_LAYERS> channels{};
+        for (U32 uniform = 0; uniform < shader->mTexture.size(); ++uniform)
+        {
+            const S32 channel = shader->mTexture[uniform];
+            if (channel >= 0 && shader->isSamplerInactiveForShadow(uniform))
+            { ++draw.inactiveSamplers; continue; }
+            if (channel < 0) continue;
+            if (channel >= S32(channels.size())) { draw.unknown = true; continue; }
+            channels[channel] = true;
+        }
+        for (S32 channel = 0; channel < shader->mFeatures.mIndexedTextureChannels; ++channel)
+        {
+            if (channel >= S32(channels.size())) { draw.unknown = true; break; }
+            channels[channel] = true;
+        }
+        for (U32 channel = 0; channel < channels.size(); ++channel)
+        {
+            if (!channels[channel]) continue;
+            auto dependency = gGL.getTexUnit(channel)->getBoundContent();
+            draw.textureRevisions[channel] = dependency.revision;
+            if (!dependency.revision) draw.unknown = true;
+            else draw.textures.push_back(std::move(dependency));
+        }
+    }
+    else draw.unknown = true;
+    // shortcut: raster policy and untracked raw bindings still prohibit cache reuse.
+    submitted.add(std::move(draw));
+}
+}
+
+void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& shadow_cam, LLCullResult& result, bool depth_clamp, LLRenderTarget* projector_target, U32 projector_slot)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE; //LL_RECORD_BLOCK_TIME(FTM_SHADOW_RENDER);
     LL_PROFILE_GPU_ZONE("renderShadow");
 
     LLPipeline::sShadowRender = true;
+    const bool ordinary = mSSSDepthPass == 0 && mHairDepthPass == 0;
+    const bool projector = RenderSpotLight != nullptr;
+    const bool auxiliary = gCubeSnapshot || sReflectionRender;
+
+    const S32 cache_mode = projector_target && ordinary && isMainShadowView() && !gSnapshot ?
+        llclamp(gSavedSettings.getS32("RenderProjectorCacheMode"), 0, 4) : 0;
+    auto* cache = projector_target ? &mProjectorSlots[projector_slot].cache : nullptr;
+    LLProjectorShadowCache::Key cache_key;
+    std::vector<U32> oracle_before;
+    if (cache)
+    {
+        cache->wouldReuse = false; cache->skippedPreparation = false;
+        auto& slot = mProjectorSlots[projector_slot];
+        slot.splitActive = false; slot.stableBatches = slot.dynamicBatches = 0;
+        if (cache_mode != 4)
+        {
+            if (slot.stableDepth) cache->valid = false;
+            slot.stableDepth.reset(); slot.opaqueObservations.clear();
+        }
+        mProjectorSlots[projector_slot].preparationReused = false;
+        if (!cache_mode)
+        {
+            mProjectorSlots[projector_slot].preparedGroups.clear();
+            mProjectorSlots[projector_slot].preparedDraws.clear();
+        }
+    }
+    if (cache_mode == 3)
+    {
+        cache_key = projectorCacheKey(projector_slot, view, proj, nullptr);
+        if (cache->canSkipPreparation(cache_key))
+        {
+            cache->wouldReuse = true; cache->reuse(gFrameCount, true);
+            gDeferredShadowCubeProgram.bind();
+            gGLLastMatrix = nullptr;
+            gGL.setColorMask(true, true);
+            LLPipeline::sShadowRender = false;
+            return;
+        }
+    }
 
     // disable occlusion culling during shadow render
     U32 saved_occlusion = sUseOcclusion;
@@ -12359,9 +13350,14 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
     {
         {
             LL_AUTOMATION_CPU_SCOPE(mSSSDepthPass ? "sss.cull" : mHairDepthPass ? "hair.cull" : "shadow.cull");
+            LL_AUTOMATION_CPU_SCOPE(!ordinary ? nullptr : projector ? "shadow.projector.cull" : auxiliary ? "shadow.directional.auxiliary.cull" : "shadow.directional.main.cull");
             updateCull(shadow_cam, result);
         }
-        stateSort(shadow_cam, result);
+        {
+            LL_AUTOMATION_CPU_SCOPE(!ordinary ? nullptr : projector ? "shadow.projector.prepare" : auxiliary ? "shadow.directional.auxiliary.prepare" : "shadow.directional.main.prepare");
+            if (cache_mode != 3 || !reuseProjectorShadowPreparation(projector_slot, cache_key, result, shadow_cam))
+                stateSort(shadow_cam, result);
+        }
     }
     else
     {
@@ -12369,7 +13365,112 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
         grabReferences(result);
     }
 
+    if (cache_mode && cache_mode != 4)
+    {
+        cache_key = projectorCacheKey(projector_slot, view, proj, &result);
+        cache->wouldReuse = cache->matches(cache_key);
+        if (cache_mode == 1 && gSavedSettings.getBOOL("RenderProjectorCacheDiagnostics") &&
+            cache->valid && cache_key.usable() && !cache->wouldReuse && gFrameCount % 120 == 0)
+        {
+            const auto& before = cache->captured;
+            U32 geometry = 0, model = 0, material = 0, texture = 0;
+            for (U32 j = 0; j < llmin(before.draws.size(), cache_key.draws.size()); ++j)
+            {
+                const auto& a = before.draws[j]; const auto& b = cache_key.draws[j];
+                geometry += a.geometry.revision != b.geometry.revision || a.range != b.range;
+                model += a.model != b.model;
+                material += a.material != b.material || a.shader != b.shader;
+                texture += a.textures != b.textures;
+            }
+            LL_INFOS("ProjectorCache") << "Slot " << projector_slot << " changed key: view=" << !before.sameView(cache_key)
+                << " draws=" << before.draws.size() << "/" << cache_key.draws.size()
+                << " geometry=" << geometry << " model=" << model << " material=" << material << " texture=" << texture << LL_ENDL;
+        }
+        if (cache_mode >= 2 && cache->wouldReuse)
+        {
+            cache->reuse(gFrameCount, false);
+            if (!mProjectorSlots[projector_slot].preparationReused)
+                rememberProjectorShadowPreparation(projector_slot, result);
+            gDeferredShadowCubeProgram.bind();
+            gGLLastMatrix = nullptr;
+            gGL.setColorMask(true, true);
+            sUseOcclusion = saved_occlusion;
+            LLPipeline::sShadowRender = false;
+            return;
+        }
+    }
+    // Shared scratch storage; release draw references after each serial shadow submission.
+    static LLCullResult stable_result, dynamic_result;
+    bool split = false;
+    if (cache_mode == 4)
+    {
+        LL_AUTOMATION_CPU_SCOPE("shadow.projector.partition");
+        auto& slot = mProjectorSlots[projector_slot];
+        if (slot.stableDepth && (slot.stableDepth->getWidth() != projector_target->getWidth() ||
+            slot.stableDepth->getHeight() != projector_target->getHeight()))
+        { slot.stableDepth.reset(); cache->valid = false; }
+        const U64 bytes = U64(projector_target->getWidth()) * projector_target->getHeight() * 4;
+        const U64 budget = U64(llclamp(gSavedSettings.getS32("RenderProjectorShadowMemoryMB"), 1, 1024))*1024*1024;
+        const bool room = getProjectorDepthBytes() + bytes <= budget && bytes <= U64(U32_MAX)-LLRenderTarget::sBytesAllocated;
+        if (slot.stableDepth || room)
+        {
+            cache_key = LLProjectorShadowCache::stableCasters(
+                projectorCacheKey(projector_slot, view, proj, &result, true), slot.opaqueObservations);
+            if (!cache->oracleFailures && cache_key.usable() && !cache_key.draws.empty())
+            {
+                if (!slot.stableDepth)
+                {
+                    if (room)
+                    {
+                        auto target = std::make_unique<LLRenderTarget>();
+                        if (mProjectorShadowArray ?
+                            target->allocateDepthArray(projector_target->getWidth(), projector_target->getHeight(), 1) :
+                            allocateShadowDepth2D(*target, projector_target->getWidth(), projector_target->getHeight()))
+                        { slot.stableDepth = std::move(target); cache->valid = false; }
+                        mProjectorDepthPeakBytes = llmax(mProjectorDepthPeakBytes, getProjectorDepthBytes());
+                    }
+                }
+                split = bool(slot.stableDepth);
+            }
+        }
+        else slot.opaqueObservations.clear();
+        if (split)
+        {
+            // Classification preserves render-map order, so partition without per-draw tree allocations.
+            size_t stable = 0;
+            for (U32 type = 0; type < LLRenderPass::NUM_RENDER_TYPES; ++type)
+                for (auto it = result.beginRenderMap(type); it != result.endRenderMap(type); ++it)
+                    if (stable < cache_key.draws.size() && cache_key.draws[stable].range[0] == type &&
+                        cache_key.draws[stable].identity == reinterpret_cast<uintptr_t>(*it))
+                    { stable_result.pushDrawInfo(type, *it); ++slot.stableBatches; ++stable; }
+                    else { dynamic_result.pushDrawInfo(type, *it); ++slot.dynamicBatches; }
+        }
+        else cache->valid = false;
+        slot.splitActive = split;
+    }
+    if (cache_mode == 1 && cache->wouldReuse)
+        oracle_before = readProjectorComparisonDepth(*projector_target, mProjectorSlots[projector_slot].cacheDiagnostics);
+    if (projector_target && !split)
+    {
+        LLGLDisable scissor(GL_SCISSOR_TEST);
+        GLdouble previous_clear = 1.; glGetDoublev(GL_DEPTH_CLEAR_VALUE, &previous_clear);
+        glClearDepth(1.); projector_target->clear(GL_DEPTH_BUFFER_BIT); glClearDepth(previous_clear);
+    }
+
+    prepareProjectorShadowDiagnostics(view, proj, result);
+    LLProjectorShadowDiagnostics::Submitted* submitted = nullptr;
+    if (gSavedSettings.getBOOL("RenderProjectorCacheDiagnostics") && !gSnapshot &&
+        isMainShadowView() && ordinary && projector)
+        for (auto& slot : mProjectorSlots)
+            if (slot.owner == RenderSpotLight && slot.cacheDiagnostics.prepared &&
+                slot.cacheDiagnostics.pendingFrame == gFrameCount)
+            { submitted = &slot.cacheDiagnostics.pendingSubmitted; break; }
+    LLRenderSubmission::Scope submission_scope(submitted ? observeProjectorSubmission : nullptr, submitted);
+
+
     LL_AUTOMATION_CPU_SCOPE(mSSSDepthPass ? "sss.submit" : mHairDepthPass ? "hair.submit" : "shadow.submit");
+    LL_AUTOMATION_CPU_SCOPE(!ordinary ? nullptr : projector ? "shadow.projector.submit" : auxiliary ? "shadow.directional.auxiliary.submit" : "shadow.directional.main.submit");
+    LL_AUTOMATION_GPU_SCOPE(!ordinary ? nullptr : projector ? "shadow.projector.raster" : auxiliary ? "shadow.directional.auxiliary.raster" : "shadow.directional.main.raster");
     //generate shadow map
     gGL.matrixMode(LLRender::MM_PROJECTION);
     gGL.pushMatrix();
@@ -12394,11 +13495,17 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
     };
 
 
+    const auto submit = [&](LLCullResult& draws, bool static_only)
+    {
+        grabReferences(draws);
+        gGLLastMatrix = nullptr;
+        gGL.loadMatrix(glm::value_ptr(view));
     LLVertexBuffer::unbind();
     for (int j = 0; j < 2; ++j) // 0 -- static, 1 -- rigged
     {
         LL_AUTOMATION_CPU_SCOPE(mSSSDepthPass ? "sss.submit.opaque" : "shadow.submit.opaque");
         bool rigged = j == 1;
+        LL_AUTOMATION_CPU_SCOPE(!ordinary ? nullptr : rigged ? "shadow.submit.opaque.rigged" : "shadow.submit.opaque.static");
         gDeferredShadowProgram.bind(rigged);
 
         gGL.diffuseColor4f(1, 1, 1, 1);
@@ -12421,16 +13528,22 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
         LL_PROFILE_GPU_ZONE("shadow simple");
         gGL.getTexUnit(0)->disable();
 
-        for (U32 type : types)
         {
-            renderObjects(type, false, false, rigged);
+            LL_AUTOMATION_CPU_SCOPE(ordinary && !rigged ? "shadow.submit.opaque.static.legacy" : nullptr);
+            for (U32 type : types)
+            {
+                renderObjects(type, false, false, rigged);
+            }
         }
-
-        renderGLTFObjects(LLRenderPass::PASS_GLTF_PBR, false, rigged);
+        {
+            LL_AUTOMATION_CPU_SCOPE(ordinary && !rigged ? "shadow.submit.opaque.static.gltf" : nullptr);
+            renderGLTFObjects(LLRenderPass::PASS_GLTF_PBR, false, rigged);
+        }
 
         gGL.getTexUnit(0)->enable(LLTexUnit::TT_TEXTURE);
     }
 
+    if (static_only) return;
     if (LLPipeline::sUseOcclusion > 1)
     { // do occlusion culling against non-masked only to take advantage of hierarchical Z
         doOcclusion(shadow_cam);
@@ -12534,6 +13647,83 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
         }
     }
 
+    };
+    if (split)
+    {
+        auto& slot = mProjectorSlots[projector_slot];
+        cache->wouldReuse = cache->matches(cache_key);
+        if (!cache->wouldReuse)
+        {
+            LL_AUTOMATION_CPU_SCOPE("shadow.projector.static_refresh");
+            LL_AUTOMATION_GPU_SCOPE("shadow.projector.static_refresh");
+            slot.stableDepth->bindTarget();
+            { LLGLDisable scissor(GL_SCISSOR_TEST);
+              GLdouble previous = 1.; glGetDoublev(GL_DEPTH_CLEAR_VALUE, &previous);
+              glClearDepth(1.); slot.stableDepth->clear(GL_DEPTH_BUFFER_BIT); glClearDepth(previous); }
+            submit(stable_result, true);
+            slot.stableDepth->flush();
+            cache->capture(cache_key, gFrameCount);
+        }
+        else cache->reuse(gFrameCount, false);
+        LLGLDisable composition_stencil(GL_STENCIL_TEST);
+        bool copied;
+        {
+            LL_AUTOMATION_CPU_SCOPE("shadow.projector.static_copy");
+            LL_AUTOMATION_GPU_SCOPE("shadow.projector.static_copy");
+            if (!mProjectorShadowArray && gCopyDepthProgram.isComplete() && mScreenTriangleVB.notNull())
+            {
+                LLRenderSubmission::Scope composition(nullptr, nullptr);
+                LLGLDisable scissor(GL_SCISSOR_TEST);
+                LLGLDisable cull_copy(GL_CULL_FACE);
+                LLGLDepthTest write_depth(GL_TRUE, GL_TRUE, GL_ALWAYS);
+                gCopyDepthProgram.bind();
+                gCopyDepthProgram.bindTexture(LLShaderMgr::DIFFUSE_MAP, slot.stableDepth.get(), true, LLTexUnit::TFO_POINT);
+                gCopyDepthProgram.bindTexture(LLShaderMgr::DEFERRED_DEPTH, slot.stableDepth.get(), true, LLTexUnit::TFO_POINT);
+                gGL.setColorMask(false, false);
+                mScreenTriangleVB->setBuffer();
+                mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+                gCopyDepthProgram.unbindTexture(LLShaderMgr::DIFFUSE_MAP);
+                gCopyDepthProgram.unbindTexture(LLShaderMgr::DEFERRED_DEPTH);
+                copied = glGetError() == GL_NO_ERROR;
+            }
+            else copied = slot.stableDepth->copyDepthTo(*projector_target);
+        }
+        if (copied)
+        {
+            ++slot.splitCopies;
+            {
+                LL_AUTOMATION_CPU_SCOPE("shadow.projector.dynamic");
+                LL_AUTOMATION_GPU_SCOPE("shadow.projector.dynamic");
+                submit(dynamic_result, false);
+            }
+            if (gSavedSettings.getBOOL("RenderProjectorCacheDiagnostics") &&
+                gSavedSettings.getBOOL("RenderProjectorCacheCompareDepth") && projector_target->getWidth() <= 1024)
+            {
+                LLGLDisable reference_stencil(GL_STENCIL_TEST);
+                auto combined = readProjectorComparisonDepth(*projector_target, slot.cacheDiagnostics);
+                { LLGLDisable scissor(GL_SCISSOR_TEST);
+                  GLdouble previous = 1.; glGetDoublev(GL_DEPTH_CLEAR_VALUE, &previous);
+                  glClearDepth(1.); projector_target->clear(GL_DEPTH_BUFFER_BIT); glClearDepth(previous); }
+                submit(result, false);
+                cache->compare(combined, readProjectorComparisonDepth(*projector_target, slot.cacheDiagnostics));
+                // The oracle leaves freshly rendered depth, even after a failed comparison.
+                cache->reusedFrame = 0;
+            }
+        }
+        else
+        {
+            LLGLDisable fallback_stencil(GL_STENCIL_TEST);
+            cache->valid = false; cache->reusedFrame = 0; slot.splitActive = false;
+            { LLGLDisable scissor(GL_SCISSOR_TEST);
+              GLdouble previous = 1.; glGetDoublev(GL_DEPTH_CLEAR_VALUE, &previous);
+              glClearDepth(1.); projector_target->clear(GL_DEPTH_BUFFER_BIT); glClearDepth(previous); }
+            submit(result, false);
+        }
+    }
+    else submit(result, false);
+    grabReferences(result);
+    stable_result.clear(); dynamic_result.clear();
+
     gDeferredShadowCubeProgram.bind();
     gGLLastMatrix = NULL;
     gGL.loadMatrix(gGLModelView);
@@ -12547,6 +13737,18 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
     gGLLastMatrix = NULL;
 
     if (mHairDepthPass == 3) gGL.setSceneBlendType(LLRender::BT_ALPHA);
+
+    if (cache)
+    {
+        if (cache_mode && cache_mode != 4)
+        {
+            cache->capture(std::move(cache_key), gFrameCount);
+            rememberProjectorShadowPreparation(projector_slot, result);
+            if (!oracle_before.empty())
+                cache->compare(oracle_before, readProjectorComparisonDepth(*projector_target, mProjectorSlots[projector_slot].cacheDiagnostics));
+        }
+        else if (!cache_mode) cache->valid = false;
+    }
 
     // reset occlusion culling flag
     sUseOcclusion = saved_occlusion;
@@ -12759,8 +13961,8 @@ LLRenderTarget* LLPipeline::getSunShadowTarget(U32 i)
 
 LLRenderTarget* LLPipeline::getSpotShadowTarget(U32 i)
 {
-    llassert(i < 2);
-    return &mSpotShadow[i];
+    if (i >= getProjectorShadowCapacity()) return nullptr;
+    return mProjectorShadowArray ? &mSpotShadowArray : &mSpotShadow[i];
 }
 
 static LLTrace::BlockTimerStatHandle FTM_GEN_SUN_SHADOW("Gen Sun Shadow");
@@ -12945,10 +14147,12 @@ void LLPipeline::updateHairDepthFocus(LLCamera& camera)
 
 void LLPipeline::setHairDepthUniforms(LLGLSLShader& shader, bool hair)
 {
-    shader.uniform1i(LLStaticHashedString("hair_depth_pass"), mHairDepthPass);
-    shader.uniform1i(LLStaticHashedString("hair_depth_object"), hair ? 1 : 0);
-    shader.uniform1i(LLStaticHashedString("hair_depth_blend"), mSSSDepthOpaque ? 0 : 1);
+    static const LLStaticHashedString pass("hair_depth_pass"), object("hair_depth_object"), blend("hair_depth_blend");
+    shader.uniform1i(pass, mHairDepthPass);
+    // Inactive capture shaders ignore per-object values; always reset the pass selector.
     if (mHairDepthPass == 0) return;
+    shader.uniform1i(object, hair ? 1 : 0);
+    shader.uniform1i(blend, mSSSDepthOpaque ? 0 : 1);
     // Only this tile is written; a scalar uniform avoids re-uploading all projections for every draw.
     shader.uniform4fv(LLStaticHashedString("hair_capture_projection"), 1, glm::value_ptr(mHairDepthProjection[mHairDepthSlot]));
     const S32 channel = shader.enableTexture(LLShaderMgr::HAIR_BOUNDS);
@@ -13167,8 +14371,7 @@ void LLPipeline::generateHairDepth(LLCamera& camera)
         LLViewerCamera::updateFrustumPlanes(shadowCamera, false, false, true);
         // CPU culling must retain the light-side blockers that GL_DEPTH_CLAMP preserves.
         if (i > 0) shadowCamera.ignoreAgentFrustumPlane(LLCamera::AGENT_PLANE_NEAR);
-        LLViewerCamera::sCurCameraID = i == 0 ? LLViewerCamera::CAMERA_SUN_SHADOW0 :
-            (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_SPOT_SHADOW0 + i - 1);
+        LLViewerCamera::sCurCameraID = (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_HAIR_SHADOW0 + i);
         RenderSpotLight = i == 0 ? nullptr : lights[i - 1];
         for (S32 pass = 1; pass <= 3; ++pass)
         {
@@ -13268,6 +14471,8 @@ void LLPipeline::setSSSDepthUniforms(LLGLSLShader& shader, const LLViewerObject*
 {
     static const LLStaticHashedString pass("sss_depth_pass"), identity("sss_depth_id"), batches("sss_depth_batch_count");
     shader.uniform1i(pass, mSSSDepthPass);
+    // Object identity and batch IDs are consumed only by focused capture passes.
+    if (mSSSDepthPass == 0) return;
     shader.uniform1f(identity, getSSSDepthID(object));
     shader.uniform1i(batches, 0);
 }
@@ -13481,8 +14686,7 @@ void LLPipeline::generateSSSDepth(LLCamera& camera)
         LLViewerCamera::updateFrustumPlanes(shadowCamera, false, false, true);
         // CPU culling must retain the light-side blockers that GL_DEPTH_CLAMP preserves.
         if (i > 0) shadowCamera.ignoreAgentFrustumPlane(LLCamera::AGENT_PLANE_NEAR);
-        LLViewerCamera::sCurCameraID = i == 0 ? LLViewerCamera::CAMERA_SUN_SHADOW0 :
-            (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_SPOT_SHADOW0 + i - 1);
+        LLViewerCamera::sCurCameraID = (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_SKIN_SHADOW0 + i);
         {
             LL_PROFILE_ZONE_NAMED("SSS depth target clear");
             target.bindTarget();
@@ -13563,18 +14767,572 @@ static glm::mat4 extendSunShadowDepth(const glm::mat4& projection, float light_n
     return result;
 }
 
+LLSD LLPipeline::getProjectorShadowDiagnostics() const
+{
+    LLSD result;
+    result["compiled_capacity"] = S32(getProjectorShadowCapacity());
+    result["policy_capacity"] = canRenderProjectorShadows() ? S32(mProjectorSlots.size()) : 0;
+    result["cache_enabled"] = gSavedSettings.getS32("RenderProjectorCacheMode") >= 2;
+    result["validity_tracking"] = "current_frame_resource_and_exact_cache_dependencies";
+    result["resource_generation"] = F64(mProjectorShadowResourceGeneration);
+    result["nomination_phase"] = "receiver_preparation_before_generation";
+    result["selection_policy"] = mProjectorBenefitMode == 1 ? "receiver_benefit_peak_with_retention" :
+        mProjectorBenefitMode == 2 ? "receiver_benefit_luminance_with_retention" : "projected_area_with_resident_retention";
+    result["retention_multiplier"] = 1.25;
+    result["minimum_priority_pixels"] = 1.0;
+    result["fade_policy"] = "elapsed_seconds_once_per_main_frame";
+    result["fade_max_step_seconds"] = 0.1;
+    const bool receivers_current = mReceiverAdmissionFrame == gFrameCount;
+    result["receiver_admission_current"] = receivers_current;
+    result["receiver_admission_stage"] = "authoritative_receiver_union";
+    result["receiver_admission_count"] = receivers_current ? S32(mReceiverAdmission.size()) : 0;
+    result["receiver_admission_unknown"] = receivers_current ? S32(mReceiverAdmissionUnknown) : 0;
+    result["receiver_admission_misses"] = receivers_current ? S32(mReceiverAdmissionMisses) : 0;
+    result["alpha_receiver_count"] = receivers_current ? S32(mAlphaReceiverCount) : 0;
+    result["gltf_receiver_count"] = receivers_current ? S32(mGLTFReceiverCount) : 0;
+    result["fog_admitted_count"] = receivers_current ? S32(mFogAdmissionCount) : 0;
+    result["hardware_receiver_count"] = receivers_current ? S32(mHardwareReceiverCount) : 0;
+    auto& receiver_ids = result["receiver_admitted_lights"];
+    receiver_ids = LLSD::emptyArray();
+    if (receivers_current)
+        for (const auto& id : mReceiverAdmission)
+        {
+            if (receiver_ids.size() >= 64) break;
+            receiver_ids.append(id);
+        }
+    result["receiver_admitted_omitted"] = result["receiver_admission_count"].asInteger() - S32(receiver_ids.size());
+    const bool admission_current = mLocalLightFrame == gFrameCount;
+    result["local_light_frame"] = F64(mLocalLightFrame);
+    result["opaque_admission_current"] = admission_current;
+    result["opaque_admitted_count"] = admission_current ? S32(mDeferredLightAdmission.size()) : 0;
+    auto& admitted = result["opaque_admitted_lights"];
+    admitted = LLSD::emptyArray();
+    if (admission_current)
+        for (const auto& light : mDeferredLightAdmission)
+        {
+            if (admitted.size() >= 64) break;
+            if (light.notNull() && !light->isDead() && light->getVObj())
+                admitted.append(light->getVObj()->getID());
+        }
+    result["opaque_admitted_omitted"] = result["opaque_admitted_count"].asInteger() - S32(admitted.size());
+    result["storage"] = mProjectorShadowArray ? "depth_array" : "separate_2d";
+    result["storage_status"] = mProjectorStorageStatus;
+    result["requested_capacity"] = gSavedSettings.getS32("RenderProjectorShadowCount");
+    result["budget_limit_reason"] = gSavedSettings.getS32("RenderProjectorShadowCount") > S32(getProjectorShadowCapacity()) ? (mProjectorShadowArray ? "array_capacity_limit" : "legacy_backend_limit") : "none";
+    result["independent_resolution"] = gSavedSettings.getS32("RenderProjectorShadowResolution");
+    result["auto_resolution"] = gSavedSettings.getBOOL("RenderProjectorShadowAutoResolution");
+    result["resolution_policy"] = result["independent_resolution"].asInteger() <= 0 ? "window_relative" :
+        (result["auto_resolution"].asBoolean() ? "count_scaled" : "fixed");
+    result["effective_resolution"] = mProjectorSlots.empty() ? 0 : S32((mProjectorShadowArray ? mSpotShadowArray : mSpotShadow[0]).getWidth());
+    result["projector_memory_budget_bytes"] = F64(U64(llclamp(gSavedSettings.getS32("RenderProjectorShadowMemoryMB"), 1, 1024))*1024*1024);
+    result["projector_depth_allocated_bytes"] = F64(getProjectorDepthBytes());
+    result["projector_depth_last_transition_peak_bytes"] = F64(mProjectorDepthPeakBytes);
+    if (result["independent_resolution"].asInteger() > 0 &&
+        S32(mProjectorSlots.size()) < llclamp(gSavedSettings.getS32("RenderProjectorShadowCount"), 0, S32(getProjectorShadowCapacity())))
+        result["budget_limit_reason"] = "memory_or_allocation_limit";
+    result["slot_capacity"] = S32(mProjectorSlots.size());
+    result["receiver_routing_capacity"] = S32(getProjectorShadowCapacity());
+    result["cache_diagnostics_enabled"] = gSavedSettings.getBOOL("RenderProjectorCacheDiagnostics");
+    result["cache_reuse_enabled"] = gSavedSettings.getS32("RenderProjectorCacheMode") >= 2;
+    result["cache_mode"] = gSavedSettings.getS32("RenderProjectorCacheMode");
+    result["slots"] = LLSD::emptyArray();
+    S32 occupied = 0, allocated = 0, valid = 0;
+    F64 bytes = 0;
+    for (S32 i = 0; i < (S32)std::size(mProjectorSlots); ++i)
+    {
+        const auto& target = mProjectorShadowArray ? mSpotShadowArray : mSpotShadow[i];
+        LLSD slot;
+        const auto& cache = mProjectorSlots[i].cache;
+        slot["cache_supported"] = cache.valid;
+        slot["cache_preparation_reused"] = mProjectorSlots[i].preparationReused;
+        slot["cache_preparation_hits"] = F64(mProjectorSlots[i].preparationHits);
+        slot["cache_rejected_passes"] = S32(cache.captured.rejectedPasses);
+        slot["cache_rejected_draws"] = S32(cache.captured.rejectedDraws);
+        slot["cache_rejected_textures"] = S32(cache.captured.rejectedTextures);
+        slot["cache_would_reuse"] = cache.wouldReuse;
+        slot["cache_reused"] = cache.reusedFrame == gFrameCount && !mProjectorSlots[i].splitActive;
+        slot["cache_split_active"] = mProjectorSlots[i].splitActive;
+        slot["cache_array_copy"] = mProjectorSlots[i].splitActive && mProjectorShadowArray;
+        slot["cache_dependency_queries"] = (F64)cache.dependencyQueries;
+        slot["cache_dependency_scans"] = (F64)cache.dependencyScans;
+        slot["cache_static_reused"] = cache.reusedFrame == gFrameCount && mProjectorSlots[i].splitActive;
+        slot["cache_static_batches"] = S32(mProjectorSlots[i].stableBatches);
+        slot["cache_dynamic_batches"] = S32(mProjectorSlots[i].dynamicBatches);
+        slot["cache_split_copies"] = F64(mProjectorSlots[i].splitCopies);
+        slot["cache_skipped_preparation"] = cache.skippedPreparation;
+        slot["cache_capture_frame"] = F64(cache.captureFrame);
+        slot["cache_hits"] = F64(cache.hits);
+        slot["cache_prepare_hits"] = F64(cache.prepareHits);
+        slot["cache_oracle_pairs"] = F64(cache.oraclePairs);
+        slot["cache_oracle_failures"] = F64(cache.oracleFailures);
+        slot["index"] = i;
+        slot["layer"] = mProjectorShadowArray ? i : 0;
+        slot["allocated"] = target.getDepth() != 0;
+        slot["width"] = (S32)target.getWidth();
+        slot["height"] = (S32)target.getHeight();
+        slot["fade"] = mProjectorSlots[i].fade;
+        const bool sampleable = getProjectorShadowIndex(mProjectorSlots[i].owner) == i;
+        slot["sampleable"] = sampleable;
+        if (sampleable) ++valid;
+        const auto& content = mProjectorSlots[i].content;
+        slot["rendered_frame"] = F64(content.frame);
+        slot["rendered_resource_generation"] = F64(content.resourceGeneration);
+        if (auto* light = content.owner.get()) slot["content_owner"] = light->getVObj()->getID();
+        if (auto* light = mProjectorSlots[i].owner.get()) { slot["owner"] = light->getVObj()->getID(); ++occupied; }
+        if (auto* light = mProjectorSlots[i].pendingOwner.get()) slot["pending_owner"] = light->getVObj()->getID();
+        if (target.getDepth()) { ++allocated; bytes += F64(target.getWidth()) * target.getHeight() * 4.; }
+        if (gSavedSettings.getBOOL("RenderProjectorCacheDiagnostics"))
+        {
+            const auto& observed = mProjectorSlots[i].cacheDiagnostics;
+            auto& diagnostic = slot["cache_diagnostics"];
+            diagnostic["frame"] = F64(observed.frame);
+            diagnostic["current"] = observed.captures > 0 && observed.frame == gFrameCount &&
+                observed.captured.owner == (mProjectorSlots[i].owner.notNull() ? mProjectorSlots[i].owner->getVObj()->getID().asString() : "");
+            diagnostic["capture_serial"] = F64(observed.captures);
+            diagnostic["observed_inputs_unchanged"] = diagnostic["current"].asBoolean() && observed.observedUnchanged;
+            diagnostic["unchanged_observations"] = F64(observed.unchangedObservations);
+            diagnostic["cache_reusable"] = false;
+            diagnostic["change_mask"] = S32(observed.changes);
+            diagnostic["change_reasons"] = LLSD::emptyArray();
+            U32 reason_index = 0;
+            const auto reason = [&](U32 mask, const char* name)
+            {
+                if (observed.changes & mask) diagnostic["change_reasons"].append(name);
+                diagnostic["change_counts"][name] = F64(observed.changeCounts[reason_index++]);
+            };
+            reason(LLProjectorShadowDiagnostics::FIRST, "first_capture");
+            reason(LLProjectorShadowDiagnostics::OWNER, "owner_changed");
+            reason(LLProjectorShadowDiagnostics::STORAGE, "storage_changed");
+            reason(LLProjectorShadowDiagnostics::PROJECTION, "projection_changed");
+            reason(LLProjectorShadowDiagnostics::ORIGIN, "agent_origin_changed");
+            reason(LLProjectorShadowDiagnostics::PREPARED, "prepared_metadata_changed");
+            reason(LLProjectorShadowDiagnostics::GAP, "observation_gap");
+            reason(LLProjectorShadowDiagnostics::BATCH_LIMIT, "batch_limit");
+            reason(LLProjectorShadowDiagnostics::NONFINITE, "nonfinite_input");
+            reason(LLProjectorShadowDiagnostics::GEOMETRY, "geometry_content_changed");
+            reason(LLProjectorShadowDiagnostics::TEXTURE, "texture_content_changed");
+            reason(LLProjectorShadowDiagnostics::DURING_CAPTURE, "global_content_changed_during_capture");
+            diagnostic["global_content_changed_after_capture"] = observed.captures > 0 &&
+                observed.completionEpoch != LLRenderContentRevision::epoch();
+            const auto late = observed.submitted.changedDependencies();
+            diagnostic["depth_differences_without_submitted_change"] = F64(observed.submittedUnexplainedDifferences);
+            diagnostic["caster_membership_changed"] = observed.membershipChanged;
+            diagnostic["caster_pending_movements"] = F64(LLShadowCasterMembership::pendingMoves());
+            diagnostic["caster_membership_changed_during_capture"] = observed.membershipChangedDuringCapture;
+            diagnostic["caster_membership_changed_since_prepare"] = observed.captures > 0 && LLShadowCasterMembership::changes(observed.captured.membershipCursor, observed.captured.volume) != LLShadowCasterMembership::Stamp{};
+            diagnostic["caster_membership_late_reasons"] = LLSD::emptyArray();
+            const auto membership = LLShadowCasterMembership::changes(observed.captured.membershipCursor, observed.captured.volume);
+            const char* membership_names[] = {"insert", "remove", "move", "rebuild", "origin_shift"};
+            for (U32 reason = 0; reason < LLShadowCasterMembership::COUNT; ++reason)
+                if (observed.captures && membership[reason] != 0)
+                    diagnostic["caster_membership_late_reasons"].append(membership_names[reason]);
+            diagnostic["submitted_inactive_samplers"] = S32(observed.submitted.inactiveSamplers);
+            diagnostic["submitted_unknown_deformation_draws"] = S32(observed.submitted.unknownDeformationDraws);
+            diagnostic["submitted_draws"] = S32(observed.submitted.draws.size());
+            diagnostic["submitted_unknown_binding_draws"] = S32(observed.submitted.unknownDraws);
+            diagnostic["submitted_overflow"] = observed.submitted.overflow;
+            diagnostic["submitted_finite"] = observed.submitted.finite;
+            diagnostic["submitted_observations_unchanged"] = diagnostic["current"].asBoolean() && observed.submittedUnchanged;
+            diagnostic["submitted_geometry_changed_during_capture"] = S32(observed.changedDuringSubmission[0]);
+            diagnostic["submitted_texture_changed_during_capture"] = S32(observed.changedDuringSubmission[1]);
+            diagnostic["submitted_geometry_changed_since_draw"] = S32(late[0]);
+            diagnostic["submitted_texture_changed_since_draw"] = S32(late[1]);
+            diagnostic["depth_comparison_status"] = observed.depthStatus;
+            diagnostic["depth_comparison_frame"] = F64(observed.depthFrame);
+            diagnostic["depth_comparisons"] = F64(observed.depthComparisons);
+            diagnostic["depth_difference_pairs"] = F64(observed.depthDifferences);
+            diagnostic["depth_changed_pixels"] = S32(observed.changedPixels);
+            diagnostic["depth_nonclear_pixels"] = S32(observed.writtenPixels);
+            diagnostic["depth_pixel_count"] = S32(observed.depth.size());
+            diagnostic["depth_differences_without_observed_change"] = F64(observed.unexplainedDifferences);
+            diagnostic["prepared_batches"] = S32(observed.captured.batches.size());
+            diagnostic["visible_drawables"] = S32(observed.captured.visibleDrawables);
+            diagnostic["rigged_batches"] = S32(observed.captured.riggedBatches);
+            diagnostic["hair_batches"] = S32(observed.captured.hairBatches);
+            diagnostic["overflow"] = observed.captured.overflow;
+            diagnostic["untracked_dependencies"] = LLSD::emptyArray();
+            for (const auto* reason : {"external_gl_writes_and_uncovered_policy", "manual_or_unknown_texture_bindings",
+                 "uniform_arrays_matrices_deformation_and_raster_policy", "sampler_state_and_texture_matrices"})
+                diagnostic["untracked_dependencies"].append(reason);
+        }
+        result["slots"].append(slot);
+    }
+    result["occupied_slots"] = occupied;
+    result["sampleable_slots"] = valid;
+    result["allocated_maps"] = allocated;
+    result["allocated_textures"] = mProjectorShadowArray ? (allocated ? 1 : 0) : allocated;
+    result["depth_bytes_estimate"] = bytes;
+    result["allocation_note"] = "D24 planning estimate at 4 bytes/texel; allocation is not content validity or framebuffer validation.";
+    return result;
+}
+
+void LLPipeline::recordProjectorBenefit(LLProjectorBenefit::Frame& frame, LLDrawable* drawable,
+    const LLAlphaLightSelection::Bounds& bounds, const char*, bool known_empty)
+{
+    if (!frame.enabled || !frame.complete || !isProjectorShadowEligible(drawable)) return;
+    auto* source = frame.source(reinterpret_cast<uintptr_t>(drawable));
+    if (!source) return;
+    if (!source->initialized)
+    {
+        auto* volume = drawable->getVOVolume();
+        const auto position = volume->getRenderPosition();
+        source->light.position = {position[0], position[1], position[2]};
+        source->light.radius = volume->getLightRadius()*1.5f;
+        source->light.falloff = volume->getLightFalloff(DEFERRED_LIGHT_FALLOFF);
+        source->light.projector = true;
+        const auto matrix = getProjectorParams(drawable).agentMatrix;
+        source->light.planes = LLAlphaLightSelection::projectorPlanes(glm::value_ptr(matrix));
+        const auto color = volume->getLightLinearColor();
+        source->color = {color.mV[0], color.mV[1], color.mV[2]};
+        source->initialized = true;
+    }
+    frame.add(*source, bounds, known_empty);
+}
+
+void LLPipeline::recordOpaqueProjectorBenefits(LLProjectorBenefit::Frame& frame)
+{
+    if (!frame.enabled) return;
+    std::vector<LLAlphaLightSelection::Bounds> receivers;
+    bool missing_bounds = false, overflow = false, face_pool_unknown = false;
+    const auto add = [&](const LLAlphaLightSelection::Bounds& bounds)
+    {
+        // Bound receiver storage; overflow remains explicitly unknown.
+        if (!bounds.valid()) missing_bounds = true;
+        else if (receivers.size() >= 4096) overflow = true;
+        else receivers.push_back(bounds);
+    };
+    const U32 passes[][2] = {
+        {LLDrawPool::POOL_SIMPLE, LLRenderPass::PASS_SIMPLE},
+        {LLDrawPool::POOL_GRASS, LLRenderPass::PASS_GRASS},
+        {LLDrawPool::POOL_BUMP, LLRenderPass::PASS_BUMP},
+        {LLDrawPool::POOL_ALPHA_MASK, LLRenderPass::PASS_ALPHA_MASK},
+        {LLDrawPool::POOL_GLTF_PBR, LLRenderPass::PASS_GLTF_PBR},
+        {LLDrawPool::POOL_GLTF_PBR_ALPHA_MASK, LLRenderPass::PASS_GLTF_PBR_ALPHA_MASK},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_MATERIAL},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_MATERIAL_ALPHA_MASK},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_MATERIAL_ALPHA_EMISSIVE},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_SPECMAP},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_SPECMAP_MASK},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_SPECMAP_EMISSIVE},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_NORMMAP},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_NORMMAP_MASK},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_NORMMAP_EMISSIVE},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_NORMSPEC},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_NORMSPEC_MASK},
+        {LLDrawPool::POOL_MATERIALS, LLRenderPass::PASS_NORMSPEC_EMISSIVE}
+    };
+    for (const auto& pass : passes)
+    {
+        if (!hasRenderType(pass[0])) continue;
+        for (U32 rigged = 0; rigged < (pass[1] == LLRenderPass::PASS_GRASS ? 1U : 2U); ++rigged)
+        {
+            const U32 type = pass[1] + rigged;
+            if (!hasRenderType(type)) continue;
+            auto* end = endRenderMap(type);
+            for (auto* it = beginRenderMap(type); it != end; LLCullResult::increment_iterator(it, end))
+            {
+                auto* draw = *it;
+                if (!draw->mVertexBuffer || !draw->mCount || (rigged && !LLRenderPass::hasRiggedPalette(*draw))) continue;
+                add(getReceiverLightBounds(*draw, nullptr));
+            }
+        }
+    }
+    if (hasRenderType(LLDrawPool::POOL_GLTF_PBR_ALPHA_MASK))
+        LL::GLTFSceneManager::instance().visitReceivers(add, true);
+    for (auto* pool : mPools)
+    {
+        if (!pool->isFacePool() || !hasRenderType(pool->getType()) || pool->getNumDeferredPasses() == 0) continue;
+        for (auto* face : static_cast<LLFacePool*>(pool)->mDrawFace)
+        {
+            auto* drawable = face->getDrawable();
+            if (!drawable || drawable->isDead() || !drawable->getVObj()) continue;
+            if (pool->getType() == LLDrawPool::POOL_TERRAIN || pool->getType() == LLDrawPool::POOL_TREE)
+            {
+                // Both producers publish agent-space culling bounds; submission applies the region matrix.
+                auto* buffer = face->getVertexBuffer();
+                if (!buffer || !buffer->getNumIndices()) continue;
+                const auto* extents = drawable->getSpatialExtents();
+                LLAlphaLightSelection::Bounds bounds;
+                const auto* minimum = extents[0].getF32ptr();
+                const auto* maximum = extents[1].getF32ptr();
+                bounds.min = {minimum[0], minimum[1], minimum[2]};
+                bounds.max = {maximum[0], maximum[1], maximum[2]};
+                add(bounds);
+                continue;
+            }
+            // Avatar bodies share their live animation bounds with rigged attachments.
+            if (auto* avatar = drawable->getVObj()->asAvatar())
+            {
+                const auto* extents = avatar->getLastAnimExtents();
+                LLAlphaLightSelection::Bounds bounds;
+                if (extents[0] != LLVector3::zero || extents[1] != LLVector3::zero)
+                {
+                    bounds.min = {extents[0][0], extents[0][1], extents[0][2]};
+                    bounds.max = {extents[1][0], extents[1][1], extents[1][2]};
+                }
+                add(bounds);
+            }
+            else face_pool_unknown = true; // New lit face-pool types need an explicit bounds contract.
+        }
+    }
+    // Repeated passes/material batches with identical bounds cannot add max-based benefit.
+    std::sort(receivers.begin(), receivers.end(), [](const auto& a, const auto& b)
+    {
+        return a.min != b.min ? a.min < b.min : a.max < b.max;
+    });
+    receivers.erase(std::unique(receivers.begin(), receivers.end(), [](const auto& a, const auto& b)
+    {
+        return a.min == b.min && a.max == b.max;
+    }), receivers.end());
+    for (const auto& drawable : mDeferredLightAdmission)
+    {
+        if (!frame.enabled || !frame.complete) break;
+        if (!isProjectorShadowEligible(drawable)) continue;
+        auto* volume = drawable->getVOVolume();
+        const auto position = volume->getRenderPosition();
+        recordProjectorBenefit(frame, drawable, {}, "opaque", true);
+        for (const auto& bounds : receivers)
+        {
+            LLProjectorBenefit::ReceiverUnion receiver;
+            receiver.include(bounds, {position[0], position[1], position[2]}, volume->getLightRadius()*1.5f);
+            if (receiver.bounds.valid()) recordProjectorBenefit(frame, drawable, receiver.bounds, "opaque");
+        }
+        if (missing_bounds) recordProjectorBenefit(frame, drawable, {}, "opaque_unknown_bounds");
+        if (overflow) recordProjectorBenefit(frame, drawable, {}, "opaque_unknown_budget");
+        if (face_pool_unknown) recordProjectorBenefit(frame, drawable, {}, "opaque_unknown_face_pool");
+    }
+}
+
+void LLPipeline::prepareReceiverLightAdmission()
+{
+    if (gSnapshot || !isMainShadowView()) return;
+    LL_AUTOMATION_CPU_SCOPE("lighting.receivers");
+    const S32 requested_mode = llclamp(gSavedSettings.getS32("RenderProjectorBenefitMode"), 0, 2);
+    const F64 pixels = F64(gViewerWindow->getWorldViewWidthRaw())*gViewerWindow->getWorldViewHeightRaw();
+    LLProjectorBenefit::Frame frame(requested_mode != 0 || LLViewerAutomation::wantsProjectorBenefit(),
+        glm::dmat4(get_current_projection())*glm::dmat4(get_current_modelview()), pixels);
+    std::map<LLUUID, LLPointer<LLDrawable>> admitted;
+    auto admit_source = [&](LLDrawable* drawable)
+    {
+        if (drawable && !drawable->isDead() && drawable->getVObj() &&
+            mReceiverAdmission.insert(drawable->getVObj()->getID()).second)
+            admitted.emplace(drawable->getVObj()->getID(), drawable);
+    };
+    mReceiverAdmissionFrame = gFrameCount;
+    mReceiverAdmission.clear();
+    for (auto& slot : mProjectorSlots) slot.pendingOwner = nullptr;
+    mReceiverAdmissionUnknown = mReceiverAdmissionMisses = 0;
+    mAlphaReceiverCount = mGLTFReceiverCount = mFogAdmissionCount = mHardwareReceiverCount = 0;
+    auto admit = [&](LLDrawable* drawable, const LLAlphaLightSelection::Bounds& bounds, const char* path)
+    {
+        admit_source(drawable);
+        recordProjectorBenefit(frame, drawable, bounds, path);
+    };
+    for (const auto& drawable : mDeferredLightAdmission)
+    {
+        admit_source(drawable);
+    }
+    recordOpaqueProjectorBenefits(frame);
+    const bool receiver_enabled = gSavedSettings.getBOOL("RenderAlphaReceiverLights");
+    const auto hardware = collectHardwareLights(1.f);
+    {
+        if (receiver_enabled) updateAlphaLights();
+        const S32 limit = llclamp(gSavedSettings.getS32("RenderLocalLightCount"), 0, 6);
+        auto receiver = [&](const LLAlphaLightSelection::Bounds& bounds)
+        {
+            if (!receiver_enabled || !bounds.valid())
+            {
+                ++mHardwareReceiverCount;
+                for (const auto& light : hardware) admit(light.drawable, bounds, "hardware");
+                return;
+            }
+            const auto selection = mAlphaLightSelector.select(bounds, limit);
+            for (U32 i = 0; i < selection.count; ++i) admit(mAlphaLightCandidates[selection.ids[i]], bounds, "gltf");
+        };
+        for (bool rigged : {false, true})
+        {
+            const auto begin = rigged ? beginRiggedAlphaGroups() : beginAlphaGroups();
+            const auto end = rigged ? endRiggedAlphaGroups() : endAlphaGroups();
+            for (auto it = begin; it != end; ++it)
+            {
+                auto* group = *it;
+                if (group->isDead() || !group->getSpatialPartition()->mRenderByGroup) continue;
+                auto* bridge = group->getSpatialPartition()->asBridge();
+                const auto* extents = bridge ? bridge->getSpatialExtents() : group->getExtents();
+                if (!(hasRenderType(RENDER_TYPE_ALPHA_PRE_WATER) && alphaGroupInWaterPass(extents, LLDrawPool::POOL_ALPHA_PRE_WATER)) &&
+                    !(hasRenderType(RENDER_TYPE_ALPHA_POST_WATER) && alphaGroupInWaterPass(extents, LLDrawPool::POOL_ALPHA_POST_WATER))) continue;
+                const auto draws = group->mDrawMap.find(rigged ? LLRenderPass::PASS_ALPHA_RIGGED : LLRenderPass::PASS_ALPHA);
+                if (draws == group->mDrawMap.end()) continue;
+                for (auto& draw : draws->second)
+                {
+                    if (bool(draw->mAvatar) != rigged || (draw->mFullbright &&
+                        !(draw->mGLTFMaterial && draw->mGLTFMaterial->mAlphaMode == LLGLTFMaterial::ALPHA_MODE_BLEND))) continue;
+                    if (rigged && !LLRenderPass::hasRiggedPalette(*draw)) continue;
+                    ++mAlphaReceiverCount;
+                    if (receiver_enabled && selectAlphaLights(*draw, extents))
+                    {
+                        const auto& selection = draw->mAlphaLightSelection;
+                        const auto bounds = frame.enabled ?
+                            getReceiverLightBounds(*draw, extents) : LLAlphaLightSelection::Bounds{};
+                        for (U32 i = 0; i < selection.count; ++i)
+                            admit(mAlphaLightCandidates[selection.ids[i]], bounds, "alpha");
+                    }
+                    else receiver(LLAlphaLightSelection::Bounds{});
+                }
+            }
+        }
+        if (hasRenderType(RENDER_TYPE_ALPHA_POST_WATER)) LL::GLTFSceneManager::instance().visitReceivers([&](const auto& bounds)
+        {
+            ++mGLTFReceiverCount;
+            receiver(bounds);
+        });
+    }
+    if (prepareVolumeFogForView() && gSavedSettings.getBOOL("RenderVolumeFogLighting") &&
+        gVolumeFogLitProgram.isComplete())
+    {
+        const auto fog = collectVolumeFogLights(mVolumeFogVolumes);
+        mFogAdmissionCount = U32(fog.size());
+        for (const auto& drawable : fog)
+        {
+            admit_source(drawable);
+            if (useGroundFog() && frame.enabled)
+            {
+                const bool follow = gSavedSettings.getBOOL("RenderGroundFogFollowEnvironment");
+                const F32 density = gSavedSettings.getF32(follow ? "RenderGroundFogStrength" : "RenderGroundFogDensity");
+                const auto camera = LLViewerCamera::instance().getOrigin();
+                const F32 bottom = gAgent.getPosAgentFromGlobal(LLVector3d(0, 0, LLEnvironment::instance().getWaterHeight())).mV[2];
+                const F32 top = gAgent.getPosAgentFromGlobal(LLVector3d(0, 0,
+                    llclamp(gSavedSettings.getF32("RenderGroundFogAltitude"), -500.f, 10000.f) +
+                    6.f*llclamp(gSavedSettings.getF32("RenderGroundFogHeight"), 1.f, 200.f))).mV[2];
+                const F32 distance = llmin(LLViewerCamera::instance().getFar(),
+                    llclamp(gSavedSettings.getF32("RenderGroundFogDistance"), 16.f, 1024.f));
+                const F32 start = llclamp(gSavedSettings.getF32("RenderGroundFogStartDistance"), 0.f, 1024.f);
+                const F32 intensity = gSavedSettings.getF32("RenderVolumeFogIntensity");
+                const bool finite = camera.isFinite() && llfinite(bottom) && llfinite(top) &&
+                    llfinite(distance) && llfinite(start) && llfinite(density) && llfinite(intensity);
+                const auto bounds = LLProjectorBenefit::groundBounds({camera[0], camera[1], camera[2]}, bottom, top,
+                    density > 0.f && intensity > 0.f ? distance : 0.f, start);
+                recordProjectorBenefit(frame, drawable, bounds, "ground_fog", finite && !bounds.valid());
+            }
+            if (!frame.enabled) continue;
+            for (const auto& volume : mVolumeFogVolumes)
+            {
+                LLAlphaLightSelection::Bounds bounds;
+                for (S32 corner = 0; corner < 8; ++corner)
+                {
+                    LLVector3 point;
+                    for (S32 axis = 0; axis < 3; ++axis)
+                        point[axis] = (corner & (1 << axis)) ? volume.halfSize[axis] : -volume.halfSize[axis];
+                    point = point * volume.rotation + volume.center;
+                    bounds.include(LLAlphaLightSelection::Vec3{point[0], point[1], point[2]});
+                }
+                recordProjectorBenefit(frame, drawable, bounds, "volume_fog");
+            }
+        }
+    }
+    {
+        LL_AUTOMATION_CPU_SCOPE("lighting.benefit_evaluate");
+        frame.finish();
+    }
+    // A missing producer must fall back for the whole frame, never omit an admitted light.
+    if (frame.enabled)
+        for (const auto& entry : admitted)
+            if (isProjectorShadowEligible(entry.second.get()) &&
+                !frame.sources.count(reinterpret_cast<uintptr_t>(entry.second.get())))
+                frame.complete = false;
+    mProjectorBenefitMode = frame.usable() ? requested_mode : 0;
+    std::map<LLDrawable*, F32> scores;
+    if (mProjectorBenefitMode)
+        for (const auto& entry : frame.sources)
+        {
+            const auto& e = entry.second.best;
+            scores[reinterpret_cast<LLDrawable*>(entry.first)] = F32(e.coverage*e.attenuation*
+                (mProjectorBenefitMode == 1 ? e.peak : e.luminance)*pixels);
+        }
+    for (const auto& entry : admitted)
+    {
+        auto* drawable = entry.second.get();
+        if (mProjectorBenefitMode && isProjectorShadowEligible(drawable))
+            nominateProjectorShadow(drawable, &scores);
+        else nominateProjectorShadow(drawable);
+    }
+    if (LLViewerAutomation::wantsProjectorBenefit())
+        for (const auto& entry : frame.sources)
+        {
+            auto* drawable = reinterpret_cast<LLDrawable*>(entry.first);
+            const auto& source = entry.second;
+            const auto emit = [&](const LLProjectorBenefit::Estimate& e, const char* path)
+            {
+                if (!LLViewerAutomation::beginProjectorBenefit()) return;
+                LLSD row;
+                row["geometry_version"] = 4;
+                row["id"] = drawable->getVObj()->getID(); row["path"] = path;
+                row["valid"] = e.valid; row["fallback"] = e.fallback;
+                row["near_plane"] = e.nearPlane; row["coverage"] = e.coverage;
+                row["attenuation"] = e.attenuation; row["peak_strength"] = e.peak;
+                row["luminance_strength"] = e.luminance;
+                row["resident"] = LLProjectorShadowSelection::hasOwner(mProjectorSlots, drawable);
+                row["collector_complete"] = frame.complete; row["collector_unknown"] = frame.unknownRelevant;
+                row["collector_pairs"] = F64(frame.pairs); row["collector_duplicates"] = F64(frame.duplicates);
+                row["collector_exact_queries"] = F64(frame.exactQueries);
+                row["collector_upper_queries"] = F64(frame.upperQueries); row["collector_pruned"] = F64(frame.pruned);
+                row["requested_mode"] = requested_mode; row["effective_mode"] = mProjectorBenefitMode;
+                LLViewerAutomation::recordProjectorBenefit(row);
+            };
+            emit(source.best, "receiver_union");
+            if (source.unknown) emit(source.unknownEstimate, "receiver_union_unknown");
+        }
+
+}
+
+void LLPipeline::checkReceiverLightAdmission(LLDrawable* light)
+{
+    if (!gSnapshot && isMainShadowView() && mReceiverAdmissionFrame == gFrameCount &&
+        light && light->getVObj() && !mReceiverAdmission.count(light->getVObj()->getID()))
+        ++mReceiverAdmissionMisses;
+}
+
+void LLPipeline::generateMainShadowMaps(LLCamera& camera)
+{
+    LLCullResult* main_cull = sCull;
+    const auto camera_id = LLViewerCamera::sCurCameraID;
+    for (auto* pool : mPools)
+        if (pool->isFacePool()) static_cast<LLFacePool*>(pool)->saveDrawOrder();
+
+    generateSunShadow(camera);
+    generateSSSDepth(camera);
+    generateHairDepth(camera);
+
+    // Pool-owned snapshots track removed faces; new pools restore an empty main order.
+    for (auto* pool : mPools)
+        if (pool->isFacePool()) static_cast<LLFacePool*>(pool)->restoreDrawOrder();
+    sCull = main_cull;
+    LLViewerCamera::sCurCameraID = camera_id;
+    gGL.matrixMode(LLRender::MM_PROJECTION);
+    gGL.loadMatrix(glm::value_ptr(get_current_projection()));
+    gGL.matrixMode(LLRender::MM_MODELVIEW);
+    gGL.loadMatrix(glm::value_ptr(get_current_modelview()));
+    gViewerWindow->setup3DViewport();
+    gGL.setColorMask(true, true);
+}
+
 void LLPipeline::generateSunShadow(LLCamera& camera)
 {
+    // An early return must not publish a previous capture as current depth.
+    if (isMainShadowView()) invalidateProjectorShadowContent();
+    else updateProjectorShadowMatrices(get_current_modelview());
+    updateProjectorShadowEligibility();
     if (!sRenderDeferred || RenderShadowDetail <= 0)
     {
+        LLViewerAutomation::recordShadowEvent("generation_disabled");
         return;
     }
+    LLViewerAutomation::recordShadowEvent("generation_entered");
 
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE; //LL_RECORD_BLOCK_TIME(FTM_GEN_SUN_SHADOW);
     LL_PROFILE_GPU_ZONE("generateSunShadow");
     LL_AUTOMATION_GPU_SCOPE("shadows.maps");
     LL_AUTOMATION_CPU_SCOPE("shadow.total");
-
     LLDisableOcclusionCulling no_occlusion;
 
     bool skip_avatar_update = false;
@@ -13607,593 +15365,551 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
     // depth as the camera moves, even when the receiver is a flat floor.
     const glm::dmat4 inv_view = glm::inverse(glm::dmat4(saved_view));
 
-    glm::mat4 view[6];
-    glm::mat4 proj[6];
+    glm::mat4 view[SHADOW_MATRIX_COUNT];
+    glm::mat4 proj[SHADOW_MATRIX_COUNT];
 
-    LLVector3 caster_dir(environment.getIsSunUp() ? mSunDir : mMoonDir);
-
-    //put together a universal "near clip" plane for shadow frusta
-    LLPlane shadow_near_clip;
-    const LLVector3 shadow_near_origin = camera.getOrigin() + caster_dir * RenderFarClip * 2.f;
-    shadow_near_clip.setVec(shadow_near_origin, caster_dir);
-    static LLCachedControl<bool> pcss_enabled(gSavedSettings, "RenderPCSSEnabled", false);
-    const bool pcss = pcss_enabled && gGLManager.mNumTextureImageUnits >= 32 && !gCubeSnapshot && !sImpostorRender;
-
-    LLVector3 lightDir = -caster_dir;
-    lightDir.normVec();
-
-    //create light space camera matrix
-    LLVector3 at = lightDir;
-
-    LLVector3 up = camera.getAtAxis();
-
-    if (fabsf(up*lightDir) > 0.75f)
+    bool directional_ready = false;
+    const auto generate_directional = [&]()
     {
-        up = camera.getUpAxis();
-    }
+        LLVector3 caster_dir(environment.getIsSunUp() ? mSunDir : mMoonDir);
 
-    up.normVec();
-    at.normVec();
+        //put together a universal "near clip" plane for shadow frusta
+        LLPlane shadow_near_clip;
+        const LLVector3 shadow_near_origin = camera.getOrigin() + caster_dir * RenderFarClip * 2.f;
+        shadow_near_clip.setVec(shadow_near_origin, caster_dir);
+        static LLCachedControl<bool> pcss_enabled(gSavedSettings, "RenderPCSSEnabled", false);
+        const bool pcss = pcss_enabled && gGLManager.mNumTextureImageUnits >= 32 && !gCubeSnapshot && !sImpostorRender;
 
+        LLVector3 lightDir = -caster_dir;
+        lightDir.normVec();
 
-    LLCamera main_camera = camera;
+        //create light space camera matrix
+        LLVector3 at = lightDir;
 
-    F32 near_clip = 0.f;
-    {
-        //get visible point cloud
-        std::vector<LLVector3> fp;
+        LLVector3 up = camera.getAtAxis();
 
-        main_camera.calcAgentFrustumPlanes(main_camera.mAgentFrustum);
-
-        LLVector3 min,max;
-        getVisiblePointCloud(main_camera,min,max,fp);
-
-        if (fp.empty())
+        if (fabsf(up*lightDir) > 0.75f)
         {
-            if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
-            {
-                mShadowCamera[0] = main_camera;
-                mShadowExtents[0][0] = min;
-                mShadowExtents[0][1] = max;
-
-                mShadowFrustPoints[0].clear();
-                mShadowFrustPoints[1].clear();
-                mShadowFrustPoints[2].clear();
-                mShadowFrustPoints[3].clear();
-            }
-            popRenderTypeMask();
-
-            if (!skip_avatar_update)
-            {
-                gAgentAvatarp->updateAttachmentVisibility(gAgentCamera.getCameraMode());
-            }
-
-            return;
+            up = camera.getUpAxis();
         }
 
-        //get good split distances for frustum
-        for (U32 i = 0; i < fp.size(); ++i)
+        up.normVec();
+        at.normVec();
+
+
+        LLCamera main_camera = camera;
+
+        F32 near_clip = 0.f;
         {
-            glm::vec3 v(fp[i]);
-            v = mul_mat4_vec3(saved_view, v);
-            fp[i] = LLVector3(v);
-        }
-
-        min = fp[0];
-        max = fp[0];
-
-        //get camera space bounding box
-        for (U32 i = 1; i < fp.size(); ++i)
-        {
-            update_min_max(min, max, fp[i]);
-        }
-
-        near_clip    = llclamp(-max.mV[2], 0.01f, 4.0f);
-        F32 far_clip = llclamp(-min.mV[2]*2.f, 16.0f, 512.0f);
-
-        //far_clip = llmin(far_clip, 128.f);
-        far_clip = llmin(far_clip, camera.getFar());
-
-        F32 range = far_clip-near_clip;
-
-        LLVector3 split_exp = RenderShadowSplitExponent;
-
-        F32 da = 1.f-llmax( fabsf(lightDir*up), fabsf(lightDir*camera.getLeftAxis()) );
-
-        da = powf(da, split_exp.mV[2]);
-
-        F32 sxp = split_exp.mV[1] + (split_exp.mV[0]-split_exp.mV[1])*da;
-
-        for (U32 i = 0; i < 4; ++i)
-        {
-            F32 x = (F32)(i+1)/4.f;
-            x = powf(x, sxp);
-            mSunClipPlanes.mV[i] = near_clip+range*x;
-        }
-
-        mSunClipPlanes.mV[0] *= 1.25f; //bump back first split for transition padding
-    }
-
-    if (gCubeSnapshot)
-    { // stretch clip planes for reflection probe renders to reduce number of shadow passes
-        mSunClipPlanes.mV[1] = mSunClipPlanes.mV[2];
-        mSunClipPlanes.mV[2] = mSunClipPlanes.mV[3];
-        mSunClipPlanes.mV[3] *= 1.5f;
-    }
-
-
-    // convenience array of 4 near clip plane distances
-    F32 dist[] = { near_clip, mSunClipPlanes.mV[0], mSunClipPlanes.mV[1], mSunClipPlanes.mV[2], mSunClipPlanes.mV[3] };
-
-    if (mSunDiffuse == LLColor4::black)
-    { //sun diffuse is totally black shadows don't matter
-        skipRenderingShadows();
-    }
-    else
-    {
-        for (S32 j = 0; j < (gCubeSnapshot ? 2 : 4); j++)
-        {
-            if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
-            {
-                mShadowFrustPoints[j].clear();
-            }
-
-            LLViewerCamera::sCurCameraID = (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_SUN_SHADOW0+j);
-
-            //restore render matrices
-            set_current_modelview(saved_view);
-            set_current_projection(saved_proj);
-
-            LLVector3 eye = camera.getOrigin();
-            llassert(eye.isFinite());
-
-            //camera used for shadow cull/render
-            LLCamera shadow_cam;
-
-            //create world space camera frustum for this split
-            shadow_cam = camera;
-            shadow_cam.setFar(16.f);
-
-            LLViewerCamera::updateFrustumPlanes(shadow_cam, false, false, true);
-
-            LLVector3* frust = shadow_cam.mAgentFrustum;
-
-            LLVector3 pn = shadow_cam.getAtAxis();
-
-            LLVector3 min, max;
-
-            //construct 8 corners of split frustum section
-            for (U32 i = 0; i < 4; i++)
-            {
-                LLVector3 delta = frust[i+4]-eye;
-                delta += (frust[i+4]-frust[(i+2)%4+4])*0.05f;
-                delta.normVec();
-                F32 dp = delta*pn;
-                frust[i] = eye + (delta*dist[j]*0.75f)/dp;
-                frust[i+4] = eye + (delta*dist[j+1]*1.25f)/dp;
-            }
-
-            shadow_cam.calcAgentFrustumPlanes(frust);
-            shadow_cam.mFrustumCornerDist = 0.f;
-
-            if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
-            {
-                mShadowCamera[j] = shadow_cam;
-            }
-
+            //get visible point cloud
             std::vector<LLVector3> fp;
 
-            if (j > RenderShadowSplits ||
-                !gPipeline.getVisiblePointCloud(shadow_cam, min, max, fp, lightDir))
+            main_camera.calcAgentFrustumPlanes(main_camera.mAgentFrustum);
+
+            LLVector3 min,max;
+            getVisiblePointCloud(main_camera,min,max,fp);
+
+            if (fp.empty())
             {
-                //no possible shadow receivers
+                LLViewerAutomation::recordShadowEvent("empty_directional_point_cloud");
+                if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
+                {
+                    mShadowCamera[0] = main_camera;
+                    mShadowExtents[0][0] = min;
+                    mShadowExtents[0][1] = max;
+
+                    mShadowFrustPoints[0].clear();
+                    mShadowFrustPoints[1].clear();
+                    mShadowFrustPoints[2].clear();
+                    mShadowFrustPoints[3].clear();
+                }
+                // Fog and alpha receivers can still need projectors with no opaque point cloud.
+                for (U32 i = 0; i < 4; ++i)
+                {
+                    if (!mRT->shadow[i].getDepth()) continue;
+                    mRT->shadow[i].bindTarget();
+                    mRT->shadow[i].clear();
+                    mRT->shadow[i].flush();
+                }
+                return;
+            }
+
+            directional_ready = true;
+            //get good split distances for frustum
+            for (U32 i = 0; i < fp.size(); ++i)
+            {
+                glm::vec3 v(fp[i]);
+                v = mul_mat4_vec3(saved_view, v);
+                fp[i] = LLVector3(v);
+            }
+
+            min = fp[0];
+            max = fp[0];
+
+            //get camera space bounding box
+            for (U32 i = 1; i < fp.size(); ++i)
+            {
+                update_min_max(min, max, fp[i]);
+            }
+
+            near_clip    = llclamp(-max.mV[2], 0.01f, 4.0f);
+            F32 far_clip = llclamp(-min.mV[2]*2.f, 16.0f, 512.0f);
+
+            //far_clip = llmin(far_clip, 128.f);
+            far_clip = llmin(far_clip, camera.getFar());
+
+            F32 range = far_clip-near_clip;
+
+            LLVector3 split_exp = RenderShadowSplitExponent;
+
+            F32 da = 1.f-llmax( fabsf(lightDir*up), fabsf(lightDir*camera.getLeftAxis()) );
+
+            da = powf(da, split_exp.mV[2]);
+
+            F32 sxp = split_exp.mV[1] + (split_exp.mV[0]-split_exp.mV[1])*da;
+
+            for (U32 i = 0; i < 4; ++i)
+            {
+                F32 x = (F32)(i+1)/4.f;
+                x = powf(x, sxp);
+                mSunClipPlanes.mV[i] = near_clip+range*x;
+            }
+
+            mSunClipPlanes.mV[0] *= 1.25f; //bump back first split for transition padding
+        }
+
+        if (gCubeSnapshot)
+        { // stretch clip planes for reflection probe renders to reduce number of shadow passes
+            mSunClipPlanes.mV[1] = mSunClipPlanes.mV[2];
+            mSunClipPlanes.mV[2] = mSunClipPlanes.mV[3];
+            mSunClipPlanes.mV[3] *= 1.5f;
+        }
+
+
+        // convenience array of 4 near clip plane distances
+        F32 dist[] = { near_clip, mSunClipPlanes.mV[0], mSunClipPlanes.mV[1], mSunClipPlanes.mV[2], mSunClipPlanes.mV[3] };
+
+        if (mSunDiffuse == LLColor4::black)
+        { //sun diffuse is totally black shadows don't matter
+            skipRenderingShadows();
+        }
+        else
+        {
+            for (S32 j = 0; j < (gCubeSnapshot ? 2 : 4); j++)
+            {
+                if (!mRT->shadow[j].getDepth()) continue;
+                if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
+                {
+                    mShadowFrustPoints[j].clear();
+                }
+
+                LLViewerCamera::sCurCameraID = (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_SUN_SHADOW0+j);
+
+                //restore render matrices
+                set_current_modelview(saved_view);
+                set_current_projection(saved_proj);
+
+                LLVector3 eye = camera.getOrigin();
+                llassert(eye.isFinite());
+
+                //camera used for shadow cull/render
+                LLCamera shadow_cam;
+
+                //create world space camera frustum for this split
+                shadow_cam = camera;
+                shadow_cam.setFar(16.f);
+
+                LLViewerCamera::updateFrustumPlanes(shadow_cam, false, false, true);
+
+                LLVector3* frust = shadow_cam.mAgentFrustum;
+
+                LLVector3 pn = shadow_cam.getAtAxis();
+
+                LLVector3 min, max;
+
+                //construct 8 corners of split frustum section
+                for (U32 i = 0; i < 4; i++)
+                {
+                    LLVector3 delta = frust[i+4]-eye;
+                    delta += (frust[i+4]-frust[(i+2)%4+4])*0.05f;
+                    delta.normVec();
+                    F32 dp = delta*pn;
+                    frust[i] = eye + (delta*dist[j]*0.75f)/dp;
+                    frust[i+4] = eye + (delta*dist[j+1]*1.25f)/dp;
+                }
+
+                shadow_cam.calcAgentFrustumPlanes(frust);
+                shadow_cam.mFrustumCornerDist = 0.f;
+
                 if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
                 {
-                    mShadowExtents[j][0] = LLVector3();
-                    mShadowExtents[j][1] = LLVector3();
-                    mShadowCamera[j+4] = shadow_cam;
+                    mShadowCamera[j] = shadow_cam;
                 }
 
-                mRT->shadow[j].bindTarget();
+                std::vector<LLVector3> fp;
+
+                if (j > RenderShadowSplits ||
+                    !gPipeline.getVisiblePointCloud(shadow_cam, min, max, fp, lightDir))
                 {
-                    LLGLDepthTest depth(GL_TRUE);
-                    mRT->shadow[j].clear();
-                }
-                mRT->shadow[j].flush();
-
-                mShadowError.mV[j] = 0.f;
-                mShadowFOV.mV[j] = 0.f;
-
-                continue;
-            }
-
-            if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
-            {
-                mShadowExtents[j][0] = min;
-                mShadowExtents[j][1] = max;
-                mShadowFrustPoints[j] = fp;
-            }
-
-
-            //find a good origin for shadow projection
-            LLVector3 origin;
-
-            //get a temporary view projection
-            view[j] = look(camera.getOrigin(), lightDir, -up);
-
-            std::vector<LLVector3> wpf;
-            wpf.reserve(fp.size());
-
-            for (U32 i = 0; i < fp.size(); i++)
-            {
-                glm::vec3 p(fp[i]);
-                p = mul_mat4_vec3(view[j], p);
-                wpf.push_back(LLVector3(p));
-            }
-
-            min = wpf[0];
-            max = wpf[0];
-
-            for (U32 i = 0; i < fp.size(); ++i)
-            { //get AABB in camera space
-                update_min_max(min, max, wpf[i]);
-            }
-
-            // Construct a perspective transform with perspective along y-axis that contains
-            // points in wpf
-            //Known:
-            // - far clip plane
-            // - near clip plane
-            // - points in frustum
-            //Find:
-            // - origin
-
-            //get some "interesting" points of reference
-            LLVector3 center = (min+max)*0.5f;
-            LLVector3 size = (max-min)*0.5f;
-            LLVector3 near_center = center;
-            near_center.mV[1] += size.mV[1]*2.f;
-
-
-            //put all points in wpf in quadrant 0, reletive to center of min/max
-            //get the best fit line using least squares
-            F32 bfm = 0.f;
-            F32 bfb = 0.f;
-
-            for (U32 i = 0; i < wpf.size(); ++i)
-            {
-                wpf[i] -= center;
-                wpf[i].mV[0] = fabsf(wpf[i].mV[0]);
-                wpf[i].mV[2] = fabsf(wpf[i].mV[2]);
-            }
-
-            if (!wpf.empty())
-            {
-                F32 sx = 0.f;
-                F32 sx2 = 0.f;
-                F32 sy = 0.f;
-                F32 sxy = 0.f;
-
-                for (U32 i = 0; i < wpf.size(); ++i)
-                {
-                    sx += wpf[i].mV[0];
-                    sx2 += wpf[i].mV[0]*wpf[i].mV[0];
-                    sy += wpf[i].mV[1];
-                    sxy += wpf[i].mV[0]*wpf[i].mV[1];
-                }
-
-                bfm = (sy*sx-wpf.size()*sxy)/(sx*sx-wpf.size()*sx2);
-                bfb = (sx*sxy-sy*sx2)/(sx*sx-bfm*sx2);
-            }
-
-            {
-                // best fit line is y=bfm*x+bfb
-
-                //find point that is furthest to the right of line
-                F32 off_x = -1.f;
-                LLVector3 lp;
-
-                for (U32 i = 0; i < wpf.size(); ++i)
-                {
-                    //y = bfm*x+bfb
-                    //x = (y-bfb)/bfm
-                    F32 lx = (wpf[i].mV[1]-bfb)/bfm;
-
-                    lx = wpf[i].mV[0]-lx;
-
-                    if (off_x < lx)
+                    //no possible shadow receivers
+                    if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
                     {
-                        off_x = lx;
-                        lp = wpf[i];
+                        mShadowExtents[j][0] = LLVector3();
+                        mShadowExtents[j][1] = LLVector3();
+                        mShadowCamera[j+4] = shadow_cam;
                     }
+
+                    mRT->shadow[j].bindTarget();
+                    {
+                        LLGLDepthTest depth(GL_TRUE);
+                        mRT->shadow[j].clear();
+                    }
+                    mRT->shadow[j].flush();
+                LLViewerAutomation::recordShadowEvent("directional_cleared_no_receivers");
+
+                    mShadowError.mV[j] = 0.f;
+                    mShadowFOV.mV[j] = 0.f;
+
+                    continue;
                 }
 
-                //get line with slope bfm through lp
-                // bfb = y-bfm*x
-                bfb = lp.mV[1]-bfm*lp.mV[0];
+                if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
+                {
+                    mShadowExtents[j][0] = min;
+                    mShadowExtents[j][1] = max;
+                    mShadowFrustPoints[j] = fp;
+                }
 
-                //calculate error
-                mShadowError.mV[j] = 0.f;
+
+                //find a good origin for shadow projection
+                LLVector3 origin;
+
+                //get a temporary view projection
+                view[j] = look(camera.getOrigin(), lightDir, -up);
+
+                std::vector<LLVector3> wpf;
+                wpf.reserve(fp.size());
+
+                for (U32 i = 0; i < fp.size(); i++)
+                {
+                    glm::vec3 p(fp[i]);
+                    p = mul_mat4_vec3(view[j], p);
+                    wpf.push_back(LLVector3(p));
+                }
+
+                min = wpf[0];
+                max = wpf[0];
+
+                for (U32 i = 0; i < fp.size(); ++i)
+                { //get AABB in camera space
+                    update_min_max(min, max, wpf[i]);
+                }
+
+                // Construct a perspective transform with perspective along y-axis that contains
+                // points in wpf
+                //Known:
+                // - far clip plane
+                // - near clip plane
+                // - points in frustum
+                //Find:
+                // - origin
+
+                //get some "interesting" points of reference
+                LLVector3 center = (min+max)*0.5f;
+                LLVector3 size = (max-min)*0.5f;
+                LLVector3 near_center = center;
+                near_center.mV[1] += size.mV[1]*2.f;
+
+
+                //put all points in wpf in quadrant 0, reletive to center of min/max
+                //get the best fit line using least squares
+                F32 bfm = 0.f;
+                F32 bfb = 0.f;
 
                 for (U32 i = 0; i < wpf.size(); ++i)
                 {
-                    F32 lx = (wpf[i].mV[1]-bfb)/bfm;
-                    mShadowError.mV[j] += fabsf(wpf[i].mV[0]-lx);
+                    wpf[i] -= center;
+                    wpf[i].mV[0] = fabsf(wpf[i].mV[0]);
+                    wpf[i].mV[2] = fabsf(wpf[i].mV[2]);
                 }
 
-                mShadowError.mV[j] /= wpf.size();
-                mShadowError.mV[j] /= size.mV[0];
-
-                if (mShadowError.mV[j] > RenderShadowErrorCutoff)
-                { //just use ortho projection
-                    mShadowFOV.mV[j] = -1.f;
-                    origin.clearVec();
-                    proj[j] = glm::ortho(min.mV[0], max.mV[0],
-                                        min.mV[1], max.mV[1],
-                                        -max.mV[2], -min.mV[2]);
-                }
-                else
+                if (!wpf.empty())
                 {
-                    //origin is where line x = 0;
-                    origin.setVec(0,bfb,0);
-
-                    F32 fovz = 1.f;
-                    F32 fovx = 1.f;
-
-                    LLVector3 zp;
-                    LLVector3 xp;
+                    F32 sx = 0.f;
+                    F32 sx2 = 0.f;
+                    F32 sy = 0.f;
+                    F32 sxy = 0.f;
 
                     for (U32 i = 0; i < wpf.size(); ++i)
                     {
-                        LLVector3 atz = wpf[i]-origin;
-                        atz.mV[0] = 0.f;
-                        atz.normVec();
-                        if (fovz > -atz.mV[1])
-                        {
-                            zp = wpf[i];
-                            fovz = -atz.mV[1];
-                        }
+                        sx += wpf[i].mV[0];
+                        sx2 += wpf[i].mV[0]*wpf[i].mV[0];
+                        sy += wpf[i].mV[1];
+                        sxy += wpf[i].mV[0]*wpf[i].mV[1];
+                    }
 
-                        LLVector3 atx = wpf[i]-origin;
-                        atx.mV[2] = 0.f;
-                        atx.normVec();
-                        if (fovx > -atx.mV[1])
+                    bfm = (sy*sx-wpf.size()*sxy)/(sx*sx-wpf.size()*sx2);
+                    bfb = (sx*sxy-sy*sx2)/(sx*sx-bfm*sx2);
+                }
+
+                {
+                    // best fit line is y=bfm*x+bfb
+
+                    //find point that is furthest to the right of line
+                    F32 off_x = -1.f;
+                    LLVector3 lp;
+
+                    for (U32 i = 0; i < wpf.size(); ++i)
+                    {
+                        //y = bfm*x+bfb
+                        //x = (y-bfb)/bfm
+                        F32 lx = (wpf[i].mV[1]-bfb)/bfm;
+
+                        lx = wpf[i].mV[0]-lx;
+
+                        if (off_x < lx)
                         {
-                            fovx = -atx.mV[1];
-                            xp = wpf[i];
+                            off_x = lx;
+                            lp = wpf[i];
                         }
                     }
 
-                    fovx = acos(fovx);
-                    fovz = acos(fovz);
+                    //get line with slope bfm through lp
+                    // bfb = y-bfm*x
+                    bfb = lp.mV[1]-bfm*lp.mV[0];
 
-                    F32 cutoff = llmin((F32) RenderShadowFOVCutoff, 1.4f);
+                    //calculate error
+                    mShadowError.mV[j] = 0.f;
 
-                    mShadowFOV.mV[j] = fovx;
-
-                    if (fovx < cutoff && fovz > cutoff)
+                    for (U32 i = 0; i < wpf.size(); ++i)
                     {
-                        //x is a good fit, but z is too big, move away from zp enough so that fovz matches cutoff
-                        F32 d = zp.mV[2]/tan(cutoff);
-                        F32 ny = zp.mV[1] + fabsf(d);
+                        F32 lx = (wpf[i].mV[1]-bfb)/bfm;
+                        mShadowError.mV[j] += fabsf(wpf[i].mV[0]-lx);
+                    }
 
-                        origin.mV[1] = ny;
+                    mShadowError.mV[j] /= wpf.size();
+                    mShadowError.mV[j] /= size.mV[0];
 
-                        fovz = 1.f;
-                        fovx = 1.f;
+                    if (mShadowError.mV[j] > RenderShadowErrorCutoff)
+                    { //just use ortho projection
+                        mShadowFOV.mV[j] = -1.f;
+                        origin.clearVec();
+                        proj[j] = glm::ortho(min.mV[0], max.mV[0],
+                                            min.mV[1], max.mV[1],
+                                            -max.mV[2], -min.mV[2]);
+                    }
+                    else
+                    {
+                        //origin is where line x = 0;
+                        origin.setVec(0,bfb,0);
+
+                        F32 fovz = 1.f;
+                        F32 fovx = 1.f;
+
+                        LLVector3 zp;
+                        LLVector3 xp;
 
                         for (U32 i = 0; i < wpf.size(); ++i)
                         {
                             LLVector3 atz = wpf[i]-origin;
                             atz.mV[0] = 0.f;
                             atz.normVec();
-                            fovz = llmin(fovz, -atz.mV[1]);
+                            if (fovz > -atz.mV[1])
+                            {
+                                zp = wpf[i];
+                                fovz = -atz.mV[1];
+                            }
 
                             LLVector3 atx = wpf[i]-origin;
                             atx.mV[2] = 0.f;
                             atx.normVec();
-                            fovx = llmin(fovx, -atx.mV[1]);
+                            if (fovx > -atx.mV[1])
+                            {
+                                fovx = -atx.mV[1];
+                                xp = wpf[i];
+                            }
                         }
 
                         fovx = acos(fovx);
                         fovz = acos(fovz);
 
-                        mShadowFOV.mV[j] = cutoff;
-                    }
+                        F32 cutoff = llmin((F32) RenderShadowFOVCutoff, 1.4f);
 
+                        mShadowFOV.mV[j] = fovx;
 
-                    origin += center;
-
-                    F32 ynear = -(max.mV[1]-origin.mV[1]);
-                    F32 yfar = -(min.mV[1]-origin.mV[1]);
-
-                    if (ynear < 0.1f) //keep a sensible near clip plane
-                    {
-                        F32 diff = 0.1f-ynear;
-                        origin.mV[1] += diff;
-                        ynear += diff;
-                        yfar += diff;
-                    }
-
-                    if (fovx > cutoff)
-                    { //just use ortho projection
-                        origin.clearVec();
-                        mShadowError.mV[j] = -1.f;
-                        proj[j] = glm::ortho(min.mV[0], max.mV[0],
-                                min.mV[1], max.mV[1],
-                                -max.mV[2], -min.mV[2]);
-                    }
-                    else
-                    {
-                        //get perspective projection
-                        view[j] = glm::inverse(view[j]);
-                        //llassert(origin.isFinite());
-
-                        glm::vec3 origin_agent(origin);
-
-                        //translate view to origin
-                        origin_agent = mul_mat4_vec3(view[j], origin_agent);
-
-                        eye = LLVector3(origin_agent);
-                        //llassert(eye.isFinite());
-                        if (!hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
+                        if (fovx < cutoff && fovz > cutoff)
                         {
-                            mShadowFrustOrigin[j] = eye;
+                            //x is a good fit, but z is too big, move away from zp enough so that fovz matches cutoff
+                            F32 d = zp.mV[2]/tan(cutoff);
+                            F32 ny = zp.mV[1] + fabsf(d);
+
+                            origin.mV[1] = ny;
+
+                            fovz = 1.f;
+                            fovx = 1.f;
+
+                            for (U32 i = 0; i < wpf.size(); ++i)
+                            {
+                                LLVector3 atz = wpf[i]-origin;
+                                atz.mV[0] = 0.f;
+                                atz.normVec();
+                                fovz = llmin(fovz, -atz.mV[1]);
+
+                                LLVector3 atx = wpf[i]-origin;
+                                atx.mV[2] = 0.f;
+                                atx.normVec();
+                                fovx = llmin(fovx, -atx.mV[1]);
+                            }
+
+                            fovx = acos(fovx);
+                            fovz = acos(fovz);
+
+                            mShadowFOV.mV[j] = cutoff;
                         }
 
-                        view[j] = look(LLVector3(origin_agent), lightDir, -up);
 
-                        F32 fx = 1.f/tanf(fovx);
-                        F32 fz = 1.f/tanf(fovz);
+                        origin += center;
 
-                        proj[j] = glm::mat4(-fx, 0, 0, 0,
-                            0, (yfar + ynear) / (ynear - yfar), 0, -1.0f,
-                            0, 0, -fz, 0,
-                            0, (2.f * yfar * ynear) / (ynear - yfar), 0, 0);
-                    }
-                }
-            }
+                        F32 ynear = -(max.mV[1]-origin.mV[1]);
+                        F32 yfar = -(min.mV[1]-origin.mV[1]);
 
-            //shadow_cam.setFar(128.f);
-            shadow_cam.setOriginAndLookAt(eye, up, center);
-
-            shadow_cam.setOrigin(0,0,0);
-
-            set_current_modelview(view[j]);
-            set_current_projection(proj[j]);
-
-            LLViewerCamera::updateFrustumPlanes(shadow_cam, false, false, true);
-
-            //shadow_cam.ignoreAgentFrustumPlane(LLCamera::AGENT_PLANE_NEAR);
-            shadow_cam.getAgentPlane(LLCamera::AGENT_PLANE_NEAR).set(shadow_near_clip);
-
-            // Keep the existing culling camera (including its corner bounds).
-            // Only shadow rasterization and the sampling matrices need this Z fit.
-            if (pcss)
-            {
-                const F32 light_near = (view[j] * glm::vec4(glm::vec3(shadow_near_origin), 1.f)).z;
-                proj[j] = extendSunShadowDepth(proj[j], light_near);
-            }
-
-            //translate and scale to from [-1, 1] to [0, 1]
-            glm::mat4 trans(0.5f, 0.0f, 0.0f, 0.0f,
-                            0.0f, 0.5f, 0.0f, 0.0f,
-                            0.0f, 0.0f, 0.5f, 0.0f,
-                            0.5f, 0.5f, 0.5f, 1.0f);
-
-            set_current_modelview(view[j]);
-            set_current_projection(proj[j]);
-
-            set_last_modelview(mShadowModelview[j]);
-            set_last_projection(mShadowProjection[j]);
-
-            mShadowModelview[j] = view[j];
-            mShadowProjection[j] = proj[j];
-            mSunShadowMatrix[j] = glm::mat4(glm::dmat4(trans) * glm::dmat4(proj[j]) * glm::dmat4(view[j]) * inv_view);
-            mPCSSInverseMatrix[j] = glm::mat4(glm::inverse(glm::dmat4(mSunShadowMatrix[j])));
-
-            stop_glerror();
-
-            mRT->shadow[j].bindTarget();
-            mRT->shadow[j].getViewport(gGLViewport);
-            mRT->shadow[j].clear();
-
-            {
-                static LLCullResult result[4];
-                renderShadow(view[j], proj[j], shadow_cam, result[j], true);
-            }
-
-            mRT->shadow[j].flush();
-
-            if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
-            {
-                mShadowCamera[j+4] = shadow_cam;
-            }
-        }
-    }
-
-    //hack to disable projector shadows
-    bool gen_shadow = RenderShadowDetail > 1;
-
-    if (gen_shadow)
-    {
-        // A newly tagged source must release both current and pending slots,
-        // without the normal fade-out retaining a shadow or starving other lights.
-        for (U32 i = 0; i < 2; ++i)
-        {
-            auto shadow_disabled = [](LLDrawable* light)
-            {
-                LLVOVolume* volume = light ? light->getVOVolume() : nullptr;
-                return light && (!volume || volume->projectorShadowsDisabled());
-            };
-            if (shadow_disabled(mTargetShadowSpotLight[i])) mTargetShadowSpotLight[i] = nullptr;
-            if (shadow_disabled(mShadowSpotLight[i]))
-            {
-                mShadowSpotLight[i] = nullptr;
-                mSpotLightFade[i] = 0.f;
-            }
-        }
-        if (!gCubeSnapshot) //skip updating spot shadow maps during cubemap updates
-        {
-            LLTrace::CountStatHandle<>* velocity_stat = LLViewerCamera::getVelocityStat();
-            F32 fade_amt = gFrameIntervalSeconds.value()
-                * (F32)llmax(LLTrace::get_frame_recording().getLastRecording().getSum(*velocity_stat) / LLTrace::get_frame_recording().getLastRecording().getDuration().value(), 1.0);
-
-            // should never happen
-            llassert(mTargetShadowSpotLight[0] != mTargetShadowSpotLight[1] || mTargetShadowSpotLight[0].isNull());
-
-            //update shadow targets
-            for (U32 i = 0; i < 2; i++)
-            { //for each current shadow
-                LLViewerCamera::sCurCameraID = (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_SPOT_SHADOW0 + i);
-
-                if (mShadowSpotLight[i].notNull() &&
-                    (mShadowSpotLight[i] == mTargetShadowSpotLight[0] ||
-                        mShadowSpotLight[i] == mTargetShadowSpotLight[1]))
-                { //keep this spotlight
-                    mSpotLightFade[i] = llmin(mSpotLightFade[i] + fade_amt, 1.f);
-                }
-                else
-                { //fade out this light
-                    mSpotLightFade[i] = llmax(mSpotLightFade[i] - fade_amt, 0.f);
-
-                    if (mSpotLightFade[i] == 0.f || mShadowSpotLight[i].isNull())
-                    { //faded out, grab one of the pending spots (whichever one isn't already taken)
-                        if (mTargetShadowSpotLight[0] != mShadowSpotLight[(i + 1) % 2])
+                        if (ynear < 0.1f) //keep a sensible near clip plane
                         {
-                            mShadowSpotLight[i] = mTargetShadowSpotLight[0];
+                            F32 diff = 0.1f-ynear;
+                            origin.mV[1] += diff;
+                            ynear += diff;
+                            yfar += diff;
+                        }
+
+                        if (fovx > cutoff)
+                        { //just use ortho projection
+                            origin.clearVec();
+                            mShadowError.mV[j] = -1.f;
+                            proj[j] = glm::ortho(min.mV[0], max.mV[0],
+                                    min.mV[1], max.mV[1],
+                                    -max.mV[2], -min.mV[2]);
                         }
                         else
                         {
-                            mShadowSpotLight[i] = mTargetShadowSpotLight[1];
+                            //get perspective projection
+                            view[j] = glm::inverse(view[j]);
+                            //llassert(origin.isFinite());
+
+                            glm::vec3 origin_agent(origin);
+
+                            //translate view to origin
+                            origin_agent = mul_mat4_vec3(view[j], origin_agent);
+
+                            eye = LLVector3(origin_agent);
+                            //llassert(eye.isFinite());
+                            if (!hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
+                            {
+                                mShadowFrustOrigin[j] = eye;
+                            }
+
+                            view[j] = look(LLVector3(origin_agent), lightDir, -up);
+
+                            F32 fx = 1.f/tanf(fovx);
+                            F32 fz = 1.f/tanf(fovz);
+
+                            proj[j] = glm::mat4(-fx, 0, 0, 0,
+                                0, (yfar + ynear) / (ynear - yfar), 0, -1.0f,
+                                0, 0, -fz, 0,
+                                0, (2.f * yfar * ynear) / (ynear - yfar), 0, 0);
                         }
                     }
                 }
+
+                //shadow_cam.setFar(128.f);
+                shadow_cam.setOriginAndLookAt(eye, up, center);
+
+                shadow_cam.setOrigin(0,0,0);
+
+                set_current_modelview(view[j]);
+                set_current_projection(proj[j]);
+
+                LLViewerCamera::updateFrustumPlanes(shadow_cam, false, false, true);
+
+                //shadow_cam.ignoreAgentFrustumPlane(LLCamera::AGENT_PLANE_NEAR);
+                shadow_cam.getAgentPlane(LLCamera::AGENT_PLANE_NEAR).set(shadow_near_clip);
+
+                // Keep the existing culling camera (including its corner bounds).
+                // Only shadow rasterization and the sampling matrices need this Z fit.
+                if (pcss)
+                {
+                    const F32 light_near = (view[j] * glm::vec4(glm::vec3(shadow_near_origin), 1.f)).z;
+                    proj[j] = extendSunShadowDepth(proj[j], light_near);
+                }
+
+                //translate and scale to from [-1, 1] to [0, 1]
+                glm::mat4 trans(0.5f, 0.0f, 0.0f, 0.0f,
+                                0.0f, 0.5f, 0.0f, 0.0f,
+                                0.0f, 0.0f, 0.5f, 0.0f,
+                                0.5f, 0.5f, 0.5f, 1.0f);
+
+                set_current_modelview(view[j]);
+                set_current_projection(proj[j]);
+
+                set_last_modelview(mShadowModelview[j]);
+                set_last_projection(mShadowProjection[j]);
+
+                mShadowModelview[j] = view[j];
+                mShadowProjection[j] = proj[j];
+                mSunShadowMatrix[j] = glm::mat4(glm::dmat4(trans) * glm::dmat4(proj[j]) * glm::dmat4(view[j]) * inv_view);
+                mPCSSInverseMatrix[j] = glm::mat4(glm::inverse(glm::dmat4(mSunShadowMatrix[j])));
+
+                stop_glerror();
+
+                mRT->shadow[j].bindTarget();
+                mRT->shadow[j].getViewport(gGLViewport);
+                mRT->shadow[j].clear();
+
+                {
+                    static LLCullResult result[4];
+                    renderShadow(view[j], proj[j], shadow_cam, result[j], true);
+                }
+
+                mRT->shadow[j].flush();
+                LLViewerAutomation::recordShadowEvent("directional_rendered");
+
+                if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
+                {
+                    mShadowCamera[j+4] = shadow_cam;
+                }
             }
         }
+    };
+    generate_directional();
 
-        // this should never happen
-        llassert(mShadowSpotLight[0] != mShadowSpotLight[1] || mShadowSpotLight[0].isNull());
+    const bool gen_shadow = canRenderProjectorShadows();
 
-        for (S32 i = 0; i < 2; i++)
+    if (gen_shadow)
+    {
+        if (gCubeSnapshot) LLViewerAutomation::recordShadowEvent("projector_auxiliary_reuse");
+        if (isMainShadowView() && !gSnapshot && mProjectorSelectionFrame != gFrameCount)
+        {
+            mProjectorSelectionFrame = gFrameCount;
+            const F32 fade_amt = projectorFadeStep(gFrameIntervalSeconds.value());
+            LLViewerAutomation::recordProjectorFade(fade_amt, gFrameIntervalSeconds.value());
+
+            LLProjectorShadowSelection::advance(mProjectorSlots, fade_amt);
+        }
+
+        llassert(LLProjectorShadowSelection::uniqueOwners(mProjectorSlots));
+
+        for (U32 i = 0; i < mProjectorSlots.size(); ++i)
         {
             set_current_modelview(saved_view);
             set_current_projection(saved_proj);
 
-            if (mShadowSpotLight[i].isNull())
+            if (!isMainShadowView() || !isProjectorShadowEligible(mProjectorSlots[i].owner) ||
+                !getSpotShadowTarget(i)->getDepth())
             {
                 continue;
             }
 
-            LLVOVolume* volume = mShadowSpotLight[i]->getVOVolume();
-
-            if (!volume)
-            {
-                mShadowSpotLight[i] = NULL;
-                continue;
-            }
-
-            LLDrawable* drawable = mShadowSpotLight[i];
+            LLVOVolume* volume = mProjectorSlots[i].owner->getVOVolume();
+            LLDrawable* drawable = mProjectorSlots[i].owner;
 
             LLVector3 params = volume->getSpotLightParams();
             F32 fov = params.mV[0];
@@ -14232,17 +15948,8 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
 
             proj[i + 4] = glm::perspective(fovy, aspect, near_clip, far_clip);
 
-            //translate and scale to from [-1, 1] to [0, 1]
-            glm::mat4 trans(0.5f, 0.0f, 0.0f, 0.0f,
-                            0.0f, 0.5f, 0.0f, 0.0f,
-                            0.0f, 0.0f, 0.5f, 0.0f,
-                            0.5f, 0.5f, 0.5f, 1.0f);
-
             set_current_modelview(view[i + 4]);
             set_current_projection(proj[i + 4]);
-
-            mSunShadowMatrix[i + 4] = glm::mat4(glm::dmat4(trans) * glm::dmat4(proj[i + 4]) * glm::dmat4(view[i + 4]) * inv_view);
-            mPCSSInverseMatrix[i + 4] = glm::mat4(glm::inverse(glm::dmat4(mSunShadowMatrix[i + 4])));
 
             set_last_modelview(mShadowModelview[i + 4]);
             set_last_projection(mShadowProjection[i + 4]);
@@ -14250,7 +15957,7 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
             mShadowModelview[i + 4] = view[i + 4];
             mShadowProjection[i + 4] = proj[i + 4];
 
-            if (!gCubeSnapshot) //skip updating spot shadow maps during cubemap updates
+            if (isMainShadowView()) // auxiliary views reuse main-view maps
             {
                 LLCamera shadow_cam = camera;
                 shadow_cam.setFar(far_clip);
@@ -14260,31 +15967,48 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
 
                 //
 
-                mSpotShadow[i].bindTarget();
-                mSpotShadow[i].getViewport(gGLViewport);
-                mSpotShadow[i].clear();
+                auto* target = getSpotShadowTarget(i);
+                if (mProjectorShadowArray)
+                {
+                    if (!target->bindDepthLayer(i)) continue;
+                }
+                else target->bindTarget();
+                target->getViewport(gGLViewport);
 
-                static LLCullResult result[2];
+                static LLCullResult result[PROJECTOR_SHADOW_RENDER_CAPACITY];
 
                 LLViewerCamera::sCurCameraID = (LLViewerCamera::eCameraID)(LLViewerCamera::CAMERA_SPOT_SHADOW0 + i);
 
                 RenderSpotLight = drawable;
 
-                renderShadow(view[i + 4], proj[i + 4], shadow_cam, result[i], false);
+                renderShadow(view[i + 4], proj[i + 4], shadow_cam, result[i], false, target, i);
 
                 RenderSpotLight = nullptr;
 
-                mSpotShadow[i].flush();
+                const bool observe_main = !gSnapshot && isMainShadowView();
+                auto& observation = mProjectorSlots[i].cacheDiagnostics;
+                auto fresh_depth = observe_main ? readProjectorComparisonDepth(*target, observation) : std::vector<U32>{};
+                target->flush();
+                publishProjectorShadow(i, view[i + 4], proj[i + 4]);
+                if (observe_main && (mProjectorSlots[i].cache.reusedFrame != gFrameCount || mProjectorSlots[i].splitActive))
+                {
+                    observation.commit(gFrameCount, LLRenderContentRevision::epoch());
+                    observation.compareDepth(std::move(fresh_depth), gFrameCount);
+                }
+                LLViewerAutomation::recordShadowEvent(mProjectorSlots[i].cache.reusedFrame == gFrameCount && !mProjectorSlots[i].splitActive ? "projector_cache_hit" : "projector_rendered", i);
             }
         }
     }
     else
     { //no spotlight shadows
-        mShadowSpotLight[0] = mShadowSpotLight[1] = NULL;
+        LLViewerAutomation::recordShadowEvent(RenderShadowDetail > 1 ?
+            "projector_local_lighting_disabled" : "projector_mode_disabled");
     }
 
 
-    if (!CameraOffset)
+    if (isMainShadowView()) updateProjectorShadowMatrices(saved_view);
+
+    if (!CameraOffset || !directional_ready)
     {
         set_current_modelview(saved_view);
         set_current_projection(saved_proj);
@@ -15116,6 +16840,7 @@ void LLPipeline::skipRenderingShadows()
 
     for (S32 j = 0; j < 4; j++)
     {
+        if (!mRT->shadow[j].getDepth()) continue;
         mRT->shadow[j].bindTarget();
         mRT->shadow[j].clear();
         mRT->shadow[j].flush();

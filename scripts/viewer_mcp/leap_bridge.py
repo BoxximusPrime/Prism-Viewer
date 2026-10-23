@@ -18,8 +18,8 @@ import llsd
 MAX_PACKET = 16 * 1024 * 1024
 OPERATIONS = {
     "status", "login", "camera_get", "camera_set", "camera_release",
-    "settings_get", "settings_set", "restore", "profile_start", "profile_status",
-    "profile_cancel", "snapshot", "shaders_reload", "quit",
+    "settings_get", "settings_set", "environment_get", "environment_set", "restore", "profile_start", "profile_status", "profile_samples",
+    "profile_cancel", "snapshot", "shaders_reload", "shader_resources", "quit",
 }
 
 
@@ -93,7 +93,8 @@ class LeapConnection:
                 raise RuntimeError("Too many pending viewer requests")
             self.pending[request_id] = waiter
             write_packet(self.sink, {"pump": "PrismAutomation", "data": data})
-        timeout = 150 if params.get("op") == "shaders_reload" else 45
+        # Settings and restoration can synchronously rebuild the same shaders.
+        timeout = 150 if params.get("op") in ("shaders_reload", "settings_set", "restore") else 45
         try:
             return waiter.get(timeout=timeout)
         except queue.Empty as exc:

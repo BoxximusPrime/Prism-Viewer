@@ -56,11 +56,11 @@ def run(sdl, gl):
         else:
             fragments = [(SHADERS / f'class3/deferred/{name}.glsl').read_text(), stubs]
             fragments += [(SHADERS / f'class1/deferred/{n}.glsl').read_text()
-                          for n in ('gbufferUtil', 'sssDepthUtil', 'shadowUtil')]
+                          for n in ('gbufferUtil', 'shadowTextureUtil','sssDepthUtil', 'shadowUtil', 'hairUtil', 'hairDepthUtil')]
         prog = gl.CreateProgram()
         for kind, source in [(0x8B31, vertex)] + [(0x8B30, f) for f in fragments]:
             shader = gl.CreateShader(kind)
-            text = C.c_char_p(('#version 430 core\n' + flags + PREAMBLE + source).encode())
+            text = C.c_char_p(('#version 430 core\n#define PROJECTOR_SHADOW_CAPACITY 2\n' + flags + PREAMBLE + source).encode())
             gl.ShaderSource(shader, 1, C.byref(text), None); gl.CompileShader(shader)
             ok, log = I(), C.create_string_buffer(16384)
             gl.GetShaderiv(shader, 0x8B81, C.byref(ok)); gl.GetShaderInfoLog(shader, len(log), None, log)

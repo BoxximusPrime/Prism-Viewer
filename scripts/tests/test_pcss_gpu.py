@@ -22,6 +22,7 @@ def multiply(a, b):
 
 def run(sdl, gl):
     for name, args in {
+        "TexImage3D": [U, I, I, I, I, I, I, U, U, C.c_void_p],
         "ActiveTexture": [U], "GenSamplers": [I, C.POINTER(U)],
         "BindSampler": [U, U], "SamplerParameteri": [U, U, I],
         "Uniform2f": [I, F, F], "Uniform3f": [I, F, F, F], "Uniform4f": [I, F, F, F, F],
@@ -53,14 +54,14 @@ def run(sdl, gl):
         uniform int test_spot;
         uniform int test_discontinuity, test_prepared;
         uniform float test_depth_step, test_strip_width, test_screen_phase;
-        uniform mat4 shadow_matrix[6];
+        uniform mat4 shadow_matrix[4 + PROJECTOR_SHADOW_CAPACITY];
         uniform mat4 test_camera;
         uniform mat4 test_camera_inverse;
         uniform int test_perspective;
         uniform sampler2DShadow shadowMap0;
         float sampleDirectionalShadow(vec3 pos, vec3 norm, vec2 screen);
         float sampleSpotShadow(vec3 pos, vec3 norm, int index, vec2 screen);
-        float pcfSpotShadow(sampler2DShadow map, vec4 tc, float bias, vec2 screen);
+        float pcfSpotShadow(int map, vec4 tc, float bias, vec2 screen);
         float pcfShadow(sampler2DShadow map, vec3 norm, vec4 tc, float bias, vec2 screen, vec3 light);
         void preparePCSSDepth(vec3 pos, vec3 norm, vec2 screen);
         vec4 getPosition(vec2 uv) {
@@ -95,20 +96,25 @@ def run(sdl, gl):
             float old = pcfShadow(shadowMap0, normal, shadow_matrix[0]*vec4(pos,1), 1.0, screen, vec3(0,0,1));
             if (test_spot != 0) {
                 shadow = sampleSpotShadow(pos, normal, test_spot - 1, gl_FragCoord.xy);
-                old = pcfSpotShadow(shadowMap0, shadow_matrix[4]*vec4(pos,1), 0.8, pos.xy + vec2(0, test_screen_phase));
+                old = pcfSpotShadow(0, shadow_matrix[4]*vec4(pos,1), 0.8, pos.xy + vec2(0, test_screen_phase));
             }
             frag_color = vec4(shadow, old, 0, 1);
         }
     """
 
-    def program(flags, fragment_source=fragment, helpers=("sssDepthUtil", "shadowUtil", "pcssUtil"), version=430):
+    def program(flags, fragment_source=fragment, helpers=("shadowTextureUtil", "sssDepthUtil", "shadowUtil", "pcssUtil"), version=430, reference_lod=False):
+        capacity = 8 if "PROJECTOR_SHADOW_ARRAY" in flags else 2
         prog = gl.CreateProgram()
         stages = [(0x8B31, vertex), (0x8B30, fragment_source)] + [
             (0x8B30, (SHADERS / (name + ".glsl")).read_text())
             for name in helpers]
         for kind, source in stages:
+            if reference_lod and "float shadowCompareLevel0(" in source:
+                a, b = source.index("float shadowCompareLevel0("), source.index("ivec2 shadowCompareSize(")
+                old = source[a:b].replace("textureGrad(", "textureLod(").replace("vec2(0), vec2(0)", "0.0")
+                source = source[:a] + old + source[b:]
             shader = gl.CreateShader(kind)
-            src = C.c_char_p((f"#version {version} core\n" + flags + source).encode())
+            src = C.c_char_p((f"#version {version} core\n#define PROJECTOR_SHADOW_CAPACITY {capacity}\n" + flags + source).encode())
             gl.ShaderSource(shader, 1, C.byref(src), None)
             gl.CompileShader(shader)
             ok, log = I(), C.create_string_buffer(16384)
@@ -143,6 +149,8 @@ def run(sdl, gl):
         "#define SUN_SHADOW\n#define SPOT_SHADOW\n#define PCSS_SHADOW\n",
         "#define SUN_SHADOW\n#define SPOT_SHADOW\n")]
     programs.append(program("#define SUN_SHADOW\n#define SPOT_SHADOW\n#define PCSS_SHADOW\n", version=330))
+    array_programs = [program("#define SUN_SHADOW\n#define SPOT_SHADOW\n#define PROJECTOR_SHADOW_ARRAY\n" + pcss, version=version)
+                      for version in (330, 430) for pcss in ("", "#define PCSS_SHADOW\n")]
     gl.BindVertexArray(obj(gl.GenVertexArrays))
     gl.ActiveTexture(0x84C0 + 12)
     target = obj(gl.GenTextures)
@@ -157,6 +165,7 @@ def run(sdl, gl):
     for param, value in ((0x884C, 0), (0x2801, 0x2600), (0x2800, 0x2600), (0x2802, 0x812F), (0x2803, 0x812F)):
         gl.SamplerParameteri(raw_sampler, param, value)
     depths = [obj(gl.GenTextures) for _ in range(6)]
+    array_depth = obj(gl.GenTextures)
     cases = 0
 
     def render(gap=1.0, angle=5.0, radius=1.0, quality=1, warp=0.0,
@@ -164,10 +173,11 @@ def run(sdl, gl):
                minimum=0.0, spot=0, emitter=.1, discontinuity=False, prepared=False,
                quantized=False, view_scale=1.0, depth_step=2.0, x_offset=0.0, caster_slope=None, camera_angle=0,
                camera_pitch=False, strip_half_width=.015625, receiver_floor=False, perspective=False,
-               strip_width=3, screen_phase=0, shadow_angle=0, depth_range=None, map_size=SIZE):
+               strip_width=3, screen_phase=0, shadow_angle=0, depth_range=None, map_size=SIZE, projector_mask=3, opposite_layer=False, anisotropy=1, layer_base=0):
         nonlocal cases
         prog = programs[3 if spot else 0] if prog is None else prog
         gl.UseProgram(prog)
+        uniform(prog, "projector_shadow_layer_base", layer_base, integer=True)
         c, s = math.cos(camera_angle), math.sin(camera_angle)
         camera = [[c,-s,0,0],[s,c,0,0],[0,0,1,0],[0,0,0,1]]
         if camera_pitch:
@@ -195,6 +205,7 @@ def run(sdl, gl):
                                   [0,0,-1023.75/512,1024.25/512]] if quantized else [[0]*4 for _ in range(4)])
         uniform(prog, "shadow_clip", *( (256, 512, 768, 1024) if quantized else (8, 16, 32, 64) ))
         uniform(prog, "test_spot", spot, integer=True)
+        uniform(prog, "projector_shadow_mask", projector_mask, integer=True)
         uniform(prog, "test_discontinuity", int(discontinuity), integer=True)
         uniform(prog, "test_depth_step", depth_step)
         uniform(prog, "test_strip_width", strip_width)
@@ -241,6 +252,9 @@ def run(sdl, gl):
                     floor_depth = .5 - (z + slope * (x-x_offset))/(depth_range*w) if receiver_floor else 1.0
                     data.append(min(.5 - caster_z/(depth_range*w), floor_depth) if blocked else floor_depth)
         pixels = (F * len(data))(*data)
+        for i in range(4 + (8 if prog in array_programs else 2)):
+            matrix(prog, f"shadow_matrix[{i}]", multiply(rows,camera_inverse))
+            matrix(prog, f"pcss_inverse_matrix[{i}]", multiply(camera,inverse))
         for i, texture in enumerate(depths):
             matrix(prog, f"shadow_matrix[{i}]", multiply(rows,camera_inverse))
             matrix(prog, f"pcss_inverse_matrix[{i}]", multiply(camera,inverse))
@@ -251,9 +265,26 @@ def run(sdl, gl):
             for param, value in ((0x884C, 0x884E), (0x884D, 0x0203), (0x2801, 0x2601),
                                  (0x2800, 0x2601), (0x2802, 0x812F), (0x2803, 0x812F)):
                 gl.TexParameteri(TEXTURE, param, value)
+            gl.TexParameteri(TEXTURE, 0x84FE, anisotropy)
             gl.ActiveTexture(0x84C0 + i + 6)
             gl.BindTexture(TEXTURE, texture)
             gl.BindSampler(i + 6, raw_sampler)
+        if prog in array_programs:
+            # Give the unselected layer the opposite depth to detect layer bleed.
+            other = [1.0 if fill == "all" else 0.0] * len(data) if opposite_layer else data
+            layers = [data if i == spot - 1 else other for i in range(max(2, spot))]
+            layers = [other] * layer_base + layers
+            array_pixels = (F * (len(layers)*len(data)))(*(value for layer in layers for value in layer))
+            gl.ActiveTexture(0x84C0 + 4)
+            gl.BindTexture(0x8C1A, array_depth)
+            gl.TexImage3D(0x8C1A, 0, 0x81A6, map_size, map_size, len(layers), 0, 0x1902, FLOAT, array_pixels)
+            for param, value in ((0x884C, 0x884E), (0x884D, 0x0203), (0x2801, 0x2601),
+                                 (0x2800, 0x2601), (0x2802, 0x812F), (0x2803, 0x812F)):
+                gl.TexParameteri(0x8C1A, param, value)
+            gl.TexParameteri(0x8C1A, 0x84FE, anisotropy)
+            gl.ActiveTexture(0x84C0 + 10)
+            gl.BindTexture(0x8C1A, array_depth)
+            gl.BindSampler(10, raw_sampler)
         gl.DrawArrays(4, 0, 3)
         output = (F * (WIDTH * 4))()
         gl.ReadPixels(0, WIDTH//2 if perspective else 1, WIDTH, 1, RGBA, FLOAT, output)
@@ -263,8 +294,72 @@ def run(sdl, gl):
         cases += 1
         return result, list(output)[1::4]
 
+    for array_index, array_program in enumerate(array_programs):
+        legacy_program = programs[3 if array_index % 2 else 4]
+        for spot in (1, 2):
+            for fill in ("none", "all", "edge", "strip", "self"):
+                for x_offset in (0, .007, 3.9):
+                    args = dict(spot=spot, fill=fill, x_offset=x_offset, opposite_layer=True)
+                    expected, _ = render(prog=legacy_program, **args)
+                    actual, _ = render(prog=array_program, **args)
+                    assert max(abs(a-b) for a,b in zip(actual,expected)) < 1e-6, (array_index, args)
+        for mask in (0, 1, 2):
+            for spot in (1, 2):
+                args = dict(spot=spot, fill="all", projector_mask=mask, opposite_layer=True)
+                expected, _ = render(prog=legacy_program, **args)
+                actual, _ = render(prog=array_program, **args)
+                assert actual == expected, (array_index, args)
+    for array_index, array_program in enumerate(array_programs):
+        for base in (2, 4, 6):
+            for spot in (1, 2):
+                args = dict(spot=spot, fill="edge", opposite_layer=True)
+                expected, _ = render(prog=array_program, **args)
+                actual, _ = render(prog=array_program, layer_base=base, **args)
+                assert actual == expected, ("pair layer routing", array_index, base, spot)
+    for array_program in array_programs:
+        for spot in range(1, 9):
+            for fill in ("all", "none"):
+                for valid in (False, True):
+                    args = dict(gap=0.5, fill=fill, opposite_layer=True, projector_mask=(1 << (spot-1)) if valid else 0)
+                    expected, _ = render(prog=array_program, spot=1, **dict(args, projector_mask=1 if valid else 0))
+                    actual, _ = render(prog=array_program, spot=spot, **args)
+                    assert actual == expected, ("global layer routing", spot, fill, valid)
+    print("PASS: array/2D PCF and PCSS parity, GLSL 330/430, both isolated layers and validity masks")
+
+    # Ordinary SSS reconstructs entry distance through comparison sampling too.
+    sss_fragment = fragment[:fragment.index("        void main() {")] + """
+        float sampleSSSTexelPath(int map, vec2 uv, vec4 start, vec4 step);
+        void main() {
+            vec2 uv = vec2(gl_FragCoord.x / 256.0, .5);
+            float path = sampleSSSTexelPath(test_spot + 3, uv, vec4(uv,.8,1), vec4(0,0,-1,0));
+            frag_color = vec4(path,path,0,1);
+        }
+    """
+    for version in (330, 430):
+        legacy = program("#define SPOT_SHADOW\n", sss_fragment, ("shadowTextureUtil", "sssDepthUtil"), version, reference_lod=True)
+        layered = program("#define SPOT_SHADOW\n#define PROJECTOR_SHADOW_ARRAY\n", sss_fragment,
+                          ("shadowTextureUtil", "sssDepthUtil"), version)
+        array_programs.append(layered)
+        for spot in (1,2):
+            for fill in ("all", "none", "edge", "strip"):
+                args = dict(spot=spot, fill=fill, z=-5., gap=1., opposite_layer=True, anisotropy=16)
+                expected,_ = render(prog=legacy, **args)
+                actual,_ = render(prog=layered, **args)
+                assert actual == expected, ("SSS array parity", version, spot, fill)
+    print("PASS: ordinary SSS depth reconstruction array/2D parity, both isolated layers, GLSL 330/430")
+
     def width(row):
         return sum(.08 < value < .92 for value in row)
+
+    # Invalid content must be fully lit in both slots, independent of PCF/PCSS/GLSL version.
+    for prog in programs[3:]:
+        for spot in (1, 2):
+            for mask in (0, 1, 2, 3):
+                row = render(fill="all", spot=spot, prog=prog, projector_mask=mask)[0]
+                if mask & (1 << (spot - 1)):
+                    assert max(row) < .01, ("valid projector lost blocker", spot, mask, max(row))
+                else:
+                    assert min(row) > .999, ("invalid projector sampled old depth", spot, mask, min(row))
 
     # An almost edge-on receiver made the rasterization slope bias unbounded,
     # bypassing the wall guard and revealing light through a solid blocker.

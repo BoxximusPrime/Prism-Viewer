@@ -108,13 +108,16 @@ def run(sdl, gl, projectors=False):
             projector = "#define ALPHA_PROJECTORS 1\n#define SPOT_SHADOW 1\n" + projector
             stages.append((0x8B30, "#define SPOT_SHADOW 1\n" +
                            (SHADERS / "class1/deferred/shadowUtil.glsl").read_text()))
+        if projectors:
+            stages.append((0x8B30, "#define SPOT_SHADOW 1\n" +
+                           (SHADERS / "class1/deferred/shadowTextureUtil.glsl").read_text()))
         stages.append((0x8B30, projector))
         stages.append((0x8B30, '#define HAIR_DENSITY_MAPS 1\n'+(SHADERS / "class1/deferred/hairDepthUtil.glsl").read_text()))
         stages.append((0x8B30, "#define GBUFFER_AVATAR_FLAG(data) 0.0\n" +
                        (SHADERS / "class1/deferred/hairUtil.glsl").read_text()))
         for kind, source in stages:
             shader = gl.CreateShader(kind)
-            source = C.c_char_p(("#version 430 core\n" + source).encode())
+            source = C.c_char_p(("#version 430 core\n#define PROJECTOR_SHADOW_CAPACITY 2\n" + source).encode())
             gl.ShaderSource(shader, 1, C.byref(source), None)
             gl.CompileShader(shader)
             ok, log = I(), C.create_string_buffer(16384)
@@ -217,6 +220,7 @@ def run(sdl, gl, projectors=False):
                 assert (gl.GetUniformLocation(prog, f"alphaProjectionMap{i}".encode()) >= 0) == projectors
             uniform(prog, "test_position", 0, 0, -5)
             if projectors:
+                uniform(prog, "projector_shadow_mask", 3, integer=True)
                 for i in range(6):
                     uniform(prog, f"alphaProjectionMap{i}", i + 1, integer=True)
                     matrix(prog, f"alpha_projector_matrix[{i}]",

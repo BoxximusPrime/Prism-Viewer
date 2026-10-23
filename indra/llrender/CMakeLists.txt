@@ -52,6 +52,9 @@ set(llrender_HEADER_FILES
     llglstates.h
     llgltexture.h
     llgltypes.h
+    llrendercontentrevision.h
+    llrendersubmission.h
+    lluniformsnapshot.h
     llimagegl.h
     llrender.h
     llrender2dutils.h

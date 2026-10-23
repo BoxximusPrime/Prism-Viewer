@@ -25,6 +25,7 @@
 /*[EXTRA_CODE_HERE]*/
 
 out vec4 frag_color;
+uniform int projector_pair_only;
 
 //class 2 -- shadows and SSAO
 
@@ -50,8 +51,9 @@ void main()
     preparePCSSDepth(pos.xyz, norm.xyz, pos_screen);
 
     vec4 col;
-    col.r = sampleDirectionalShadow(pos.xyz, norm.xyz, pos_screen);
-    if (gtao_enabled != 0)
+    col.r = projector_pair_only != 0 ? 1.0 : sampleDirectionalShadow(pos.xyz, norm.xyz, pos_screen);
+    if (projector_pair_only != 0) col.g = 1.0;
+    else if (gtao_enabled != 0)
     {
         float visibility = clamp(texture(gtaoMap, pos_screen).r, 0.0, 1.0);
         col.g = gtao_strength <= 0.0 ? 1.0 : pow(visibility, gtao_strength);

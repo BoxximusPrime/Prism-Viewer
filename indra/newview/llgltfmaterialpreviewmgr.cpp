@@ -387,13 +387,16 @@ void fixup_shader_constants(LLGLSLShader& shader)
     shader.uniform3fv(LLShaderMgr::SUNLIGHT_COLOR, 1, LLColor3::white.mV);
     shader.uniform1f(LLShaderMgr::DENSITY_MULTIPLIER, 0.0f);
 
-    // Ignore sun shadow (if enabled)
+    shader.uniform1i(LLStaticHashedString("projector_shadow_mask"), 0);
+    // Both comparison and PCSS reads must see the preview's fully lit depth.
     for (U32 i = 0; i < 6; i++)
     {
-        const S32 channel = shader.getTextureChannel(LLShaderMgr::DEFERRED_SHADOW0+i);
-        if (channel != -1)
+        LLRenderTarget* neutral = i >= 4 && gPipeline.mProjectorShadowArray ?
+            &gPipeline.mNeutralSpotShadowArray : &gPipeline.mNeutralShadowDepth;
+        for (S32 uniform : {LLShaderMgr::DEFERRED_SHADOW0 + S32(i), LLShaderMgr::PCSS_DEPTH0 + S32(i)})
         {
-            gGL.getTexUnit(channel)->bind(LLViewerFetchedTexture::sWhiteImagep, true);
+            const S32 channel = shader.getTextureChannel(uniform);
+            if (channel >= 0) gGL.getTexUnit(channel)->bind(neutral, true);
         }
     }
 }

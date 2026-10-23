@@ -62,8 +62,6 @@
 #include "lljoint.h"
 #include "llskinningutil.h"
 
-static LLStaticHashedString sTexture0("texture0");
-static LLStaticHashedString sTexture1("texture1");
 static LLStaticHashedString sTex0("tex0");
 static LLStaticHashedString sTex1("tex1");
 static LLStaticHashedString sDitherTex("dither_tex");
@@ -893,6 +891,8 @@ bool LLViewerShaderMgr::setShaders()
         hash_obj.update(LLVersionInfo::instance().getVersion());
 // <AS:Chanayane> Include the Exact OIT shader revision in the cache key.
         hash_obj.update(FSExactOIT::shaderCacheRevision());
+        // Invalidate binaries assembled with the old projector helper permutations.
+        hash_obj.update("projector-depth-array-v1");
 // </AS:Chanayane>
         // Recheck on every load, including in-session shader reloads. No manual
         // revision bump is needed when a GLSL file changes, appears, or disappears.
@@ -923,6 +923,8 @@ bool LLViewerShaderMgr::setShaders()
     reentrance = true;
 
     // Make sure the compiled shader map is cleared before we recompile shaders.
+    for (const auto& entry : mVertexShaderObjects) glDeleteShader(entry.second);
+    for (const auto& entry : mFragmentShaderObjects) glDeleteShader(entry.second);
     mVertexShaderObjects.clear();
     mFragmentShaderObjects.clear();
 
@@ -930,6 +932,10 @@ bool LLViewerShaderMgr::setShaders()
     gPipeline.releaseGLBuffers();
 
     unloadShaders();
+    gPipeline.configureProjectorShadowStorage();
+    if (gPipeline.mProjectorShadowArray) LLGLSLShader::sGlobalDefines["PROJECTOR_SHADOW_ARRAY"] = "1";
+    else LLGLSLShader::sGlobalDefines.erase("PROJECTOR_SHADOW_ARRAY");
+    LLGLSLShader::sGlobalDefines["PROJECTOR_SHADOW_CAPACITY"] = std::to_string(gPipeline.getProjectorShadowCapacity());
 
     LLPipeline::sRenderGlow = gSavedSettings.getBOOL("RenderGlow");
     LLPipeline::RenderAvatarCloth = gSavedSettings.getBOOL("RenderAvatarCloth");
@@ -940,7 +946,7 @@ bool LLViewerShaderMgr::setShaders()
         gViewerWindow->setCursor(UI_CURSOR_WAIT);
     }
 
-    ShaderCompilationPauseGuard compilation_guard;
+    auto compilation_guard = std::make_unique<ShaderCompilationPauseGuard>();
 
     // Shaders
     LL_INFOS("ShaderLoading") << "\n~~~~~~~~~~~~~~~~~~\n Loading Shaders:\n~~~~~~~~~~~~~~~~~~" << LL_ENDL;
@@ -992,6 +998,17 @@ bool LLViewerShaderMgr::setShaders()
     gUIProgram.mFeatures.attachNothing = true;
     gUIProgram.createShader();
 
+    const auto retry_legacy_storage = [&]()
+    {
+        LL_WARNS("Shadows") << "Array shader compilation failed; retrying legacy projector storage." << LL_ENDL;
+        gSavedSettings.setBOOL("RenderProjectorShadowArray", false);
+        compilation_guard.reset();
+        reentrance = false;
+        const bool loaded = setShaders();
+        if (loaded) gPipeline.mProjectorStorageStatus = "array_shader_failed_legacy_fallback";
+        return loaded;
+    };
+
     std::string shader_name = loadBasicShaders();
     if (shader_name.empty())
     {
@@ -999,6 +1016,7 @@ bool LLViewerShaderMgr::setShaders()
     }
     else
     {
+        if (gPipeline.mProjectorShadowArray) return retry_legacy_storage();
         // "ShaderLoading" and "Shader" need to be logged
         LL_WARNS("Shader") << "Failed loading basic shaders.  Retrying with increased log level..." << LL_ENDL;
 
@@ -1023,6 +1041,7 @@ bool LLViewerShaderMgr::setShaders()
     else
     {
         LL_WARNS() << "Failed to load water shaders." << LL_ENDL;
+        if (!loaded && gPipeline.mProjectorShadowArray) return retry_legacy_storage();
         llassert(loaded);
     }
 
@@ -1036,6 +1055,7 @@ bool LLViewerShaderMgr::setShaders()
         else
         {
             LL_WARNS() << "Failed to load effects shaders." << LL_ENDL;
+            if (!loaded && gPipeline.mProjectorShadowArray) return retry_legacy_storage();
             llassert(loaded);
         }
     }
@@ -1050,6 +1070,7 @@ bool LLViewerShaderMgr::setShaders()
         else
         {
             LL_WARNS() << "Failed to load interface shaders." << LL_ENDL;
+            if (!loaded && gPipeline.mProjectorShadowArray) return retry_legacy_storage();
             llassert(loaded);
         }
     }
@@ -1069,10 +1090,12 @@ bool LLViewerShaderMgr::setShaders()
             mShaderLevel[SHADER_AVATAR] = avatar_class;
 
             loaded = loadShadersAvatar();
+            if (!loaded && gPipeline.mProjectorShadowArray) return retry_legacy_storage();
             llassert(loaded);
         }
         else
         {
+            if (gPipeline.mProjectorShadowArray) return retry_legacy_storage();
             // SHOULD NOT BE POSSIBLE
             // Hardware skinning not possible, neither is deferred rendering
             // but both are a hard requirement, viewer will crash without them
@@ -1080,8 +1103,10 @@ bool LLViewerShaderMgr::setShaders()
         }
     }
 
+    if (!loaded && gPipeline.mProjectorShadowArray) return retry_legacy_storage();
     llassert(loaded);
     loaded = loaded && loadShadersDeferred();
+    if (!loaded && gPipeline.mProjectorShadowArray) return retry_legacy_storage();
     llassert(loaded);
 
     if (!LLAppViewer::instance()->isSecondInstance())
@@ -1244,6 +1269,8 @@ std::string LLViewerShaderMgr::loadBasicShaders()
         attribs["TERRAIN_PBR_DETAIL"] = llformat("%d", detail);
     }
 
+    if (gPipeline.mProjectorShadowArray) attribs["PROJECTOR_SHADOW_ARRAY"] = "1";
+    attribs["PROJECTOR_SHADOW_CAPACITY"] = std::to_string(gPipeline.getProjectorShadowCapacity());
     LLGLSLShader::sGlobalDefines = attribs;
 
     // We no longer have to bind the shaders to global glhandles, they are automatically added to a map now.
@@ -1286,6 +1313,7 @@ std::string LLViewerShaderMgr::loadBasicShaders()
     index_channels.push_back(-1);    shaders.push_back( make_pair( "deferred/hairUtil.glsl",                          1));
     index_channels.push_back(-1);    shaders.push_back( make_pair( "deferred/hairDepthUtil.glsl",                     1));
     index_channels.push_back(-1);    shaders.push_back( make_pair( "deferred/sssDepthUtil.glsl",                      1) );
+    index_channels.push_back(-1);    shaders.push_back( make_pair( "deferred/shadowTextureUtil.glsl",                 1) );
     index_channels.push_back(-1);    shaders.push_back( make_pair( "deferred/shadowUtil.glsl",                      1) );
     index_channels.push_back(-1);    shaders.push_back( make_pair( "deferred/pcssUtil.glsl",                        1) );
     index_channels.push_back(-1);    shaders.push_back( make_pair( "deferred/aoUtil.glsl",                          1) );
@@ -3637,10 +3665,13 @@ bool LLViewerShaderMgr::loadShadersDeferred()
             make_pair("deferred/volumeFogMediumF.glsl", GL_FRAGMENT_SHADER),
             make_pair("deferred/volumeFogReconstructF.glsl", GL_FRAGMENT_SHADER),
             make_pair("windlight/atmosphericsFuncs.glsl", GL_FRAGMENT_SHADER),
-            make_pair("deferred/volumeFogLightF.glsl", GL_FRAGMENT_SHADER)};
+            make_pair("deferred/volumeFogLightF.glsl", GL_FRAGMENT_SHADER),
+            make_pair("deferred/shadowTextureUtil.glsl", GL_FRAGMENT_SHADER)};
         shader.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
         shader.clearPermutations();
         shader.addPermutation("VF_LIGHTING", "1");
+        if (gPipeline.mProjectorShadowArray) shader.addPermutation("PROJECTOR_SHADOW_ARRAY", "1");
+        shader.addPermutation("PROJECTOR_SHADOW_CAPACITY", std::to_string(gPipeline.getProjectorShadowCapacity()));
         bool complete = shader.createShader();
         if (complete)
         {
@@ -3649,6 +3680,7 @@ bool LLViewerShaderMgr::loadShadersDeferred()
                 PCSS_DEPTH0, PCSS_DEPTH1, PCSS_DEPTH2, PCSS_DEPTH3, PCSS_DEPTH4, PCSS_DEPTH5,
                 ALPHA_PROJECTION0, ALPHA_PROJECTION1, ALPHA_PROJECTION2, ALPHA_PROJECTION3 })
             {
+                if (sampler == PCSS_DEPTH5 && gPipeline.mProjectorShadowArray) continue;
                 const S32 channel = shader.getTextureChannel(sampler);
                 complete &= channel >= 0 && channel < gGLManager.mNumTextureImageUnits && channels.insert(channel).second;
             }
@@ -3659,7 +3691,7 @@ bool LLViewerShaderMgr::loadShadersDeferred()
             LL_WARNS("VolumeFog") << "Fog lighting unavailable; retaining unlit fog." << LL_ENDL;
         }
         else
-            LL_INFOS("VolumeFog") << "Loaded lit volume fog and validated 12 fog/depth/projector/shadow samplers." << LL_ENDL;
+            LL_INFOS("VolumeFog") << "Loaded lit volume fog and validated fog/depth/projector/shadow samplers." << LL_ENDL;
     }
 
     if (success && gVolumeFogProgram.isComplete())
@@ -3906,17 +3938,7 @@ bool LLViewerShaderMgr::loadShadersObject()
         gObjectBumpProgram.mShaderLevel = mShaderLevel[SHADER_OBJECT];
         success = make_rigged_variant(gObjectBumpProgram, gSkinnedObjectBumpProgram);
         success = success && gObjectBumpProgram.createShader();
-        if (success)
-        { //lldrawpoolbump assumes "texture0" has channel 0 and "texture1" has channel 1
-            LLGLSLShader* shader[] = { &gObjectBumpProgram, &gSkinnedObjectBumpProgram };
-            for (int i = 0; i < 2; ++i)
-            {
-                shader[i]->bind();
-                shader[i]->uniform1i(sTexture0, 0);
-                shader[i]->uniform1i(sTexture1, 1);
-                shader[i]->unbind();
-            }
-        }
+
     }
 
     if (success)

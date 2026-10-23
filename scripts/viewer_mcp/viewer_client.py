@@ -67,7 +67,7 @@ class ViewerClient:
                 {"Authorization": "Bearer " + info["token"], "Content-Type": "application/json"},
             )
             # A proxy must never receive the local bridge token.
-            timeout = 155 if op == "shaders_reload" else 50
+            timeout = 155 if op in ("shaders_reload", "settings_set", "restore") else 50
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout) as response:
                 result = json.load(response)
         except urllib.error.HTTPError as exc:
@@ -83,17 +83,23 @@ class ViewerClient:
         result.pop("reqid", None)
         return result
 
-    def launch(self):
+    def launch(self, debug_session=False):
         try:
-            return {"already_connected": True, **self.call("status")}
+            connected = self.call("status")
         except RuntimeError:
-            pass
+            connected = None
+        if connected is not None:
+            if debug_session and not connected.get("gl_debug_session"):
+                raise RuntimeError("GL debug checks require a fresh viewer launch; close the ordinary viewer first")
+            return {"already_connected": True, **connected}
         if not EXE.is_file():
             raise RuntimeError(f"Release viewer not found: {EXE}")
         ARTIFACTS.mkdir(parents=True, exist_ok=True)
         # Use the same viewer-owned bridge as Develop > Enable Local MCP (Debug at login).
         # A command-line override is temporary; the menu controls persistence.
         command = [str(EXE), "--set", "MCPBridgeEnabled", "true"]
+        if debug_session:
+            command.append("--debugsession")
         if os.name == "nt":
             # Some MCP hosts put the server in a kill-on-close Windows job.
             # Keep the viewer independent when that job permits breakaway.
@@ -145,6 +151,26 @@ class ViewerClient:
         write_json(path.with_suffix(".json"), result)
         return result
 
+    def profile_result(self, include_samples=False):
+        result = self.call("profile_status")
+        if not include_samples or result.get("state") not in ("complete", "failed"):
+            return result
+        if "sample_page_limit" not in result:
+            return self.call("profile_status", include_samples=True)  # Older viewers lack pagination.
+        rows = []
+        total = result["completed_frames"]
+        while len(rows) < total:
+            page = self.call("profile_samples", capture_id=result["capture_id"],
+                             offset=len(rows), limit=min(64, result["sample_page_limit"]))
+            batch = page["samples"]
+            if (page["capture_id"] != result["capture_id"] or page["offset"] != len(rows) or
+                    page["total_samples"] != total or not batch or len(batch) > 64 or
+                    page["next_offset"] != len(rows) + len(batch) or page["next_offset"] > total):
+                raise RuntimeError("Capture sample page changed identity or returned inconsistent bounds")
+            rows.extend(batch)
+        result["samples"] = rows
+        return result
+
     def capture(self, frames, warmup_frames, label, stop=None):
         self.call("profile_start", frames=frames, warmup_frames=warmup_frames)
         deadline = time.monotonic() + 185
@@ -154,7 +180,7 @@ class ViewerClient:
                     raise RuntimeError("Benchmark cancelled")
                 result = self.call("profile_status")
                 if result["state"] == "complete":
-                    result = self.call("profile_status", include_samples=True)
+                    result = self.profile_result(include_samples=True)
                     result["build"] = build_identity()
                     path = artifact_name(label, ".json")
                     write_json(path, result)

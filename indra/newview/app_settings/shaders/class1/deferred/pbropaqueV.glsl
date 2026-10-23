@@ -23,19 +23,20 @@
  * $/LicenseInfo$
  */
 
+// Cancel world translation before projection to preserve high-altitude depth.
+uniform mat4 modelview_matrix;
+uniform mat4 projection_matrix;
+
 
 #ifndef IS_HUD
 
 //deferred opaque implementation
 
-uniform mat4 modelview_matrix;
 
 #ifdef HAS_SKIN
-uniform mat4 projection_matrix;
 mat4 getObjectSkinnedTransform();
 #else
 uniform mat3 normal_matrix;
-uniform mat4 modelview_projection_matrix;
 #endif
 uniform mat4 texture_matrix0;
 
@@ -90,7 +91,7 @@ void main()
 #else
     vary_position = (modelview_matrix*vec4(hair_position.xyz, 1.0)).xyz;
     //transform vertex
-    gl_Position = modelview_projection_matrix * vec4(hair_position.xyz, 1.0);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(hair_position.xyz, 1.0));
 #endif
 
     base_color_texcoord = texture_transform(texcoord0, texture_base_color_transform, texture_matrix0);
@@ -122,7 +123,6 @@ void main()
 
 // fullbright HUD implementation
 
-uniform mat4 modelview_projection_matrix;
 
 uniform mat4 texture_matrix0;
 
@@ -143,7 +143,7 @@ vec2 texture_transform(vec2 vertex_texcoord, vec4[2] khr_gltf_transform, mat4 sl
 void main()
 {
     //transform vertex
-    gl_Position = modelview_projection_matrix * vec4(position.xyz, 1.0);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(position.xyz, 1.0));
 
     base_color_texcoord = texture_transform(texcoord0, texture_base_color_transform, texture_matrix0);
     emissive_texcoord = texture_transform(texcoord0, texture_emissive_transform, texture_matrix0);

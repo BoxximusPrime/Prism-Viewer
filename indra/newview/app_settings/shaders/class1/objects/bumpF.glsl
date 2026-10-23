@@ -25,8 +25,8 @@
 
 out vec4 frag_color;
 
-uniform sampler2D texture0;
-uniform sampler2D texture1;
+uniform sampler2D diffuseMap;
+uniform sampler2D bumpMap;
 
 in vec2 vary_texcoord0;
 in vec2 vary_texcoord1;
@@ -37,8 +37,8 @@ void mirrorClip(vec3 pos);
 void main()
 {
     mirrorClip(vary_position);
-    float tex0 = texture(texture0, vary_texcoord0.xy).a;
-    float tex1 = texture(texture1, vary_texcoord1.xy).a;
+    float tex0 = texture(diffuseMap, vary_texcoord0.xy).a;
+    float tex1 = texture(bumpMap, vary_texcoord1.xy).a;
 
     frag_color = max(vec4(tex0+(1.0-tex1)-0.5), vec4(0));
 }

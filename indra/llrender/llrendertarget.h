@@ -82,6 +82,12 @@ public:
     // usage - deprecated, should always be TT_TEXTURE
     bool allocate(U32 resx, U32 resy, U32 color_fmt, bool depth = false, LLTexUnit::eTextureType usage = LLTexUnit::TT_TEXTURE, LLTexUnit::eTextureMipGeneration generateMipMaps = LLTexUnit::TMG_NONE);
 
+    // Atomic depth-only array allocation; failure preserves the previous target.
+    bool allocateDepthArray(U32 resx, U32 resy, U32 layers);
+    bool bindDepthLayer(U32 layer);
+    bool copyDepthTo(LLRenderTarget& destination);
+    U32 getDepthLayers() const { return mDepthLayers; }
+
     //resize existing attachments to use new resolution and color format
     // CAUTION: if the GL runs out of memory attempting to resize, this render target will be undefined
     // DO NOT use for screen space buffers or for scratch space for an image that might be uploaded
@@ -171,6 +177,7 @@ public:
 
     // *HACK
     void swapFBORefs(LLRenderTarget& other);
+    bool swapResources(LLRenderTarget& other);
 
     static LLRenderTarget* sBoundTarget;
 
@@ -183,6 +190,7 @@ protected:
     LLRenderTarget* mPreviousRT = nullptr;
 
     U32 mDepth;
+    U32 mDepthLayers = 1;
     bool mUseDepth;
     LLTexUnit::eTextureMipGeneration mGenerateMipMaps;
     U32 mMipLevels;

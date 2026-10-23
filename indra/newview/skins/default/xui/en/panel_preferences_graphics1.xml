@@ -999,10 +999,6 @@ Combined: transmitted light from all lights, including blur.</text>
   <panel name="graphics_shadows_panel" label="Shadows" follows="all"
     control_name="RenderShadowSplitExponent"
     layout="topleft" width="517" height="410">
-    <text name="ShadowsDescription" follows="left|top|right" layout="topleft"
-      left="20" top="8" width="355" height="36" word_wrap="true">
-      Balance shadow detail nearby and farther away. Soft shadow edges are configured in PCSS.
-    </text>
     <button name="ShadowsDefaults" label="Default" follows="right|top"
       layout="topleft" left="400" top="8" width="80" height="23">
       <button.commit_callback function="Pref.GraphicsCategoryDefaults" parameter="graphics_shadows_panel" />
@@ -1041,12 +1037,40 @@ Combined: transmitted light from all lights, including blur.</text>
       layout="topleft" left="30" top="226" width="450" height="20"
       min_val="1" max_val="4" increment="0.1" decimal_digits="2" show_text="true"
       tool_tip="Controls how light and camera angle blend X and Y. Has no effect when X equals Y. Default 2.00." />
-    <text name="ShadowsHelp" follows="left|top|right" layout="topleft"
-      left="30" top="270" width="450" height="100" word_wrap="true" text_color="LtGray_50">
-      Start with resolution scale 1.50 for sharper distant shadows. Lower X and Y together to move cascade transitions farther away; this spreads their detail over more ground.
-
-      Total range adapts to the scene and draw distance, up to 512 m. These controls do not increase that limit.
-    </text>
+  </panel>
+  <panel name="graphics_projector_shadows_panel" label="Projector Shadows" follows="all"
+    layout="topleft" width="517" height="410">
+    <button name="ProjectorShadowsDefaults" label="Default" follows="right|top"
+      layout="topleft" left="400" top="8" width="80" height="23">
+      <button.commit_callback function="Pref.GraphicsCategoryDefaults" parameter="graphics_projector_shadows_panel" />
+    </button>
+    <slider name="RenderProjectorShadowCount" control_name="RenderProjectorShadowCount"
+      label="Maximum shadows:" label_width="205" follows="left|top"
+      layout="topleft" left="30" top="54" width="450" height="20"
+      min_val="0" max_val="8" increment="1" decimal_digits="0" show_text="true"
+      tool_tip="Maximum projectors casting shadows at once. Zero disables their shadows while retaining their light. Requires Sun / Moon + Projectors on the Shadows page." />
+    <text name="ProjectorResolutionLabel" layout="topleft" left="30" top="93" width="200" height="20">Resolution ceiling:</text>
+    <combo_box name="RenderProjectorShadowResolution" control_name="RenderProjectorShadowResolution"
+      follows="left|top" layout="topleft" left="235" top="90" width="245" height="23">
+      <combo_box.item label="Match window (legacy)" value="0" />
+      <combo_box.item label="256 px" value="256" />
+      <combo_box.item label="512 px" value="512" />
+      <combo_box.item label="1024 px" value="1024" />
+      <combo_box.item label="2048 px" value="2048" />
+      <combo_box.item label="4096 px" value="4096" />
+      <combo_box.item label="8192 px" value="8192" />
+    </combo_box>
+    <check_box name="RenderProjectorShadowAutoResolution" control_name="RenderProjectorShadowAutoResolution"
+      label="Scale resolution with shadow limit" follows="left|top"
+      layout="topleft" left="30" top="130" width="450" height="20"
+      tool_tip="Above two shadows, lower map resolution as the configured shadow limit increases. Keeps quality stable as lights enter or leave the view. The depth memory allowance applies with or without this option." />
+    <spinner name="RenderProjectorShadowMemoryMB" control_name="RenderProjectorShadowMemoryMB"
+      label="Depth memory (MiB):" label_width="205" follows="left|top"
+      layout="topleft" left="30" top="170" width="300" height="23"
+      min_val="1" max_val="1024" increment="16" decimal_digits="0"
+      tool_tip="Allowance for projector depth maps and resize overlap. Resolution is reduced before shadow count, down to 256 px. Excludes screen-space filtering and sun, skin and hair maps. Match window bypasses this allowance." />
+    <text name="ProjectorShadowStatus" follows="left|top|right" layout="topleft"
+      left="30" top="218" width="450" height="50" word_wrap="true" />
   </panel>
   <panel name="graphics_pcss_panel" label="PCSS" follows="all"
     layout="topleft" width="517" height="410">
@@ -1115,15 +1139,29 @@ Combined: transmitted light from all lights, including blur.</text>
       min_val="0" max_val="3" increment="0.25" decimal_digits="2" show_text="true"
       tool_tip="Smooths opaque and cutout shadow edges while respecting surface boundaries. Expands over more pixels in closeups to retain surface softness. Start at 1.50; zero disables cleanup. Higher values soften small contacts and cost more GPU time. Changes apply immediately." />
     <text name="PCSSStatus" follows="left|top|right" layout="topleft"
-      left="30" top="332" width="450" height="30" word_wrap="true" />
+      left="30" top="364" width="450" height="36" word_wrap="true" />
     <check_box name="RenderPCSSDebug" control_name="RenderPCSSDebug"
       label="Debug view: white geometry with shadows" follows="left|top"
       layout="topleft" left="30" top="304" width="450" height="20"
-      tool_tip="Shows filtered sun/moon and projector shadow visibility on white opaque and alpha-masked surfaces. Overlapping shadows show the darkest visibility. Hides textures, lighting, ambient occlusion and transparency; gray marks the background. Resets when the viewer restarts." />
-    <text name="PCSSHelp" follows="left|top|right" layout="topleft"
-      left="30" top="366" width="450" height="18" word_wrap="true" text_color="LtGray_50">
-      Set Cleanup smoothing to 0 to inspect unfiltered shadows.
-    </text>
+      tool_tip="Shows the selected filtered projector shadow(s) (the first pair also includes sun/moon) on white opaque and alpha-masked surfaces. Overlapping shadows show the darkest visibility. Hides textures, lighting, ambient occlusion and transparency; gray marks the background. Resets when the viewer restarts." />
+    <text name="PCSSDebugPairLabel" follows="left|top" layout="topleft"
+      left="30" top="337" width="175" height="20">Debug shadows:</text>
+    <combo_box name="RenderPCSSDebugPair" control_name="RenderPCSSDebugPair"
+      follows="left|top" layout="topleft" left="210" top="332" width="270" height="23"
+      tool_tip="Inspect the selected shadow slots. Slots can change owners as lights compete. Unavailable slots are white; gray marks the background. Set cleanup to zero to inspect unfiltered shadows.">
+      <combo_box.item label="Sun / Moon + Projectors 1-2" value="0" />
+      <combo_box.item label="Projectors 3-4" value="1" />
+      <combo_box.item label="Projectors 5-6" value="2" />
+      <combo_box.item label="Projectors 7-8" value="3" />
+      <combo_box.item label="Projector 1 only" value="4" />
+      <combo_box.item label="Projector 2 only" value="5" />
+      <combo_box.item label="Projector 3 only" value="6" />
+      <combo_box.item label="Projector 4 only" value="7" />
+      <combo_box.item label="Projector 5 only" value="8" />
+      <combo_box.item label="Projector 6 only" value="9" />
+      <combo_box.item label="Projector 7 only" value="10" />
+      <combo_box.item label="Projector 8 only" value="11" />
+    </combo_box>
   </panel>
   <panel name="graphics_gtao_panel" label="GTAO" follows="all"
     layout="topleft" width="517" height="410">

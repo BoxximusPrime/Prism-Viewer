@@ -7,6 +7,11 @@
  */
 
 #if defined(SUN_SHADOW) && defined(PCSS_SHADOW)
+ivec2 shadowDepthSize(int index);
+float shadowDepthFetch(int index, ivec2 texel);
+#if __VERSION__ >= 400
+vec4 shadowDepthGather(int index, vec2 uv);
+#endif
 // x: tan(angular radius), zero disables PCSS; y: maximum penumbra radius (m);
 // z: receiver bias toward the light (m); w: minimum penumbra radius (m).
 uniform vec4 pcss_params;
@@ -27,10 +32,10 @@ vec2 pcssDisk(int i, int count)
 
 // Return guarded visibility, visibility with receiver texels restored, and
 // evidence that a complete bilinear footprint belongs to the receiver plane.
-vec3 pcssCompare(sampler2D depthMap, vec2 uv, vec3 receiver, vec2 slope, float bias, vec2 slopeError,
+vec3 pcssCompare(int depthMap, vec2 uv, vec3 receiver, vec2 slope, float bias, vec2 slopeError,
                  vec2 receiverSlope)
 {
-    vec2 size = vec2(textureSize(depthMap, 0));
+    vec2 size = vec2(shadowDepthSize(depthMap));
     vec2 grid = uv * size - 0.5;
     vec2 base = floor(grid);
     vec2 f = fract(grid);
@@ -38,14 +43,14 @@ vec3 pcssCompare(sampler2D depthMap, vec2 uv, vec3 receiver, vec2 slope, float b
 #if __VERSION__ >= 400
     // Gather at the footprint center so fixed-point texture coordinate
     // rounding cannot select a different quad than the plane comparisons.
-    vec4 depths = textureGather(depthMap, (base + 1.0) / size);
+    vec4 depths = shadowDepthGather(depthMap, (base + 1.0) / size);
 #else
     ivec2 hi = ivec2(size) - 1;
     ivec2 p = ivec2(base);
-    vec4 depths = vec4(texelFetch(depthMap, clamp(p + ivec2(0,1), ivec2(0), hi), 0).r,
-                       texelFetch(depthMap, clamp(p + ivec2(1,1), ivec2(0), hi), 0).r,
-                       texelFetch(depthMap, clamp(p + ivec2(1,0), ivec2(0), hi), 0).r,
-                       texelFetch(depthMap, clamp(p, ivec2(0), hi), 0).r);
+    vec4 depths = vec4(shadowDepthFetch(depthMap, clamp(p + ivec2(0,1), ivec2(0), hi)),
+                       shadowDepthFetch(depthMap, clamp(p + ivec2(1,1), ivec2(0), hi)),
+                       shadowDepthFetch(depthMap, clamp(p + ivec2(1,0), ivec2(0), hi)),
+                       shadowDepthFetch(depthMap, clamp(p, ivec2(0), hi)));
 #endif
     vec4 x = (clamp(base.x + vec4(0,1,1,0), 0.0, size.x - 1.0) + 0.5) / size.x;
     vec4 y = (clamp(base.y + vec4(1,1,0,0), 0.0, size.y - 1.0) + 0.5) / size.y;
@@ -66,7 +71,7 @@ vec3 pcssCompare(sampler2D depthMap, vec2 uv, vec3 receiver, vec2 slope, float b
                 all(greaterThan(onReceiver, vec4(0.5))) ? 1.0 : 0.0);
 }
 
-float pcssShadow(sampler2D depthMap,
+float pcssShadow(int depthMap,
                  mat4 lightMatrix, mat4 inverseMatrix, vec4 start,
                  vec3 normal, vec3 lightDir, float sourceRadius)
 {
@@ -117,17 +122,17 @@ float pcssShadow(sampler2D depthMap,
     // map actually contains that receiver. A wall covering the entire center
     // footprint must not disappear when a grazing face extrapolates through
     // it. Keep any correction within the occluder's measured depth gradients.
-    ivec2 size = textureSize(depthMap, 0);
+    ivec2 size = shadowDepthSize(depthMap);
     ivec2 hi = size - 1;
     // Rasterized shadow vertices have finite subpixel precision. Even an
     // exact receiver plane can differ from their stored depth by a small
     // fraction of a texel's slope, especially on coarse, grazing cascades.
     bias -= dot(abs(slope), 1.0 / vec2(size)) * pcss_raster_error;
     ivec2 center = ivec2(floor(tc.xy * vec2(size) - 0.5));
-    vec4 centerDepths = vec4(texelFetch(depthMap, clamp(center, ivec2(0), hi), 0).r,
-                            texelFetch(depthMap, clamp(center + ivec2(1,0), ivec2(0), hi), 0).r,
-                            texelFetch(depthMap, clamp(center + ivec2(0,1), ivec2(0), hi), 0).r,
-                            texelFetch(depthMap, clamp(center + ivec2(1,1), ivec2(0), hi), 0).r);
+    vec4 centerDepths = vec4(shadowDepthFetch(depthMap, clamp(center, ivec2(0), hi)),
+                            shadowDepthFetch(depthMap, clamp(center + ivec2(1,0), ivec2(0), hi)),
+                            shadowDepthFetch(depthMap, clamp(center + ivec2(0,1), ivec2(0), hi)),
+                            shadowDepthFetch(depthMap, clamp(center + ivec2(1,1), ivec2(0), hi)));
 
     // Only deferred receivers have camera-depth uncertainty. Project that
     // interval through the receiver plane instead of asking the user to add
@@ -194,7 +199,7 @@ float pcssShadow(sampler2D depthMap,
         if (offset.z <= -1.0 || any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) continue;
         ivec2 texel = ivec2(uv * vec2(size));
         uv = (vec2(texel) + 0.5) / vec2(size);
-        float depth = texelFetch(depthMap, texel, 0).r;
+        float depth = shadowDepthFetch(depthMap, texel);
         float receiverDepth = tc.z + dot(slope, uv - tc.xy);
         float tapBias = bias - dot(slopeError, abs(uv - tc.xy));
         float surfaceDepth = tc.z + dot(receiverSlope, uv - tc.xy);

@@ -28,6 +28,7 @@
 #define LL_PIPELINE_H
 
 #include "llcamera.h"
+#include "llviewercamera.h"
 #include "llerror.h"
 #include "lldrawpool.h"
 #include "llspatialpartition.h"
@@ -42,11 +43,16 @@
 #include "llheroprobemanager.h"
 #include "llalphalightselection.h"
 #include "llvolumefog.h"
+#include "llprojectorshadowdiagnostics.h"
+#include "llprojectorshadowcache.h"
 
+#include <memory>
 #include <stack>
+#include <vector>
 #include <map>
 #include <functional>
 
+namespace LLProjectorResolve { struct Rect; }
 class LLViewerTexture;
 class LLFace;
 class LLViewerObject;
@@ -96,6 +102,8 @@ extern LLTrace::BlockTimerStatHandle FTM_CLIENT_COPY;
 extern LLTrace::BlockTimerStatHandle FTM_RENDER_UI_HUD;
 extern LLTrace::BlockTimerStatHandle FTM_RENDER_UI_3D;
 extern LLTrace::BlockTimerStatHandle FTM_RENDER_UI_2D;
+
+namespace LLProjectorBenefit { struct Frame; }
 
 class LLPipeline
 {
@@ -349,10 +357,23 @@ public:
     void bindShadowMaps(LLGLSLShader& shader);
     void bindDeferredShaderFast(LLGLSLShader& shader);
     void bindDeferredShader(LLGLSLShader& shader, LLRenderTarget* light_target = nullptr, LLRenderTarget* depth_target = nullptr);
+    bool isMainShadowView() const;
+    bool canRenderProjectorShadows() const;
+    bool isProjectorShadowEligible(LLDrawable* drawable) const;
+    S32 getProjectorShadowIndex(LLDrawable* drawable) const;
+    void updateProjectorShadowEligibility();
+    void nominateProjectorShadow(LLDrawable* drawable, const std::map<LLDrawable*, F32>* scores = nullptr);
+    bool isProjectorShadowValid(U32 slot) const;
+    void invalidateProjectorShadowContent();
+    void updateProjectorShadowMatrices(const glm::mat4& receiver_view);
+    void publishProjectorShadow(U32 slot, const glm::mat4& view, const glm::mat4& projection);
     void setupSpotLight(LLGLSLShader& shader, LLDrawable* drawablep);
     void bindAlphaProjectors(LLGLSLShader& shader, bool update_uniforms);
     bool beginAlphaLights();
     void endAlphaLights();
+    static bool alphaGroupInWaterPass(const LLVector4a* extents, U32 pool_type);
+    bool selectAlphaLights(LLDrawInfo& draw, const LLVector4a* fallback_extents);
+    static LLAlphaLightSelection::Bounds getReceiverLightBounds(const LLDrawInfo& draw, const LLVector4a* fallback_extents);
     void bindAlphaLights(LLGLSLShader& shader, LLDrawInfo& draw, const LLVector4a* fallback_extents);
     void bindAlphaLights(LLGLSLShader& shader, const LLAlphaLightSelection::Bounds& receiver);
 
@@ -370,9 +391,11 @@ public:
     void bindHairSettings(LLGLSLShader& shader);
     void bindVolumeFogMedia(LLGLSLShader& shader, const std::vector<LLVolumeFog::Volume>& volumes, bool ground);
     bool prepareVolumeFog(bool ground_only = false);
+    bool prepareVolumeFogForView();
     bool useGroundFog() const;
     bool prepareVolumeClouds();
     void renderVolumeClouds();
+    std::vector<LLPointer<LLDrawable>> collectVolumeFogLights(const std::vector<LLVolumeFog::Volume>& volumes);
     void bindVolumeFogLighting(LLGLSLShader& shader, const std::vector<LLVolumeFog::Volume>& volumes);
 
     // apply atmospheric haze based on contents of color and depth buffer
@@ -389,7 +412,9 @@ public:
 
     void postDeferredGammaCorrect(LLRenderTarget* screen_target);
 
+    void generateMainShadowMaps(LLCamera& camera);
     void generateSunShadow(LLCamera& camera);
+    LLSD getProjectorShadowDiagnostics() const;
     void pushShadowRenderTypeMask();
     void generateHairDepth(LLCamera& camera);
     void updateHairDepthFocus(LLCamera& camera);
@@ -405,7 +430,7 @@ public:
 
     void renderHighlight(const LLViewerObject* obj, F32 fade);
 
-    void renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& camera, LLCullResult& result, bool depth_clamp);
+    void renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& camera, LLCullResult& result, bool depth_clamp, LLRenderTarget* projector_target = nullptr, U32 projector_slot = ~0U);
     void renderSelectedFaces(const LLColor4& color);
     void renderHighlights();
     void renderDebug();
@@ -418,6 +443,23 @@ public:
 
     S32  getLightCount() const { return static_cast<S32>(mLights.size()); }
 
+    struct HardwareLight
+    {
+        LLPointer<LLDrawable> drawable;
+        LLColor4 color;
+        LLVector3 position;
+        F32 radius;
+    };
+    std::vector<HardwareLight> collectHardwareLights(F32 light_scale) const;
+    void advanceNearbyLightFades();
+    void checkHardwareLightAdmission();
+    void prepareLocalLights(LLCamera& camera);
+    void prepareReceiverLightAdmission();
+    void recordProjectorBenefit(LLProjectorBenefit::Frame&, LLDrawable*, const LLAlphaLightSelection::Bounds&, const char* path, bool known_empty = false);
+    void recordOpaqueProjectorBenefits(LLProjectorBenefit::Frame&);
+    S32 mProjectorBenefitMode = 0;
+    void checkReceiverLightAdmission(LLDrawable* light);
+    std::vector<LLPointer<LLDrawable>> collectDeferredLights(LLCamera& camera, F32 light_scale) const;
     void calcNearbyLights(LLCamera& camera);
     void setupHWLights();
     void setupAvatarLights(bool for_edit = false);
@@ -754,6 +796,12 @@ public:
         LLRenderTarget          screen;
         LLRenderTarget          deferredScreen;
         LLRenderTarget          deferredLight;
+        struct ProjectorVisibility
+        {
+            LLRenderTarget target;
+            bool ready = false;
+        };
+        std::vector<std::unique_ptr<ProjectorVisibility>> projectorVisibility;
 
         //sun shadow map
         LLRenderTarget          shadow[4];
@@ -773,6 +821,18 @@ public:
     RenderTargetPack* mRT;
 
     LLRenderTarget          mSpotShadow[2];
+    LLRenderTarget          mSpotShadowArray;
+    LLRenderTarget          mNeutralSpotShadowArray;
+    LLRenderTarget          mNeutralShadowDepth;
+    bool mProjectorShadowArray = false;
+    std::string mProjectorStorageStatus;
+    U64 mProjectorDepthPeakBytes = 0;
+    U64 getProjectorDepthBytes() const;
+    void configureProjectorShadowStorage();
+    void filterShadowVisibility(LLRenderTarget& target, LLRenderTarget& scratch, bool cleanup, bool cleanup_only, const LLProjectorResolve::Rect* bounds = nullptr);
+    void renderOpaqueProjectorPairs(LLRenderTarget& scratch, bool cleanup, bool legacy_blur);
+    LLRenderTarget* getOpaqueProjectorVisibility(U32 pair);
+    void bindOpaqueProjectorVisibility(LLGLSLShader& shader, LLDrawable* drawable);
     bool                    mHasSSSGeometry = false;
     U32                     mSSSFrameTag = 0;
     LLRenderTarget          mHairBounds, mHairDensity;
@@ -828,6 +888,8 @@ public:
     LLRenderTarget          mVolumeFog;
     LLRenderTarget          mVolumeFogResolved;
     LLRenderTarget          mVolumeFogComposite;
+    U32 mVolumeFogPreparedFrame = ~0U;
+    bool mVolumeFogPrepared = false;
     bool                    mVolumeFogAlphaReady = false;
     std::vector<LLVolumeFog::Volume> mVolumeFogVolumes;
     LLRenderTarget          mVolumeClouds;
@@ -911,17 +973,56 @@ public:
     LLVector3               mShadowFrustOrigin[4];
     LLCamera                mShadowCamera[8];
     LLVector3               mShadowExtents[4][2];
-    // TODO : separate Sun Shadow and Spot Shadow matrices
-    glm::mat4               mSunShadowMatrix[6];
-    glm::mat4               mPCSSInverseMatrix[6] = { glm::mat4(1), glm::mat4(1), glm::mat4(1), glm::mat4(1), glm::mat4(1), glm::mat4(1) };
+    static constexpr U32 PROJECTOR_SHADOW_RENDER_CAPACITY =
+        LLViewerCamera::CAMERA_SPOT_SHADOW_END - LLViewerCamera::CAMERA_SPOT_SHADOW0;
+    static constexpr U32 SHADOW_MATRIX_COUNT = 4 + PROJECTOR_SHADOW_RENDER_CAPACITY;
+    U32 getProjectorShadowCapacity() const { return mProjectorShadowArray ? PROJECTOR_SHADOW_RENDER_CAPACITY : 2; }
+    // Directional matrices precede the projector matrices.
+    glm::mat4               mSunShadowMatrix[SHADOW_MATRIX_COUNT];
+    glm::mat4               mPCSSInverseMatrix[SHADOW_MATRIX_COUNT];
     U32                     mPCSSSampler = 0;
-    glm::mat4               mShadowModelview[6];
-    glm::mat4               mShadowProjection[6];
+    glm::mat4               mShadowModelview[SHADOW_MATRIX_COUNT];
+    glm::mat4               mShadowProjection[SHADOW_MATRIX_COUNT];
     glm::mat4               mReflectionModelView;
 
-    LLPointer<LLDrawable>   mShadowSpotLight[2];
-    F32                     mSpotLightFade[2];
-    LLPointer<LLDrawable>   mTargetShadowSpotLight[2];
+    U32                     mProjectorSelectionFrame = ~0U;
+    struct ProjectorShadowContent
+    {
+        LLPointer<LLDrawable> owner;
+        U32 frame = 0;
+        U32 resourceGeneration = 0;
+        U32 layer = 0;
+        U32 resolution = 0;
+        glm::mat4 view = glm::mat4(1);
+        glm::mat4 projection = glm::mat4(1);
+    };
+    struct ProjectorShadowSlot
+    {
+        LLPointer<LLDrawable> owner;
+        LLPointer<LLDrawable> pendingOwner;
+        F32 fade = 1.f;
+        ProjectorShadowContent content;
+        LLProjectorShadowDiagnostics::Record cacheDiagnostics;
+        LLProjectorShadowCache::Record cache;
+        LLProjectorShadowCache::Observations opaqueObservations;
+        std::unique_ptr<LLRenderTarget> stableDepth;
+        bool splitActive = false;
+        U32 stableBatches = 0, dynamicBatches = 0;
+        U64 splitCopies = 0;
+        std::vector<std::pair<LLPointer<LLSpatialGroup>, U64>> preparedGroups;
+        std::vector<std::pair<U32, LLPointer<LLDrawInfo>>> preparedDraws;
+        bool preparationReused = false;
+        U64 preparationHits = 0;
+    };
+    static_assert(PROJECTOR_SHADOW_RENDER_CAPACITY <=
+        LLViewerCamera::CAMERA_SPOT_SHADOW_END - LLViewerCamera::CAMERA_SPOT_SHADOW0,
+        "Projector rendering must fit its dedicated camera ID range");
+    std::vector<ProjectorShadowSlot> mProjectorSlots{2};
+    U32 mProjectorShadowResourceGeneration = 0;
+    LLProjectorShadowCache::Key projectorCacheKey(U32 slot, const glm::mat4& view, const glm::mat4& projection, LLCullResult* prepared, bool opaque_only = false);
+    bool reuseProjectorShadowPreparation(U32 slot, const LLProjectorShadowCache::Key& header, LLCullResult& result, LLCamera& camera);
+    void rememberProjectorShadowPreparation(U32 slot, LLCullResult& result);
+    void prepareProjectorShadowDiagnostics(const glm::mat4& view, const glm::mat4& projection, LLCullResult& result);
 
     LLVector4               mSunClipPlanes;
     LLVector4               mSunOrthoClipPlanes;
@@ -994,7 +1095,7 @@ protected:
         {}
         LLPointer<LLDrawable> drawable;
         F32 dist;
-        F32 fade;
+        mutable F32 fade;
         struct compare
         {
             bool operator()(const Light& a, const Light& b) const
@@ -1012,6 +1113,16 @@ protected:
 
     LLDrawable::ordered_drawable_set_t  mLights;
     light_set_t                     mNearbyLights; // lights near camera
+    U32 mLocalLightFrame = ~0U;
+    U32 mReceiverAdmissionFrame = ~0U;
+    std::set<LLUUID> mReceiverAdmission;
+    U32 mReceiverAdmissionUnknown = 0;
+    U32 mReceiverAdmissionMisses = 0;
+    U32 mAlphaReceiverCount = 0;
+    U32 mGLTFReceiverCount = 0;
+    U32 mFogAdmissionCount = 0;
+    U32 mHardwareReceiverCount = 0;
+    std::vector<LLPointer<LLDrawable>> mDeferredLightAdmission;
     LLColor4                        mHWLightColors[8];
     LLPointer<LLDrawable>           mHWLightDrawable[8]; // Same slots as light_position/light_diffuse.
 

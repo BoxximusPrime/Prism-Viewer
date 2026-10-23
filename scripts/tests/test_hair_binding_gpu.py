@@ -161,7 +161,7 @@ void main(){motionMain();binding_motion=gl_Position.xyz-previous_clip.xyz;
 vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));gl_Position=vec4(p[gl_VertexID],0,1);}
 '''
     taa=gpu.program('in vec3 binding_motion;out vec4 frag_color;void main(){frag_color=vec4(binding_motion,1);}',motion,skin)
-    for name in ('modelview_matrix','projection_matrix','taa_previous_mvp','taa_previous_modelview',
+    for name in ('modelview_matrix','projection_matrix','taa_previous_projection','taa_previous_modelview',
                  'hair_local_from_model','hair_model_from_local','hair_previous_local_from_model','hair_previous_model_from_local'):
         gpu.matrix(taa,name,identity)
     for name,value in {'hair_guides':29,'hair_previous_guides':28,'hair_guide_active':1,'hair_previous_guide_active':1,

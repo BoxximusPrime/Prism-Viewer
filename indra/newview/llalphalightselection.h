@@ -31,6 +31,12 @@ struct Bounds
         return true;
     }
 };
+// Shared SL distance falloff; callers validate positive radius and falloff > -1.
+inline double distanceAttenuation(double distance, double radius, double falloff)
+{
+    const double value = 1. - std::clamp((distance / radius + falloff) / (1. + falloff), 0., 1.);
+    return value * value * 2.;
+}
 struct Candidate
 {
     Vec3 position{};
@@ -39,6 +45,26 @@ struct Candidate
     std::array<std::array<float, 4>, 6> planes{};
     uint32_t id = 0;
 };
+// Match alphaProjectorVars: X/Y in [0,W], near Z and positive W; radius supplies far cutoff.
+inline std::array<std::array<float, 4>, 6> projectorPlanes(const float* matrix)
+{
+    std::array<std::array<float, 4>, 6> planes{};
+    for (int component = 0; component < 4; ++component)
+    {
+        const float x = matrix[component*4], y = matrix[component*4+1];
+        const float z = matrix[component*4+2], w = matrix[component*4+3];
+        planes[0][component]=x; planes[1][component]=w-x;
+        planes[2][component]=y; planes[3][component]=w-y;
+        planes[4][component]=z; planes[5][component]=w;
+    }
+    for (auto& plane : planes)
+    {
+        const double norm = std::sqrt(double(plane[0])*plane[0]+double(plane[1])*plane[1]+double(plane[2])*plane[2]);
+        for (auto& value : plane) value = norm > 0. && std::isfinite(norm) ?
+            float(value/norm) : std::numeric_limits<float>::quiet_NaN();
+    }
+    return planes;
+}
 // Affine column-major matrix; reject invalid/projective inputs rather than
 // silently producing a receiver box in the wrong coordinate space.
 inline Bounds transform(const Bounds& source, const std::array<float, 16>& matrix)
@@ -129,8 +155,7 @@ class Selector
             const double d = std::max({double(receiver.min[i]) - n.centers.max[i], double(n.centers.min[i]) - receiver.max[i], 0.});
             squared += d * d;
         }
-        const double attenuation = 1. - std::clamp((std::sqrt(squared) / n.maxRadius + n.minFalloff) / (1. + n.minFalloff), 0., 1.);
-        return n.maxStrength * attenuation * attenuation * 2.;
+        return n.maxStrength * distanceAttenuation(std::sqrt(squared), n.maxRadius, n.minFalloff);
     }
     void query(int index, const Bounds& receiver, size_t limit, Selection& result, std::array<double, 6>& scores) const
     {
@@ -170,8 +195,7 @@ class Selector
                 if (outside) continue;
             }
             ++mStatistics.scored;
-            const double attenuation = 1. - std::clamp((std::sqrt(distanceSquared) / c.radius + c.falloff) / (1. + c.falloff), 0., 1.);
-            const double score = c.strength * attenuation * attenuation * 2.;
+            const double score = c.strength * distanceAttenuation(std::sqrt(distanceSquared), c.radius, c.falloff);
             if (!(score > 0.)) continue;
             size_t at = 0;
             while (at < result.count && (scores[at] > score || (scores[at] == score && result.ids[at] < static_cast<int>(c.id)))) ++at;

@@ -5,6 +5,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import io
 import json
+import llsd
 from pathlib import Path
 import subprocess
 import sys
@@ -46,6 +47,28 @@ class FramingTests(unittest.TestCase):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_shader_rebuilding_mutations_share_long_timeout_and_cleanup(self):
+        import queue
+        from leap_bridge import LeapConnection
+        for op in ("shaders_reload", "settings_set", "restore", "status"):
+            source = io.BytesIO()
+            write_packet(source, {"pump": "private-reply"})
+            source.seek(0)
+            connection = LeapConnection(source, io.BytesIO())
+            with patch("leap_bridge.queue.Queue") as factory:
+                factory.return_value.get.side_effect = queue.Empty
+                with self.assertRaisesRegex(TimeoutError, "operation may still be running"):
+                    connection.call({"op": op})
+                bridge_timeout = factory.return_value.get.call_args.kwargs["timeout"]
+                self.assertFalse(connection.pending)
+            with patch.object(vc, "SESSION") as session, patch.object(vc.urllib.request, "build_opener") as opener:
+                session.read_text.return_value = json.dumps({"port": 1234, "token": "test-only"})
+                opener.return_value.open.return_value.__enter__.return_value = io.BytesIO(b'{}')
+                self.assertEqual(vc.ViewerClient().call(op), {})
+                client_timeout = opener.return_value.open.call_args.kwargs["timeout"]
+            self.assertEqual(bridge_timeout, 45 if op == "status" else 150)
+            self.assertGreater(client_timeout, bridge_timeout)
+
     def test_real_pipe_http_auth_roundtrip_and_eof_cleanup(self):
         with tempfile.TemporaryDirectory() as folder:
             session = Path(folder) / "connection.json"
@@ -73,7 +96,7 @@ class BridgeTests(unittest.TestCase):
                 with self.assertRaises(urllib.error.HTTPError):
                     request(info["token"], {"op": "arbitrary_event"})
                 with ThreadPoolExecutor() as executor:
-                    for op, response in [("status", {"logged_in": True}), ("shaders_reload", {"reloaded": True})]:
+                    for op, response in [("status", {"logged_in": True}), ("shaders_reload", {"reloaded": True}), ("shader_resources", {"schema_version": 1}), ("profile_samples", {"samples": [], "next_offset": 0})]:
                         result = executor.submit(request, info["token"], {"op": op})
                         # A real viewer requires notation, not binary, from child stdout.
                         packet = read_packet(process.stdout)
@@ -90,6 +113,47 @@ class BridgeTests(unittest.TestCase):
                     process.kill()
                     process.wait()
                 for stream in (process.stdout, process.stderr): stream.close()
+
+
+class SamplePaginationTests(unittest.TestCase):
+    def test_maximum_capture_pages_fit_bridge_and_preserve_order(self):
+        from leap_bridge import MAX_PACKET
+        # Worst permitted per-frame detail before the capture-wide cap, plus broad timing coverage.
+        candidate = {"id": "12345678-1234-1234-1234-123456789012", "score": 12345.67,
+                     "reason": "ranked_for_next_frame", "view": "auxiliary", "nominated_at_visit": False}
+        event = {"event": "directional_cleared_no_receivers", "view": "auxiliary", "slot": -1,
+                 "owner": candidate["id"], "fade": .75, "width": 8192, "height": 8192}
+        frame = {"shadows": {"candidates": [candidate] * 256, "events": [event] * 64},
+                 "cpu_ms": {f"stage.{i}": 1.25 for i in range(256)},
+                 "gpu_ms": {f"stage.{i}": 1.25 for i in range(128)}}
+        summary = {"state": "complete", "capture_id": "one", "completed_frames": 2000, "sample_page_limit": 64}
+        calls = []
+        def call(op, **params):
+            calls.append(op)
+            if op == "profile_status": return dict(summary)
+            offset, limit = params["offset"], params["limit"]
+            rows = [{**frame, "index": i} for i in range(offset, min(offset+limit, 2000))]
+            page = {"capture_id": "one", "offset": offset, "next_offset": offset+len(rows),
+                    "total_samples": 2000, "samples": rows}
+            self.assertLess(len(llsd.format_binary({"pump": "reply", "data": page})), MAX_PACKET)
+            return page
+        client = vc.ViewerClient()
+        with patch.object(client, "call", side_effect=call): result = client.profile_result(True)
+        self.assertEqual([row["index"] for row in result["samples"]], list(range(2000)))
+        self.assertEqual(calls.count("profile_samples"), 32)
+        self.assertEqual(calls.count("profile_status"), 1)
+
+    def test_replaced_capture_or_bad_page_fails_without_partial_result(self):
+        client = vc.ViewerClient()
+        summary = {"state": "complete", "capture_id": "one", "completed_frames": 2, "sample_page_limit": 64}
+        good = {"capture_id": "one", "offset": 0, "next_offset": 1, "total_samples": 2, "samples": [{}]}
+        for change in ({"capture_id": "two"}, {"offset": 1}, {"next_offset": 0}, {"total_samples": 3}, {"samples": []}):
+            with patch.object(client, "call", side_effect=[dict(summary), {**good, **change}]):
+                with self.assertRaisesRegex(RuntimeError, "inconsistent bounds"):
+                    client.profile_result(True)
+        with patch.object(client, "call", return_value={"state": "warming"}) as call:
+            self.assertEqual(client.profile_result(True)["state"], "warming")
+            call.assert_called_once_with("profile_status")
 
 
 class FakeViewer:
@@ -174,6 +238,25 @@ class MCPTests(unittest.TestCase):
             self.assertEqual(saved["cpu_ms"], cpu)
             self.assertTrue(saved["metadata"]["settings"]["RenderVSyncEnable"])
 
+    def test_shader_resources_saves_raw_evidence_and_blocks_benchmark(self):
+        import server
+        from test_shader_resources import report_fixture
+        report = report_fixture()
+        with tempfile.TemporaryDirectory() as folder, patch.object(vc, "ARTIFACTS", Path(folder)), \
+                patch.object(server.client, "call", return_value=report) as call, \
+                patch.object(server, "build_identity", return_value={"test": True}):
+            result = server.shader_resources()
+            call.assert_called_once_with("shader_resources")
+            self.assertTrue(result["passed"])
+            saved = json.loads(Path(result["artifact"]).read_text())
+            self.assertEqual(saved["programs"], report["programs"])
+            self.assertTrue(saved["build"]["test"])
+            call.reset_mock()
+            with patch.object(vc.Benchmark, "running", new_callable=PropertyMock, return_value=True):
+                with self.assertRaisesRegex(RuntimeError, "benchmark"):
+                    server.shader_resources()
+            call.assert_not_called()
+
     def test_shader_reload_preserves_camera_and_settings_and_blocks_benchmark(self):
         import server
         with patch.object(server.client, "call", return_value={"reloaded": True}) as call:
@@ -185,11 +268,61 @@ class MCPTests(unittest.TestCase):
                     server.shaders_reload()
             call.assert_not_called()
 
+    def test_debug_launch_requires_matching_fresh_session(self):
+        import server
+        client = vc.ViewerClient()
+        with patch.object(client, "call", return_value={"gl_debug_session": False}):
+            with self.assertRaisesRegex(RuntimeError, "fresh"):
+                client.launch(debug_session=True)
+            self.assertTrue(client.launch()["already_connected"])
+        with patch.object(client, "call", return_value={"gl_debug_session": True}):
+            self.assertTrue(client.launch(debug_session=True)["already_connected"])
+        with patch.object(server.client, "launch", return_value={}) as launch:
+            server.viewer_launch(debug_session=True)
+            launch.assert_called_once_with(debug_session=True)
+
+    def test_environment_controls_wait_and_restore_on_timeout(self):
+        import server
+        ready = {"pending": False, "error": "", "sky": {"name": "Deterministic Midday 2"}}
+        with patch.object(server.client, "call", side_effect=[{"pending": True}, ready]) as call, patch.object(server.time, "sleep"):
+            self.assertEqual(server.environment_set("midday"), ready)
+            self.assertEqual(call.call_args_list[0].args, ("environment_set",))
+            self.assertEqual(call.call_args_list[0].kwargs, {"preset": "midday"})
+            self.assertEqual(call.call_args_list[1].args, ("environment_get",))
+        with patch.object(server.client, "call", return_value=ready) as call:
+            self.assertEqual(server.environment_get(), ready)
+            call.assert_called_once_with("environment_get")
+        with patch.object(server.client, "call", return_value={"pending": True}) as call, patch.object(server.time, "monotonic", side_effect=[0, 31]):
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                server.environment_set("midday")
+            call.assert_called_with("environment_set", preset="restore")
+        with patch.object(server.client, "call", return_value={"pending": False, "error": "load failed"}):
+            with self.assertRaisesRegex(RuntimeError, "load failed"):
+                server.environment_set("sunset")
+        with patch.object(vc.Benchmark, "running", new_callable=PropertyMock, return_value=True), patch.object(server.client, "call") as call:
+            with self.assertRaisesRegex(RuntimeError, "benchmark"):
+                server.environment_set("shared")
+            call.assert_not_called()
+
     def test_direct_capture_does_not_touch_camera_or_settings(self):
         import server
         with patch.object(server.client, "call", return_value={"state": "warming"}) as call:
             self.assertEqual(server.profile_start(frames=600, warmup_frames=300), {"state": "warming"})
             call.assert_called_once_with("profile_start", frames=600, warmup_frames=300)
+
+    def test_replay_and_diagnostic_options_are_explicit(self):
+        import server
+        steps = [{"frame": 12, "position_global": [1, 2, 3], "forward": [1, 0, 0],
+                  "up": [0, 0, 1], "vertical_fov_degrees": 60}]
+        with patch.object(server.client, "call", return_value={"state": "warming"}) as call:
+            server.profile_start(600, 300, camera_steps=steps, shadow_diagnostics=False)
+            call.assert_called_once_with("profile_start", frames=600, warmup_frames=300,
+                                         camera_steps=steps, shadow_diagnostics=False)
+            call.reset_mock()
+            with patch.object(vc.Benchmark, "running", new_callable=PropertyMock, return_value=True):
+                with self.assertRaisesRegex(RuntimeError, "benchmark"):
+                    server.profile_start(camera_steps=steps)
+            call.assert_not_called()
 
     def test_initialize_and_tool_schemas(self):
         from mcp import ClientSession, StdioServerParameters
@@ -201,7 +334,7 @@ class MCPTests(unittest.TestCase):
                     await session.initialize()
                     result = await session.list_tools()
                     names = {tool.name for tool in result.tools}
-                    self.assertTrue({"viewer_launch", "viewer_login", "camera_set", "benchmark_start", "profile_result", "shaders_reload"} <= names)
+                    self.assertTrue({"viewer_launch", "viewer_login", "camera_set", "benchmark_start", "profile_result", "shaders_reload", "shader_resources", "environment_get", "environment_set"} <= names)
                     self.assertTrue(all(tool.inputSchema.get("type") == "object" for tool in result.tools))
                     result = await session.call_tool("benchmark_status", {})
                     self.assertFalse(result.isError)

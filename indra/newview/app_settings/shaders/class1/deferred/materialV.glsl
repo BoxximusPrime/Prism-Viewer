@@ -23,14 +23,15 @@
  * $/LicenseInfo$
  */
 
+// Cancel world translation before projection to preserve high-altitude depth.
+uniform mat4 modelview_matrix;
+uniform mat4 projection_matrix;
+
 #define DIFFUSE_ALPHA_MODE_IGNORE 0
 #define DIFFUSE_ALPHA_MODE_BLEND 1
 #define DIFFUSE_ALPHA_MODE_MASK 2
 #define DIFFUSE_ALPHA_MODE_EMISSIVE 3
 
-uniform mat4 modelview_matrix;
-uniform mat4 projection_matrix;
-uniform mat4 modelview_projection_matrix;
 
 #ifdef HAS_SKIN
 mat4 getObjectSkinnedTransform();
@@ -96,7 +97,7 @@ void main()
 
 #else
     //transform vertex
-    gl_Position = modelview_projection_matrix * vec4(hair_position.xyz, 1.0);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(hair_position.xyz, 1.0));
 
 #endif
 

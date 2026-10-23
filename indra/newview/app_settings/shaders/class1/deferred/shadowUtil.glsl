@@ -1,3 +1,4 @@
+float shadowCompare(int index, vec3 coordinate);
 /**
  * @file class1/deferred/shadowUtil.glsl
  *
@@ -33,15 +34,14 @@ uniform sampler2DShadow shadowMap3;
 #endif
 
 #if defined(SPOT_SHADOW)
-uniform sampler2DShadow shadowMap4;
-uniform sampler2DShadow shadowMap5;
+uniform int projector_shadow_mask;
 #endif
 
 uniform vec3 sun_dir;
 uniform vec3 moon_dir;
 uniform vec2 shadow_res;
 uniform vec2 proj_shadow_res;
-uniform mat4 shadow_matrix[6];
+uniform mat4 shadow_matrix[4 + PROJECTOR_SHADOW_CAPACITY];
 uniform vec4 shadow_clip;
 uniform float shadow_bias;
 uniform float shadow_offset;
@@ -72,18 +72,12 @@ float pcfShadow(sampler2DShadow shadowMap, vec3 norm, vec4 stc, float bias_mul, 
 }
 
 #if defined(SUN_SHADOW) && defined(PCSS_SHADOW)
-uniform sampler2D pcssDepthMap0;
-uniform sampler2D pcssDepthMap1;
-uniform sampler2D pcssDepthMap2;
-uniform sampler2D pcssDepthMap3;
 #if defined(SPOT_SHADOW)
-uniform sampler2D pcssDepthMap4;
-uniform sampler2D pcssDepthMap5;
 uniform float pcss_projector_radius;
 #endif
-uniform mat4 pcss_inverse_matrix[6];
+uniform mat4 pcss_inverse_matrix[4 + PROJECTOR_SHADOW_CAPACITY];
 uniform vec4 pcss_params;
-float pcssShadow(sampler2D depthMap,
+float pcssShadow(int depthMap,
                  mat4 lightMatrix, mat4 inverseMatrix, vec4 start,
                  vec3 normal, vec3 lightDir, float sourceRadius);
 
@@ -221,31 +215,31 @@ float sampleSunShadow(sampler2DShadow shadowMap, int cascade, vec3 norm,
 #if defined(SUN_SHADOW) && defined(PCSS_SHADOW)
     if (pcss_params.x > 0.0)
     {
-        if (cascade == 0) return pcssShadow(pcssDepthMap0, shadow_matrix[0], pcss_inverse_matrix[0], stc, norm, light_dir, 0.0);
-        if (cascade == 1) return pcssShadow(pcssDepthMap1, shadow_matrix[1], pcss_inverse_matrix[1], stc, norm, light_dir, 0.0);
-        if (cascade == 2) return pcssShadow(pcssDepthMap2, shadow_matrix[2], pcss_inverse_matrix[2], stc, norm, light_dir, 0.0);
-        return pcssShadow(pcssDepthMap3, shadow_matrix[3], pcss_inverse_matrix[3], stc, norm, light_dir, 0.0);
+        if (cascade == 0) return pcssShadow(0, shadow_matrix[0], pcss_inverse_matrix[0], stc, norm, light_dir, 0.0);
+        if (cascade == 1) return pcssShadow(1, shadow_matrix[1], pcss_inverse_matrix[1], stc, norm, light_dir, 0.0);
+        if (cascade == 2) return pcssShadow(2, shadow_matrix[2], pcss_inverse_matrix[2], stc, norm, light_dir, 0.0);
+        return pcssShadow(3, shadow_matrix[3], pcss_inverse_matrix[3], stc, norm, light_dir, 0.0);
     }
 #endif
     return pcfShadow(shadowMap, norm, stc, 1.0, pos_screen, light_dir);
 }
 
-float pcfSpotShadow(sampler2DShadow shadowMap, vec4 stc, float bias_scale, vec2 pos_screen)
+float pcfSpotShadow(int shadowMap, vec4 stc, float bias_scale, vec2 pos_screen)
 {
 #if defined(SPOT_SHADOW)
     stc.xyz /= stc.w;
     stc.z += spot_shadow_bias * bias_scale;
 
-    float cs = texture(shadowMap, stc.xyz);
+    float cs = shadowCompare(shadowMap, stc.xyz);
     float shadow = cs;
 
     vec2 off = 1.0/proj_shadow_res;
     off.y *= 1.5;
 
-    shadow += texture(shadowMap, stc.xyz+vec3(off.x*2.0, off.y, 0.0));
-    shadow += texture(shadowMap, stc.xyz+vec3(off.x, -off.y, 0.0));
-    shadow += texture(shadowMap, stc.xyz+vec3(-off.x, off.y, 0.0));
-    shadow += texture(shadowMap, stc.xyz+vec3(-off.x*2.0, -off.y, 0.0));
+    shadow += shadowCompare(shadowMap, stc.xyz+vec3(off.x*2.0, off.y, 0.0));
+    shadow += shadowCompare(shadowMap, stc.xyz+vec3(off.x, -off.y, 0.0));
+    shadow += shadowCompare(shadowMap, stc.xyz+vec3(-off.x, off.y, 0.0));
+    shadow += shadowCompare(shadowMap, stc.xyz+vec3(-off.x*2.0, -off.y, 0.0));
     return shadow*0.2;
 #else
     return 1.0;
@@ -369,17 +363,16 @@ float sampleDirectionalShadow(vec3 pos, vec3 norm, vec2 pos_screen)
 float sampleSpotShadow(vec3 pos, vec3 norm, int index, vec2 pos_screen)
 {
 #if defined(SPOT_SHADOW)
+    if (index < 0 || index >= PROJECTOR_SHADOW_CAPACITY || (projector_shadow_mask & (1 << index)) == 0) return 1.0;
 #if defined(PCSS_SHADOW)
     if (pcss_params.x > 0.0)
     {
         if (pos.z <= -shadow_clip.w) return 1.0;
-        int slot = index == 0 ? 4 : 5;
+        int slot = index + 4;
         vec4 origin = pcss_inverse_matrix[slot] * vec4(0,0,1,0);
         vec3 lightDir = normalize(origin.xyz / origin.w - pos);
         vec4 start = shadow_matrix[slot] * vec4(pos, 1.0);
-        float result = index == 0 ?
-            pcssShadow(pcssDepthMap4, shadow_matrix[4], pcss_inverse_matrix[4], start, pcssReceiverNormal, lightDir, pcss_projector_radius) :
-            pcssShadow(pcssDepthMap5, shadow_matrix[5], pcss_inverse_matrix[5], start, pcssReceiverNormal, lightDir, pcss_projector_radius);
+        float result = pcssShadow(slot, shadow_matrix[slot], pcss_inverse_matrix[slot], start, pcssReceiverNormal, lightDir, pcss_projector_radius);
         float fade = max((pos.z + shadow_clip.z) / (shadow_clip.z - shadow_clip.w) * 2.0 - 1.0, 0.0);
         return clamp(result + fade, 0.0, 1.0);
     }
@@ -389,9 +382,7 @@ float sampleSpotShadow(vec3 pos, vec3 norm, int index, vec2 pos_screen)
     // A projector has one map, not cascade weights. The former weight
     // cancelled itself except at its zero crossing, where it produced NaN.
     vec4 spos = vec4(pos, 1.0);
-    float shadow = index == 0 ?
-        pcfSpotShadow(shadowMap4, shadow_matrix[4] * spos, 0.8, pos_screen) :
-        pcfSpotShadow(shadowMap5, shadow_matrix[5] * spos, 0.8, pos_screen);
+    float shadow = pcfSpotShadow(index + 4, shadow_matrix[index + 4] * spos, 0.8, pos_screen);
     float fade = max((pos.z + shadow_clip.z) / (shadow_clip.z - shadow_clip.w) * 2.0 - 1.0, 0.0);
     return clamp(shadow + fade, 0.0, 1.0);
 #else
@@ -399,7 +390,7 @@ float sampleSpotShadow(vec3 pos, vec3 norm, int index, vec2 pos_screen)
 #endif
 }
 
-float sampleSSSShadowPath(sampler2DShadow depthMap, mat4 lightMatrix, vec3 pos, vec3 lightDir);
+float sampleSSSShadowPath(int depthMap, mat4 lightMatrix, vec3 pos, vec3 lightDir);
 
 float sampleDirectionalSSSPath(vec3 pos)
 {
@@ -417,10 +408,10 @@ float sampleDirectionalSSSPath(vec3 pos)
         1.0 - max(pos.z - farSplit.z, 0.0) / domain.z);
     weights = max(weights, vec4(0.0));
     vec4 paths = vec4(-1.0);
-    if (weights.x > 0.0) paths.x = sampleSSSShadowPath(shadowMap0, shadow_matrix[0], pos, lightDir);
-    if (weights.y > 0.0) paths.y = sampleSSSShadowPath(shadowMap1, shadow_matrix[1], pos, lightDir);
-    if (weights.z > 0.0) paths.z = sampleSSSShadowPath(shadowMap2, shadow_matrix[2], pos, lightDir);
-    if (weights.w > 0.0) paths.w = sampleSSSShadowPath(shadowMap3, shadow_matrix[3], pos, lightDir);
+    if (weights.x > 0.0) paths.x = sampleSSSShadowPath(0, shadow_matrix[0], pos, lightDir);
+    if (weights.y > 0.0) paths.y = sampleSSSShadowPath(1, shadow_matrix[1], pos, lightDir);
+    if (weights.z > 0.0) paths.z = sampleSSSShadowPath(2, shadow_matrix[2], pos, lightDir);
+    if (weights.w > 0.0) paths.w = sampleSSSShadowPath(3, shadow_matrix[3], pos, lightDir);
     weights *= step(vec4(0.0), paths);
     float total = dot(weights, vec4(1.0));
     return total > 0.0 ? dot(max(paths, vec4(0.0)), weights) / total : -1.0;
@@ -433,8 +424,8 @@ float sampleSpotSSSPath(vec3 pos, vec3 lightDir, int index)
 {
 #if defined(SPOT_SHADOW)
     if (pos.z <= -shadow_clip.w) return -1.0;
-    if (index == 0) return sampleSSSShadowPath(shadowMap4, shadow_matrix[4], pos, lightDir);
-    if (index == 1) return sampleSSSShadowPath(shadowMap5, shadow_matrix[5], pos, lightDir);
+    if (index < 0 || index >= PROJECTOR_SHADOW_CAPACITY || (projector_shadow_mask & (1 << index)) == 0) return -1.0;
+    return sampleSSSShadowPath(index + 4, shadow_matrix[index + 4], pos, lightDir);
 #endif
     return -1.0;
 }

@@ -23,23 +23,24 @@
  * $/LicenseInfo$
  */
 
+// Cancel world translation before projection to preserve high-altitude depth.
+uniform mat4 modelview_matrix;
+uniform mat4 projection_matrix;
+
+
 
 #ifndef IS_HUD
 
 // default alpha implementation
 
 #ifdef HAS_SKIN
-uniform mat4 modelview_matrix;
-uniform mat4 projection_matrix;
 mat4 getObjectSkinnedTransform();
 #else
 uniform mat3 normal_matrix;
-uniform mat4 modelview_projection_matrix;
 #endif
 uniform mat4 texture_matrix0;
 
 #if !defined(HAS_SKIN)
-uniform mat4 modelview_matrix;
 #endif
 
 out vec3 vary_position;
@@ -93,7 +94,7 @@ void main()
     vec4 vert = projection_matrix * vec4(pos,1.0);
 #else
     //transform vertex
-    vec4 vert = modelview_projection_matrix * vec4(hair_position.xyz, 1.0);
+    vec4 vert = projection_matrix * (modelview_matrix * vec4(hair_position.xyz, 1.0));
 #endif
     gl_Position = vert;
 
@@ -132,11 +133,9 @@ void main()
 
 // fullbright HUD alpha implementation
 
-uniform mat4 modelview_projection_matrix;
 
 uniform mat4 texture_matrix0;
 
-uniform mat4 modelview_matrix;
 
 out vec3 vary_position;
 
@@ -158,7 +157,7 @@ vec2 texture_transform(vec2 vertex_texcoord, vec4[2] khr_gltf_transform, mat4 sl
 void main()
 {
     //transform vertex
-    vec4 vert = modelview_projection_matrix * vec4(position.xyz, 1.0);
+    vec4 vert = projection_matrix * (modelview_matrix * vec4(position.xyz, 1.0));
     gl_Position = vert;
     vary_position = vert.xyz;
 

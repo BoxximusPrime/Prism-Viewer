@@ -37,6 +37,7 @@
 #include "llthreadsafequeue.h"
 #include "llmutex.h"
 #include "workqueue.h"
+#include <atomic>
 
 // Hack for async host by name
 #define LL_WM_HOST_RESOLVED      (WM_APP + 1)
@@ -291,6 +292,7 @@ protected:
 
     struct LLWindowWin32Thread;
     LLWindowWin32Thread* mWindowThread = nullptr;
+    std::atomic<bool> mTimerEventPending{false};
     LLThreadSafeQueue<std::function<void()>> mFunctionQueue;
     LLThreadSafeQueue<std::function<void()>> mMouseQueue;
     void post(const std::function<void()>& func);

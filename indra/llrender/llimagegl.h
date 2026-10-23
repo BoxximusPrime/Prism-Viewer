@@ -28,6 +28,7 @@
 #ifndef LL_LLIMAGEGL_H
 #define LL_LLIMAGEGL_H
 
+#include "llrendercontentrevision.h"
 #include "llimage.h"
 
 #include "llgltypes.h"
@@ -60,6 +61,11 @@ namespace LLImageGLMemory
 class LLImageGL : public LLRefCount
 {
     friend class LLTexUnit;
+public:
+    U64 getContentRevision() const { return mContentRevision.get(); }
+    LLRenderContentRevision::Watch watchContent() const { return mContentRevision.watch(); }
+private:
+    LLRenderContentRevision mContentRevision;
 public:
 
     // call once per frame
@@ -322,7 +328,7 @@ public:
     void setCategory(S32 category) {mCategory = category;}
     S32  getCategory()const {return mCategory;}
 
-    void setTexName(GLuint texName) { mTexName = texName; }
+    void setTexName(GLuint texName) { mContentRevision.changed(); mTexName = texName; }
 
     //similar to setTexName, but will call deleteTextures on mTexName if mTexName is not 0 or texname
     void syncTexName(LLGLuint texname);

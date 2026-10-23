@@ -27,6 +27,7 @@
 #include "llviewerprecompiledheaders.h"
 
 #include "llspatialpartition.h"
+#include "llshadowcastermembership.h"
 
 #include "llappviewer.h"
 #include "lltexturecache.h"
@@ -132,6 +133,7 @@ LLSpatialGroup::~LLSpatialGroup()
 
 void LLSpatialGroup::clearDrawMap()
 {
+    ++mDrawMapGeneration;
     mDrawMap.clear();
 }
 
@@ -298,6 +300,7 @@ void LLSpatialGroup::expandExtents(const LLVector4a* addingExtents, const LLXfor
 
 bool LLSpatialGroup::addObject(LLDrawable *drawablep)
 {
+    LLShadowCasterMembership::changed(LLShadowCasterMembership::INSERT);
     if(!drawablep)
     {
         return false;
@@ -413,6 +416,16 @@ LLSpatialGroup* LLSpatialGroup::getParent()
 
 bool LLSpatialGroup::removeObject(LLDrawable *drawablep, bool from_octree)
 {
+    LLShadowCasterMembership::Bounds bounds;
+    // Local bridge extents and deforming geometry require the conservative path.
+    if (drawablep && drawablep->isStatic() && getSpatialPartition() && !getSpatialPartition()->asBridge())
+    {
+        const auto* extents = drawablep->getSpatialExtents();
+        bounds.known = true;
+        for (unsigned axis = 0; axis < 3; ++axis)
+        { bounds.min[axis] = extents[0][axis]; bounds.max[axis] = extents[1][axis]; }
+    }
+    LLShadowCasterMembership::changed(LLShadowCasterMembership::REMOVE, bounds);
     LL_PROFILE_ZONE_SCOPED_CATEGORY_SPATIAL;
 
     if(!drawablep)
@@ -786,6 +799,7 @@ void LLSpatialGroup::handleRemoval(const TreeNode* node, LLViewerOctreeEntry* en
 
 void LLSpatialGroup::handleDestruction(const TreeNode* node)
 {
+    LLShadowCasterMembership::changed(LLShadowCasterMembership::REMOVE);
     if(isDead())
     {
         return;
@@ -971,6 +985,9 @@ bool LLSpatialPartition::remove(LLDrawable *drawablep, LLSpatialGroup *curp)
 
 void LLSpatialPartition::move(LLDrawable *drawablep, LLSpatialGroup *curp, bool immediate)
 {
+    // Volume geometry publishes before movePartition; do not open another unresolved move here.
+    if (drawablep && (drawablep->isSpatialBridge() || !drawablep->getVOVolume()))
+        drawablep->mShadowMovement.begin();
     LL_PROFILE_ZONE_SCOPED;
     // sanity check submitted by open source user bushing Spatula
     // who was seeing crashing here. (See VWR-424 reported by Bunny Mayne)
@@ -1027,7 +1044,8 @@ public:
 };
 
 void LLSpatialPartition::shift(const LLVector4a &offset)
-{ //shift octree node bounding boxes by offset
+{
+    LLShadowCasterMembership::changed(LLShadowCasterMembership::SHIFT); //shift octree node bounding boxes by offset
     LLSpatialShift shifter(offset);
     shifter.traverse(mOctree);
 }
@@ -4171,6 +4189,18 @@ void LLCullResult::pushDrawInfo(U32 type, LLDrawInfo* draw_info)
 }
 
 
+std::vector<LLPointer<LLDrawInfo>> LLCullResult::retainDrawInfos() const
+{
+    std::vector<LLPointer<LLDrawInfo>> retained;
+    size_t count = 0;
+    for (U32 type = 0; type < LLRenderPass::NUM_RENDER_TYPES; ++type)
+        count += mRenderMapSize[type];
+    retained.reserve(count);
+    for (U32 type = 0; type < LLRenderPass::NUM_RENDER_TYPES; ++type)
+        for (U32 i = 0; i < mRenderMapSize[type]; ++i)
+            retained.emplace_back(mRenderMap[type][i]);
+    return retained;
+}
 void LLCullResult::assertDrawMapsEmpty()
 {
     for (U32 i = 0; i < LLRenderPass::NUM_RENDER_TYPES; i++)

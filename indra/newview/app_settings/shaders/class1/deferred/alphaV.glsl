@@ -23,15 +23,17 @@
  * $/LicenseInfo$
  */
 
+// Cancel world translation before projection to preserve high-altitude depth.
+uniform mat4 modelview_matrix;
+uniform mat4 projection_matrix;
+
+
 #define INDEXED 1
 #define NON_INDEXED 2
 #define NON_INDEXED_NO_COLOR 3
 
 uniform mat3 normal_matrix;
 uniform mat4 texture_matrix0;
-uniform mat4 projection_matrix;
-uniform mat4 modelview_matrix;
-uniform mat4 modelview_projection_matrix;
 
 in vec3 position;
 
@@ -121,7 +123,7 @@ void main()
     vary_hair_tangent = vec4(normal_matrix * tangent.xyz, tangent.w);
     vec4 vert = vec4(hair_position.xyz, 1.0);
     pos = (modelview_matrix * vert);
-    gl_Position = modelview_projection_matrix*vec4(hair_position.xyz, 1.0);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(hair_position.xyz, 1.0));
 #endif //IS_AVATAR_SKIN
 
 #endif // HAS_SKIN
@@ -149,7 +151,7 @@ void main()
 #ifdef IS_AVATAR_SKIN
     vary_fragcoord.xyz = pos.xyz + vec3(0,0,near_clip);
 #else
-    pos = modelview_projection_matrix * vert;
+    pos = projection_matrix * (modelview_matrix * vert);
     vary_fragcoord.xyz = pos.xyz + vec3(0,0,near_clip);
 #endif
 

@@ -23,16 +23,18 @@
  * $/LicenseInfo$
  */
 
+// Cancel world translation before projection to preserve high-altitude depth.
+uniform mat4 modelview_matrix;
+uniform mat4 projection_matrix;
+
+
 
 #ifdef HAS_SKIN
-uniform mat4 projection_matrix;
 mat4 getObjectSkinnedTransform();
 #else
-uniform mat4 modelview_projection_matrix;
 #endif
 
 uniform mat4 texture_matrix0;
-uniform mat4 modelview_matrix;
 
 uniform vec4[2] texture_base_color_transform;
 uniform vec4[2] texture_emissive_transform;
@@ -70,7 +72,7 @@ void main()
     gl_Position = projection_matrix*vec4(pos,1.0);
 #else
     //transform vertex
-    gl_Position = modelview_projection_matrix * vec4(hair_position.xyz, 1.0);
+    gl_Position = projection_matrix * (modelview_matrix * vec4(hair_position.xyz, 1.0));
     vec3 pos = (modelview_matrix * vec4(hair_position.xyz, 1.0)).xyz;
 #endif
     vary_position = pos;

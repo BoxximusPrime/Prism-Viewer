@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import asyncio
+import time
+from typing import Literal
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import ToolAnnotations
 
 from viewer_client import ViewerClient, Benchmark, FEATURES, artifact_name, write_json, build_identity
+from shader_audit import analyze as analyze_shader_resources
 
 client = ViewerClient()
 benchmark = Benchmark(client)
@@ -27,7 +30,8 @@ async def lifespan(_server):
 
 mcp = FastMCP("Prism Viewer", lifespan=lifespan, instructions=(
     "Use viewer_launch then viewer_login with the viewer's remembered account. Never request or read passwords. "
-    "profile_start captures the current view without changing camera or graphics settings. "
+    "Use environment_set(midday) for fixed lighting tests and environment_set(restore) afterward; verify sky metadata. "
+    "profile_start captures the current view by default; explicit bounded camera_steps replay requires a locked camera and restores its pose. "
     "Camera locking is optional for standalone captures; paired benchmarks lock a pose and change temporary graphics settings. "
     "GPU scopes are inclusive; do not add overlapping scopes. PCSS requires paired on/off captures of shared lighting. "
     "Poll benchmark_status while a suite runs. Cancel before other mutations. Save artifacts and compare image quality as well as timing."
@@ -42,10 +46,10 @@ def require_idle():
 
 
 @mcp.tool(annotations=WRITE)
-def viewer_launch() -> dict:
-    """Launch the canonical Release viewer with Local MCP enabled, or attach if connected. For an already running viewer, use Develop > Enable Local MCP (Debug at login)."""
+def viewer_launch(debug_session: bool = False) -> dict:
+    """Launch the canonical Release viewer with Local MCP enabled, or attach if connected. Optional debug_session enables existing GL checks for a separate functional run (not performance timings); requires a fresh launch unless already enabled. For an already running viewer, use Develop > Enable Local MCP (Debug at login)."""
     require_idle()
-    return client.launch()
+    return client.launch(debug_session=debug_session)
 
 
 @mcp.tool(annotations=READ)
@@ -121,6 +125,29 @@ def graphics_set(values: dict) -> dict:
     return client.call("settings_set", values=values)
 
 
+@mcp.tool(annotations=READ)
+def environment_get() -> dict:
+    """Read effective sky/water, selected environment, pending load/error and restore availability. Does not alter the environment."""
+    return client.call("environment_get")
+
+
+@mcp.tool(annotations=WRITE)
+def environment_set(preset: Literal["midday", "sunrise", "sunset", "midnight", "shared", "restore"]) -> dict:
+    """Temporarily select a local World menu sky preset or Shared Environment; restore recovers the original local environment/selection. Waits up to 30 seconds for asset loading. No region/parcel edits. Rejects active captures/previews. viewer_restore also restores the environment. Verify returned sky metadata before profiling."""
+    require_idle()
+    result = client.call("environment_set", preset=preset)
+    deadline = time.monotonic() + 30
+    while result["pending"]:
+        if time.monotonic() >= deadline:
+            client.call("environment_set", preset="restore")
+            raise RuntimeError("Environment asset timed out; original environment restored")
+        time.sleep(.1)
+        result = client.call("environment_get")
+    if result["error"]:
+        raise RuntimeError(result["error"])
+    return result
+
+
 @mcp.tool(annotations=WRITE)
 def shaders_reload() -> dict:
     """Clear the viewer shader cache and reload GLSL without restarting. Requires login and no active capture/benchmark. Reloads files in viewer_status.shader_directory; copy edited checkout shaders there first if different. Returns completion, duration and source version. Rendering pauses during compilation; allow warmup before profiling."""
@@ -128,9 +155,21 @@ def shaders_reload() -> dict:
     return client.call("shaders_reload")
 
 
+@mcp.tool(annotations=READ)
+def shader_resources() -> dict:
+    """Save actual linked-program sampler assignments and device limits; audit without changing rendering. Run outside captures. This is not draw-time or framebuffer validation."""
+    require_idle()
+    report = client.call("shader_resources")
+    report["build"] = build_identity()
+    report["audit"] = analyze_shader_resources(report)
+    path = artifact_name("shader-resources", ".json")
+    write_json(path, report)
+    return {"artifact": str(path), "limits": report["limits"], **report["audit"]}
+
+
 @mcp.tool(annotations=WRITE)
 def viewer_restore() -> dict:
-    """Restore settings changed through automation to their original values and release the camera."""
+    """Restore graphics settings and the original local environment changed through automation, and release the camera."""
     require_idle()
     return client.call("restore")
 
@@ -144,16 +183,19 @@ def viewer_screenshot(label: str = "screenshot", show_ui: bool = False, show_hud
 
 
 @mcp.tool(annotations=WRITE)
-def profile_start(frames: int = 180, warmup_frames: int = 120) -> dict:
-    """Capture the current view without changing camera or graphics settings (10-2000 measured frames, 1-2000 warmup). Camera locking is optional. Poll profile_result."""
+def profile_start(frames: int = 180, warmup_frames: int = 120, camera_steps: list[dict] | None = None, shadow_diagnostics: bool = True) -> dict:
+    """Capture 10-2000 measured frames after 1-2000 warmup frames. By default leave camera/settings unchanged. Optional camera_steps are 1-64 complete camera_set poses, each with a unique increasing zero-based measured frame index. Replay requires an existing camera lock, runs before scene updates, records actual per-frame poses and restores the original locked pose on completion/cancel/failure; a region change releases it. Set shadow_diagnostics=False only to measure incremental shadow record/snapshot overhead; CPU/GPU timing remains enabled. Poll profile_result."""
     require_idle()
-    return client.call("profile_start", frames=frames, warmup_frames=warmup_frames)
+    options = {} if camera_steps is None else {"camera_steps": camera_steps}
+    if not shadow_diagnostics:
+        options["shadow_diagnostics"] = False
+    return client.call("profile_start", frames=frames, warmup_frames=warmup_frames, **options)
 
 
 @mcp.tool(annotations=READ)
 def profile_result(save: bool = True) -> dict:
     """Read capture progress or GPU and main-thread CPU stage statistics (animation, skinning, scene updates, rendering, presentation). CPU/GPU scopes are inclusive wall/elapsed times, not utilization. Save raw samples and full metadata on completion."""
-    result = client.call("profile_status", include_samples=save)
+    result = client.profile_result(include_samples=save)
     if save and result["state"] == "complete":
         result["build"] = build_identity()
         path = artifact_name("profile", ".json")

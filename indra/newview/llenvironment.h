@@ -335,6 +335,8 @@ public:
         LLSettingsDay::Seconds      mTransitionTime;
     };
 
+    DayInstance::ptr_t          getLocalEnvironment() const { return mEnvironments[ENV_LOCAL]; }
+    void                       restoreLocalEnvironment(const DayInstance::ptr_t& environment);
     DayInstance::ptr_t          getSelectedEnvironmentInstance();
     DayInstance::ptr_t          getSharedEnvironmentInstance();
 

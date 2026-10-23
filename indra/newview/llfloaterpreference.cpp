@@ -2869,6 +2869,20 @@ void LLPanelPreferenceGraphics::draw()
     }
     getChildView("RenderShadowResolutionScale")->setEnabled(shadows);
     getChildView("RenderShadowSplits")->setEnabled(shadows);
+    const bool projectors = gSavedSettings.getS32("RenderShadowDetail") > 1;
+    const bool projector_quality = projectors && gSavedSettings.getS32("RenderProjectorShadowCount") > 0;
+    const bool independent = projector_quality && gSavedSettings.getS32("RenderProjectorShadowResolution") > 0;
+    getChildView("RenderProjectorShadowCount")->setEnabled(projectors);
+    getChildView("RenderProjectorShadowResolution")->setEnabled(projector_quality);
+    getChildView("RenderProjectorShadowAutoResolution")->setEnabled(independent);
+    getChildView("RenderProjectorShadowMemoryMB")->setEnabled(independent);
+    getChild<LLTextBox>("ProjectorShadowStatus")->setText(llformat(
+        "Allocated: %u maps at %u px\nDepth memory: %.1f MiB  |  Device limit: %u shadows",
+        U32(gPipeline.mProjectorSlots.size()),
+        gPipeline.mProjectorSlots.empty() ? 0 : gPipeline.getSpotShadowTarget(0)->getWidth(),
+        F64(gPipeline.getProjectorDepthBytes()) / (1024. * 1024.), gPipeline.getProjectorShadowCapacity()));
+    getChildView("RenderPCSSDebugPair")->setEnabled(getChildView("RenderPCSSDebug")->getEnabled() &&
+        gSavedSettings.getBOOL("RenderPCSSDebug"));
 
     LLPanelPreference::draw();
 }
@@ -3054,6 +3068,10 @@ void LLPanelPreferenceGraphics::setHardwareDefaults()
         gSavedSettings.getControl(control)->resetToDefault(true);
     gSavedSettings.getControl("RenderPCSSEnabled")->resetToDefault(true);
     gSavedSettings.getControl("RenderPCSSDebug")->resetToDefault(true);
+    gSavedSettings.getControl("RenderPCSSDebugPair")->resetToDefault(true);
+    for (const char* control : { "RenderProjectorShadowCount", "RenderProjectorShadowResolution",
+        "RenderProjectorShadowAutoResolution", "RenderProjectorShadowMemoryMB" })
+        gSavedSettings.getControl(control)->resetToDefault(true);
     gSavedSettings.getControl("RenderPCSSLightSize")->resetToDefault(true);
     gSavedSettings.getControl("RenderPCSSMaxSoftness")->resetToDefault(true);
     gSavedSettings.getControl("RenderPCSSMinSoftness")->resetToDefault(true);

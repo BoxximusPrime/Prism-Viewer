@@ -1,3 +1,5 @@
+ivec2 shadowDepthSize(int index);
+float shadowDepthFetch(int index, ivec2 texel);
 // Lighting at points in air, with no surface-normal offsets or screen-space
 // surface shadow factor. Coordinates and light transforms are all view-space.
 const int VF_LIGHTS = 8;
@@ -23,15 +25,9 @@ uniform float vf_light_saturation; // source/projector saturation multiplier; on
 uniform float vf_anisotropy;
 uniform int vf_shadow_mask;
 uniform int vf_ground_environment;
-uniform mat4 shadow_matrix[6];
+uniform mat4 shadow_matrix[4 + PROJECTOR_SHADOW_CAPACITY];
 uniform vec4 shadow_clip;
 // Reuse raw-depth units/sampler objects, with four depth comparisons per tap.
-uniform sampler2D pcssDepthMap0;
-uniform sampler2D pcssDepthMap1;
-uniform sampler2D pcssDepthMap2;
-uniform sampler2D pcssDepthMap3;
-uniform sampler2D pcssDepthMap4;
-uniform sampler2D pcssDepthMap5;
 
 bool fogClipPlane(float origin, float direction, inout vec2 interval)
 {
@@ -80,9 +76,9 @@ float fogPhase(float cosine)
     return (1.0 - g*g) / (denominator * sqrt(denominator));
 }
 
-float fogCompareShadow(sampler2D map, vec3 coordinate)
+float fogCompareShadow(int map, vec3 coordinate)
 {
-    ivec2 size = textureSize(map, 0);
+    ivec2 size = shadowDepthSize(map);
     vec2 p = coordinate.xy * vec2(size) - 0.5;
     ivec2 base = ivec2(floor(p));
     vec2 fraction = fract(p);
@@ -92,7 +88,7 @@ float fogCompareShadow(sampler2D map, vec3 coordinate)
     {
         ivec2 texel = clamp(base + ivec2(x,y), ivec2(0), size - 1);
         vec2 weight = mix(1.0 - fraction, fraction, vec2(x,y));
-        sum += weight.x * weight.y * step(reference, texelFetch(map, texel, 0).r);
+        sum += weight.x * weight.y * step(reference, shadowDepthFetch(map, texel));
     }
     return sum;
 }
@@ -107,13 +103,7 @@ bool fogShadowCoordinate(int index, vec3 position, out vec3 coordinate)
 
 float fogShadow(int index, vec3 coordinate)
 {
-    // Constant sampler indices remain compatible with GLSL 330 drivers.
-    if (index == 0) return fogCompareShadow(pcssDepthMap0, coordinate);
-    if (index == 1) return fogCompareShadow(pcssDepthMap1, coordinate);
-    if (index == 2) return fogCompareShadow(pcssDepthMap2, coordinate);
-    if (index == 3) return fogCompareShadow(pcssDepthMap3, coordinate);
-    if (index == 4) return fogCompareShadow(pcssDepthMap4, coordinate);
-    return fogCompareShadow(pcssDepthMap5, coordinate);
+    return fogCompareShadow(index, coordinate);
 }
 
 float fogSunShadow(vec3 position)
@@ -213,7 +203,7 @@ vec3 fogLighting(vec3 position, vec3 ray, int light_mask, vec3 directional,
             projected_color = fogSRGBToLinear(max(tap.rgb, vec3(0.0))) * tap.a * edge_weight;
             int shadow = int(vf_light_projector[i].y);
             vec3 shadow_coordinate;
-            if (shadow >= 0 && (vf_shadow_mask & (1 << (shadow + 4))) != 0 &&
+            if (shadow >= 0 && shadow < PROJECTOR_SHADOW_CAPACITY && (vf_shadow_mask & (1 << (shadow + 4))) != 0 &&
                 fogShadowCoordinate(shadow + 4, position, shadow_coordinate))
                 visibility = clamp(fogShadow(shadow + 4, shadow_coordinate) + vf_light_projector[i].z, 0.0, 1.0);
             // The projector's virtual origin differs from its prim center.

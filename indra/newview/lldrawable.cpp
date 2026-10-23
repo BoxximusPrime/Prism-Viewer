@@ -1057,6 +1057,26 @@ const LLVector3& LLDrawable::getBounds(LLVector3& min, LLVector3& max) const
     return mXform.getPositionW();
 }
 
+LLShadowCasterMembership::Bounds LLDrawable::publishShadowCasterBounds()
+{
+    LLShadowCasterMembership::Bounds bounds;
+    // Rigged/avatar extents are culling proxies, not complete deformed-caster bounds.
+    if (isSpatialBridge() || (isStatic() && getVOVolume() && mVObjp && !mVObjp->isRiggedMesh()))
+    {
+        const auto* extents = getSpatialExtents();
+        bounds.known = true;
+        for (unsigned axis = 0; axis < 3; ++axis)
+        { bounds.min[axis] = extents[0][axis]; bounds.max[axis] = extents[1][axis]; }
+    }
+    if (isSpatialBridge())
+    {
+        auto* root = static_cast<LLSpatialBridge*>(this)->mDrawable;
+        if (!root || !root->getVObj() || root->getVObj()->isAttachment() || root->getVObj()->isAnimatedObject()) bounds = {};
+    }
+    mShadowMovement.publish(bounds);
+    return bounds;
+}
+
 void LLDrawable::updateSpatialExtents()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DRAWABLE;
@@ -1068,6 +1088,8 @@ void LLDrawable::updateSpatialExtents()
 
         mVObjp->updateSpatialExtents(extents[0], extents[1]);
         setSpatialExtents(extents[0], extents[1]);
+        // Volume geometry publishes separately; its updateSpatialExtents implementation is a no-op.
+        if (!getVOVolume()) publishShadowCasterBounds();
     }
 
     updateBinRadius();
@@ -1389,6 +1411,11 @@ void LLSpatialBridge::updateSpatialExtents()
         newMax.setMax(newMax, max);
     }
     setSpatialExtents(newMin, newMax);
+    auto bounds = publishShadowCasterBounds();
+    // Attachment/animesh bounds can omit shader deformation; keep those unknown.
+    if (!mDrawable->getVObj() || mDrawable->getVObj()->isAttachment() || mDrawable->getVObj()->isAnimatedObject())
+        bounds = {};
+    mDrawable->mShadowMovement.publish(bounds);
 
     LLVector4a diagonal;
     diagonal.setSub(newMax, newMin);
