@@ -9,7 +9,7 @@
  <string name="busy">Wait for your outfit to finish loading and close appearance editing, then try again.</string>
  <string name="invalid">Select tattoo, eye, or skin wearables from your inventory. Items in Trash, the Library, or Marketplace listings cannot be compared.</string>
  <string name="mixed">Compare one kind of item at a time: tattoos, eyes, or skins.</string>
- <string name="count">Select between 2 and 16 different items of the same kind, then choose Compare Items.</string>
+ <string name="count">Select between 2 and 25 different items of the same kind, then choose Compare Items.</string>
  <string name="layer_limit">There is no room for another clothing layer. Include the worn tattoo you want to replace, or remove a layer first.</string>
  <string name="empty">These items have no textures to compare.</string>
  <string name="cache_limit">Comparison needs about [REQUIRED] MiB more GPU memory; [AVAILABLE] MiB is available for it. Select fewer items and try again.</string>

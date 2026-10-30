@@ -1299,6 +1299,12 @@ bool LLViewerWindow::handleMiddleMouseDown(LLWindow *window,  LLCoordGL pos, MAS
 {
     bool down = true;
     gViewerInput.handleMouse(window, pos, mask, CLICK_MIDDLE, down);
+    if (LLToolCamera::getInstance()->middleMouseGestureActive())
+    {
+        mAllowMouseDragging = false;
+        if (!mMouseDownTimer.getStarted()) mMouseDownTimer.start();
+        else mMouseDownTimer.reset();
+    }
 
     // Always handled as far as the OS is concerned.
     return true;
@@ -1451,6 +1457,10 @@ LLWindowCallbacks::DragNDropResult LLViewerWindow::handleDragNDrop( LLWindow *wi
 
 bool LLViewerWindow::handleMiddleMouseUp(LLWindow *window,  LLCoordGL pos, MASK mask)
 {
+    if (LLToolCamera::getInstance()->middleMouseGestureActive() && mMouseDownTimer.getStarted())
+    {
+        mMouseDownTimer.stop();
+    }
     bool down = false;
     gViewerInput.handleMouse(window, pos, mask, CLICK_MIDDLE, down);
 

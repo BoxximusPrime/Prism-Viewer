@@ -2,12 +2,12 @@
 <panel
    background_visible="false"
    background_opaque="false"
-   bg_alpha_color="FrogGreen"
-   bg_opaque_color="FrogGreen"   
+   bg_alpha_color="PanelDark"
+   bg_opaque_color="PanelDark"
    border="false"
    bevel_style="none"
    follows="left|top"
-   height="169"
+   height="178"
    width="150"
    name="gallery_item_panel"
    layout="topleft"
@@ -46,13 +46,14 @@
       length="1"
       follows="left|top"
       left="1"
-      height="10"
+      height="22"
       layout="topleft"
       name="outfit_name"
-      top="2"
+      top="0"
       width="150"
+      valign="center"
       use_ellipses="true">
-      Summer hipster, Pierce Pierce Pierce Pierce
+
     </text>
     <text
       read_only="true"
@@ -62,6 +63,7 @@
       height="10"
       layout="topleft"
       name="outfit_worn_text"
+      visible="false"
       top="12"
       width="150">
       (worn)

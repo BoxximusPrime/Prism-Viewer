@@ -11,6 +11,7 @@
 #include "lluuid.h"
 #include "v3math.h"
 #include "llquaternion.h"
+#include "llposerlinkprotocol.h"
 
 #include <string>
 #include <vector>
@@ -48,7 +49,7 @@ public:
     void resetPose();
     LLSD serializePose() const;
     bool loadPose(const LLSD& data);
-    bool applyLocalRotations(const std::map<std::string, std::array<float, 4>>& rotations);
+    bool applyLocalPose(const LLPoserLinkProtocol::Pose& joints);
 
     struct BonePose
     {

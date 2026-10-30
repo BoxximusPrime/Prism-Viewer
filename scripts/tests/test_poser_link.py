@@ -80,31 +80,46 @@ struct LLAgent {static constexpr int TELEPORT_NONE=0;int teleport=0;int getTelep
 } gAgent;
 struct Camera {void clearGeneralKeys(){}} gAgentCamera;
 struct LLPoseStudio {
-    bool active=false;U32 session=0;int poses=0,ends=0;LLPoserLinkProtocol::Rotations last;
+    bool active=false;U32 session=0;int poses=0,ends=0;LLPoserLinkProtocol::Pose last;
     static LLPoseStudio& instance(){static LLPoseStudio v;return v;}static bool instanceExists(){return true;}
     bool isActive()const{return active;}U32 getSession()const{return session;}
     bool begin(Avatar&){if(active)return false;active=true;++session;return true;}
     void end(){active=false;++ends;}
-    bool applyLocalRotations(const LLPoserLinkProtocol::Rotations& r){last=r;++poses;return true;}
+    bool applyLocalPose(const LLPoserLinkProtocol::Pose& r){last=r;++poses;return true;}
 };
 '''+source+r'''
 void connect(apr_socket_t& socket){incoming.push_back(&socket);LLPoserLink::update();}
-void request(apr_socket_t& socket){socket.input="POSER-LINK 1 123456\n";connect(socket);}
+void request(apr_socket_t& socket,int version=1){socket.input="POSER-LINK "+std::to_string(version)+" 123456\n";connect(socket);}
 void approve(){LLNotificationsUtil::respond(0);LLPoserLink::update();assert(LLPoserLink::isLinked());}
 int main(){
     using namespace LLPoserLinkProtocol;
-    std::string code;
-    assert(hello("POSER-LINK 1 123456",code)&&code=="123456");
-    for(const auto text:{"POSER-LINK 2 123456","POSER-LINK 1 x23456","GET / HTTP/1.1","POSER-LINK 1 123456 extra"})assert(!hello(text,code));
-    Rotations decoded;
-    assert(decodePose("POSE 2 mPelvis 0 0 0 1 mWristLeft 0.7071068 0 0 0.7071068",decoded));
+    std::string code;int version=0;
+    assert(hello("POSER-LINK 1 123456",code,version)&&code=="123456");
+    assert(version==1);assert(hello("POSER-LINK 2 123456",code,version)&&version==2);
+    for(const auto text:{"POSER-LINK 3 123456","POSER-LINK 1 x23456","GET / HTTP/1.1","POSER-LINK 1 123456 extra"})assert(!hello(text,code,version));
+    Pose decoded;
+    assert(decodePose("POSE 2 mPelvis 0 0 0 1 mWristLeft 0.7071068 0 0 0.7071068",1,decoded));
     assert(decoded.size()==2);
     for(const auto text:{"POSE 0","POSE 161","POSE -1","POSE 1 mPelvis 0 0 0 0","POSE 1 mPelvis 0 0 0 2",
         "POSE 1 mPelvis nan 0 0 1","POSE 1 mPelvis inf 0 0 1","POSE 1 mPelvis 1e999 0 0 1",
         "POSE 1 mPelvis 0 0 0 1 trailing","POSE 2 mPelvis 0 0 0 1 mPelvis 0 0 0 1","POSE 2 mPelvis 0 0 0 1"}) {
-        assert(!decodePose(text,decoded));assert(decoded.size()==2);
+        assert(!decodePose(text,1,decoded));assert(decoded.size()==2);
     }
-    assert(!decodePose(std::string(MAX_LINE+1,'x'),decoded));
+    assert(!decodePose(std::string(MAX_LINE+1,'x'),1,decoded));
+    assert(decodePose("POSE 2 mPelvis 0 0 0 1 1 5 -5 0 mWristLeft 0 0 0 1 0",2,decoded));
+    assert(decoded.at("mPelvis").position->at(0)==5.f);
+    assert(decoded.at("mPelvis").position->at(1)==-5.f);
+    assert(!decoded.at("mWristLeft").position);
+    for(const auto text:{"POSE 1 mPelvis 0 0 0 1", "POSE 1 mPelvis 0 0 0 1 2",
+        "POSE 1 mPelvis 0 0 0 1 -1", "POSE 1 mPelvis 0 0 0 1 1 0 0",
+        "POSE 1 mPelvis 0 0 0 1 1 5.001 0 0", "POSE 1 mPelvis 0 0 0 1 1 0 -5.001 0",
+        "POSE 1 mPelvis 0 0 0 1 1 0 0 nan", "POSE 1 mPelvis 0 0 0 1 1 inf 0 0",
+        "POSE 1 mPelvis 0 0 0 1 0 trailing", "POSE 2 mPelvis 0 0 0 1 0 mPelvis 0 0 0 1 0"}) {
+        assert(!decodePose(text,2,decoded));assert(decoded.size()==2);
+        assert(decoded.at("mPelvis").position->at(0)==5.f);
+    }
+    assert(!decodePose("POSE 1 mPelvis 0 0 0 1 0",3,decoded));
+    assert(!decodePose("POSE 1 mPelvis 0 0 0 1 0",1,decoded));
     auto& studio=LLPoseStudio::instance();
     {apr_socket_t s;request(s);assert(s.output=="WAIT\n"&&!studio.active&&studio.poses==0);
      LLNotificationsUtil::respond(1);LLPoserLink::update();assert(s.output=="WAIT\nREJECT\n"&&!studio.active);}
@@ -114,7 +129,7 @@ int main(){
      for(int i=0;i<20;++i)LLPoserLink::update();assert(studio.poses==1&&s.output=="WAIT\nREADY\nOK\n");
      apr_socket_t busy;connect(busy);assert(busy.output=="BUSY\n"&&LLPoserLink::isLinked());
      s.input="POSE 1 mPelvis 0.7071068 0 0 0.7071068\n";
-     for(int i=0;i<20;++i)LLPoserLink::update();assert(studio.poses==2&&studio.last.at("mPelvis")[0]>.7f);
+     for(int i=0;i<20;++i)LLPoserLink::update();assert(studio.poses==2&&studio.last.at("mPelvis").rotation[0]>.7f);
      LLPoserLink::disconnect();assert(!studio.active);for(int i=0;i<10;++i)LLPoserLink::update();assert(s.output.ends_with("STOP\n"));}
     {apr_socket_t s;request(s);auto stale=LLNotificationsUtil::callbacks.back();LLPoserLink::shutdown();
      apr_socket_t next;request(next);stale({},{});assert(!studio.active&&next.output=="WAIT\n");LLPoserLink::shutdown();}
@@ -132,6 +147,17 @@ int main(){
     {apr_socket_t s;request(s);approve();s.input="POSE 1 mPelvis 0 0 0 0\n";LLPoserLink::update();assert(!studio.active&&s.output.ends_with("ERROR\n"));}
     {apr_socket_t s;request(s);approve();s.blocked=true;LLPoserLink::disconnect();assert(!studio.active);
      now+=2;LLPoserLink::update();assert(!link().client);}
+    {apr_socket_t s;request(s,2);assert(!studio.active);approve();
+     s.chunk=3;s.send_chunk=1;s.input="POSE 2 mPelvis 0 0 0 1 1 0 0 .5 mWristLeft 0 0 0 1 0\n";
+     for(int i=0;i<50;++i)LLPoserLink::update();
+     assert(studio.last.at("mPelvis").position->at(2)==.5f&&!studio.last.at("mWristLeft").position);
+     s.input="POSE 2 mPelvis 0 0 0 1 1 0 0 0 mWristLeft 0 0 0 1 1 .1 .2 .3\n";
+     for(int i=0;i<50;++i)LLPoserLink::update();
+     assert(studio.last.at("mPelvis").position->at(2)==0.f&&studio.last.at("mWristLeft").position->at(1)==.2f);
+     s.input="POSE 1 mPelvis 0 0 0 1 1 6 0 0\n";
+     for(int i=0;i<50;++i)LLPoserLink::update();assert(!studio.active&&s.output.ends_with("ERROR\n"));}
+    {apr_socket_t s;s.input="POSER-LINK 2 123456\nPOSE 1 mPelvis 0 0 0 1 1 0 0 1\n";connect(s);
+     assert(!studio.active&&s.output=="WAIT\nERROR\n");}
     LLPoserLink::shutdown();
     std::cout<<"PASS: protocol validation, split reads/writes, consent/reject, stale approval, no pre-approval poses, busy, updates, stop, EOF, timeout, flood, ownership, teleport/logout and blocked peer\n";
 }

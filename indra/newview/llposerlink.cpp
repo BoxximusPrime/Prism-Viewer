@@ -34,6 +34,7 @@ struct Link
     LLNotificationPtr prompt;
     std::string input, output;
     bool requested = false, accepted = false, closing = false;
+    int version = 0;
     U32 poseSession = 0;
     U64 generation = 0;
     LLTimer received, retry;
@@ -65,6 +66,7 @@ struct Link
         input.clear();
         output.clear();
         requested = closing = false;
+        version = 0;
     }
 
     void finish(const char* reply)
@@ -93,7 +95,7 @@ struct Link
         if (!requested)
         {
             std::string code;
-            if (!LLPoserLinkProtocol::hello(text, code)) { finish("ERROR\n"); return; }
+            if (!LLPoserLinkProtocol::hello(text, code, version)) { finish("ERROR\n"); return; }
             if (LLPoseStudio::instance().isActive()) { finish("BUSY\n"); return; }
             requested = true;
             received.reset();
@@ -121,9 +123,9 @@ struct Link
                 });
             return;
         }
-        LLPoserLinkProtocol::Rotations rotations;
-        if (!ownsPose() || !LLPoserLinkProtocol::decodePose(text, rotations)
-            || !LLPoseStudio::instance().applyLocalRotations(rotations))
+        LLPoserLinkProtocol::Pose pose;
+        if (!ownsPose() || !LLPoserLinkProtocol::decodePose(text, version, pose)
+            || !LLPoseStudio::instance().applyLocalPose(pose))
         { finish("ERROR\n"); return; }
         received.reset();
         // One acknowledgement per frame also acts as a liveness check for Poser.

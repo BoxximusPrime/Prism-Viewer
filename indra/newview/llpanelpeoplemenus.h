@@ -32,6 +32,8 @@
 namespace LLPanelPeopleMenus
 {
 
+void setOnlineVisibility(const LLUUID& id, bool visible);
+
 /**
  * Menu used in the people lists.
  */

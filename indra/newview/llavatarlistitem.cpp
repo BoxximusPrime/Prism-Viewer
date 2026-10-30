@@ -638,7 +638,10 @@ bool LLAvatarListItem::showPermissions(bool visible)
     const LLRelationship* relation = LLAvatarTracker::instance().getBuddyInfo(getAvatarId());
     if(relation && visible)
     {
-        mIconPermissionOnline->setVisible(relation->isRightGrantedTo(LLRelationship::GRANT_ONLINE_STATUS));
+        bool online_visible = relation->isRightGrantedTo(LLRelationship::GRANT_ONLINE_STATUS);
+        mIconPermissionOnline->setVisible(true);
+        mIconPermissionOnline->setValue(online_visible ? "Profile_Group_Visibility_On" : "Profile_Group_Visibility_Off");
+        mIconPermissionOnline->setToolTip(getString(online_visible ? "online_visible_tooltip" : "online_hidden_tooltip"));
         mIconPermissionMap->setVisible(relation->isRightGrantedTo(LLRelationship::GRANT_MAP_LOCATION));
         mIconPermissionEditMine->setVisible(relation->isRightGrantedTo(LLRelationship::GRANT_MODIFY_OBJECTS));
         mIconPermissionEditTheirs->setVisible(relation->isRightGrantedFrom(LLRelationship::GRANT_MODIFY_OBJECTS));

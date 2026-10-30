@@ -1,5 +1,9 @@
 # Variable projector shadows and lighting implementation plan
 
+## Current profiling priority - 2026-10-29
+
+The [Sanctuary profile](../doc/performance/2026-10-29-current-shadow-bottleneck.md) identifies ordinary shadow draw submission as the next measured P5 target: about 33 ms CPU wall time within 40 ms of shadow generation in a 74 ms frame. Prioritize repeated static legacy, blended and material-mask draw/state work across sun/projector views before benefit-ranking arithmetic (about 0.19 ms). Exact application-versus-driver cost still needs call-stack/draw evidence. This is a completed measurement, uncommitted documentation; no optimization or matched pre-rewrite comparison was performed. Existing FPS, cache and broader release gates remain open; reviewer remains paused.
+
 ## Integrated into main - 2026-10-23
 
 Lighting commit `4505a57053e` is now fast-forwarded into `main` in E:/BoxxyViewer. The existing Pose Studio/Poser Link edits remain uncommitted and separate; their content was verified against the saved stash. This integration does not close the outstanding broader FPS, caching, UI/other-device or future-lighting gates. Earlier uncommitted labels are historical sprint records. Main Release and focused lighting/Pose Studio/Poser Link regressions pass, including staged preferences and shaders. Integration results are tracked in [the merge report](../doc/performance/2026-10-23-lighting-merge.md).

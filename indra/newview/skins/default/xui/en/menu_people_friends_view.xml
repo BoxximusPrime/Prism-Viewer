@@ -24,6 +24,13 @@
        parameter="sort_status" />
   </menu_item_check>
   <menu_item_separator layout="topleft" />
+  <menu_item_call label="Show as Online to All Friends" name="show_all_online">
+    <menu_item_call.on_click function="People.Friends.ViewSort.Action" parameter="show_all_online" />
+  </menu_item_call>
+  <menu_item_call label="Show as Offline to All Friends" name="show_all_offline">
+    <menu_item_call.on_click function="People.Friends.ViewSort.Action" parameter="show_all_offline" />
+  </menu_item_call>
+  <menu_item_separator layout="topleft" />
   <menu_item_check name="view_icons" label="View People Icons">
     <menu_item_check.on_click
      function="People.Friends.ViewSort.Action"

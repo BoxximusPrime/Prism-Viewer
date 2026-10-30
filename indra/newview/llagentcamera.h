@@ -220,6 +220,7 @@ public:
     void            setFocusGlobal(const LLVector3d &focus, const LLUUID &object_id = LLUUID::null);
     void            setFocusOnAvatar(bool focus, bool animate, bool reset_axes = true);
     void            setCameraPosAndFocusGlobal(const LLVector3d& pos, const LLVector3d& focus, const LLUUID &object_id);
+    void            alignToSurface(const LLVector3d& point, LLVector3 normal);
     void            clearFocusObject();
     void            setFocusObject(LLViewerObject* object);
     void            setAllowChangeToFollow(bool focus)  { mAllowChangeToFollow = focus; }

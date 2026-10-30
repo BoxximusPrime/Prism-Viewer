@@ -101,8 +101,8 @@ LLOutfitGallery::LLOutfitGallery(const LLOutfitGallery::Params& p)
 
 LLOutfitGallery::Params::Params()
     : row_panel_height("row_panel_height", 180),
-      vertical_gap("vertical_gap", 10),
-      horizontal_gap("horizontal_gap", 10),
+      vertical_gap("vertical_gap", 12),
+      horizontal_gap("horizontal_gap", 12),
       item_width("item_width", 150),
       item_height("item_height", 175),
       item_horizontal_gap("item_horizontal_gap", 16),
@@ -148,11 +148,11 @@ void LLOutfitGallery::onOpen(const LLSD& info)
 
 void LLOutfitGallery::draw()
 {
-    LLPanel::draw();
     if (mGalleryCreated)
     {
         updateRowsIfNeeded();
     }
+    LLPanel::draw();
 }
 
 bool LLOutfitGallery::handleKeyHere(KEY key, MASK mask)
@@ -415,14 +415,19 @@ void LLOutfitGallery::scrollToShowItem(const LLUUID& item_id)
 
 void LLOutfitGallery::updateRowsIfNeeded()
 {
-    if(((getRect().getWidth() - mRowPanelWidth) > mItemWidth) && mRowCount > 1)
+    static LLCachedControl<S32> columns(gSavedSettings, "OutfitGalleryColumns", 2);
+    if (getAvailableWidth() != mGalleryWidth || llclamp(S32(columns), 2, 3) != mItemsInRow)
     {
-        reArrangeRows(1);
+        reArrangeRows();
     }
-    else if((mRowPanelWidth > (getRect().getWidth() + mItemHorizontalGap)) && mItemsInRow > GALLERY_ITEMS_PER_ROW_MIN)
-    {
-        reArrangeRows(-1);
-    }
+}
+
+S32 LLOutfitGallery::getAvailableWidth() const
+{
+    static LLUICachedControl<S32> default_scrollbar_size("UIScrollbarSize", 0);
+    const S32 scrollbar_size = mScrollPanel->getSize() == -1 ? S32(default_scrollbar_size) : mScrollPanel->getSize();
+    // Reserve the gutter even without a scrollbar so filtering cannot change card sizes.
+    return llmax(1, mScrollPanel->getRect().getWidth() - 2 * mScrollPanel->getBorderWidth() - scrollbar_size);
 }
 
 bool compareGalleryItem(LLOutfitGalleryItem* item1, LLOutfitGalleryItem* item2)
@@ -486,13 +491,29 @@ void LLOutfitGallery::reArrangeRows(S32 row_diff)
         addToGallery(*it);
     }
 
+    if (mGalleryPanel)
+    {
+        reshapeGalleryPanel(mRowCount);
+    }
     updateMessageVisibility();
 }
 
 void LLOutfitGallery::updateGalleryWidth()
 {
-    mRowPanelWidth = mRowPanWidthFactor * mItemsInRow - mItemHorizontalGap;
-    mGalleryWidth = mGalleryWidthFactor * mItemsInRow - mItemHorizontalGap;
+    if (mScrollPanel)
+    {
+        static LLCachedControl<S32> columns(gSavedSettings, "OutfitGalleryColumns", 2);
+        mGalleryWidth = getAvailableWidth();
+        mItemsInRow = llclamp(S32(columns), 2, 3);
+        mItemWidth = llmax(1, (mGalleryWidth - (mItemsInRow - 1) * mHorizontalGap) / mItemsInRow);
+        mItemHeight = mItemWidth + 28;
+        mRowPanelHeight = mItemHeight;
+    }
+    else
+    {
+        mGalleryWidth = mItemsInRow * (mItemWidth + mHorizontalGap) - mHorizontalGap;
+    }
+    mRowPanelWidth = mGalleryWidth;
 }
 
 void LLOutfitGallery::handleInvFavColorChange()
@@ -555,6 +576,8 @@ void LLOutfitGallery::removeLastRow()
 LLPanel* LLOutfitGallery::addToRow(LLPanel* row_stack, LLOutfitGalleryItem* item, int pos, int hgap)
 {
     LLPanel* lpanel = buildItemPanel(pos * mItemWidth + hgap);
+    item->reshape(mItemWidth, mItemHeight);
+    item->setOrigin(0, 0);
     lpanel->addChild(item);
     row_stack->addChild(lpanel);
     mItemPanels.push_back(lpanel);
@@ -724,9 +747,9 @@ LLPanel* LLOutfitGallery::buildItemPanel(int left)
         lpanel = mUnusedItemPanels.back();
         mUnusedItemPanels.pop_back();
     }
-    LLRect rect = LLRect(left, top + mItemHeight, left + mItemWidth + mItemHorizontalGap, top);
+    LLRect rect = LLRect(left, top + mItemHeight, left + mItemWidth, top);
     lpanel->setRect(rect);
-    lpanel->reshape(mItemWidth + mItemHorizontalGap, mItemHeight);
+    lpanel->reshape(mItemWidth, mItemHeight);
     lpanel->setVisible(true);
     lpanel->setFollowsLeft();
     lpanel->setFollowsTop();
@@ -1037,45 +1060,53 @@ bool LLOutfitGalleryItem::postBuild()
     return true;
 }
 
+void LLOutfitGalleryItem::reshape(S32 width, S32 height, bool called_from_parent)
+{
+    LLPanel::reshape(width, height, called_from_parent);
+    if (!mPreviewIcon) return;
+
+    const S32 inset = 8;
+    const S32 photo_size = llmax(1, width - 2 * inset);
+    mPreviewIcon->setShape(LLRect(inset, height - inset, inset + photo_size, height - inset - photo_size));
+    mTextBgPanel->setShape(LLRect(inset, 30, width - inset, 8));
+    mOutfitNameText->setShape(LLRect(0, 22, llmax(1, width - 2 * inset), 0));
+    mOutfitWornText->setVisible(false);
+}
+
 void LLOutfitGalleryItem::draw()
 {
+    static LLUIColor selected_color = LLUIColorTable::instance().getColor("AccentColor");
+    static LLUIColor unselected_color = LLUIColorTable::instance().getColor("OutfitGalleryItemUnselected");
+    static LLUIColor worn_color = LLUIColorTable::instance().getColor("OutfitGalleryItemWorn");
+    static LLUIColor card_color = LLUIColorTable::instance().getColor("PanelDark");
+    static LLPointer<LLUIImage> rounded = LLUI::getUIImage("Rounded_Rect");
+    const F32 alpha = getCurrentTransparency();
+    const LLColor4& border_color = mSelected ? selected_color.get() : (mWorn ? worn_color.get() : unselected_color.get());
+    LLRect card = getLocalRect();
+    rounded->draw(card, border_color % alpha);
+    card.stretch(-3);
+    rounded->draw(card, card_color.get() % alpha);
     LLPanel::draw();
 
-    // Draw border
-    static LLUIColor selected_color = LLUIColorTable::instance().getColor("OutfitGalleryItemSelected", LLColor4::white);
-    static LLUIColor unselected_color = LLUIColorTable::instance().getColor("OutfitGalleryItemUnselected", LLColor4::white);
-    const LLColor4& border_color = mSelected ? selected_color : unselected_color;
-    LLRect border = mPreviewIcon->getRect();
-    border.mRight = border.mRight + 1;
-    gl_rect_2d(border, border_color, false);
-
+    const LLRect photo = mPreviewIcon->getRect();
     if (mTexturep)
     {
-        LLRect interior = border;
-        interior.stretch(-1);
-
-        // Pump the priority
-        const F32 stats = (F32)llmin(interior.getWidth() * interior.getHeight(), MAX_OUTFIT_PHOTO_LOAD_WIDTH * MAX_OUTFIT_PHOTO_LOAD_HEIGHT);
+        const F32 stats = (F32)llmin(photo.getWidth() * photo.getHeight(), MAX_OUTFIT_PHOTO_LOAD_WIDTH * MAX_OUTFIT_PHOTO_LOAD_HEIGHT);
         mTexturep->addTextureStats(stats);
-
-        // If the floater is focused, don't apply its alpha to the texture (STORM-677).
-        const F32 alpha = getTransparencyType() == TT_ACTIVE ? 1.0f : getCurrentTransparency();
-        gl_draw_scaled_image(interior.mLeft - 1, interior.mBottom, interior.getWidth(), interior.getHeight(), mTexturep, UI_VERTEX_COLOR % alpha);
+        const F32 photo_alpha = getTransparencyType() == TT_ACTIVE ? 1.0f : alpha;
+        gl_draw_scaled_image(photo.mLeft, photo.mBottom, photo.getWidth(), photo.getHeight(), mTexturep, UI_VERTEX_COLOR % photo_alpha);
     }
 
     static LLUICachedControl<bool> draw_star("InventoryFavoritesUseStar", true);
-    if(mFavorite && draw_star())
+    if (mFavorite && draw_star())
     {
-        const S32 HPAD = 3;
-        const S32 VPAD = 6; // includes padding for text and for the image
-        const S32 image_size = 14;
-        static LLPointer<LLUIImage> fav_img = LLRender2D::getInstance()->getUIImage("Inv_Favorite_Star_Full");
-
-        const F32 alpha = getTransparencyType() == TT_ACTIVE ? 1.0f : getCurrentTransparency();
-        gl_draw_scaled_image(
-            border.getWidth() - image_size - HPAD, image_size + VPAD + mOutfitNameText->getRect().getHeight(),
-            image_size, image_size, fav_img->getImage(), UI_VERTEX_COLOR % alpha);
-     }
+        static LLPointer<LLUIImage> fav_img = LLUI::getUIImage("Inv_Favorite_Star_Full");
+        const S32 size = 16;
+        const S32 left = photo.mRight - size - 4;
+        const S32 bottom = photo.mTop - size - 4;
+        rounded->draw(left - 3, bottom - 3, size + 6, size + 6, card_color.get() % alpha);
+        fav_img->draw(left, bottom, size, size, UI_VERTEX_COLOR % alpha);
+    }
 }
 
 void LLOutfitGalleryItem::setOutfitName(std::string name)
@@ -1103,6 +1134,7 @@ void LLOutfitGalleryItem::setOutfitWorn(bool value)
     mOutfitWornText->setFont(value ? LLFontGL::getFontSansSerifBold() : LLFontGL::getFontSansSerifSmall());
     mOutfitNameText->setFont(value ? LLFontGL::getFontSansSerifBold() : LLFontGL::getFontSansSerifSmall());
     mOutfitWornText->setValue(value ? worn_string : "");
+    setToolTip(mOutfitName + (value ? " " + worn_string : ""));
     mOutfitNameText->setText(mOutfitName); // refresh LLTextViewModel to pick up font changes
 
     static LLCachedControl<bool> use_color(gSavedSettings, "InventoryFavoritesColorText");
@@ -1112,7 +1144,7 @@ void LLOutfitGalleryItem::setOutfitWorn(bool value)
 void LLOutfitGalleryItem::setSelected(bool value)
 {
     mSelected = value;
-    mTextBgPanel->setBackgroundVisible(value);
+    mTextBgPanel->setBackgroundVisible(false);
     setOutfitWorn(mWorn);
 }
 
@@ -1479,6 +1511,11 @@ void LLOutfitGallerySortMenu::onUpdateItemsVisibility()
 
 bool LLOutfitGallerySortMenu::onEnable(LLSD::String param)
 {
+    if (param == "columns_2" || param == "columns_3")
+    {
+        const S32 columns = llclamp(gSavedSettings.getS32("OutfitGalleryColumns"), 2, 3);
+        return columns == (param == "columns_2" ? 2 : 3);
+    }
     static LLCachedControl<S32> sort_order(gSavedSettings, "OutfitGallerySortOrder", 0);
     if ("favorites_to_top" == param)
     {
@@ -1498,6 +1535,15 @@ bool LLOutfitGallerySortMenu::onEnable(LLSD::String param)
 
 void LLOutfitGallerySortMenu::onSort(LLSD::String param)
 {
+    if (param == "columns_2" || param == "columns_3")
+    {
+        gSavedSettings.setS32("OutfitGalleryColumns", param == "columns_2" ? 2 : 3);
+        if (auto* gallery = dynamic_cast<LLOutfitGallery*>(mPanelHandle.get()))
+        {
+            gallery->reArrangeRows();
+        }
+        return;
+    }
     S32 sort_order = gSavedSettings.getS32("OutfitGallerySortOrder");
     S32 new_sort_order = 0;
     if ("favorites_to_top" == param)

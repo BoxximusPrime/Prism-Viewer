@@ -1503,12 +1503,7 @@ bool LLFolderView::handleRightMouseDown( S32 x, S32 y, MASK mask )
         }
     }
 
-    bool item_clicked{ false };
-    for (const auto item : mSelectedItems)
-    {
-        item_clicked |= item->getRect().pointInRect(x, y);
-    }
-    if(!item_clicked && mSingleFolderMode)
+    if (!handled && mSingleFolderMode)
     {
         clearSelection();
     }

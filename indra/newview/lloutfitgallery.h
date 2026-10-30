@@ -137,6 +137,7 @@ private:
     void removeFromLastRow(LLOutfitGalleryItem* item);
     void reArrangeRows(S32 row_diff = 0);
     void updateRowsIfNeeded();
+    S32 getAvailableWidth() const;
     void updateGalleryWidth();
     void handleInvFavColorChange();
 
@@ -237,6 +238,7 @@ public:
 
     /*virtual*/ bool postBuild();
     /*virtual*/ void draw();
+    void reshape(S32 width, S32 height, bool called_from_parent = true) override;
     /*virtual*/ bool handleMouseDown(S32 x, S32 y, MASK mask);
     /*virtual*/ bool handleRightMouseDown(S32 x, S32 y, MASK mask);
     /*virtual*/ bool handleDoubleClick(S32 x, S32 y, MASK mask);

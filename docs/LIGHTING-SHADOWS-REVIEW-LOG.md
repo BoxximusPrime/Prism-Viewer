@@ -1,5 +1,9 @@
 # Lighting architecture and review log
 
+## Current-scene profiling self-review - 2026-10-29
+
+Three warmed 600-frame Release/MCP captures complete in fixed Midday. First two match camera, settings, viewport and build; third has a different camera and is not a paired comparison. Main-thread shadow generation is about 54% of the matched-view frame, chiefly submission. Detailed logging disabled in the repeat preserves the hotspot; no total instrumentation-overhead or pure CPU-compute claim is made. Scope review found blend/material-mask category timers also include focused hair, so the report qualifies them instead of treating them as an exact partition of ordinary shadows. All 163 exposed graphics controls unchanged; environment restored, viewer left running and later user camera preserved. No new independent review, code optimization, rewrite-regression proof or acceptance-gate closure. [Report, limits and raw artifacts](../doc/performance/2026-10-29-current-shadow-bottleneck.md). Documentation uncommitted; separate reviewer paused.
+
 ## Integrated into main - 2026-10-23
 
 Lighting commit `4505a57053e` is now fast-forwarded into `main` in E:/BoxxyViewer. The existing Pose Studio/Poser Link edits remain uncommitted and separate; their content was verified against the saved stash. This integration does not close the outstanding broader FPS, caching, UI/other-device or future-lighting gates. Earlier uncommitted labels are historical sprint records. Main Release and focused lighting/Pose Studio/Poser Link regressions pass, including staged preferences and shaders. Integration results are tracked in [the merge report](../doc/performance/2026-10-23-lighting-merge.md).

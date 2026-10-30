@@ -1,5 +1,9 @@
 # Lighting and shadow rendering current state
 
+## Current-scene profile - 2026-10-29
+
+Measurement complete, report uncommitted. Two matched-view 600-frame MCP captures in Sanctuary measure 74.35-74.64 ms/frame, with ordinary shadows taking 40.29-40.57 ms CPU wall time (54%), chiefly 33.18-33.32 ms of draw submission. Main sun submission is 16.83 ms and eight projector submissions total 15.48-15.51 ms; benefit evaluation is only 0.18-0.19 ms. A third 600-frame capture uses a different camera and is recorded separately. No code/settings change or pre-rewrite regression comparison; CPU scopes include driver waits. Graphics unchanged and original environment restored. [Report and raw evidence](../doc/performance/2026-10-29-current-shadow-bottleneck.md).
+
 ## Integrated into main - 2026-10-23
 
 Lighting commit `4505a57053e` is now fast-forwarded into `main` in E:/BoxxyViewer. The existing Pose Studio/Poser Link edits remain uncommitted and separate; their content was verified against the saved stash. This integration does not close the outstanding broader FPS, caching, UI/other-device or future-lighting gates. Earlier uncommitted labels are historical sprint records. Main Release and focused lighting/Pose Studio/Poser Link regressions pass, including staged preferences and shaders. Integration results are tracked in [the merge report](../doc/performance/2026-10-23-lighting-merge.md).

@@ -355,32 +355,31 @@ bool LLPoseStudio::loadPose(const LLSD& data)
     return true;
 }
 
-bool LLPoseStudio::applyLocalRotations(const std::map<std::string, std::array<float, 4>>& rotations)
+bool LLPoseStudio::applyLocalPose(const LLPoserLinkProtocol::Pose& joints)
 {
     LLVOAvatar* avatar = resolveAvatar();
-    if (!avatar || !matchesSkeleton(*avatar) || rotations.size() != mJoints.size()) return false;
-    // Validate every name/value before changing any bone. Positions/scales stay avatar-specific.
+    if (!avatar || !matchesSkeleton(*avatar) || joints.size() != mJoints.size()) return false;
+    // Validate the whole pose before changing any bone or its animation cache.
     for (const JointPose& pose : mJoints)
     {
-        const auto found = rotations.find(pose.name);
-        if (found == rotations.end()) return false;
-        F32 norm = 0.f;
-        for (float value : found->second)
-        {
-            if (!llfinite(value)) return false;
-            norm += value * value;
-        }
-        if (!llfinite(norm) || fabsf(norm - 1.f) > .001f) return false;
+        const auto found = joints.find(pose.name);
+        if (found == joints.end() || !LLPoserLinkProtocol::valid(found->second)) return false;
     }
     for (JointPose& pose : mJoints)
     {
-        const auto& q = rotations.at(pose.name);
+        const auto& incoming = joints.at(pose.name);
+        const auto& q = incoming.rotation;
         pose.rotation = LLQuaternion(q[0], q[1], q[2], q[3]);
         pose.rotation.normalize();
         const LLQuaternion offset = pose.rotation * ~pose.captured.rotation;
         offset.getEulerAngles(&pose.degrees.mV[VX], &pose.degrees.mV[VY], &pose.degrees.mV[VZ]);
         pose.degrees *= RAD_TO_DEG;
-        pose.position_offset.clear();
+        if (incoming.position)
+        {
+            const auto& p = *incoming.position;
+            pose.position_offset = LLVector3(p[0], p[1], p[2]) - pose.captured.position;
+        }
+        else pose.position_offset.clear();
     }
     return true;
 }

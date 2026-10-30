@@ -36,6 +36,9 @@ harness = r'''
 #include <iostream>
 #include <limits>
 #include <map>
+#include <locale>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 namespace LLPoserLink { bool isLinked() { return false; } }
@@ -193,6 +196,7 @@ struct { std::map<int,LLViewerObject*> objects; LLViewerObject* findObject(LLUUI
 '''
 harness += without_includes(read("indra/llcharacter/lljointsolverrp3.h"))
 harness += without_includes(read("indra/llcharacter/lljointsolverrp3.cpp"))
+harness += without_includes(read("indra/newview/llposerlinkprotocol.h"))
 harness += without_includes(read("indra/newview/llposestudio.h"))
 harness += without_includes(read("indra/newview/llposestudio.cpp"))
 # Run the real handle input methods with a camera/window and mouse-capture
@@ -368,18 +372,48 @@ int main() {
     // Absolute live-link rotations must not compound with the pose captured from the AO.
     gObjectList.objects[1]=&avatar;assert(studio.begin(avatar));
     const auto live_session=studio.getSession();
-    std::map<std::string,std::array<float,4>> live_rotations;
-    for(auto* joint:avatar.joints)live_rotations[joint->name]={0,0,0,1};
+    LLPoserLinkProtocol::Pose live_rotations;
+    for(auto* joint:avatar.joints)live_rotations[joint->name]={{0,0,0,1},{}};
     const auto live_rotation=rotation(25,-15,80);
-    for(int i=0;i<4;++i)live_rotations["mShoulderLeft"][i]=live_rotation.mQ[i];
-    assert(studio.applyLocalRotations(live_rotations));studio.afterUpdate(avatar);
+    for(int i=0;i<4;++i)live_rotations["mShoulderLeft"].rotation[i]=live_rotation.mQ[i];
+    assert(studio.applyLocalPose(live_rotations));studio.afterUpdate(avatar);
     same(shoulder.rot,live_rotation);same(pelvis.rot,LLQuaternion());assert(studio.getSession()==live_session);
-    auto bad_rotations=live_rotations;bad_rotations.erase("mPelvis");assert(!studio.applyLocalRotations(bad_rotations));
-    bad_rotations=live_rotations;bad_rotations["unknown"]={0,0,0,1};assert(!studio.applyLocalRotations(bad_rotations));
-    bad_rotations=live_rotations;bad_rotations["mWristLeft"]={0,0,0,0};assert(!studio.applyLocalRotations(bad_rotations));
-    bad_rotations=live_rotations;bad_rotations["mWristLeft"][0]=std::numeric_limits<float>::infinity();assert(!studio.applyLocalRotations(bad_rotations));
+    auto bad_rotations=live_rotations;bad_rotations.erase("mPelvis");assert(!studio.applyLocalPose(bad_rotations));
+    bad_rotations=live_rotations;bad_rotations["unknown"]={{0,0,0,1},{}};assert(!studio.applyLocalPose(bad_rotations));
+    bad_rotations=live_rotations;bad_rotations["mWristLeft"].rotation={0,0,0,0};assert(!studio.applyLocalPose(bad_rotations));
+    bad_rotations=live_rotations;bad_rotations["mWristLeft"].rotation[0]=std::numeric_limits<float>::infinity();assert(!studio.applyLocalPose(bad_rotations));
     studio.beforeUpdate(avatar);studio.afterUpdate(avatar);same(shoulder.rot,live_rotation);
-    studio.end();same(shoulder.rot,base);assert(!studio.applyLocalRotations(live_rotations));
+    const auto original_pelvis=pelvis.pos,original_shoulder=shoulder.pos,original_wrist=wrist.pos;
+    const auto original_scale=shoulder.scale;
+    live_rotations["mPelvis"].position=std::array<float,3>{0,0,.5f};
+    live_rotations["mShoulderLeft"].position=std::array<float,3>{.25f,-.5f,.75f};
+    for(int frame=0;frame<100;++frame) {
+        studio.beforeUpdate(avatar);assert(studio.applyLocalPose(live_rotations));studio.afterUpdate(avatar);
+        near(pelvis.pos,{0,0,.5f});near(shoulder.pos,{.25f,-.5f,.75f});near(wrist.pos,original_wrist);
+        near(shoulder.scale,original_scale);assert(studio.getSession()==live_session);
+    }
+    const auto parent_world=shoulder.getWorldPosition(),child_world=elbow.getWorldPosition();
+    live_rotations["mShoulderLeft"].position=std::array<float,3>{1.25f,-.5f,.75f};
+    studio.beforeUpdate(avatar);assert(studio.applyLocalPose(live_rotations));studio.afterUpdate(avatar);
+    near(elbow.getWorldPosition()-child_world,shoulder.getWorldPosition()-parent_world);
+    for(float invalid:{5.001f,-5.001f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()}) {
+        auto bad=live_rotations;
+        bad["mPelvis"].position=std::array<float,3>{0,0,-2};
+        bad["mWristLeft"].position=std::array<float,3>{invalid,0,0};
+        assert(!studio.applyLocalPose(bad));
+        studio.beforeUpdate(avatar);studio.afterUpdate(avatar);near(pelvis.pos,{0,0,.5f});
+    }
+    live_rotations["mPelvis"].position=std::array<float,3>{5,-5,0};
+    live_rotations["mWristLeft"].position=std::array<float,3>{0,0,0};
+    studio.beforeUpdate(avatar);assert(studio.applyLocalPose(live_rotations));studio.afterUpdate(avatar);
+    near(pelvis.pos,{5,-5,0});near(wrist.pos,{0,0,0});
+    for(auto& [name,pose]:live_rotations)pose.position.reset();
+    studio.beforeUpdate(avatar);assert(studio.applyLocalPose(live_rotations));studio.afterUpdate(avatar);
+    near(pelvis.pos,original_pelvis);near(shoulder.pos,original_shoulder);near(wrist.pos,original_wrist);
+    live_rotations["mPelvis"].position=std::array<float,3>{0,0,1};
+    studio.beforeUpdate(avatar);assert(studio.applyLocalPose(live_rotations));studio.afterUpdate(avatar);
+    studio.end();same(shoulder.rot,base);assert(!studio.applyLocalPose(live_rotations));
+    near(pelvis.pos,original_pelvis);near(shoulder.pos,original_shoulder);near(wrist.pos,original_wrist);
     std::cout<<"PASS: absolute live-link pose, atomic invalid-pose rejection, stable session and restoration\n";
     // Exercise all four actual limb mappings with rotated parent frames,
     // unequal lengths and edited local positions. Targets are in agent space.

@@ -2769,6 +2769,29 @@ void LLAgentCamera::setFocusGlobal(const LLVector3d& focus, const LLUUID &object
     }
 }
 
+void LLAgentCamera::alignToSurface(const LLVector3d& point, LLVector3 normal)
+{
+    if (!point.isFinite() || !normal.isFinite() || normal.normalize() < 0.001f)
+    {
+        return;
+    }
+    LLVector3 horizontal = LLVector3::z_axis % normal;
+    if (horizontal.normalize() == 0.f)
+    {
+        return;
+    }
+
+    const F64 distance = (getCameraPositionGlobal() - point).length();
+    if (!llfinite(distance) || distance < 0.001)
+    {
+        return;
+    }
+
+    setFocusOnAvatar(false, false);
+    mCameraFOVZoomFactor = 0.f;
+    setCameraPosAndFocusGlobal(point + LLVector3d(normal) * distance, point, LLUUID::null);
+}
+
 // Used for avatar customization
 //-----------------------------------------------------------------------------
 // setCameraPosAndFocusGlobal()

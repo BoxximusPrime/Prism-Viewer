@@ -16292,6 +16292,17 @@
       <key>Value</key>
       <integer>1</integer>
     </map>
+    <key>OutfitGalleryColumns</key>
+    <map>
+      <key>Comment</key>
+      <string>Number of columns in the outfit gallery (2 or 3).</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>2</integer>
+    </map>
     <key>OutfitGallerySortOrder</key>
     <map>
       <key>Comment</key>

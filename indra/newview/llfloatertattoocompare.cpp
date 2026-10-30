@@ -129,7 +129,7 @@ bool LLFloaterTattooCompare::canCompare(const LLUUID& id)
 
 bool LLFloaterTattooCompare::canCompareSelection(const uuid_vec_t& ids)
 {
-    if (ids.size() < 2 || ids.size() > 16) return false;
+    if (ids.size() < 2 || ids.size() > 25) return false;
     LLWearableType::EType type = LLWearableType::WT_INVALID;
     std::set<LLUUID> seen;
     for (const auto& id : ids)
@@ -218,7 +218,7 @@ void LLFloaterTattooCompare::onOpen(const LLSD& key)
         row["columns"][0]["value"] = item->getName();
         list->addElement(row);
     }
-    if (mCandidates.size() < 2 || mCandidates.size() > 16)
+    if (mCandidates.size() < 2 || mCandidates.size() > 25)
     {
         fail(getString("count"));
         return;

@@ -36,6 +36,7 @@
 #include "llagent.h"
 #include "llagentdata.h"            // for gAgentID
 #include "llavataractions.h"
+#include "llavatarpropertiesprocessor.h"
 #include "llcallingcard.h"          // for LLAvatarTracker
 #include "lllogchat.h"
 #include "llparcel.h"
@@ -49,6 +50,20 @@
 
 namespace LLPanelPeopleMenus
 {
+
+void setOnlineVisibility(const LLUUID& id, bool visible)
+{
+    const LLRelationship* relation = LLAvatarTracker::instance().getBuddyInfo(id);
+    if (!relation || relation->isRightGrantedTo(LLRelationship::GRANT_ONLINE_STATUS) == visible)
+        return;
+
+    S32 rights = relation->getRightsGrantedTo();
+    if (visible)
+        rights |= LLRelationship::GRANT_ONLINE_STATUS;
+    else
+        rights &= ~(LLRelationship::GRANT_ONLINE_STATUS | LLRelationship::GRANT_MAP_LOCATION);
+    LLAvatarPropertiesProcessor::getInstance()->sendFriendRights(id, rights);
+}
 
 PeopleContextMenu gPeopleContextMenu;
 NearbyPeopleContextMenu gNearbyPeopleContextMenu;
@@ -67,6 +82,8 @@ LLContextMenu* PeopleContextMenu::createMenu()
         // Set up for one person selected menu
 
         const LLUUID& id = mUUIDs.front();
+        registrar.add("Avatar.SetOnlineVisibility", boost::bind(&setOnlineVisibility, id, true));
+        registrar.add("Avatar.SetOfflineVisibility", boost::bind(&setOnlineVisibility, id, false));
         registrar.add("Avatar.Profile",         boost::bind(&LLAvatarActions::showProfile,              id));
         registrar.add("Avatar.AddFriend",       boost::bind(&LLAvatarActions::requestFriendshipDialog,  id));
         registrar.add("Avatar.RemoveFriend",    boost::bind(&LLAvatarActions::removeFriendDialog,       id));
@@ -141,6 +158,8 @@ void PeopleContextMenu::buildContextMenu(class LLMenuGL& menu, U32 flags)
         items.push_back(std::string("separator_chat_history"));
         items.push_back(std::string("add_friend"));
         items.push_back(std::string("remove_friend"));
+        items.push_back(std::string("show_as_online"));
+        items.push_back(std::string("show_as_offline"));
         items.push_back(std::string("invite_to_group"));
         items.push_back(std::string("separator_invite_to_group"));
         items.push_back(std::string("map"));
@@ -167,6 +186,11 @@ bool PeopleContextMenu::enableContextMenuItem(const LLSD& userdata)
     // Note: can_block and can_delete is used only for one person selected menu
     // so we don't need to go over all uuids.
 
+    if (item == "show_as_online" || item == "show_as_offline")
+    {
+        const LLRelationship* relation = LLAvatarTracker::instance().getBuddyInfo(mUUIDs.front());
+        return relation && relation->isRightGrantedTo(LLRelationship::GRANT_ONLINE_STATUS) == (item == "show_as_offline");
+    }
     if (item == std::string("can_block"))
     {
         const LLUUID& id = mUUIDs.front();

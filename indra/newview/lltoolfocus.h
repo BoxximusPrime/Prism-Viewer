@@ -40,6 +40,8 @@ public:
 
     virtual bool    handleMouseDown(S32 x, S32 y, MASK mask) override;
     virtual bool    handleMouseUp(S32 x, S32 y, MASK mask) override;
+    virtual bool    handleMiddleMouseDown(S32 x, S32 y, MASK mask) override;
+    virtual bool    handleMiddleMouseUp(S32 x, S32 y, MASK mask) override;
     virtual bool    handleHover(S32 x, S32 y, MASK mask) override;
 
     virtual void    onMouseCaptureLost() override;
@@ -53,6 +55,7 @@ public:
     static void pickCallback(const LLPickInfo& pick_info);
     void startMouseSteeringFromWorld(S32 down_x, S32 down_y, S32 x, S32 y, MASK mask);
     bool mouseSteerMode() { return mMouseSteering; }
+    bool middleMouseGestureActive() const { return mMiddleMouseGesture; }
 
 protected:
     // called from handleMouseUp and onMouseCaptureLost to "let go"
@@ -70,6 +73,7 @@ protected:
     bool    mClickPickPending;
     bool    mValidSelection;
     bool    mMouseSteering;
+    bool    mMiddleMouseGesture;
     S32     mMouseUpX;  // needed for releaseMouse()
     S32     mMouseUpY;
     MASK    mMouseUpMask;

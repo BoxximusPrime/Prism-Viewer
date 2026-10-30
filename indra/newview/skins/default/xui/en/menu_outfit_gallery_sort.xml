@@ -39,4 +39,13 @@
      function="Sort.OnEnable"
      parameter="by_name" />
   </menu_item_check>
+  <menu_item_separator />
+  <menu_item_check label="2 Columns" name="columns_2">
+    <on_click function="Sort.OnSort" parameter="columns_2" />
+    <on_check function="Sort.OnEnable" parameter="columns_2" />
+  </menu_item_check>
+  <menu_item_check label="3 Columns" name="columns_3">
+    <on_click function="Sort.OnSort" parameter="columns_3" />
+    <on_check function="Sort.OnEnable" parameter="columns_3" />
+  </menu_item_check>
 </toggleable_menu>

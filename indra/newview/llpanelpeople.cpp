@@ -1291,7 +1291,14 @@ void LLPanelPeople::onFriendsViewSortMenuItemClicked(const LLSD& userdata)
 {
     std::string chosen_item = userdata.asString();
 
-    if (chosen_item == "sort_name")
+    if (chosen_item == "show_all_online" || chosen_item == "show_all_offline")
+    {
+        LLAvatarTracker::buddy_map_t buddies;
+        LLAvatarTracker::instance().copyBuddyList(buddies);
+        for (const auto& buddy : buddies)
+            LLPanelPeopleMenus::setOnlineVisibility(buddy.first, chosen_item == "show_all_online");
+    }
+    else if (chosen_item == "sort_name")
     {
         setSortOrder(mAllFriendList, E_SORT_BY_NAME);
     }

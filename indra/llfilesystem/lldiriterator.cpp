@@ -52,7 +52,7 @@ private:
 LLDirIterator::Impl::Impl(const std::string &dirname, const std::string &mask)
     : mIsValid(false)
 {
-    fs::path dir_path = fsyspath(dirname);
+    fsyspath dir_path(dirname);
 
     bool is_dir = false;
 
@@ -127,7 +127,7 @@ bool LLDirIterator::Impl::next(std::string &fname)
         while (mIter != end_itr && !found)
         {
             boost::smatch match;
-            std::string name = mIter->path().filename().string();
+            std::string name = fsyspath(mIter->path().filename()).string();
             found = ll_regex_match(name, match, mFilterExp);
             if (found)
             {

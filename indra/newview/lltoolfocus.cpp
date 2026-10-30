@@ -47,6 +47,7 @@
 #include "llstatusbar.h"
 #include "lltoolmgr.h"
 #include "llviewercamera.h"
+#include "llviewerjoystick.h"
 #include "llviewerobject.h"
 #include "llviewerwindow.h"
 #include "llvoavatarself.h"
@@ -78,6 +79,7 @@ LLToolCamera::LLToolCamera()
     mClickPickPending(false),
     mValidSelection(false),
     mMouseSteering(false),
+    mMiddleMouseGesture(false),
     mMouseUpX(0),
     mMouseUpY(0),
     mMouseUpMask(MASK_NONE)
@@ -144,6 +146,21 @@ bool LLToolCamera::handleMouseDown(S32 x, S32 y, MASK mask)
     gViewerWindow->pickAsync(x, y, mask, pickCallback, /*bool pick_transparent*/ false, /*bool pick_rigged*/ false, /*bool pick_unselectable*/ true);
 
     return true;
+}
+
+bool LLToolCamera::handleMiddleMouseDown(S32 x, S32 y, MASK mask)
+{
+    if (!(mask & MASK_ALT) || hasMouseCapture())
+    {
+        return false;
+    }
+    mMiddleMouseGesture = true;
+    return handleMouseDown(x, y, mask);
+}
+
+bool LLToolCamera::handleMiddleMouseUp(S32 x, S32 y, MASK mask)
+{
+    return mMiddleMouseGesture ? handleMouseUp(x, y, mask) : false;
 }
 
 void LLToolCamera::startMouseSteeringFromWorld(S32 down_x, S32 down_y, S32 x, S32 y, MASK mask)
@@ -271,6 +288,24 @@ void LLToolCamera::pickCallback(const LLPickInfo& pick_info)
 
     camera->mValidClickPoint = true;
 
+    if (camera->mMiddleMouseGesture && !gAgentCamera.cameraMouselook()
+        && !gAgentCamera.cameraCustomizeAvatar()
+        && !LLViewerJoystick::getInstance()->getOverrideCamera())
+    {
+        LLVector4a intersection, normal;
+        intersection.clear();
+        normal.clear();
+        bool name_tag = false;
+        LLViewerObject* hit = gViewerWindow->cursorIntersect(pick_info.mMousePt.mX, pick_info.mMousePt.mY,
+            512.f, nullptr, -1, false, true, true, false, nullptr, nullptr, nullptr,
+            &intersection, nullptr, &normal, nullptr, nullptr, nullptr, &name_tag);
+        if (hit && !hit->isHUDAttachment() && !name_tag)
+        {
+            gAgentCamera.alignToSurface(gAgent.getPosGlobalFromAgent(LLVector3(intersection.getF32ptr())),
+                                        LLVector3(normal.getF32ptr()));
+        }
+    }
+
     if( CAMERA_MODE_CUSTOMIZE_AVATAR == gAgentCamera.getCameraMode() )
     {
         gAgentCamera.setFocusOnAvatar(false, false);
@@ -301,6 +336,7 @@ void LLToolCamera::releaseMouse()
     }
 
     mMouseSteering = false;
+    mMiddleMouseGesture = false;
     mValidClickPoint = false;
     mOutsideSlopX = false;
     mOutsideSlopY = false;

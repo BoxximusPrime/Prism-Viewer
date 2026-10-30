@@ -79,6 +79,14 @@
          function="Avatar.EnableItem"
          parameter="can_delete" />
     </menu_item_call>
+    <menu_item_call label="Show as Online" name="show_as_online">
+        <menu_item_call.on_click function="Avatar.SetOnlineVisibility" />
+        <menu_item_call.on_visible function="Avatar.EnableItem" parameter="show_as_online" />
+    </menu_item_call>
+    <menu_item_call label="Show as Offline" name="show_as_offline">
+        <menu_item_call.on_click function="Avatar.SetOfflineVisibility" />
+        <menu_item_call.on_visible function="Avatar.EnableItem" parameter="show_as_offline" />
+    </menu_item_call>
     <menu_item_call
      label="Invite to group..."
      layout="topleft"

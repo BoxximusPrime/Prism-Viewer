@@ -7,6 +7,8 @@
  name="avatar_list_item"
  top="0"
  width="320">
+    <string name="online_visible_tooltip" value="This friend can see when you&apos;re online" />
+    <string name="online_hidden_tooltip" value="This friend cannot see when you&apos;re online" />
     <!-- 
     Strings used to localize last interaction time.
     See last_interaction textbox below.
