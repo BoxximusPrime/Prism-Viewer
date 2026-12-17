@@ -146,7 +146,7 @@ bool Session::start(LoginInput input)
     std::uint64_t generation;
     {
         std::lock_guard lock(mutex_);
-        generation = ++generation_; ++login_serial_; dropped_ = 0; events_.clear(); world_queued_ = 0; awaiting_ = answered_ = false;
+        generation = ++generation_; ++login_serial_; dropped_ = 0; events_.clear(); world_events_.clear(); awaiting_ = answered_ = false;
         typing_in_.clear(); typing_out_.clear();hover_.reset();hover_capable_=false;hover_revision_=0;hover_changed_={};hover_error_.clear();hover_save_error_.clear();
         friend_presence_out_.clear();friend_rights_out_.clear();unfriend_out_.clear();avatar_search_out_.reset();avatar_search_={};reset_directory();
         {const auto revision=blocks_.revision+1;blocks_={};blocks_.revision=revision;} block_out_.assign(1,BlockEdit{}); block_early_.clear(); block_requests_=1;
@@ -1739,13 +1739,13 @@ std::vector<Event> Session::poll(std::size_t world_limit)
 {
     std::lock_guard lock(mutex_);
     std::vector<Event> output;
-    output.reserve(events_.size());
-    for (auto it=events_.begin();it!=events_.end();) {
-        if (it->world) {
-            if (!world_limit) {++it;continue;}
-            --world_limit;--world_queued_;
-        }
-        output.push_back(std::move(*it));it=events_.erase(it);
+    output.reserve(events_.size()+std::min(world_limit,world_events_.size()));
+    // In the order queued, until the world limit is spent; control events never wait behind world events.
+    while (!events_.empty() || (world_limit && !world_events_.empty())) {
+        const bool world=world_limit && !world_events_.empty() && (events_.empty() || world_events_.front().first<events_.front().first);
+        auto& queue=world ? world_events_ : events_;
+        output.push_back(std::move(queue.front().second));queue.pop_front();
+        if (world) --world_limit;
     }
     changed_.notify_all();
     return output;
@@ -1762,9 +1762,13 @@ bool Session::emit(Event event, std::stop_token stop)
     Event record;
     {
         std::unique_lock lock(mutex_);
-        constexpr std::size_t max_world = 1280, max_control = 16;
+        // The circuit thread calls this, and while it waits here it reads no packets and sends no acknowledgements:
+        // held for long, the simulator's acknowledgements go stale in the socket and the circuit times out. So the
+        // bound is a last resort against a runaway simulator, far above what a region sends; what paces the bulk
+        // (cache hits) is world_room in the circuit's callbacks.
+        constexpr std::size_t max_world = 32768, max_control = 16;
         if (world && stop.stop_possible()) {
-            if (!changed_.wait(lock,stop,[&]{return world_queued_<max_world || event.generation!=generation_ || logout_.load();}) ||
+            if (!changed_.wait(lock,stop,[&]{return world_events_.size()<max_world || event.generation!=generation_ || logout_.load();}) ||
                 stop.stop_requested() || logout_) return false;
         }
         if (event.generation != generation_) return false;
@@ -1776,7 +1780,7 @@ bool Session::emit(Event event, std::stop_token stop)
             legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); appearance_endpoint_.reset();
             chat_ready_=false; teleporting_=false; teleport_out_.reset();
         }
-        if (world && world_queued_ >= max_world) { ++dropped_; return false; }
+        if (world && world_events_.size() >= max_world) { ++dropped_; return false; }
         event.dropped_world = dropped_; event.appearance_service_flags=appearance_service_flags_;
         if (!world) {
             record.generation = event.generation; record.state = event.state; record.failure = event.failure;
@@ -1792,21 +1796,17 @@ bool Session::emit(Event event, std::stop_token stop)
             record.disconnect_reason=event.disconnect_reason; record.failure_detail=event.failure_detail;
         }
         bool enqueue = true;
-        if (!world && events_.size()-world_queued_ >= max_control) {
+        if (!world && events_.size() >= max_control) {
             const auto terminal = [](const Event& queued) {
                 return !queued.world && !queued.counters && !queued.capability_update &&
                        (queued.state == State::offline || queued.state == State::failed);
             };
-            auto old = std::find_if(events_.begin(),events_.end(),[&](const Event& queued) { return !queued.world && !terminal(queued) && !queued.teleport_error; });
-            if (old == events_.end() && terminal(event))
-                old = std::find_if(events_.begin(),events_.end(),[](const Event& queued) { return !queued.world; });
+            auto old = std::find_if(events_.begin(),events_.end(),[&](const auto& queued) { return !terminal(queued.second) && !queued.second.teleport_error; });
+            if (old == events_.end() && terminal(event)) old = events_.begin();
             if (old != events_.end()) events_.erase(old);
             else enqueue = false;
         }
-        if (enqueue) {
-            events_.push_back(std::move(event));
-            if (world) ++world_queued_;
-        }
+        if (enqueue) (world ? world_events_ : events_).emplace_back(++event_serial_,std::move(event));
     }
     // Counters come every second (about 3 MB an hour), so they stop at 64 MB; state changes are always written.
     constexpr std::size_t evidence_limit=64ull*1024*1024;
@@ -2924,6 +2924,12 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         }
         Event event; event.generation = generation; event.sequence = sequence; event.world = std::move(world); event.region=region;event.primary_region=primary;
         if (!emit(std::move(event),circuit_stop.get_token()) && !circuit_stop.stop_requested() && !logout_) { overflow = true; circuit_stop.request_stop(); }
+    };
+    callbacks.world_room = [&]() -> std::size_t {
+        // One pass of the world worker. Events are taken in order, so every cache hit waiting here is ahead of the
+        // next avatar movement: with 1280 let through, movement drew seconds late while a region loaded.
+        constexpr std::size_t ahead=128;
+        std::lock_guard lock(mutex_); return ahead-std::min(ahead,world_events_.size());
     };
     callbacks.outgoing_chat = [&]() -> std::optional<std::pair<std::int32_t,std::string>> {
         std::lock_guard lock(mutex_);

@@ -28,6 +28,10 @@ GeometryWorkers::~GeometryWorkers() {
 }
 void GeometryWorkers::run(std::vector<std::function<void()>> jobs,std::stop_token stop) {
     if(jobs.size()>8) throw std::invalid_argument("geometry batch exceeds bound");
+    // Most batches while a region loads have nothing to build or one shape: waking the workers and waiting for them
+    // then cost more than the work (a fifth of the world worker's time, sampled).
+    if(jobs.empty()) return;
+    if(jobs.size()==1) {if(!stop.stop_requested()) jobs.front()();return;}
     std::unique_lock lock(mutex_);
     if(remaining_) throw std::logic_error("concurrent geometry coordinator");
     error_={};batch_stop_=stop;remaining_=jobs.size();

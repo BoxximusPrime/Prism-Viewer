@@ -37,6 +37,9 @@ struct RemovedObject { std::uint32_t local_id = 0; };
 using WorldEvent = std::variant<Region,Movement,prism::TerrainPatch,RemovedObject,world::FullObject,world::Motion,material::OverrideUpdate,material::TerrainOverrides,avatar::Appearance,avatar::Animations,avatar::LookAt,SimulatorLeft>;
 struct CircuitCallbacks {
     std::function<void(WorldEvent,std::uint32_t)> world;
+    // How many more world events the receiver takes before they start to queue. When set, object cache hits are
+    // replayed at this pace instead of all at once.
+    std::function<std::size_t()> world_room;
     std::function<bool()> primary;
     std::function<bool()> crossing_requested;
     std::function<bool()> accept_crossing;

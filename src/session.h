@@ -412,8 +412,9 @@ private:
     std::mutex mutex_;
     std::mutex evidence_mutex_;
     std::condition_variable_any changed_;
-    std::deque<Event> events_;
-    std::size_t world_queued_ = 0;
+    // Control events and world events, each with the order it was queued in; poll() merges the two by it.
+    std::deque<std::pair<std::uint64_t,Event>> events_, world_events_;
+    std::uint64_t event_serial_ = 0;
     std::jthread worker_;
     std::atomic_bool logout_ = false;
     std::atomic_bool hide_group_title_ = false;

@@ -26,9 +26,11 @@ std::optional<std::string> name(session::PacketReader& reader,bool fixed=false) 
     return {};
 }
 float unpack(std::uint16_t value,float lower,float upper) {
-    const float step=(upper-lower)/65535.f;
-    const float result=float(value)*step+lower;
-    return std::abs(result)<step?0:result;
+    // The reference's arithmetic in its order (U16_to_F32): the fraction first, so the
+    // top value is exactly `upper`. Scaling by a rounded step can land one ulp past it.
+    const float fraction=1.f/65535.f, delta=upper-lower;
+    float result=float(value)*fraction; result*=delta; result+=lower;
+    return std::abs(result)<delta*fraction?0:std::min(result,upper);
 }
 Quaternion legacy_rotation(const Vector& degrees) {
     // Version 0.1 stores degrees applied Z, then Y, then X (row-vector convention).
@@ -48,6 +50,26 @@ template<class Key> void order_keys(std::vector<Key>& keys) {
         else keys[count++]=key;
     }
     keys.resize(count);
+}
+template<class Key> void bound_keys(std::vector<Key>& keys,float duration) {
+    // Version 0.1 stores key times as raw floats, and the reference keeps any finite
+    // one in its time-ordered curve, where a key outside the clip still shapes it.
+    // Cut the curve at each end to the value the reference samples there.
+    if (keys.empty() || (keys.front().time>=0 && keys.back().time<=duration)) return;
+    const auto at=[&](float time) {
+        const auto right=std::lower_bound(keys.begin(),keys.end(),time,[](const Key& key,float t){return key.time<t;});
+        if (right==keys.end()) return keys.back().value;
+        if (right==keys.begin() || right->time==time) return right->value;
+        const auto& left=*(right-1); const float u=(time-left.time)/(right->time-left.time);
+        auto value=right->value; const bool rotation=value.size()==4; float dot=0,length=0;
+        if (rotation) for (std::size_t i=0;i<value.size();++i) dot+=left.value[i]*value[i];
+        for (std::size_t i=0;i<value.size();++i) value[i]=left.value[i]+((dot<0?-value[i]:value[i])-left.value[i])*u;
+        if (rotation) { for (auto x:value) length+=x*x; if (length>0) for (auto& x:value) x/=std::sqrt(length); else value=left.value; }
+        return value;
+    };
+    const Key first{0,at(0)},last{duration,at(duration)};
+    std::erase_if(keys,[&](const Key& key){return key.time<=0 || key.time>=duration;});
+    keys.insert(keys.begin(),first); if (duration>0) keys.push_back(last);
 }
 }
 namespace {
@@ -162,7 +184,9 @@ Result decode(std::span<const std::uint8_t> bytes,std::stop_token stop) {
                 if ((k&1023)==0 && stop.stop_requested()) { result.error=DecodeError::cancelled; return finish(); }
                 field=channel==0 ? "rotation key time" : "position key time";
                 const auto time=legacy ? reader.f32() : unpack(reader.u16(),0,clip.duration);
-                if(!bounded(time,clip.duration)) return finish();
+                // Like the reference, only an unreadable time fails: a packed one is
+                // inside the clip by construction, a version 0.1 one is bounded below.
+                if(!std::isfinite(time)) return finish();
                 field=channel==0 ? "rotation key value" : "position key value";
                 Vector value;
                 for (auto& x:value) x=legacy ? reader.f32() : unpack(reader.u16(),channel==0?-1.f:-5.f,channel==0?1.f:5.f);
@@ -184,6 +208,7 @@ Result decode(std::span<const std::uint8_t> bytes,std::stop_token stop) {
             }
         }
         order_keys(track.rotations); order_keys(track.positions);
+        if (legacy) { bound_keys(track.rotations,clip.duration); bound_keys(track.positions,clip.duration); }
         clip.tracks.push_back(std::move(track));
     }
     field="constraint count";

@@ -43,6 +43,13 @@ public:
     bool populated(const session::Uuid& region) {
         std::lock_guard lock(mutex_);return !load(region).blocks.empty();
     }
+    // Whether find() would answer, without copying the block.
+    bool has(const session::Uuid& region,std::uint32_t local_id,std::uint32_t crc) {
+        std::lock_guard lock(mutex_);auto& entry=load(region);
+        const auto found=entry.blocks.find(local_id);
+        if(found==entry.blocks.end() || found->second.crc!=crc) {++misses_;return false;}
+        return true;
+    }
     std::optional<CachedBlock> find(const session::Uuid& region,std::uint32_t local_id,std::uint32_t crc) {
         std::lock_guard lock(mutex_);auto& entry=load(region);
         const auto found=entry.blocks.find(local_id);

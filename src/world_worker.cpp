@@ -7,6 +7,7 @@
 #include "sculpt_geometry.h"
 #include "geometry_workers.h"
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <map>
 #include <set>
@@ -25,17 +26,23 @@ std::size_t bytes(const SceneChange& c) {
            (c.terrain_settings ? sizeof(session::TerrainSettings) : 0)+(c.terrain_overrides ? sizeof(material::TerrainOverrides) : 0);
 }
 std::string shape_key(const FullObject& object) {
+    // Made for every object a pass looks at. Through a string stream (its locale, its locks) this was a third of the
+    // world worker's time while a region loaded; the text is the same.
     const auto& s = object.shape;
-    std::ostringstream out;
-    out << unsigned(object.pcode) << ',' << unsigned(s.path) << ',' << unsigned(s.profile) << ','
-        << s.path_begin << ',' << s.path_end << ',' << s.profile_begin << ',' << s.profile_end << ',' << s.hollow << ','
-        << unsigned(s.scale_x) << ',' << unsigned(s.scale_y) << ',' << int(s.shear_x) << ',' << int(s.shear_y) << ','
-        << int(s.twist) << ',' << int(s.twist_begin) << ',' << int(s.radius) << ',' << int(s.taper_x) << ','
-        << int(s.taper_y) << ',' << int(s.skew) << ',' << unsigned(s.revolutions) << ',' << s.sculpt << ','
-        << unsigned(s.sculpt_type) << ',' << s.flexible;
+    std::string out; out.reserve(96); char text[32];
+    const auto add=[&](auto value) {
+        std::to_chars_result end{};
+        if constexpr (std::is_floating_point_v<decltype(value)>) end=std::to_chars(text,text+sizeof text,value,std::chars_format::general,6);
+        else end=std::to_chars(text,text+sizeof text,value);
+        if (!out.empty()) out+=',';
+        out.append(text,end.ptr);
+    };
+    for (const int value:{int(object.pcode),int(s.path),int(s.profile),int(s.path_begin),int(s.path_end),int(s.profile_begin),int(s.profile_end),
+                          int(s.hollow),int(s.scale_x),int(s.scale_y),int(s.shear_x),int(s.shear_y),int(s.twist),int(s.twist_begin),int(s.radius),
+                          int(s.taper_x),int(s.taper_y),int(s.skew),int(s.revolutions),int(s.sculpt),int(s.sculpt_type),int(s.flexible)}) add(value);
     // A flexible prim's mesh is built at its size (prim_geometry.h).
-    if (flexible_shape(s)) out << ',' << object.scale[0] << ',' << object.scale[1] << ',' << object.scale[2];
-    return out.str();
+    if (flexible_shape(s)) for (const float value:object.scale) add(value);
+    return out;
 }
 struct Mirror {
     SelectionKey selection;
@@ -169,8 +176,11 @@ void WorldWorker::submit_sounds(std::deque<Sound> sounds) {
 
 std::size_t WorldWorker::input_available() const {
     std::lock_guard lock(mutex_);
-    // A new generation also enqueues a Clear before its first world event.
-    return input_limit-std::min(input_limit,input_.size()+1);
+    // Two passes' worth, not all the queue holds. Events are taken in order, so whatever waits here is ahead of the
+    // next avatar movement: filled to its limit of 2048 while a region loaded, movement drew seconds late. What
+    // does not fit waits in the session, where cache hits are held back for it (CircuitCallbacks::world_room).
+    constexpr std::size_t ahead=256;
+    return ahead-std::min(ahead,input_.size());
 }
 bool WorldWorker::submit(const session::Event& event) {
     if (event.teleport_error) return true;

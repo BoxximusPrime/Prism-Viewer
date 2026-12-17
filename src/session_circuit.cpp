@@ -193,6 +193,14 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
     };
     // Region whose persistent object cache this circuit reads and fills (set at handshake).
     std::optional<Uuid> cache_region;
+    // Cache hits waiting to be described (the probe and its packet's sequence), and the order they came in. A
+    // region names its objects far faster than the world builds them, and a hit needs nothing more from the
+    // simulator, so hits are replayed as the session takes them (callbacks.world_room) while the circuit goes on
+    // reading the socket. The reference viewer likewise creates its cached objects a few a frame
+    // (LLViewerRegion::createVisibleObjects). Delivered all at once they held this thread on the session's queue,
+    // 30 s behind the simulator's acknowledgements, until the circuit timed out.
+    std::unordered_map<std::uint32_t,std::pair<world::CacheProbe,std::uint32_t>> replays;
+    std::deque<std::uint32_t> replay_order;
     auto last_cache_flush=start;
     struct CacheFlush {
         const CircuitCallbacks& callbacks;
@@ -244,7 +252,16 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             const auto previous = known.find(probe->local_id);
             if (previous == known.end() || world::newer(probe->sequence,previous->second.description)) {
                 // A matching CRC means the cached block is exactly the simulator's current object.
-                if (cache_region) {
+                if (cache_region && callbacks.world_room) {
+                    if (callbacks.object_cache->has(*cache_region,probe->local_id,probe->crc)) {
+                        const auto [held,fresh]=replays.try_emplace(probe->local_id,*probe,item.sequence);
+                        if (fresh) replay_order.push_back(probe->local_id);
+                        else if (world::newer(probe->sequence,held->second.first.sequence)) held->second={*probe,item.sequence};
+                        return true;
+                    }
+                    replays.erase(probe->local_id); // a held hit is for an older version
+                    ++traffic.object_cache_misses;
+                } else if (cache_region) {
                     if (auto block=callbacks.object_cache->find(*cache_region,probe->local_id,probe->crc)) {
                         block->update_flags=probe->update_flags;
                         if (auto cached=world::decode_cached(probe->region,probe->sequence,*block)) {
@@ -296,6 +313,7 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             }
             const auto pending = misses.find(id);
             if (pending != misses.end() && world::newer(item.sequence,pending->second.sequence)) misses.erase(pending);
+            if (const auto held=replays.find(id);held!=replays.end() && world::newer(item.sequence,held->second.first.sequence)) replays.erase(held);
             if (callbacks.world && id!=old_self) callbacks.world(RemovedObject{id},item.sequence);
         }
         return true;
@@ -896,6 +914,24 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             ++traffic.retries;counters::add(counters::io.udp_resent,1);
         }
         if (reliable.failed()) continue;
+        if (!logging_out && !replay_order.empty())
+            for (auto room=callbacks.world_room();room && !replay_order.empty();) {
+                const auto held=replays.find(replay_order.front());replay_order.pop_front();
+                if (held==replays.end()) continue; // removed since
+                const auto [probe,packet_sequence]=held->second;replays.erase(held);
+                const auto previous=known.find(probe.local_id);
+                if (previous!=known.end() && !world::newer(probe.sequence,previous->second.description)) continue; // described since
+                if (cache_region) if (auto block=callbacks.object_cache->find(*cache_region,probe.local_id,probe.crc)) {
+                    block->update_flags=probe.update_flags;
+                    if (auto cached=world::decode_cached(probe.region,probe.sequence,*block)) {
+                        ++traffic.object_cache_hits;--room;
+                        if (!deliver(Buffered{packet_sequence,std::move(*cached)})) co_return protocol_failure(__LINE__);
+                        continue;
+                    }
+                }
+                ++traffic.object_cache_misses;
+                if (!queue_miss(probe.local_id,probe.sequence)) co_return protocol_failure(__LINE__);
+            }
         // RequestMultipleObjects carries up to 255 IDs; cache misses arrive in bursts on region entry.
         if (!logging_out && !requests.empty() && reliable.pending() < 96 && now-last_request >= 50ms) {
             std::array<std::uint32_t,255> batch{}; std::size_t count = 0;
