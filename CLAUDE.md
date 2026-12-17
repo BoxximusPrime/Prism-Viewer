@@ -1,6 +1,6 @@
 # Prism
 
-A Second Life viewer written from scratch in C++23 on Direct3D 12 (via NVRHI), Windows only. `README.md` describes features and controls; `IMPLEMENTATION-PLAN.md` and `FEATURES.md` describe scope.
+A Second Life viewer written from scratch in C++23 on Direct3D 12 (via NVRHI), Windows only. `doc/viewer-guide.md` describes features and controls; `IMPLEMENTATION-PLAN.md` and `FEATURES.md` describe scope.
 
 ## Current work
 
