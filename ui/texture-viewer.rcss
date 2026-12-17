@@ -1,0 +1,16 @@
+#texture-viewer { min-width: 0; min-height: 0; }
+#texture-viewer .window-content { display: flex; flex-direction: column; overflow: visible; clip: none; }
+.texture-viewer-toolbar { display: flex; align-items: center; gap: 10dp; height: 30dp; margin-bottom: 10dp; flex-shrink: 0; z-index: 1; }
+#texture-viewer-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: bold; }
+#texture-viewer-date { flex-shrink: 0; color: var(--muted); white-space: nowrap; }
+#texture-viewer-ratio { box-sizing: border-box; width: 136dp; max-width: 48%; height: 30dp; flex-shrink: 0; padding: 5dp 7dp; background-color: #1b1b1b; border: 1dp var(--edge); border-radius: var(--control-radius); }
+#texture-viewer-ratio:focus { border-color: var(--accent); }
+#texture-viewer-ratio selectvalue { margin-right: 16dp; white-space: nowrap; }
+#texture-viewer-ratio selectarrow { width: 16dp; height: 16dp; decorator: image(inventory-icons/chevron-down.png); }
+#texture-viewer-ratio selectbox { max-height: 156dp; overflow-y: auto; background-color: #1f1f1f; border: 1dp var(--edge); border-radius: var(--control-radius); }
+#texture-viewer-ratio option { padding: 4dp 7dp; }
+#texture-viewer-ratio option:hover, #texture-viewer-ratio option:checked { background-color: #315d3e; }
+#texture-viewer-stage { display: flex; flex: 1 1 0; min-height: 0; align-items: center; justify-content: center; background-color: #131313; overflow: hidden; }
+#texture-viewer-status { color: var(--muted); }
+#texture-viewer-image { display: block; flex-shrink: 0; }
+#texture-viewer .gone { display: none; }

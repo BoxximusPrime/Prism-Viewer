@@ -1,0 +1,740 @@
+{
+  "date": "2026-11-08",
+  "captures": {
+    "before": {
+      "path": "build\\performance\\20261108-080540-087-33732-0",
+      "complete": true,
+      "frames": 131,
+      "seconds": 7.6125513,
+      "settings": {
+        "viewport": [
+          3440,
+          1369
+        ],
+        "renderer": "indexed_indirect",
+        "graphics_validation": false,
+        "max_full_avatars": 8.0,
+        "avatar_workers_requested": 4294967295,
+        "draw_distance": 128.0,
+        "camera_start": [
+          80.79637145996094,
+          2007.03564453125,
+          -197.4268035888672,
+          -1.6078721284866333,
+          -0.40355515480041504
+        ],
+        "sun_shadows": {
+          "cascades": 2,
+          "caster_extension_m": 128.0,
+          "depth_bias_texels": 0.05,
+          "distance_m": 64.0,
+          "mode": 1,
+          "normal_bias_texels": 0.35,
+          "pcf_comparison_samples": 4,
+          "probe_maps": 1,
+          "raster_bias": 1,
+          "resolution": 2048,
+          "slope_bias": 1.5
+        },
+        "reflection_probes": true,
+        "vsync": true
+      },
+      "exe_sha256": "ef9e27be8c90c1355f86732ddeaabc5881bcc6608f371fe07e2f4824784feddf",
+      "timings": {
+        "frame_interval_ms": {
+          "max": 77.51230000000001,
+          "median": 57.22795,
+          "p95": 69.0581,
+          "p99": 73.9721,
+          "samples": 130
+        },
+        "cpu_pre_present_ms": {
+          "max": 76.9104,
+          "median": 56.2885,
+          "p95": 67.6635,
+          "p99": 73.4478,
+          "samples": 131
+        },
+        "cpu_app_prepare_ms": {
+          "max": 32.6292,
+          "median": 17.6495,
+          "p95": 24.7028,
+          "p99": 32.0529,
+          "samples": 131
+        },
+        "cpu_renderer_pre_present_ms": {
+          "max": 48.745,
+          "median": 38.081,
+          "p95": 43.6864,
+          "p99": 46.2178,
+          "samples": 131
+        },
+        "gpu_renderer_ms": {
+          "max": 20.03023959696293,
+          "median": 12.504448182880878,
+          "p95": 18.285183236002922,
+          "p99": 19.17254365980625,
+          "samples": 131
+        },
+        "avatar_gather_ms": {
+          "max": 6.7845,
+          "median": 6.0337,
+          "p95": 6.3701,
+          "p99": 6.4942,
+          "samples": 131
+        },
+        "avatar_finish_ms": {
+          "max": 21.8998,
+          "median": 6.7199,
+          "p95": 12.705,
+          "p99": 20.0814,
+          "samples": 131
+        },
+        "avatar_join_ms": {
+          "max": 16.1648,
+          "median": 2.8513,
+          "p95": 7.7421,
+          "p99": 15.6376,
+          "samples": 131
+        },
+        "avatar_scene_ms": {
+          "max": 4.9415,
+          "median": 3.2827,
+          "p95": 4.2482,
+          "p99": 4.6137,
+          "samples": 131
+        },
+        "avatar_worker_ms": {
+          "max": 138.1008,
+          "median": 28.7202,
+          "p95": 70.37549999999999,
+          "p99": 131.5216,
+          "samples": 131
+        },
+        "draw_prepare_ms": {
+          "max": 17.7382,
+          "median": 14.0014,
+          "p95": 15.8873,
+          "p99": 17.6533,
+          "samples": 131
+        },
+        "indirect_prepare_ms": {
+          "max": 6.1899,
+          "median": 5.2476,
+          "p95": 5.7361,
+          "p99": 5.9972,
+          "samples": 131
+        },
+        "indirect_setup_ms": {
+          "max": 3.9396,
+          "median": 3.2111,
+          "p95": 3.5559,
+          "p99": 3.8632,
+          "samples": 131
+        },
+        "indirect_objects_ms": {
+          "max": 1.9093,
+          "median": 1.4045,
+          "p95": 1.607,
+          "p99": 1.7229,
+          "samples": 131
+        },
+        "indirect_records_ms": {
+          "max": 0.1379,
+          "median": 0.0126,
+          "p95": 0.0845,
+          "p99": 0.131,
+          "samples": 131
+        },
+        "resource_prepare_ms": {
+          "max": 0.6608,
+          "median": 0.4103,
+          "p95": 0.48329999999999995,
+          "p99": 0.5888,
+          "samples": 131
+        },
+        "world_update_ms": {
+          "max": 8.9624,
+          "median": 0.6128,
+          "p95": 6.787,
+          "p99": 7.599,
+          "samples": 131
+        },
+        "texture_visibility_ms": {
+          "max": 8.5877,
+          "median": 0.0,
+          "p95": 6.3988,
+          "p99": 7.2022,
+          "samples": 131
+        },
+        "cpu_record_impostor_capture_ms": {
+          "max": 6.3759,
+          "median": 1.213,
+          "p95": 4.0494,
+          "p99": 5.5688,
+          "samples": 131
+        },
+        "gpu_impostor_capture_ms": {
+          "max": 0.7827199879102409,
+          "median": 0.1647360040806234,
+          "p95": 0.3804480074904859,
+          "p99": 0.7003520149737597,
+          "samples": 131
+        },
+        "gpu_shadow_depth_ms": {
+          "max": 10.527743957936764,
+          "median": 9.018399752676487,
+          "p95": 9.200031869113445,
+          "p99": 10.29331237077713,
+          "samples": 131
+        },
+        "cpu_present_ms": {
+          "max": 8.2012,
+          "median": 0.1915,
+          "p95": 4.1751,
+          "p99": 7.2592,
+          "samples": 131
+        },
+        "frame_slot_wait_ms": {
+          "max": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "samples": 131
+        }
+      },
+      "counters": {
+        "avatars": {
+          "median": 95.0,
+          "mean": 94.83969465648855,
+          "p95": 95.0,
+          "p99": 95.0,
+          "min": 94.0,
+          "max": 95.0
+        },
+        "impostor_full": {
+          "median": 8.0,
+          "mean": 8.0,
+          "p95": 8.0,
+          "p99": 8.0,
+          "min": 8.0,
+          "max": 8.0
+        },
+        "impostor_cached": {
+          "median": 74.0,
+          "mean": 74.09160305343511,
+          "p95": 75.0,
+          "p99": 75.0,
+          "min": 70.0,
+          "max": 75.0
+        },
+        "impostor_fallbacks": {
+          "median": 2.0,
+          "mean": 1.717557251908397,
+          "p95": 4.0,
+          "p99": 5.0,
+          "min": 1.0,
+          "max": 5.0
+        },
+        "impostor_updates": {
+          "median": 2.0,
+          "mean": 2.0,
+          "p95": 2.0,
+          "p99": 2.0,
+          "min": 2.0,
+          "max": 2.0
+        },
+        "avatar_poses_reused": {
+          "median": 60.0,
+          "mean": 53.7557251908397,
+          "p95": 71.0,
+          "p99": 74.0,
+          "min": 13.0,
+          "max": 75.0
+        },
+        "instances": {
+          "median": 21547.0,
+          "mean": 21567.67175572519,
+          "p95": 21643.0,
+          "p99": 21643.0,
+          "min": 21466.0,
+          "max": 21643.0
+        },
+        "prepared_instances": {
+          "median": 21366.0,
+          "mean": 21385.236641221374,
+          "p95": 21462.0,
+          "p99": 21462.0,
+          "min": 21280.0,
+          "max": 21462.0
+        },
+        "prepared_faces": {
+          "median": 82661.0,
+          "mean": 82753.80916030535,
+          "p95": 83029.0,
+          "p99": 83029.0,
+          "min": 82421.0,
+          "max": 83029.0
+        },
+        "visibility_cpu_face_visits": {
+          "median": 12.0,
+          "mean": 31.572519083969464,
+          "p95": 144.0,
+          "p99": 282.0,
+          "min": 6.0,
+          "max": 293.0
+        },
+        "decode_queued": {
+          "median": 0.0,
+          "mean": 0.16030534351145037,
+          "p95": 1.0,
+          "p99": 5.0,
+          "min": 0.0,
+          "max": 6.0
+        },
+        "decoding": {
+          "median": 0.0,
+          "mean": 0.33587786259541985,
+          "p95": 2.0,
+          "p99": 2.0,
+          "min": 0.0,
+          "max": 3.0
+        },
+        "pending_resources": {
+          "median": 476.0,
+          "mean": 480.74045801526717,
+          "p95": 502.0,
+          "p99": 513.0,
+          "min": 472.0,
+          "max": 514.0
+        },
+        "video_local_usage_bytes": {
+          "median": 21284026368.0,
+          "mean": 21267388416.0,
+          "p95": 21316403200.0,
+          "p99": 21316403200.0,
+          "min": 21206536192.0,
+          "max": 21316403200.0
+        },
+        "video_local_budget_bytes": {
+          "median": 32945209344.0,
+          "mean": 32945209344.0,
+          "p95": 32945209344.0,
+          "p99": 32945209344.0,
+          "min": 32945209344.0,
+          "max": 32945209344.0
+        }
+      }
+    },
+    "after": {
+      "path": "build\\performance\\20261108-083412-543-42680-0",
+      "complete": true,
+      "frames": 117,
+      "seconds": 6.9807554,
+      "settings": {
+        "viewport": [
+          3440,
+          1369
+        ],
+        "renderer": "indexed_indirect",
+        "graphics_validation": false,
+        "max_full_avatars": 8.0,
+        "avatar_workers_requested": 4294967295,
+        "draw_distance": 128.0,
+        "camera_start": [
+          74.12423706054688,
+          2007.74560546875,
+          -199.75830078125,
+          -1.4321095943450928,
+          -0.37524306774139404
+        ],
+        "sun_shadows": {
+          "cascades": 2,
+          "caster_extension_m": 128.0,
+          "depth_bias_texels": 0.05,
+          "distance_m": 64.0,
+          "mode": 1,
+          "normal_bias_texels": 0.35,
+          "pcf_comparison_samples": 4,
+          "probe_maps": 1,
+          "raster_bias": 1,
+          "resolution": 2048,
+          "slope_bias": 1.5
+        },
+        "reflection_probes": true,
+        "vsync": true
+      },
+      "exe_sha256": "c3859aa69b84c4324fed14ca77d796d5f61e90c8f7c9d9b37c713acfdb8e4362",
+      "timings": {
+        "frame_interval_ms": {
+          "max": 75.4971,
+          "median": 58.637550000000005,
+          "p95": 66.4752,
+          "p99": 75.0659,
+          "samples": 116
+        },
+        "cpu_pre_present_ms": {
+          "max": 74.5621,
+          "median": 57.6103,
+          "p95": 66.5564,
+          "p99": 72.7992,
+          "samples": 117
+        },
+        "cpu_app_prepare_ms": {
+          "max": 32.2283,
+          "median": 17.7149,
+          "p95": 22.6991,
+          "p99": 26.6338,
+          "samples": 117
+        },
+        "cpu_renderer_pre_present_ms": {
+          "max": 50.1001,
+          "median": 39.7903,
+          "p95": 44.2702,
+          "p99": 48.8859,
+          "samples": 117
+        },
+        "gpu_renderer_ms": {
+          "max": 20.888447761535645,
+          "median": 12.68255989998579,
+          "p95": 18.619967624545097,
+          "p99": 20.39257623255253,
+          "samples": 117
+        },
+        "avatar_gather_ms": {
+          "max": 6.3006,
+          "median": 5.3821,
+          "p95": 5.9347,
+          "p99": 6.1826,
+          "samples": 117
+        },
+        "avatar_finish_ms": {
+          "max": 22.1242,
+          "median": 6.7656,
+          "p95": 10.5545,
+          "p99": 11.5531,
+          "samples": 117
+        },
+        "avatar_join_ms": {
+          "max": 17.606,
+          "median": 2.7617,
+          "p95": 5.4985,
+          "p99": 6.3664,
+          "samples": 117
+        },
+        "avatar_scene_ms": {
+          "max": 4.9694,
+          "median": 3.6895,
+          "p95": 4.6952,
+          "p99": 4.9572,
+          "samples": 117
+        },
+        "avatar_worker_ms": {
+          "max": 137.8485,
+          "median": 32.09,
+          "p95": 44.74730000000001,
+          "p99": 60.053700000000006,
+          "samples": 117
+        },
+        "avatar_async_worker_ms": {
+          "max": 27.9343,
+          "median": 6.3247,
+          "p95": 17.3147,
+          "p99": 27.782600000000002,
+          "samples": 117
+        },
+        "draw_prepare_ms": {
+          "max": 16.472299999999997,
+          "median": 13.4036,
+          "p95": 14.6959,
+          "p99": 15.523900000000001,
+          "samples": 117
+        },
+        "indirect_prepare_ms": {
+          "max": 6.9411,
+          "median": 5.3756,
+          "p95": 6.0978,
+          "p99": 6.7619,
+          "samples": 117
+        },
+        "indirect_setup_ms": {
+          "max": 4.4613000000000005,
+          "median": 3.2310000000000003,
+          "p95": 3.8643,
+          "p99": 4.1043,
+          "samples": 117
+        },
+        "indirect_objects_ms": {
+          "max": 1.9173,
+          "median": 1.4811,
+          "p95": 1.739,
+          "p99": 1.8435,
+          "samples": 117
+        },
+        "indirect_records_ms": {
+          "max": 0.6099,
+          "median": 0.0287,
+          "p95": 0.1088,
+          "p99": 0.3683,
+          "samples": 117
+        },
+        "resource_prepare_ms": {
+          "max": 0.6401,
+          "median": 0.4354,
+          "p95": 0.5074,
+          "p99": 0.5985,
+          "samples": 117
+        },
+        "world_update_ms": {
+          "max": 11.3595,
+          "median": 1.2939,
+          "p95": 8.2543,
+          "p99": 9.3834,
+          "samples": 117
+        },
+        "texture_visibility_ms": {
+          "max": 8.8171,
+          "median": 0.0,
+          "p95": 7.2143,
+          "p99": 8.0015,
+          "samples": 117
+        },
+        "cpu_record_impostor_capture_ms": {
+          "max": 4.9345,
+          "median": 0.8529,
+          "p95": 3.6352,
+          "p99": 4.4279,
+          "samples": 117
+        },
+        "gpu_impostor_capture_ms": {
+          "max": 0.5316159804351628,
+          "median": 0.16915200103539973,
+          "p95": 0.46127999667078257,
+          "p99": 0.5104320007376373,
+          "samples": 117
+        },
+        "gpu_shadow_depth_ms": {
+          "max": 12.19529565423727,
+          "median": 8.155136369168758,
+          "p95": 11.30575966089964,
+          "p99": 11.99404802173376,
+          "samples": 117
+        },
+        "cpu_present_ms": {
+          "max": 5.0955,
+          "median": 0.191,
+          "p95": 3.1403,
+          "p99": 3.636,
+          "samples": 117
+        },
+        "frame_slot_wait_ms": {
+          "max": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "samples": 117
+        }
+      },
+      "counters": {
+        "avatars": {
+          "median": 87.0,
+          "mean": 87.0,
+          "p95": 87.0,
+          "p99": 87.0,
+          "min": 87.0,
+          "max": 87.0
+        },
+        "impostor_full": {
+          "median": 8.0,
+          "mean": 8.0,
+          "p95": 8.0,
+          "p99": 8.0,
+          "min": 8.0,
+          "max": 8.0
+        },
+        "impostor_cached": {
+          "median": 60.0,
+          "mean": 58.51282051282051,
+          "p95": 61.0,
+          "p99": 61.0,
+          "min": 40.0,
+          "max": 61.0
+        },
+        "impostor_fallbacks": {
+          "median": 1.0,
+          "mean": 2.5128205128205128,
+          "p95": 16.0,
+          "p99": 21.0,
+          "min": 0.0,
+          "max": 21.0
+        },
+        "impostor_updates": {
+          "median": 2.0,
+          "mean": 2.0,
+          "p95": 2.0,
+          "p99": 2.0,
+          "min": 2.0,
+          "max": 2.0
+        },
+        "avatar_poses_reused": {
+          "median": 45.0,
+          "mean": 42.76923076923077,
+          "p95": 55.0,
+          "p99": 57.0,
+          "min": 7.0,
+          "max": 58.0
+        },
+        "avatar_async_jobs": {
+          "median": 12.0,
+          "mean": 13.23076923076923,
+          "p95": 31.0,
+          "p99": 42.0,
+          "min": 0.0,
+          "max": 49.0
+        },
+        "avatar_async_pending": {
+          "median": 12.0,
+          "mean": 13.23076923076923,
+          "p95": 31.0,
+          "p99": 42.0,
+          "min": 0.0,
+          "max": 49.0
+        },
+        "avatar_async_published": {
+          "median": 11.0,
+          "mean": 12.632478632478632,
+          "p95": 29.0,
+          "p99": 38.0,
+          "min": 0.0,
+          "max": 43.0
+        },
+        "avatar_async_discarded": {
+          "median": 0.0,
+          "mean": 0.5128205128205128,
+          "p95": 2.0,
+          "p99": 6.0,
+          "min": 0.0,
+          "max": 14.0
+        },
+        "instances": {
+          "median": 21641.0,
+          "mean": 21640.837606837606,
+          "p95": 21641.0,
+          "p99": 21641.0,
+          "min": 21638.0,
+          "max": 21641.0
+        },
+        "prepared_instances": {
+          "median": 21445.0,
+          "mean": 21443.333333333332,
+          "p95": 21446.0,
+          "p99": 21446.0,
+          "min": 21423.0,
+          "max": 21446.0
+        },
+        "prepared_faces": {
+          "median": 85612.0,
+          "mean": 85608.41025641025,
+          "p95": 85614.0,
+          "p99": 85614.0,
+          "min": 85563.0,
+          "max": 85614.0
+        },
+        "visibility_cpu_face_visits": {
+          "median": 26.0,
+          "mean": 58.623931623931625,
+          "p95": 228.0,
+          "p99": 774.0,
+          "min": 6.0,
+          "max": 1445.0
+        },
+        "decode_queued": {
+          "median": 1030.0,
+          "mean": 1019.4017094017094,
+          "p95": 1123.0,
+          "p99": 1127.0,
+          "min": 841.0,
+          "max": 1128.0
+        },
+        "decoding": {
+          "median": 2.0,
+          "mean": 2.0,
+          "p95": 2.0,
+          "p99": 2.0,
+          "min": 2.0,
+          "max": 2.0
+        },
+        "pending_resources": {
+          "median": 2413.0,
+          "mean": 2425.4786324786323,
+          "p95": 2477.0,
+          "p99": 2500.0,
+          "min": 2405.0,
+          "max": 2501.0
+        },
+        "video_local_usage_bytes": {
+          "median": 25319829504.0,
+          "mean": 25309121974.857143,
+          "p95": 25321140224.0,
+          "p99": 25321140224.0,
+          "min": 25252085760.0,
+          "max": 25321140224.0
+        },
+        "video_local_budget_bytes": {
+          "median": 31661002752.0,
+          "mean": 31659036086.857143,
+          "p95": 31661002752.0,
+          "p99": 31661002752.0,
+          "min": 31651762176.0,
+          "max": 31661002752.0
+        }
+      },
+      "background_batches_accounted_next_frame": {
+        "matched": 116,
+        "comparisons": 116
+      },
+      "estimated_foreground_evaluations": {
+        "median": 30.0,
+        "mean": 31.5982905982906,
+        "p95": 44.0,
+        "p99": 53.0,
+        "min": 26.0,
+        "max": 73.0
+      },
+      "decode_queue_first_last": [
+        1127,
+        841
+      ],
+      "worst_avatar_join": {
+        "frame": "11407",
+        "cpu_pre_present_ms": "74.5621",
+        "impostor_cached": "41",
+        "impostor_fallbacks": "20",
+        "avatar_join_ms": "17.606",
+        "avatar_poses_reused": "13",
+        "avatar_async_published": "1"
+      }
+    }
+  },
+  "findings": [
+    "The restarted executable matches the asynchronous build. All 116 observed background handoffs were accounted for by publication/discard on the following frame; there is no accumulating pose-refresh backlog in this sample.",
+    "Avatar join p95 decreased from 7.7421 to 5.4985 ms and p99 from 15.6376 to 6.3664 ms. Median join changed little: 2.8513 to 2.7617 ms. A remaining 17.606 ms foreground wait coincided with 20 impostor fallbacks.",
+    "Median frame interval increased from 57.2279 to 58.6376 ms; p95 decreased from 69.0581 to 66.4752 ms. This live pair does not establish higher typical FPS.",
+    "The main CPU path remains dominant: median pre-Present 57.6103 ms versus GPU 12.6826 ms. Renderer pre-Present is 39.7903 ms, including draw preparation 13.4036 and indirect preparation 5.3756 ms.",
+    "The GPU visibility path is active. 85,612 prepared faces are logical workload, not faces rebuilt each CPU frame; the measured CPU section expansion median is only 26.",
+    "Avatar gather remains 5.3821 ms, scene publication 3.6895 ms, and foreground join 2.7617 ms. The current policy backgrounds only actual cached impostors; uncached/off-camera and urgent content changes still use foreground evaluation.",
+    "Asset loading is materially different: the new decode queue declines from 1127 to 841 and two decode workers stay active. Texture-visibility scanning reaches 7.2143 ms at p95; queue residency and decode timings do not imply equivalent main-thread blocking.",
+    "VRAM usage is approximately 25.3 GB within a 31.7 GB budget, and every frame-slot fence wait is zero. There is no captured evidence of a GPU-fence or residency stall as the primary bottleneck."
+  ],
+  "limitations": [
+    "Different live snapshots: 95 versus 87 avatars, different camera (about 7.1 m and 10 degrees yaw), 74 versus 60 median cached impostors, and substantial new decoder backlog. These are not controlled A/B runs.",
+    "Only 131 and 117 frames (about seven seconds each); high percentiles and worst frames are noisy.",
+    "Existing timers do not isolate impostor grouping/content/bounds preparation. Approximately 15 ms of current CPU recording lies outside the selected disjoint named phases before subtracting partially overlapping shadow-detail scopes. Do not attribute that entire remainder to impostors without another timer or CPU sampling.",
+    "Analysis only: no renderer or scheduling changes made for this capture review."
+  ],
+  "next_priorities": [
+    "Measure impostor grouping/bounds/content validation separately and retain unchanged results; reuse renderer object preparation for the roughly 21,600 instances.",
+    "Reduce synchronous gather/publication and unnecessary foreground poses for non-self avatars without a currently displayed impostor, retaining correct shadow/probe behavior.",
+    "Bound texture-visibility scan work per frame and reassess steady-state timings after the decoder backlog clears."
+  ]
+}

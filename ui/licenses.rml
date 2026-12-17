@@ -1,0 +1,8 @@
+<template name="licenses"><head></head><body>
+<prism-window id="licenses" title="Licenses" class="hidden window-animated">
+    <div class="licenses-layout">
+        <div id="licenses-list" class="content-pane"></div>
+        <div id="licenses-text" class="content-pane"></div>
+    </div>
+</prism-window>
+</body></template>

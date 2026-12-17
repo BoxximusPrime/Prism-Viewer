@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "purpose": "M6 architecture planning source identities; no performance capture or production implementation",
+  "captured_utc": "2026-11-05T04:03:01.599893+00:00",
+  "boxxy_checkout_head": "39d62fbf2e3fed259223b6845e290c8c3e483117",
+  "note": "File hashes identify local content including modifications; checkout HEAD alone does not identify that content. Reference source is not linked into Prism. Research copies are under ignored build/m6-plan-research.",
+  "prism": [
+    {
+      "path": "E:/Prism/src/avatar.h",
+      "bytes": 2381,
+      "sha256": "902ee83bae14ef491c41002142e0983616d767d522f1562073ea1dd43c170ebf"
+    },
+    {
+      "path": "E:/Prism/src/avatar.cpp",
+      "bytes": 14088,
+      "sha256": "840671b43a6f3aff84808cf907c1e68d96948758b8d6c23c8e1e918d3a4feb9d"
+    },
+    {
+      "path": "E:/Prism/src/mesh_decode.cpp",
+      "bytes": 13554,
+      "sha256": "0f40cc8ad815ad10be1f241cf60f631e47bf2d09bd90c43118f9538fd84795b3"
+    },
+    {
+      "path": "E:/Prism/src/world_protocol.cpp",
+      "bytes": 13630,
+      "sha256": "12d46dbfcc0f0f7a34c0450ef2ceb22bf1b596293211a6d4b36682ca1ed64ee9"
+    },
+    {
+      "path": "E:/Prism/src/world_worker.cpp",
+      "bytes": 41149,
+      "sha256": "b317a89e6b9457b70385567636fb1bc396e2e529e250eb03a9aa7fb5de6c3b88"
+    },
+    {
+      "path": "E:/Prism/src/asset_streamer.h",
+      "bytes": 3663,
+      "sha256": "fd2060f0877e0aaad247d45a95f3656bf16a68e02c7c1c8d480695dad018f513"
+    },
+    {
+      "path": "E:/Prism/src/session_login.h",
+      "bytes": 1373,
+      "sha256": "ea41c6169a0ed611a604c39d81ebb35ab5eca116f9c4d605c2e81332a1549c45"
+    },
+    {
+      "path": "E:/Prism/src/session.cpp",
+      "bytes": 22618,
+      "sha256": "b89a7e6961cfa461998d3f85580a12dcdb8b80f1fc522098ef633cb6ef231571"
+    },
+    {
+      "path": "E:/Prism/src/scene.h",
+      "bytes": 2331,
+      "sha256": "e0d49600df55dc4618f933d81d3ec634f4a05de29c53d474a51c30ded8a1f1af"
+    },
+    {
+      "path": "E:/Prism/src/renderer.cpp",
+      "bytes": 92811,
+      "sha256": "8a5ff4dc4acbf965f6e1279519ef61203e6eaaa4759aa3133c74f30c99c5ebbb"
+    },
+    {
+      "path": "E:/Prism/src/indirect_abi.h",
+      "bytes": 1618,
+      "sha256": "52c2f56e8e59eb531b5a7571549e6d71baa0b09e7899be2a872cde54224ecbcb"
+    },
+    {
+      "path": "E:/Prism/src/geometry_workers.h",
+      "bytes": 765,
+      "sha256": "a0d229e4c038dd603d7647639dbce8f2f16758067a0ae0f86e0a7b2a01da24bc"
+    },
+    {
+      "path": "E:/Prism/doc/performance/2026-11-03-m1-replay.md",
+      "bytes": 10441,
+      "sha256": "866acbfb9e6a28d7f1e1a9848da226616c659d1ecd0617f1cf500850431f2f17"
+    },
+    {
+      "path": "E:/Prism/doc/performance/2026-11-03-m1-presentation.md",
+      "bytes": 8035,
+      "sha256": "f7b7300badc93131aa2fcf2f1c6a3d38e26aa97ee117a3098e2409956c86fd3d"
+    },
+    {
+      "path": "E:/Prism/doc/asset-streaming.md",
+      "bytes": 31278,
+      "sha256": "0a9c4dd1b9bac6c89aaab8eac1f3d1a61671962bebf3bd87f7a4d3bd1985c2ac"
+    },
+    {
+      "path": "E:/Prism/src/world_replay.h",
+      "bytes": 1611,
+      "sha256": "d65f1efa978bd21fabf00a5a245629948b2895379644115c624e80b02bf98afd"
+    },
+    {
+      "path": "E:/Prism/src/world_replay.cpp",
+      "bytes": 26904,
+      "sha256": "d3f67852e4b6da5d7b2128daf8e88f876a0a4995a0a6683ecd0b3b86a0361ecc"
+    }
+  ],
+  "boxxy": [
+    {
+      "path": "E:/BoxxyViewer/indra/llprimitive/llmodel.cpp",
+      "bytes": 69054,
+      "sha256": "0eb9920dbb4d8488f8827e55130691bf47a1070b9adb5c37592d7767c799521f"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/lljoint.cpp",
+      "bytes": 33045,
+      "sha256": "b2914974ee765e15237688067f521eb3da213b2775308496079e533b99f41827"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/lljoint.h",
+      "bytes": 10247,
+      "sha256": "f6a3da386ecf8558dccee604f2bb0fc872840154dc86725b82c1a0e93c103ee1"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llkeyframemotion.cpp",
+      "bytes": 99108,
+      "sha256": "40e082dec1042c6a005d7f8776b78b34edaf900f2d771412b5ba45ed49cfb9e1"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcommon/llassettype.cpp",
+      "bytes": 11008,
+      "sha256": "a6e6dd0011cd3ac513a7fe9d3a1762055a25f3f0f9f3125440f857431c33f021"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llmath/llvolume.cpp",
+      "bytes": 222345,
+      "sha256": "1965be5912ad6d48ec3f3e3cc3f2b2c76696a083692874a071ec2bb1b5dc9d81"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llavatarappearance.cpp",
+      "bytes": 74147,
+      "sha256": "7878e23930df7293508d264dffc81735fe6ae383f97615dac30ec91fae462fa3"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llavatarappearancedefines.cpp",
+      "bytes": 20613,
+      "sha256": "eb65f885cb9feefd69d8eb268cc6f709bbfb2795c264b37850b5469de18c33e4"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/character/avatar_skeleton.xml",
+      "bytes": 43221,
+      "sha256": "adf352f0f4a65f19cbfd4665fc71c0450bc0a23a489ac6eb52987e343f221e19"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/character/avatar_lad.xml",
+      "bytes": 354436,
+      "sha256": "ace7a7aebac5bee593d2ec2f5a487404cf53859e54537d00e53173c8fa1ee2cd"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llvoavatar.cpp",
+      "bytes": 464847,
+      "sha256": "2ac9f432a0bdc6d0137dd156eb586a6a7245757f35c932195be9dc8415feb6a8"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llvoavatarself.cpp",
+      "bytes": 103950,
+      "sha256": "869498dfacf05009cde804392fb8f8ecb3ef20d54a393e64523cfcbaa2ca128f"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llvovolume.cpp",
+      "bytes": 246633,
+      "sha256": "acd9e5495390ccbe869b4b13673da8dcd01ce711d26276ba1956709ef0c39764"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llviewermessage.cpp",
+      "bytes": 255740,
+      "sha256": "0d43ed0938facff1c6ce4f7cb5dfca491e6add88866ae69e30bc35b9b8a74a49"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llstartup.cpp",
+      "bytes": 161009,
+      "sha256": "0fc1a52e41a2eb3548d2b7bb57103990fdf017b65da72afc46d900f87bd9ad2b"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llviewerassetstorage.cpp",
+      "bytes": 24741,
+      "sha256": "dc681865932b48979cd9176f3d9d882c5d71167cf047986d422c25a98eb372e6"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llagentwearables.cpp",
+      "bytes": 60206,
+      "sha256": "bc4c96ce261e18cdbc4db4951f2a0c6777c26690f1b2a7b0f279cf9a543ade1e"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/app_settings/shaders/class1/avatar/objectSkinV.glsl",
+      "bytes": 3414,
+      "sha256": "7157ded5ffe924524582afed9a53d60de9105314ce373dcce016bfdffd6dc497"
+    },
+    {
+      "path": "E:/BoxxyViewer/scripts/messages/message_template.msg",
+      "bytes": 240549,
+      "sha256": "613f11f28e9ae02a34643dd6c03c9f94b78da3bbea524d34aeb772f5cb4e614d"
+    }
+  ],
+  "kirsten": [
+    {
+      "path": "E:/Prism/build/m6-plan-research/kirsten-r4310-llviewerobjectlist.cpp",
+      "bytes": 70382,
+      "sha256": "faa77a9a1a0f3ed2d8e7f7273015e7f1c4a0c4672e32310060bb92ecfa352ddf",
+      "url": "https://svn.code.sf.net/p/kirstensviewers/code/!svn/rvr/4310/S24/indra/newview/llviewerobjectlist.cpp",
+      "repository_revision": 4310,
+      "http_etag": "4221//S24/indra/newview/llviewerobjectlist.cpp",
+      "relevant_lines": [
+        940,
+        1084,
+        1185
+      ]
+    }
+  ],
+  "web_sources": [
+    "https://sourceforge.net/projects/kirstensviewers/files/",
+    "https://learn.microsoft.com/en-us/windows/win32/direct3d12/design-philosophy-of-command-queues-and-command-lists",
+    "https://github.com/NVIDIA-RTX/NVRHI",
+    "https://wiki.secondlife.com/wiki/Mesh/Mesh_Asset_Format",
+    "https://wiki.secondlife.com/wiki/AvatarAppearance",
+    "https://wiki.secondlife.com/wiki/AvatarAnimation",
+    "https://dev.epicgames.com/documentation/en-us/unreal-engine/skeletal-mesh-rendering-paths-in-unreal-engine"
+  ]
+}

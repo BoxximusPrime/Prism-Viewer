@@ -1,0 +1,27 @@
+#translate { left: 72dp; top: 120dp; width: 380dp; height: 214dp; min-width: 300dp; min-height: 180dp; padding: 10dp; }
+#translate .window-content { overflow: hidden; display: flex; flex-direction: column; gap: 9dp; }
+.translate-option { display: flex; align-items: center; gap: 7dp; white-space: nowrap; }
+.translate-note { color: #afafaf; font-size: 12dp; line-height: 1.35; }
+.translate-state { display: flex; align-items: center; gap: 7dp; }
+.translate-dot { width: 9dp; height: 9dp; border-radius: 5dp; background-color: #606060; flex-shrink: 0; }
+.translate-dot.busy { background-color: #d9b45c; }
+.translate-dot.ready { background-color: #74c48c; }
+.translate-dot.error { background-color: #e38d81; }
+#translate-state-text.error { color: #e2a29a; }
+.translate-progress { height: 8dp; background-color: #1d1d1d; border: 1dp #505050; border-radius: 4dp; overflow: hidden; }
+.translate-progress-fill { height: 100%; width: 0%; background-color: #74c48c; border-radius: 3dp; }
+.dock-item-translate .dock-label { width: 150dp; }
+#chat-translate { flex: 0 0 auto; width: 92dp; margin-left: 6dp; font-size: 13dp; }
+#chat-translate.gone, .dm-translate.gone { display: none; }
+#chat-translate:placeholder-shown, .dm-translate:placeholder-shown { color: #8f8f8f; }
+#chat-translate.invalid, .dm-translate.invalid { border-color: #e38d81; }
+.dm-translate { flex: 0 0 auto; width: 96dp; height: 28dp; margin-left: 2dp; font-size: 13dp; }
+/* Text translated into the viewer's own language, in local chat and DMs alike. */
+.chat-translation, .dm-translation { color: #9fd1ae; }
+#chat-bar.translating { width: 530dp; }
+.chat-original { color: #afafaf; }
+.dm-original { color: #969696; }
+.dm-actions .dm-action { flex-shrink: 0; }
+.dm-actions .dm-translate { flex: 1 1 auto; width: auto; min-width: 70dp; max-width: 130dp; margin-left: 4dp; }
+#dm-live-chiclets.translating { left: 572dp; }
+@media (max-width: 700dp) { #dm-live-chiclets.translating { left: 22dp; } }

@@ -1,0 +1,210 @@
+<template name="inventory">
+<head>
+</head>
+<body>
+<prism-window id="inventory" title="Inventory" icon="inventory-icons/box-accent.png" class="panel hidden window-animated">
+        <div class="inventory-toolbar">
+            <div class="inventory-search-box"><img src="inventory-icons/search.png" /><input id="inventory-search" type="text" placeholder="Search inventory" data-placeholder="Search inventory" /><button id="inventory-search-clear" class="flat gone" title="Clear search" aria-label="Clear search"><img src="inventory-icons/x.png" /></button></div>
+            <div class="inventory-display"><button id="inventory-display" class="inventory-tool" title="Display options" aria-label="Display options"><img src="inventory-icons/sliders-horizontal.png" /><img class="small-icon" src="inventory-icons/chevron-down.png" /></button>
+                <div id="inventory-display-menu" class="inventory-display-menu gone"><label class="inventory-display-option"><input id="inventory-show-dates" type="checkbox" /><span>Created date</span></label><label class="inventory-display-option"><input id="inventory-folders-by-name" type="checkbox" /><span>Folders always by name</span></label></div></div>
+            <div class="inventory-filter-wrap"><button id="inventory-filter" class="inventory-tool" title="Filter" aria-label="Filter"><img src="inventory-icons/filter.png" /><img class="small-icon" src="inventory-icons/chevron-down.png" /></button>
+                <div id="inventory-filter-menu" class="inventory-display-menu inventory-filter-menu gone">
+                    <div id="inventory-filter-kinds" class="inventory-filter-kinds">
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="0" checked="checked" /><span>Animations</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="3" checked="checked" /><span>Body parts</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="1" checked="checked" /><span>Calling cards</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="2" checked="checked" /><span>Clothing</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="4" checked="checked" /><span>Gestures</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="5" checked="checked" /><span>Landmarks</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="6" checked="checked" /><span>Materials</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="7" checked="checked" /><span>Notecards</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="8" checked="checked" /><span>Objects</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="9" checked="checked" /><span>Scripts</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="13" checked="checked" /><span>Settings</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="12" checked="checked" /><span>Snapshots</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="10" checked="checked" /><span>Sounds</span></label>
+                    <label class="inventory-display-option"><input type="checkbox" data-kind="11" checked="checked" /><span>Textures</span></label>
+                    </div>
+                    <div class="inventory-filter-row"><button id="inventory-filter-all" class="flat"><span>All</span></button><button id="inventory-filter-none" class="flat"><span>None</span></button></div>
+                    <div class="inventory-filter-rule"></div>
+                    <label class="inventory-display-option"><input id="inventory-filter-folders" type="checkbox" /><span>Always show folders</span></label>
+                    <div class="inventory-filter-row"><label class="inventory-display-option"><input id="inventory-filter-mine" type="checkbox" checked="checked" /><span>Created by me</span></label><label class="inventory-display-option"><input id="inventory-filter-others" type="checkbox" checked="checked" /><span>By others</span></label></div>
+                    <div class="inventory-filter-rule"></div>
+                    <div class="inventory-filter-row"><select id="inventory-filter-age"><option value="0" selected="selected">Any age</option><option value="1">Newer than</option><option value="-1">Older than</option></select><select id="inventory-filter-span" disabled="disabled"><option value="3600">1 hour</option><option value="21600">6 hours</option><option value="86400" selected="selected">1 day</option><option value="259200">3 days</option><option value="604800">1 week</option><option value="2592000">1 month</option><option value="15552000">6 months</option><option value="31536000">1 year</option></select></div>
+                </div></div>
+            <button id="inventory-create" class="button-accent inventory-create" title="Make something new in the selected folder"><img src="inventory-icons/plus.png" /><span>Create</span><img class="small-icon" src="inventory-icons/chevron-down.png" /></button>
+        </div>
+        <div class="inventory-tabs"><button id="inventory-all" class="flat active">All</button><button id="inventory-recent" class="flat">Recent</button><button id="inventory-worn" class="flat">Worn</button><button id="inventory-favorites" class="flat">Favorites</button></div>
+        <div class="inventory-columns">
+            <div class="inventory-folders">
+                <div id="inventory-pins" class="inventory-pins gone"></div>
+                <div id="inventory-tree" class="inventory-tree"><div id="inventory-tree-top"></div><div id="inventory-tree-rows"></div><div id="inventory-tree-bottom"></div></div>
+            </div>
+            <div class="inventory-items">
+                <div id="inventory-folder-header" class="inventory-columns-header"><span class="inventory-name"><span id="inventory-folder-name">Inventory</span></span></div>
+                <div id="inventory-list" class="inventory-list"><div id="inventory-list-up" class="inventory-row inventory-up gone" data-kind="folder"><span class="inventory-name"><img src="inventory-icons/folder.png" /><span class="inventory-label">..</span></span></div><div id="inventory-list-top"></div><div id="inventory-list-rows"></div><div id="inventory-list-bottom"></div></div>
+            </div>
+        </div>
+        <div id="inventory-edit-row" class="inventory-edit-row gone"><span id="inventory-edit-label"></span><button id="inventory-edit-confirm" class="button-accent">Delete</button><button id="inventory-edit-cancel">Cancel</button></div>
+        <div class="inventory-progress"><span id="inventory-status"></span><button id="inventory-retry" class="flat gone">Retry</button></div>
+        <div class="inventory-actions"><button id="inventory-upload"><img src="inventory-icons/cloud-upload.png" /><span>Upload</span><img class="small-icon" src="inventory-icons/chevron-down.png" /></button><span class="inventory-action-spacer"></span><button id="inventory-copy" class="inventory-tool" title="Copy" disabled="disabled"><img src="inventory-icons/copy.png" /></button><button id="inventory-cut" class="inventory-tool" title="Cut" disabled="disabled"><img src="inventory-icons/scissors.png" /></button><button id="inventory-paste" class="inventory-tool" title="Paste" disabled="disabled"><img src="inventory-icons/clipboard.png" /></button><button id="inventory-star" class="inventory-tool" title="Add to favorites" aria-label="Add to favorites" disabled="disabled"><img src="inventory-icons/star.png" /></button><button id="inventory-delete" class="inventory-tool" title="Delete" disabled="disabled"><img src="inventory-icons/trash-2.png" /></button><button id="inventory-more" class="inventory-tool" title="Inventory keywords"><img src="inventory-icons/ellipsis.png" /></button></div>
+        <div id="inventory-create-menu" class="inventory-new-menu inventory-create-menu gone"></div>
+        <div id="inventory-upload-menu" class="inventory-upload-menu gone">
+            <button class="flat"><img src="inventory-icons/cloud-upload.png" /><span>Upload Object...</span></button>
+            <button id="inventory-upload-texture" class="flat"><img src="inventory-icons/image.png" /><span>Upload Texture...</span></button>
+            <button class="flat"><img src="inventory-icons/shirt.png" /><span>Upload Clothing...</span></button>
+            <button class="flat"><img src="inventory-icons/accessibility.png" /><span>Upload Animation...</span></button>
+            <button class="flat"><img src="inventory-icons/box.png" /><span>Bulk Upload...</span></button>
+        </div>
+        <div id="inventory-item-menu" class="inventory-item-menu inventory-context-menu gone">
+            <div class="menu-group">
+                <button id="inventory-menu-open" class="flat">Open</button>
+                <button id="inventory-menu-teleport" class="flat">Teleport</button>
+                <button id="inventory-menu-play" class="flat">Play</button>
+                <button id="inventory-menu-gesture" class="flat gone">Activate</button>
+                <button id="inventory-menu-edit" class="flat">Edit</button>
+                <button id="inventory-menu-compare" class="flat gone">Compare Items</button>
+                <button id="inventory-menu-share" class="flat">Share</button>
+            </div>
+            <div class="menu-group">
+                <button id="inventory-attachment-action" class="flat">Attach</button>
+                <button id="inventory-menu-attach-to" class="flat">Attach to &#8250;</button>
+                <div id="inventory-attach-menu" class="inventory-new-menu inventory-attach-menu gone">
+                    <div class="inventory-new-column">
+                        <div class="inventory-new-heading">Head</div>
+                        <button class="flat" data-point="2">Skull</button>
+                        <button class="flat" data-point="12">Chin</button>
+                        <button class="flat" data-point="47">Jaw</button>
+                        <button class="flat" data-point="11">Mouth</button>
+                        <button class="flat" data-point="52">Tongue</button>
+                        <button class="flat" data-point="17">Nose</button>
+                        <button class="flat" data-point="15">Left Eye</button>
+                        <button class="flat" data-point="16">Right Eye</button>
+                        <button class="flat" data-point="50">Alt Left Eye</button>
+                        <button class="flat" data-point="51">Alt Right Eye</button>
+                        <button class="flat" data-point="13">Left Ear</button>
+                        <button class="flat" data-point="14">Right Ear</button>
+                        <button class="flat" data-point="48">Alt Left Ear</button>
+                        <button class="flat" data-point="49">Alt Right Ear</button>
+                        <button class="flat" data-point="39">Neck</button>
+                    </div>
+                    <div class="inventory-new-column">
+                        <div class="inventory-new-heading">Body</div>
+                        <button class="flat" data-point="1">Chest</button>
+                        <button class="flat" data-point="29">Left Pec</button>
+                        <button class="flat" data-point="30">Right Pec</button>
+                        <button class="flat" data-point="28">Stomach</button>
+                        <button class="flat" data-point="9">Spine</button>
+                        <button class="flat" data-point="10">Pelvis</button>
+                        <button class="flat" data-point="53">Groin</button>
+                        <button class="flat" data-point="40">Avatar Center</button>
+                        <div class="inventory-new-heading">Tail and Wings</div>
+                        <button class="flat" data-point="43">Tail Base</button>
+                        <button class="flat" data-point="44">Tail Tip</button>
+                        <button class="flat" data-point="45">Left Wing</button>
+                        <button class="flat" data-point="46">Right Wing</button>
+                    </div>
+                    <div class="inventory-new-column">
+                        <div class="inventory-new-heading">Arms</div>
+                        <button class="flat" data-point="3">Left Shoulder</button>
+                        <button class="flat" data-point="20">Left Upper Arm</button>
+                        <button class="flat" data-point="21">Left Forearm</button>
+                        <button class="flat" data-point="5">Left Hand</button>
+                        <button class="flat" data-point="41">Left Ring Finger</button>
+                        <button class="flat" data-point="4">Right Shoulder</button>
+                        <button class="flat" data-point="18">Right Upper Arm</button>
+                        <button class="flat" data-point="19">Right Forearm</button>
+                        <button class="flat" data-point="6">Right Hand</button>
+                        <button class="flat" data-point="42">Right Ring Finger</button>
+                    </div>
+                    <div class="inventory-new-column">
+                        <div class="inventory-new-heading">Legs</div>
+                        <button class="flat" data-point="25">Left Hip</button>
+                        <button class="flat" data-point="26">Left Upper Leg</button>
+                        <button class="flat" data-point="27">Left Lower Leg</button>
+                        <button class="flat" data-point="7">Left Foot</button>
+                        <button class="flat" data-point="54">Left Hind Foot</button>
+                        <button class="flat" data-point="22">Right Hip</button>
+                        <button class="flat" data-point="23">Right Upper Leg</button>
+                        <button class="flat" data-point="24">Right Lower Leg</button>
+                        <button class="flat" data-point="8">Right Foot</button>
+                        <button class="flat" data-point="55">Right Hind Foot</button>
+                    </div>
+                </div>
+                <button id="inventory-menu-attach-hud" class="flat">Attach to HUD &#8250;</button>
+                <div id="inventory-hud-menu" class="inventory-new-menu inventory-hud-menu gone">
+                    <div class="inventory-new-column">
+                        <div class="inventory-new-heading">HUD</div>
+                        <button class="flat" data-point="34">Top Left</button>
+                        <button class="flat" data-point="33">Top</button>
+                        <button class="flat" data-point="32">Top Right</button>
+                        <button class="flat" data-point="35">Center</button>
+                        <button class="flat" data-point="31">Center 2</button>
+                        <button class="flat" data-point="36">Bottom Left</button>
+                        <button class="flat" data-point="37">Bottom</button>
+                        <button class="flat" data-point="38">Bottom Right</button>
+                    </div>
+                </div>
+                <button id="inventory-replace-outfit" class="flat">Replace Outfit</button>
+                <button id="inventory-add-outfit" class="flat">Add to Outfit</button>
+                <button id="inventory-remove-outfit" class="flat">Take Off</button>
+            </div>
+            <div class="menu-group">
+                <button id="inventory-add-new" class="flat">New &#8250;</button>
+                <!-- What can be made, by data-new. The toolbar's Create menu (#inventory-create-menu) is a copy made at load:
+                     entries here make it in the right-clicked folder, entries there in the selected folder. -->
+                <div id="inventory-new-menu" class="inventory-new-menu gone">
+                    <div class="inventory-new-column">
+                        <div class="inventory-new-heading">Items</div>
+                        <button id="inventory-new-folder" class="flat" data-new="folder">Folder</button>
+                        <button id="inventory-new-script" class="flat" data-new="script">Script</button>
+                        <button id="inventory-new-notecard" class="flat" data-new="notecard">Notecard</button>
+                        <button id="inventory-new-gesture" class="flat" data-new="gesture">Gesture</button>
+                        <button id="inventory-new-material" class="flat" data-new="material">Material</button>
+                        <div class="inventory-new-heading">Body parts</div>
+                        <button id="inventory-new-shape" class="flat" data-new="shape">Shape</button>
+                        <button id="inventory-new-skin" class="flat" data-new="skin">Skin</button>
+                        <button id="inventory-new-hair" class="flat" data-new="hair">Hair</button>
+                        <button id="inventory-new-eyes" class="flat" data-new="eyes">Eyes</button>
+                    </div>
+                    <div class="inventory-new-column">
+                        <div class="inventory-new-heading">Clothing</div>
+                        <button id="inventory-new-shirt" class="flat" data-new="shirt">Shirt</button>
+                        <button id="inventory-new-pants" class="flat" data-new="pants">Pants</button>
+                        <button id="inventory-new-shoes" class="flat" data-new="shoes">Shoes</button>
+                        <button id="inventory-new-socks" class="flat" data-new="socks">Socks</button>
+                        <button id="inventory-new-jacket" class="flat" data-new="jacket">Jacket</button>
+                        <button id="inventory-new-gloves" class="flat" data-new="gloves">Gloves</button>
+                        <button id="inventory-new-undershirt" class="flat" data-new="undershirt">Undershirt</button>
+                        <button id="inventory-new-underpants" class="flat" data-new="underpants">Underpants</button>
+                        <button id="inventory-new-skirt" class="flat" data-new="skirt">Skirt</button>
+                        <button id="inventory-new-alpha" class="flat" data-new="alpha">Alpha</button>
+                        <button id="inventory-new-tattoo" class="flat" data-new="tattoo">Tattoo</button>
+                        <button id="inventory-new-universal" class="flat" data-new="universal">Universal</button>
+                        <button id="inventory-new-physics" class="flat" data-new="physics">Physics</button>
+                    </div>
+                </div>
+                <button id="inventory-menu-upload" class="flat">Upload Texture...</button>
+            </div>
+            <div class="menu-group">
+                <button id="inventory-menu-cut" class="flat">Cut</button>
+                <button id="inventory-menu-copy" class="flat">Copy</button>
+                <button id="inventory-menu-paste" class="flat">Paste</button>
+                <button id="inventory-menu-paste-link" class="flat">Paste as Link</button>
+                <button id="inventory-menu-rename" class="flat">Rename</button>
+            </div>
+            <div class="menu-group">
+                <button id="inventory-menu-favorite" class="flat">Add to Favorites</button>
+                <button id="inventory-menu-find-original" class="flat">Show Original</button>
+                <button id="inventory-menu-properties" class="flat">Properties</button>
+                <button id="inventory-menu-copy-uuid" class="flat">Copy UUID</button>
+                <button id="inventory-menu-copy-asset" class="flat">Copy Asset UUID</button>
+            </div>
+            <div class="menu-group">
+                <button id="inventory-menu-empty-trash" class="flat">Empty Trash</button>
+                <button id="inventory-menu-delete" class="flat">Delete</button>
+            </div>
+        </div>
+    </prism-window>
+</body>
+</template>

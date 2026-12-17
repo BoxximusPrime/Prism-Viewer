@@ -1,0 +1,33 @@
+<template name="direct-message">
+<head>
+</head>
+<body>
+<prism-window id="dm-live" class="dm-window hidden window-animated" title="" icon="dm/avatar-fallback.png" action-icon="dm/minimize.png" action-title="Minimize">
+        <div class="dm-actions">
+            <button id="dm-view-profile" class="dm-action" title="View profile" aria-label="View profile"><img src="dm/person.png" /></button>
+            <button id="dm-add-friend" class="dm-action" title="Add Friend" aria-label="Add Friend"><img src="dm/add-person.png" /></button>
+            <button class="flat dm-action" title="Voice call" disabled="disabled"><img src="dm/phone.png" /></button>
+            <button id="dm-teleport-offer" class="dm-action" title="Offer teleport"><img src="dm/teleport-offer.png" /></button>
+            <button id="dm-teleport-request" class="dm-action" title="Request teleport"><img src="dm/teleport-request.png" /></button>
+            <button class="flat dm-action" title="Add person" disabled="disabled"><img src="dm/add-person.png" /></button>
+            <button id="dm-more" class="flat dm-action" title="More"><img src="inventory-icons/ellipsis.png" /></button>
+            <div id="dm-more-menu" class="dm-more-menu gone"><button id="dm-zoom" class="flat gone">Zoom In</button><button id="dm-pay" class="flat">Pay</button><button id="dm-block" class="flat">Block</button></div>
+            <input id="dm-translate" class="dm-translate gone" type="text" maxlength="40" placeholder="Speak in" title="Language your messages to this person are translated into before they are sent. Leave empty to send as typed." aria-label="Translate messages into" />
+        </div>
+        <div id="dm-invitation" class="dm-invitation gone"><span id="dm-invitation-label"></span><button id="dm-invitation-accept" class="button-accent">Teleport</button><button id="dm-invitation-decline">Decline</button></div>
+        <div id="dm-friend-request" class="dm-invitation gone"><span>Friend request</span><button id="dm-friend-accept" class="button-accent">Accept</button><button id="dm-friend-decline">Decline</button></div>
+        <div id="dm-live-history" class="dm-history"></div>
+        <div id="dm-live-status"></div>
+        <div id="dm-live-typing" class="dm-typing"><span></span><span class="dm-typing-dots">...</span></div>
+        <div class="dm-compose">
+            <textarea id="dm-live-draft" maxlength="1023" rows="1" placeholder="Message"></textarea>
+            <prism-spellcheck />
+            <div id="dm-emoji" class="chat-emoji" data-input="dm-live-draft">
+                <button class="flat emoji-toggle" title="Emoji" aria-label="Emoji" aria-expanded="false">&#9786;</button>
+                <div class="emoji-picker gone"></div>
+            </div>
+            <button id="dm-live-send" class="flat dm-send" title="Send">Send</button>
+        </div>
+    </prism-window>
+</body>
+</template>

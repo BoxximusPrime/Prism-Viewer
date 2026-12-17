@@ -1,0 +1,286 @@
+{
+ "title": "Shadows",
+ "order": 1,
+ "events": "shadows.events",
+ "size": 512,
+ "water": null,
+ "views": [
+  {
+   "name": "station",
+   "label": "Station",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    150,
+    60,
+    23
+   ],
+   "note": "every chart from where its distance is true: each should look the same"
+  },
+  {
+   "name": "chart-2.5",
+   "label": "2.5 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    148.393,
+    21.915,
+    23.0
+   ],
+   "fov": 8,
+   "note": "the cascade 0 chart through a narrow lens, from the station"
+  },
+  {
+   "name": "chart-5",
+   "label": "5 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    147.609,
+    24.391,
+    23.0
+   ],
+   "fov": 8,
+   "note": "the cascade 0 chart through a narrow lens, from the station"
+  },
+  {
+   "name": "chart-10",
+   "label": "10 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    147.052,
+    29.556,
+    23.0
+   ],
+   "fov": 8,
+   "note": "the cascade 0 chart through a narrow lens, from the station"
+  },
+  {
+   "name": "chart-22",
+   "label": "22 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    147.81,
+    41.891,
+    23.0
+   ],
+   "fov": 8,
+   "note": "the cascade 1 chart through a narrow lens, from the station"
+  },
+  {
+   "name": "chart-45",
+   "label": "45 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    154.481,
+    64.776,
+    23.0
+   ],
+   "fov": 8,
+   "note": "the cascade 1 chart through a narrow lens, from the station"
+  },
+  {
+   "name": "chart-90",
+   "label": "90 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    176.528,
+    106.002,
+    24.5
+   ],
+   "fov": 8,
+   "note": "the ring 1 chart through a narrow lens, from the station"
+  },
+  {
+   "name": "chart-180",
+   "label": "180 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    236.086,
+    178.08,
+    29.0
+   ],
+   "fov": 8,
+   "note": "the ring 2 chart through a narrow lens, from the station"
+  },
+  {
+   "name": "chart-320",
+   "label": "320 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    355.692,
+    265.134,
+    36.0
+   ],
+   "fov": 8,
+   "note": "the unshadowed chart through a narrow lens, from the station"
+  },
+  {
+   "name": "detail",
+   "label": "1.2 m",
+   "position": [
+    150,
+    20,
+    23
+   ],
+   "look_at": [
+    150,
+    21.2,
+    22.45
+   ],
+   "fov": 8,
+   "note": "the detail map's chart through a narrow lens, from the station"
+  },
+  {
+   "name": "posts",
+   "label": "Posts",
+   "position": [
+    108.5,
+    20,
+    23
+   ],
+   "look_at": [
+    110,
+    80,
+    20
+   ],
+   "note": "post shadows across each band's edge"
+  },
+  {
+   "name": "lab",
+   "label": "Lab",
+   "position": [
+    66,
+    6,
+    27
+   ],
+   "look_at": [
+    66,
+    42,
+    20
+   ],
+   "note": "acne on turned walls and ramps, terminators on balls"
+  },
+  {
+   "name": "sheds",
+   "label": "Sheds",
+   "position": [
+    58,
+    82,
+    22.2
+   ],
+   "look_at": [
+    58,
+    68,
+    21
+   ],
+   "note": "inside both sheds should be dark"
+  },
+  {
+   "name": "bench",
+   "label": "Bench",
+   "position": [
+    80,
+    9.3,
+    21.25
+   ],
+   "look_at": [
+    80,
+    10,
+    20.8
+   ],
+   "note": "the detail map within 1.5 m"
+  },
+  {
+   "name": "hills",
+   "label": "Hills",
+   "position": [
+    365,
+    128,
+    37.58
+   ],
+   "look_at": [
+    410,
+    190,
+    21.53
+   ],
+   "note": "pole shadows should start at each pole's foot"
+  },
+  {
+   "name": "hills-grazing",
+   "label": "Hills, low sun",
+   "position": [
+    365,
+    128,
+    37.58
+   ],
+   "look_at": [
+    410,
+    190,
+    21.53
+   ],
+   "settings": {
+    "graphics.sun_heading": 130,
+    "graphics.sun_elevation": 15
+   },
+   "note": "the sun 15 degrees up, from the side"
+  },
+  {
+   "name": "overview",
+   "label": "Overview",
+   "position": [
+    150,
+    -60,
+    120
+   ],
+   "look_at": [
+    200,
+    150,
+    20
+   ],
+   "note": "the whole range from above"
+  }
+ ],
+ "day_position": 0.5,
+ "sun": [
+  170,
+  40
+ ],
+ "settings": {
+  "graphics.draw_distance": 512
+ },
+ "prims": 655
+}

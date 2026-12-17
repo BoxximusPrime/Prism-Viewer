@@ -1,0 +1,29 @@
+<rml>
+<head>
+    <title>Add Friend</title>
+    <link type="text/rcss" href="theme.rcss" />
+    <style>
+        #friend-request-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; pointer-events: auto; background-color: rgba(0, 0, 0, 70); }
+        #friend-request-dialog { position: relative; left: auto; top: auto; width: 380dp; min-width: 0; max-width: 92vw; max-height: 90vh; }
+        #friend-request-dialog .window-resize { display: none; }
+        #friend-request-dialog .window-move { pointer-events: none; cursor: default; }
+        #friend-request-question { word-break: break-word; }
+        #friend-request-message { width: 100%; box-sizing: border-box; margin-top: 12dp; }
+        #friend-request-status { color: #e6ad69; }
+        #friend-request-actions { display: flex; justify-content: flex-end; gap: 6dp; margin-top: 12dp; }
+    </style>
+</head>
+<body>
+    <div id="friend-request-backdrop">
+        <prism-window id="friend-request-dialog" title="Add Friend">
+            <div id="friend-request-question"></div>
+            <input id="friend-request-message" type="text" maxlength="1023" aria-label="Friend request message" />
+            <div id="friend-request-status"></div>
+            <div id="friend-request-actions">
+                <button id="friend-request-cancel">Cancel</button>
+                <button id="friend-request-send" class="primary">Send Request</button>
+            </div>
+        </prism-window>
+    </div>
+</body>
+</rml>

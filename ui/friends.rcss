@@ -1,0 +1,71 @@
+.friends-window { left: auto; right: 22dp; top: 72dp; width: 400dp; height: 560dp; min-width: 300dp; min-height: 260dp; padding: 12dp; }
+.friends-window .window-content { display: flex; flex-direction: column; overflow: hidden; }
+.friends-search-row { display: flex; align-items: center; }
+.friends-search { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; height: 34dp; padding-left: 8dp; border: 1dp #494949; border-radius: 6dp; background-color: #1b1b1b; }
+.friends-search-action { width: 32dp; height: 32dp; margin-left: 5dp; padding: 7dp; }
+.friends-search-action img { width: 16dp; height: 16dp; pointer-events: none; }
+.friends-search img { width: 18dp; height: 18dp; pointer-events: none; }
+/* The field inside a search box has no box of its own (People, Add friend, Groups and group members). */
+.friends-search input, .friends-search input:focus, .friends-search input:hover { flex: 1 1 auto; min-width: 0; background-color: transparent; border: 0dp transparent; }
+/* Styled with the Outfits tabs (outfits.rcss). */
+.friends-tabs { margin: 9dp 0; }
+.friends-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; background-color: rgba(17,17,17,238); border-radius: 6dp; padding: 4dp; }
+.friends-heading { padding: 8dp 6dp 4dp; color: #dedede; border-bottom: 1dp #3a3a3a; }
+.friends-heading-count { margin-left: 6dp; color: #8c8c8c; }
+.friend-row { position: relative; display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 54dp; padding: 4dp 6dp; border-radius: 5dp; }
+.friend-row:hover { background-color: #2a2a2a; }
+.friend-row.selected { background-color: #2c4f37; }
+.friend-row.offline .friend-picture, .friend-row.offline .friend-names { opacity: 0.6; }
+.friend-picture { position: relative; flex: 0 0 auto; width: 36dp; height: 36dp; margin-right: 9dp; pointer-events: none; }
+/* The picture is clipped by its frame: an image's own border-radius does not round it. */
+.friend-avatar-frame { width: 36dp; height: 36dp; border-radius: 6dp; overflow: hidden; clip: always; }
+.friend-avatar { display: block; width: 36dp; height: 36dp; }
+/* The presence dot sits on the picture's corner, ringed in the list's colour. */
+.friend-dot { position: absolute; left: 1dp; bottom: 1dp; width: 6dp; height: 6dp; border-radius: 12dp; border: 1dp #151515; background-color: #6c6c6c; }
+.friend-dot.online { background-color: #40d479; }
+.friend-star { position: absolute; left: -4dp; top: -4dp; width: 15dp; height: 15dp; border-radius: 8dp; background-color: #151515; }
+.friend-star img { display: block; width: 11dp; height: 11dp; margin: 2dp; image-color: #ffcc33; }
+.friend-names { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; pointer-events: none; }
+.friend-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f0f0f0; }
+.friend-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12dp; color: #8c8c8c; }
+.friend-sub.gone { display: none; }
+/* The row under the pointer shows its actions where its rights are; the rights are changed from the menu. */
+.friend-hover { display: none; flex: 0 0 auto; align-items: center; margin-left: 8dp; }
+.friend-row:hover .friend-hover { display: flex; }
+.friend-row:hover .friend-rights { display: none; }
+.friend-act { display: flex; align-items: center; justify-content: center; width: 26dp; height: 26dp; padding: 0; border-radius: 4dp; }
+.friend-act:hover { background-color: #3a3a3a; }
+.friend-act img, .friend-right img, .friend-has img { width: 14dp; height: 14dp; pointer-events: none; }
+.friend-act img { width: 16dp; height: 16dp; image-color: #ffffff; }
+.friend-rights { flex: 0 0 auto; display: flex; align-items: center; margin-left: 8dp; }
+.friend-right { display: flex; align-items: center; justify-content: center; width: 22dp; height: 24dp; padding: 0; border-radius: 4dp; }
+.friend-right img { image-color: #5e5e5e; }
+.friend-right:hover { background-color: #3a3a3a; }
+.friend-right.on { background-color: #2c4f37; }
+.friend-right.on img { image-color: #7fe0a3; }
+.friend-rights-divider { width: 1dp; height: 18dp; margin: 0 5dp 0 4dp; background-color: #444444; }
+/* Same border box as the buttons beside it, or the icon sits on a text line a few dp high. */
+.friend-has { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 20dp; height: 24dp; }
+.friend-has img { image-color: #4a4a4a; }
+.friend-has.on img { image-color: #5cc6d6; }
+.friends-empty { padding: 12dp 6dp; color: #b4b4b4; }
+#friends-status { font-size: 12dp; color: var(--muted); }
+.friends-search-action.active { background-color: #315d3e; }
+#friends-add-panel { margin-top: 8dp; }
+#friends-add-panel.gone, #friends-confirm.gone { display: none; }
+#friends-add-results { max-height: 160dp; overflow-y: auto; }
+.friend-add-result { display: flex; width: 100%; height: 30dp; padding: 4dp 8dp; text-align: left; border-radius: 5dp; }
+.friend-add-result span { pointer-events: none; }
+.friend-add-result span:first-child { flex: 1 1 auto; }
+.friend-add-known { color: #8c8c8c; }
+#friends-confirm { margin-top: 8dp; padding: 8dp; border: 1dp #6a4a2a; border-radius: 6dp; background-color: #2a2119; }
+.friends-confirm-actions { display: flex; justify-content: flex-end; margin-top: 8dp; }
+.friends-confirm-actions button { margin-left: 6dp; }
+#friends-sort-menu, #friend-menu { width: 200dp; z-index: 10; }
+#friends-sort-menu { width: 240dp; }
+#friends-sort-menu button, #friend-menu button { white-space: nowrap; }
+/* Plain items line up with the labels of the items that can show a check. */
+#friend-menu button:not(.check-item) { padding-left: 30dp; }
+#friend-menu button.gone, .friend-menu-divider.gone { display: none; }
+.friend-menu-divider { display: block; height: 1dp; margin: 4dp 2dp; background-color: #3a3a3a; }
+.block-unblock { flex: 0 0 auto; height: 28dp; margin-left: 8dp; padding: 0 12dp; }

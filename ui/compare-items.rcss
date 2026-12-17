@@ -1,0 +1,16 @@
+/* Compare Items window (src/ui_compare_items.cpp). */
+#compare-items { left: 30vw; top: 14vh; width: 440dp; height: 460dp; min-width: 340dp; min-height: 320dp; max-height: 94vh; }
+#compare-items .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 12dp; }
+#compare-status { flex-shrink: 0; min-height: 20dp; margin: 6dp 0; font-size: 13dp; }
+#compare-status.bad { color: #f08a8a; }
+#compare-list { flex: 1 1 0; min-height: 0; overflow-y: auto; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+.compare-row { display: flex; flex-direction: row; align-items: center; padding: 6dp 10dp; cursor: pointer; }
+.compare-row:hover { background-color: rgba(120, 190, 255, 30); }
+.compare-row.selected { background-color: rgba(70, 130, 220, 90); }
+.compare-row.none .compare-name { color: var(--muted); }
+.compare-name { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; }
+.compare-tag { flex-shrink: 0; margin-left: 8dp; color: var(--muted); font-size: 12dp; }
+.compare-row.current .compare-tag { color: var(--accent); }
+.compare-nav { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; margin-top: 8dp; }
+.compare-actions { display: flex; flex-direction: row; justify-content: flex-end; flex-shrink: 0; margin-top: 10dp; }
+.compare-actions button { margin-left: 8dp; }

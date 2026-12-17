@@ -1,0 +1,339 @@
+{
+  "date": "2026-11-08",
+  "captures": {
+    "enabled": "20261108-102405-552-29552-0",
+    "disabled": "20261108-102417-293-29552-0"
+  },
+  "statistics": {
+    "enabled": {
+      "frame_interval_ms": {
+        "median": 43.379099999999994,
+        "mean": 42.851393798449614,
+        "p95": 51.628919999999994,
+        "min": 22.9059,
+        "max": 56.6931
+      },
+      "cpu_renderer_pre_present_ms": {
+        "median": 27.1554,
+        "mean": 26.936858139534884,
+        "p95": 31.59462,
+        "min": 11.1961,
+        "max": 34.658
+      },
+      "gpu_renderer_ms": {
+        "median": 5.675967782735825,
+        "mean": 5.711800808650117,
+        "p95": 7.077548839151858,
+        "min": 3.9691198617219925,
+        "max": 7.941343821585178
+      },
+      "impostor_prepare_ms": {
+        "median": 12.2899,
+        "mean": 11.651593798449612,
+        "p95": 13.452359999999999,
+        "min": 1.0239,
+        "max": 14.9884
+      },
+      "draw_prepare_ms": {
+        "median": 4.625299999999999,
+        "mean": 4.73205503875969,
+        "p95": 5.9257599999999995,
+        "min": 3.5927,
+        "max": 8.014000000000001
+      },
+      "indirect_prepare_ms": {
+        "median": 3.5547,
+        "mean": 3.680010852713178,
+        "p95": 5.332059999999999,
+        "min": 2.0597,
+        "max": 7.0443
+      },
+      "avatar_gather_ms": {
+        "median": 5.1663,
+        "mean": 5.204305426356589,
+        "p95": 5.50458,
+        "min": 4.9891,
+        "max": 5.8733
+      },
+      "avatar_join_ms": {
+        "median": 0.0004,
+        "mean": 0.3309093023255814,
+        "p95": 2.1984,
+        "min": 0.0002,
+        "max": 2.6458
+      },
+      "avatar_scene_ms": {
+        "median": 1.5638,
+        "mean": 1.6521891472868218,
+        "p95": 2.00182,
+        "min": 1.2862,
+        "max": 4.5491
+      },
+      "cpu_record_impostor_capture_ms": {
+        "median": 2.3242,
+        "mean": 2.2944023255813955,
+        "p95": 3.2795199999999998,
+        "min": 0.1048,
+        "max": 3.8261
+      },
+      "gpu_impostor_capture_ms": {
+        "median": 0.3646720142569393,
+        "mean": 0.37785029394575576,
+        "p95": 0.6107200053520501,
+        "min": 0.11331200221320614,
+        "max": 0.6267839926294982
+      },
+      "gpu_shadow_depth_ms": {
+        "median": 2.895647892728448,
+        "mean": 2.886564720804666,
+        "p95": 3.635763144120574,
+        "min": 1.8959679873660207,
+        "max": 3.886912018060684
+      },
+      "impostor_cached": {
+        "median": 61.0,
+        "mean": 60.27906976744186,
+        "p95": 61.0,
+        "min": 56.0,
+        "max": 61.0
+      },
+      "impostor_bounds_reused": {
+        "median": 0.0,
+        "mean": 4.3023255813953485,
+        "p95": 53.599999999999994,
+        "min": 0.0,
+        "max": 58.0
+      },
+      "impostor_bounds_rebuilt": {
+        "median": 71.0,
+        "mean": 66.69767441860465,
+        "p95": 71.0,
+        "min": 13.0,
+        "max": 71.0
+      },
+      "prepared_instances": {
+        "median": 6128.0,
+        "mean": 6135.798449612403,
+        "p95": 6694.0,
+        "min": 5499.0,
+        "max": 7042.0
+      },
+      "avatars": {
+        "median": 72.0,
+        "mean": 72.0,
+        "p95": 72.0,
+        "min": 72.0,
+        "max": 72.0
+      },
+      "pending_resources": {
+        "median": 4577.0,
+        "mean": 4596.596899224806,
+        "p95": 4672.0,
+        "min": 4525.0,
+        "max": 4678.0
+      },
+      "decoding": {
+        "median": 0.0,
+        "mean": 0.7596899224806202,
+        "p95": 2.0,
+        "min": 0.0,
+        "max": 2.0
+      }
+    },
+    "disabled": {
+      "frame_interval_ms": {
+        "median": 50.557199999999995,
+        "mean": 51.68294326923077,
+        "p95": 61.44452499999999,
+        "min": 45.6969,
+        "max": 64.3468
+      },
+      "cpu_renderer_pre_present_ms": {
+        "median": 27.6402,
+        "mean": 27.698809615384615,
+        "p95": 30.893594999999998,
+        "min": 23.3016,
+        "max": 33.9542
+      },
+      "gpu_renderer_ms": {
+        "median": 11.649631895124912,
+        "mean": 12.883005251821418,
+        "p95": 17.41796098649501,
+        "min": 10.161727666854858,
+        "max": 20.179808139801025
+      },
+      "impostor_prepare_ms": {
+        "median": 0.0046,
+        "mean": 0.004701923076923077,
+        "p95": 0.0052,
+        "min": 0.0042,
+        "max": 0.0057
+      },
+      "draw_prepare_ms": {
+        "median": 13.105500000000001,
+        "mean": 13.229644230769232,
+        "p95": 14.622459999999998,
+        "min": 11.627600000000001,
+        "max": 15.560699999999999
+      },
+      "indirect_prepare_ms": {
+        "median": 5.17145,
+        "mean": 5.248240384615385,
+        "p95": 6.176854999999998,
+        "min": 4.634,
+        "max": 7.6479
+      },
+      "avatar_gather_ms": {
+        "median": 5.19995,
+        "mean": 5.223849038461538,
+        "p95": 5.536725,
+        "min": 4.9965,
+        "max": 6.3
+      },
+      "avatar_join_ms": {
+        "median": 2.56725,
+        "mean": 2.7602086538461537,
+        "p95": 6.28506,
+        "min": 0.0003,
+        "max": 7.0071
+      },
+      "avatar_scene_ms": {
+        "median": 3.4234,
+        "mean": 3.463573076923077,
+        "p95": 3.92798,
+        "min": 3.129,
+        "max": 4.9387
+      },
+      "gpu_shadow_depth_ms": {
+        "median": 5.726431962102652,
+        "mean": 6.580428905391063,
+        "p95": 9.553372953087091,
+        "min": 4.844063892960548,
+        "max": 10.314208455383778
+      },
+      "impostor_cached": {
+        "median": 0.0,
+        "mean": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "impostor_bounds_reused": {
+        "median": 0.0,
+        "mean": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "impostor_bounds_rebuilt": {
+        "median": 0.0,
+        "mean": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "prepared_instances": {
+        "median": 20194.0,
+        "mean": 20193.58653846154,
+        "p95": 20194.0,
+        "min": 20193.0,
+        "max": 20194.0
+      },
+      "avatars": {
+        "median": 72.0,
+        "mean": 72.0,
+        "p95": 72.0,
+        "min": 72.0,
+        "max": 72.0
+      },
+      "pending_resources": {
+        "median": 4768.0,
+        "mean": 4768.384615384615,
+        "p95": 4801.55,
+        "min": 4726.0,
+        "max": 4814.0
+      },
+      "decoding": {
+        "median": 0.0,
+        "mean": 0.7596153846153846,
+        "p95": 2.0,
+        "min": 0.0,
+        "max": 2.0
+      }
+    }
+  },
+  "finding": "These particular samples show faster total frames with impostors enabled, but a global resource revision repeatedly destroys the intended bounds/content reuse while textures stream.",
+  "same_population": 72,
+  "camera_position_difference_m": 7.6294e-06,
+  "limits": [
+    "Both captures are short and the scene is still streaming; the enabled and disabled samples are sequential, not synchronized.",
+    "This comparison does not disprove different FPS observed outside the capture windows.",
+    "The roughly 11 ms difference between all-bounds rebuild and reuse frames is observational, not a measured post-fix saving."
+  ],
+  "enabled_reuse_groups": {
+    "all_bounds_rebuilt": {
+      "frames": 119,
+      "impostor_prepare_ms": {
+        "median": 12.3091,
+        "mean": 12.52951512605042,
+        "p95": 13.50426,
+        "min": 11.7848,
+        "max": 14.9884
+      }
+    },
+    "some_bounds_reused": {
+      "frames": 10,
+      "impostor_prepare_ms": {
+        "median": 1.2477,
+        "mean": 1.2043300000000001,
+        "p95": 1.292745,
+        "min": 1.0239,
+        "max": 1.3026
+      }
+    }
+  },
+  "fix": {
+    "changes": [
+      "Replace global texture invalidation with per-avatar texture dependencies.",
+      "Cache deduplicated texture handles and compare readiness only for affected avatars.",
+      "Keep material/image changes separate from mesh/pose/visibility bounds invalidation.",
+      "Check mesh readiness transitions per part, including delayed uploads."
+    ],
+    "extra_threads": 0,
+    "color_shader_changes": false
+  },
+  "focused_benchmark": {
+    "workload": "64 avatars, 256 parts each, existing skinned mesh and material fixture; notify an unrelated texture residency event each iteration and call representation preparation. All avatars stay full detail to isolate grouping/bounds from image capture and GPU recording.",
+    "iterations": 80,
+    "warmup_iterations": 20,
+    "before_median_ms": 7.1539,
+    "after_median_ms": 0.2546,
+    "before_reused_bounds": 0,
+    "after_reused_bounds": 64,
+    "before_rebuilt_bounds": 64,
+    "after_rebuilt_bounds": 0,
+    "speedup": 28.098586017282013,
+    "before_log": "build/impostor-streaming-red-test.log",
+    "after_log": "build/impostor-streaming-benchmark-after.log",
+    "limitation": "One focused timing run before and after; not an estimate of live-region FPS."
+  },
+  "verification": {
+    "regression_failed_before_fix": "unrelated texture arrival rebuilt the avatar crowd",
+    "release": [
+      "avatar_renderer",
+      "avatar_renderer_indirect"
+    ],
+    "graphics_validation": [
+      "avatar_renderer",
+      "avatar_renderer_indirect"
+    ],
+    "result": "All passed after the fix; the indirect release test was repeated after compilation ended for the preparation timing.",
+    "appearance_checks": "Blonde hair, alpha mask, legacy/PBR colors and placement passed unchanged."
+  },
+  "remaining_costs": {
+    "avatar_gather_median_ms": 5.1663,
+    "impostor_capture_cpu_median_ms": 2.3242,
+    "note": "Gather and direct capture recording remain possible follow-up work. This change removes redundant preparation rather than adding worker scheduling."
+  },
+  "new_executable_sha256": "b9f7e545c5ba8f0624749bb04138e22c1ae154a647ad6b57a0660eed1c4ed6b2"
+}

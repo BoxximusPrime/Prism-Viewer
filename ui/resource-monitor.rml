@@ -1,0 +1,112 @@
+<template name="resource-monitor"><head></head><body>
+<prism-window id="resource-monitor" title="Resource monitor" class="monitor-window hidden window-animated">
+<div class="monitor-body">
+<div class="monitor-nav">
+<button id="monitor-tab-overview" class="monitor-tab flat selected"><span class="monitor-tab-name">Overview</span><span id="monitor-tab-overview-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-bottleneck" class="monitor-tab flat"><span class="monitor-tab-name">Bottleneck</span><span id="monitor-tab-bottleneck-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-frame" class="monitor-tab flat"><span class="monitor-tab-name">Frame time</span><span id="monitor-tab-frame-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-subsystems" class="monitor-tab flat"><span class="monitor-tab-name">Subsystems</span><span id="monitor-tab-subsystems-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-threads" class="monitor-tab flat"><span class="monitor-tab-name">Threads</span><span id="monitor-tab-threads-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-memory" class="monitor-tab flat"><span class="monitor-tab-name">Memory</span><span id="monitor-tab-memory-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-network" class="monitor-tab flat"><span class="monitor-tab-name">Network</span><span id="monitor-tab-network-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-disk" class="monitor-tab flat"><span class="monitor-tab-name">Disk</span><span id="monitor-tab-disk-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-scene" class="monitor-tab flat"><span class="monitor-tab-name">Scene</span><span id="monitor-tab-scene-detail" class="monitor-tab-detail"></span></button>
+<button id="monitor-tab-region" class="monitor-tab flat"><span class="monitor-tab-name">Region</span><span id="monitor-tab-region-detail" class="monitor-tab-detail"></span></button>
+<div class="monitor-nav-fill"></div>
+<div class="monitor-nav-fps">
+<div class="monitor-nav-fps-row"><span id="monitor-nav-fps" class="monitor-nav-fps-value">--</span><span class="monitor-unit">FPS</span><span id="monitor-nav-ms" class="monitor-muted monitor-nav-ms"></span></div>
+<prism-chart id="monitor-nav-chart" class="monitor-spark"></prism-chart>
+</div>
+</div>
+<div class="monitor-main">
+<div class="monitor-head"><span id="monitor-title" class="monitor-title">Overview</span><span id="monitor-live" class="monitor-live">Live</span><button id="monitor-pause" class="monitor-pause">Pause</button></div>
+<div class="monitor-pages">
+
+<div id="monitor-page-overview" class="monitor-page">
+<div class="monitor-tiles">
+<div class="monitor-tile"><div class="monitor-tile-head"><span>Processor</span><span id="monitor-cpu-note" class="monitor-muted"></span></div><div class="monitor-tile-value"><span id="monitor-cpu-value" class="monitor-big">--</span><span class="monitor-unit">%</span></div><div id="monitor-cpu-sub" class="monitor-tile-sub"></div><prism-chart id="monitor-cpu-chart" class="monitor-spark"></prism-chart></div>
+<div class="monitor-tile"><div class="monitor-tile-head"><span>Graphics card</span><span id="monitor-gpu-note" class="monitor-muted"></span></div><div class="monitor-tile-value"><span id="monitor-gpu-value" class="monitor-big">--</span><span class="monitor-unit">ms per frame</span></div><div id="monitor-gpu-sub" class="monitor-tile-sub"></div><prism-chart id="monitor-gpu-chart" class="monitor-spark"></prism-chart></div>
+<div class="monitor-tile"><div class="monitor-tile-head"><span>Memory</span><span id="monitor-memory-note" class="monitor-muted"></span></div><div class="monitor-tile-value"><span id="monitor-memory-value" class="monitor-big">--</span><span class="monitor-unit">GB</span></div><div id="monitor-memory-sub" class="monitor-tile-sub"></div><prism-chart id="monitor-memory-spark" class="monitor-spark"></prism-chart></div>
+<div class="monitor-tile"><div class="monitor-tile-head"><span>Video memory</span><span id="monitor-vram-note" class="monitor-muted"></span></div><div class="monitor-tile-value"><span id="monitor-vram-value" class="monitor-big">--</span><span class="monitor-unit">GB</span></div><div id="monitor-vram-sub" class="monitor-tile-sub"></div><prism-chart id="monitor-vram-chart" class="monitor-spark"></prism-chart></div>
+<div class="monitor-tile"><div class="monitor-tile-head"><span>Network</span><span id="monitor-net-note" class="monitor-muted"></span></div><div class="monitor-tile-value"><span id="monitor-net-value" class="monitor-big">--</span><span id="monitor-net-unit" class="monitor-unit">kb/s incoming</span></div><div id="monitor-net-sub" class="monitor-tile-sub"></div><prism-chart id="monitor-net-spark" class="monitor-spark"></prism-chart></div>
+<div class="monitor-tile"><div class="monitor-tile-head"><span>Disk</span><span id="monitor-disk-note" class="monitor-muted"></span></div><div class="monitor-tile-value"><span id="monitor-disk-value" class="monitor-big">--</span><span id="monitor-disk-unit" class="monitor-unit">KB/s</span></div><div id="monitor-disk-sub" class="monitor-tile-sub"></div><prism-chart id="monitor-disk-spark" class="monitor-spark"></prism-chart></div>
+</div>
+<div class="monitor-split">
+<div class="monitor-panel monitor-frame-panel">
+<div class="monitor-panel-head"><span>Frame time</span><span id="monitor-frame-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-frame-chart" class="monitor-chart monitor-frame-chart"></prism-chart>
+<div id="monitor-frame-key" class="monitor-key"></div>
+<div id="monitor-cpu-breakdown" class="monitor-breakdown"></div>
+<div id="monitor-gpu-breakdown" class="monitor-breakdown"></div>
+</div>
+<div class="monitor-panel monitor-consumers"><div class="monitor-panel-head"><span>Biggest consumer by resource</span></div><div id="monitor-consumers"></div></div>
+</div>
+</div>
+
+<div id="monitor-page-bottleneck" class="monitor-page gone">
+<div id="monitor-bottleneck-verdict" class="monitor-panel monitor-verdict"></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Where the frame goes</span><span id="monitor-bottleneck-window" class="monitor-muted"></span></div><div id="monitor-bottleneck-paths"></div></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Where to focus</span><span class="monitor-muted">gain if halved</span></div><div id="monitor-bottleneck-focus"></div></div>
+<div class="monitor-split monitor-split-even">
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Stutters</span><span id="monitor-bottleneck-stutter-note" class="monitor-muted"></span></div><div id="monitor-bottleneck-stutters"></div></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Notes</span></div><div id="monitor-bottleneck-notes"></div></div>
+</div>
+</div>
+
+<div id="monitor-page-frame" class="monitor-page gone">
+<div id="monitor-frame-stats" class="monitor-stats"></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Every frame</span><span id="monitor-frame-detail-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-frame-detail-chart" class="monitor-chart monitor-chart-tall"></prism-chart><div id="monitor-frame-detail-key" class="monitor-key"></div></div>
+<div class="monitor-split monitor-split-even">
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Application thread</span><span id="monitor-cpu-history-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-cpu-history" class="monitor-chart"></prism-chart><div id="monitor-cpu-history-key" class="monitor-legend"></div></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Graphics card</span><span id="monitor-gpu-history-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-gpu-history" class="monitor-chart"></prism-chart><div id="monitor-gpu-history-key" class="monitor-legend"></div></div>
+</div>
+</div>
+
+<div id="monitor-page-subsystems" class="monitor-page gone"><div class="monitor-panel"><div id="monitor-subsystems" class="monitor-table"></div></div></div>
+
+<div id="monitor-page-threads" class="monitor-page gone"><div class="monitor-panel"><div id="monitor-threads" class="monitor-table"></div></div></div>
+
+<div id="monitor-page-memory" class="monitor-page gone">
+<div id="monitor-memory-stats" class="monitor-stats"></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Over the last minute</span><span id="monitor-memory-chart-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-memory-chart" class="monitor-chart"></prism-chart><div id="monitor-memory-key" class="monitor-key"></div></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Video memory</span><span id="monitor-video-note" class="monitor-muted"></span></div><div id="monitor-video-breakdown" class="monitor-breakdown"></div></div>
+</div>
+
+<div id="monitor-page-network" class="monitor-page gone">
+<div id="monitor-network-stats" class="monitor-stats"></div>
+<div class="monitor-split monitor-split-even">
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Traffic</span><span id="monitor-network-chart-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-network-chart" class="monitor-chart"></prism-chart><div id="monitor-network-key" class="monitor-key"></div></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Ping</span><span id="monitor-ping-chart-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-ping-chart" class="monitor-chart"></prism-chart></div>
+</div>
+</div>
+
+<div id="monitor-page-disk" class="monitor-page gone">
+<div id="monitor-disk-stats" class="monitor-stats"></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Asset cache</span><span id="monitor-disk-chart-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-disk-chart" class="monitor-chart"></prism-chart><div id="monitor-disk-key" class="monitor-key"></div></div>
+</div>
+
+<div id="monitor-page-scene" class="monitor-page gone">
+<div id="monitor-scene-stats" class="monitor-stats"></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Drawn</span><span id="monitor-scene-chart-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-scene-chart" class="monitor-chart"></prism-chart><div id="monitor-scene-key" class="monitor-key"></div></div>
+</div>
+
+<div id="monitor-page-region" class="monitor-page gone">
+<div id="monitor-region-stats" class="monitor-stats"></div>
+<div class="monitor-panel"><div class="monitor-panel-head"><span>Simulator</span><span id="monitor-region-chart-note" class="monitor-muted"></span></div>
+<prism-chart id="monitor-region-chart" class="monitor-chart"></prism-chart><div id="monitor-region-key" class="monitor-key"></div></div>
+</div>
+
+</div>
+</div>
+</div>
+<div class="monitor-footer"><span id="monitor-footer-left"></span><span id="monitor-footer-right"></span></div>
+</prism-window>
+</body></template>

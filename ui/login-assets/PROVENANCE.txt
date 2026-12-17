@@ -1,0 +1,3 @@
+Copied unchanged from E:/BoxxyViewer/indra/newview/skins/default/textures/windows/prism_login_*.png.
+Original Prism crystal login artwork and emerald button states.
+spectrum.png, ring.png and submit*.png were drawn for Prism by script on 2026-11-30; they have no outside source.

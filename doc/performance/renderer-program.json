@@ -1,0 +1,210 @@
+{
+  "started": "2026-11-08",
+  "status": "paused",
+  "objective": "Implement and benchmark the seven agreed optimization stages, preserving avatar loading, lifetime correctness and existing impostor color handling.",
+  "invariants": [
+    "Keep linear HDR RGBA16F impostor capture, premultiplied filtering/composition and the existing single tone-map pass.",
+    "Loading and asset authorization recovery remain independent of visual refresh scheduling.",
+    "Preserve root motion, self/HUD behavior, appearance and detach updates, lifetime validation and logout cancellation.",
+    "Never label worker wall-time sums as frame-time savings or a synthetic replay as live-region FPS.",
+    "Run performance measurements without concurrent builds, graphics tests or other benchmarks. Preserve executable/shader fingerprints and aligned frame ranges."
+  ],
+  "baseline": "build/renderer-program-baseline",
+  "runner": "tools/benchmark_renderer_program.py",
+  "stages": [
+    {
+      "stage": 1,
+      "name": "Retained avatar and scene ownership",
+      "status": "complete",
+      "work": [
+        "Retain attachment discovery and asset demand with explicit lifetimes and change revisions",
+        "Publish actor-owned render groups and retire components by group membership",
+        "Retain scene instance references across unchanged membership"
+      ],
+      "checks": [
+        "Snapshot revisions and serial/parallel pose equivalence",
+        "Delayed mesh, bake masks, authorization recovery, material changes and detach",
+        "Grouped publication, HUD interaction and scene teardown",
+        "Animated crowd replay before/after"
+      ],
+      "evidence": {
+        "release_cpu_checks_passed": [
+          "avatar_frame",
+          "avatar_snapshot",
+          "appearance_bootstrap",
+          "avatar_assets",
+          "session_owner",
+          "scene_streaming",
+          "world_worker",
+          "performance_capture"
+        ],
+        "shader_binary_matches": 51,
+        "baseline_aligned_animated_frames_per_run": 999,
+        "baseline_animated_runs": 2,
+        "pending": [],
+        "release_selected_checks_passed": 21,
+        "validation_selected_checks_passed": 21,
+        "diagnostics_fixture": "Existing color-only geometry-reuse fixture corrected to supply required D32 attachment; diagnostics, indirect diagnostics and metrics passed in both presets.",
+        "replay_report": "doc/performance/renderer-program-stage1.json",
+        "measured_source": "E:/Prism/build/renderer-program-stage1/source.patch",
+        "final_tests": "E:/Prism/build/renderer-program-stage1/diagnostics-fixture-verification.json"
+      }
+    },
+    {
+      "stage": 2,
+      "name": "Coordinated visual refresh scheduling",
+      "status": "complete",
+      "work": [
+        "Schedule refresh preparation and capture by estimated cost and visible error",
+        "Bound outstanding work and starvation while preserving prompt initial loading and self updates"
+      ],
+      "checks": [
+        "Mixed-cost crowd queue progress and budget accounting",
+        "Blocked jobs, root motion and loading",
+        "Animated crowd replay before/after"
+      ],
+      "design_notes": [
+        "Publish per-avatar pose serial and fresh-pose cost with retained groups. Carry the small borrowed metadata span through FrameLighting; renderer groups copy it during the draw.",
+        "For an existing due image, request pose work before image capture; wait for an advanced pose serial while retaining the old image and current root placement. Initial/invalid content can capture current valid geometry immediately.",
+        "Managed requests replace the independent 200 ms gate; avoid queuing a duplicate on fresh adoption. Keep unversioned fixtures on the compatibility path.",
+        "Bound pending preparation and capture cost separately, prioritize oldest due work and allow one oversized oldest item for progress; estimate capture cost from measured batch time and cached visible sections/pixel count."
+      ],
+      "evidence": {
+        "release_selected_checks_passed": 21,
+        "validation_selected_checks_passed": 21,
+        "replay_report": "doc/performance/renderer-program-stage2.json",
+        "measured_source": "E:/Prism/build/renderer-program-stage2/source.patch",
+        "limitation": "At unchanged image cadence the two-run average median frame time increased 2.7%; this stage supplies managed preparation/capture ordering and bounded admissions, not a demonstrated speedup."
+      }
+    },
+    {
+      "stage": 3,
+      "name": "Indirect impostor capture",
+      "status": "complete",
+      "work": [
+        "Retain capture geometry/material records",
+        "Submit capture faces through indirect rendering without reintroducing originals into main/shadow/probe preparation"
+      ],
+      "checks": [
+        "Direct/indirect color, hair, alpha and PBR image oracles",
+        "Capture ordering, unpaged meshes and retirement",
+        "Capture CPU/GPU and whole-frame benchmarks"
+      ],
+      "evidence": {
+        "release_selected_checks_passed": 30,
+        "validation_selected_checks_passed": 30,
+        "shared_shader_binary_matches": 51,
+        "unchanged_color_oracles": 8,
+        "replay_report": "doc/performance/renderer-program-stage3.json",
+        "measured_source": "E:/Prism/build/renderer-program-stage3/source.patch",
+        "benchmark_order": "stage2/stage3/stage3/stage2"
+      }
+    },
+    {
+      "stage": 4,
+      "name": "GPU bounds and visibility",
+      "status": "paused_after_benchmark_regression",
+      "work": [
+        "Move detailed skin bounds/section-center work alongside GPU palette expansion",
+        "Use conservative CPU bounds and GPU per-view work without synchronous readback"
+      ],
+      "checks": [
+        "CPU/GPU bounds and palette reference comparisons",
+        "Custom rigs, morphs and transparency",
+        "Visibility capacity/fallback and per-stage performance"
+      ],
+      "design_notes": [
+        "Keep certified CPU palettes and whole-mesh culling bounds for safe fallbacks; defer eager per-section bound/center work in production poses.",
+        "Dispatch GPU section bounds/centers alongside the existing palette expansion and consume them directly in GPU visibility sorting, without readback.",
+        "Resolve exact CPU centers lazily for direct, compatibility, HUD, probe or capture lists that need CPU depth ordering.",
+        "Preserve the default eager API for existing fixtures and compare the new compute output against the CPU oracle before considering removal of CPU palette certification."
+      ],
+      "evidence": {
+        "initial_implementation_commit": "2e92e52",
+        "initial_archive": "E:/Prism/build/renderer-program-stage4",
+        "initial_release_checks": 30,
+        "initial_validation_checks": 30,
+        "report": "E:/Prism/build/renderer-program-stage4/replay-evidence.json",
+        "initial_frame_median_change_percent": 13.051667261055622,
+        "initial_frame_p95_change_percent": 7.955107673879636,
+        "gpu_cpu_oracle_normalized_error": 2.24361E-07,
+        "followup": "Keep exact capture-sort centers on pose workers, defer self/full-detail GPU centers, and skip opaque capture depth calculations.",
+        "followup_release_renderer_checks_passed": 2,
+        "followup_release_coordinator_check": "E:/Prism/build/renderer-program-paused-avatar-check.log",
+        "followup_application_rebuild_and_benchmark_pending": true
+      }
+    },
+    {
+      "stage": 5,
+      "name": "Threaded work with explicit ownership",
+      "status": "draft_preserved",
+      "work": [
+        "Publish complete background visual preparation from immutable inputs",
+        "Parallelize independent command preparation/recording with exclusive ownership and coordinated concurrency"
+      ],
+      "checks": [
+        "Worker-width signatures and cancellation",
+        "Blocked jobs, late publication and scene reset",
+        "Uncontended loading/settled scaling benchmarks"
+      ],
+      "draft": {
+        "patch": "E:/Prism/build/renderer-program-stage5-draft/complete.patch",
+        "sha256": "bafc45e10db8484eb364036ec70c4be480c57fa94747309e21594f911fc4f60e",
+        "applied": false,
+        "compiled": false,
+        "work": [
+          "Complete async visual records from immutable part snapshots with late-input validation and current-root rebasing",
+          "Thread complete transform/bounds/main/probe/shadow object classification into disjoint scratch",
+          "Share spare CPU capacity with active decoding and background avatar workers",
+          "Add worker-width fixtures and render-workers benchmark switch"
+        ],
+        "resume_note": "Apply preserved patch only after resolving Stage4 performance. Keep the later self_hud and capture-sort-center fixes. Reset the new renderer worker fixture to auto at teardown (the preserved draft leaves forced 0)."
+      }
+    },
+    {
+      "stage": 6,
+      "name": "Longer-lived impostor representations",
+      "status": "pending",
+      "work": [
+        "Use visible error to reuse captures longer",
+        "Evaluate depth/view reuse with bounded storage and preserve correct refreshes for newly exposed surfaces and content changes"
+      ],
+      "checks": [
+        "Camera/root/animation error and refresh cadence",
+        "Hair, transparency, material readiness and color comparisons",
+        "Capture cost, memory and whole-frame benchmarks"
+      ]
+    },
+    {
+      "stage": 7,
+      "name": "Retained and budgeted world processing",
+      "status": "pending",
+      "work": [
+        "Extend spatial grouping and static/moving separation to world processing",
+        "Reuse eligible static shadow work",
+        "Evaluate distant scene grouping and budget asset publication without starvation"
+      ],
+      "checks": [
+        "Loading and settled room replays with matched asset completion",
+        "Spatial visibility and shadow invalidation oracles",
+        "Scene streaming, resource quotas, lifetimes and logout"
+      ]
+    }
+  ],
+  "worktree": "E:/Prism/build/renderer-program-worktree",
+  "branch": "codex/renderer-program",
+  "base_commit": "74d6a3b",
+  "integration_note": "Initial stage-one edits also exist in the shared checkout. Later work is isolated from concurrent water/UI changes; reconcile only this program's changes before final delivery.",
+  "paused_checkpoint": {
+    "stage": 3,
+    "commit": "67bf1e5",
+    "executable": "E:/Prism/build/renderer-program-stage3/Release/prism.exe",
+    "executable_sha256": "2f2ee29e253ac590356e0da18dd00adf9cf96b07b686cdf99b92af76157bc41c",
+    "shared_shader_hashes_verified": 52,
+    "launch_check": "E:/Prism/build/renderer-program-paused-launch.log",
+    "selected_checks_per_preset": 30,
+    "unchanged_color_oracles": 8,
+    "regular_build_replaced": false,
+    "note": "Separate renderer branch build; newer UI/water changes remain in the shared checkout. Integration is still pending."
+  }
+}

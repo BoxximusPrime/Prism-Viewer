@@ -1,0 +1,731 @@
+// Edits made in the Inventory and Outfits windows: shown at once, sent to the server one at a time, undone when it
+// refuses them (inventory.h, "Edits made in the Inventory and Outfits windows").
+//
+// Each edit (Op) is a list of steps (Change) applied to the model the moment it is made. The folders an edit touches are
+// held while it is pending: what the server sends for them is set aside (held_batch_locked), so an answer fetched before
+// the server had the edit cannot undo it on screen. Edits go out strictly in the order made, one at a time, each only
+// after the one before has been confirmed or undone; so the server always sees them in the user's order, and an edit
+// never goes out on top of one that failed.
+//
+// Once the server has taken an edit its folders are fetched again. A move or a copy is only confirmed when the fetched
+// folders show it (the region answers a move before it has always made it); an AIS request answers for itself. What the
+// fetch brings then replaces what was shown, so where the server stored something differently (a name it cleaned up),
+// its version is what stays.
+//
+// An edit that fails is undone step by step, newest first, each step only where the entry still shows it; its folders
+// are fetched again. Edits made after it that act on a folder it was making, and permanent deletions resting on it
+// (Op::watch), are undone and dropped with it.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include "inventory.h"
+#include <windows.h>
+#include <bcrypt.h>
+#include <algorithm>
+#include <random>
+
+namespace prism::session {
+namespace {
+bool is_link(const InventoryItem& item) {return item.type=="link" || item.type=="24";}
+bool is_folder_link(const InventoryItem& item) {return item.type=="link_f" || item.type=="25";}
+const std::string& link_target(const InventoryItem& item) {return item.linked.empty()?item.asset:item.linked;}
+bool is_object(const InventoryItem& item) {return item.type=="object" || item.type=="6";}
+bool is_clothing(const InventoryItem& item) {return item.type=="clothing" || item.type=="5";}
+bool is_bodypart(const InventoryItem& item) {return item.type=="bodypart" || item.type=="13";}
+bool wearable(const InventoryItem& item) {return is_object(item) || is_clothing(item) || is_bodypart(item);}
+std::int64_t seconds_now() {return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();}
+bool same_terms(const InventoryItem& a,const InventoryItem& b) {
+    return a.group_mask==b.group_mask && a.everyone_mask==b.everyone_mask && a.next_owner_mask==b.next_owner_mask && a.sale_type==b.sale_type && a.sale_price==b.sale_price;
+}
+void copy_terms(const InventoryItem& from,InventoryItem& to) {
+    to.group_mask=from.group_mask; to.everyone_mask=from.everyone_mask; to.next_owner_mask=from.next_owner_mask; to.sale_type=from.sale_type; to.sale_price=from.sale_price;
+}
+template<class Set> void swap_id(Set& set,const std::string& from,const std::string& to) {if (set.erase(from)) set.insert(to);}
+void swap_id(std::string& value,const std::string& from,const std::string& to) {if (value==from) value=to;}
+// Outfit names as the server takes them: no line breaks, at most 254 bytes, trimmed.
+std::optional<std::string> outfit_name(const std::string& name) {
+    const auto first=name.find_first_not_of(" \t\r\n"),last=name.find_last_not_of(" \t\r\n");
+    if (first==name.npos || name.size()>254 || name.find_first_of("\r\n")!=name.npos || name.find('\0')!=name.npos) return {};
+    return name.substr(first,last-first+1);
+}
+// Collection category and set names: at most 63 bytes, no slashes or line breaks, trimmed.
+std::optional<std::string> collection_name(const std::string& name) {
+    const auto first=name.find_first_not_of(" \t\r\n"),last=name.find_last_not_of(" \t\r\n");
+    if (first==name.npos || name.size()>63 || name.find_first_of("/\r\n")!=name.npos || name.find('\0')!=name.npos) return {};
+    return name.substr(first,last-first+1);
+}
+std::string ascii_lower(std::string text) {for (auto& c:text) c=char(std::tolower(static_cast<unsigned char>(c)));return text;}
+}
+
+std::string Inventory::make_id() const {
+    Uuid id{};
+    if (BCryptGenRandom(nullptr,id.data(),ULONG(id.size()),BCRYPT_USE_SYSTEM_PREFERRED_RNG)<0) {
+        std::random_device random; for (auto& byte:id) byte=std::uint8_t(random());
+    }
+    id[6]=std::uint8_t((id[6]&0x0f)|0x40); id[8]=std::uint8_t((id[8]&0x3f)|0x80);
+    return inventory_uuid(id);
+}
+bool Inventory::held_locked(std::string_view folder) const {
+    const std::string key(folder);
+    return std::any_of(ops_.begin(),ops_.end(),[&](const Op& op){return op.folders.contains(key);});
+}
+std::optional<std::string> Inventory::take_notice() {
+    std::lock_guard lock(mutex_);
+    if (notices_.empty()) return {};
+    auto notice=std::move(notices_.front()); notices_.pop_front(); return notice;
+}
+std::string Inventory::resolve(std::string_view id) const {
+    std::lock_guard lock(mutex_);
+    const auto found=resolved_.find(id);
+    return found==resolved_.end()?std::string(id):found->second;
+}
+bool Inventory::placeholder(std::string_view id) const { std::lock_guard lock(mutex_); return placeholders_.contains(id); }
+
+// --- The model, one step at a time ---------------------------------------------------------------------------------
+
+void Inventory::place_item_locked(const std::string& id,const std::string& parent) {
+    const auto item=items_.find(id);
+    if (item==items_.end() || item->second.parent==parent || !folders_.contains(parent)) return;
+    if (auto siblings=child_items_.find(item->second.parent);siblings!=child_items_.end()) std::erase(siblings->second,id);
+    invalidate_folder_date_locked(item->second.parent);
+    item->second.parent=parent; child_items_[parent].push_back(id); invalidate_folder_date_locked(parent);
+}
+void Inventory::place_folder_locked(const std::string& id,const std::string& parent) {
+    const auto folder=folders_.find(id);
+    if (folder==folders_.end() || folder->second.parent==parent || !folders_.contains(parent)) return;
+    // Never below itself: undoing a move after a later one put its old parent inside it would make a loop.
+    std::string_view above=parent;
+    for (unsigned depth=0;depth<=128 && !above.empty();++depth) {
+        if (above==id) return;
+        const auto next=folders_.find(above); if (next==folders_.end()) break; above=next->second.parent;
+    }
+    if (auto siblings=child_folders_.find(folder->second.parent);siblings!=child_folders_.end()) std::erase(siblings->second,id);
+    invalidate_folder_date_locked(folder->second.parent);
+    folder->second.parent=parent; child_folders_[parent].push_back(id); invalidate_folder_date_locked(parent);
+}
+void Inventory::erase_item_locked(const std::string& id) {
+    const auto item=items_.find(id); if (item==items_.end()) return;
+    if (auto siblings=child_items_.find(item->second.parent);siblings!=child_items_.end()) std::erase(siblings->second,id);
+    invalidate_folder_date_locked(item->second.parent);
+    favorite_ids_.erase(id); placeholders_.erase(id); items_.erase(item);
+}
+void Inventory::erase_folder_locked(const std::string& id) {
+    const auto folder=folders_.find(id);
+    if (folder==folders_.end() || id==root_ || id==library_root_) return;
+    const auto parent=folder->second.parent;
+    // Whatever is still inside goes with it (steps remove contents first; this only catches what they did not know).
+    if (auto children=child_folders_.find(id);children!=child_folders_.end()) {const auto nested=children->second;for (const auto& child:nested) erase_folder_locked(child);}
+    if (auto items=child_items_.find(id);items!=child_items_.end()) {const auto nested=items->second;for (const auto& item:nested) erase_item_locked(item);}
+    if (auto siblings=child_folders_.find(parent);siblings!=child_folders_.end()) std::erase(siblings->second,id);
+    child_folders_.erase(id); child_items_.erase(id);
+    queued_.erase(id); std::erase(queue_,id); forced_.erase(id); deferred_.erase(id); invalidated_.erase(id);
+    expanded_.erase(id); expanded_pins_.erase(id); search_collapsed_.erase(id);
+    if (selected_==id) selected_=folders_.contains(parent)?parent:root_;
+    for (auto& tree:filtered_trees_) {tree.collapsed.erase(id);if (tree.selected==id) tree.selected.clear();}
+    invalidate_folder_date_locked(parent); folder_dates_.erase(id);
+    favorite_ids_.erase(id); placeholders_.erase(id);
+    folders_.erase(id);
+}
+void Inventory::apply_change_locked(const Change& c) {
+    switch (c.kind) {
+    case Change::parent: if (c.folder) place_folder_locked(c.id,c.after); else place_item_locked(c.id,c.after); break;
+    case Change::name:
+        if (c.folder) {if (auto f=folders_.find(c.id);f!=folders_.end()) {f->second.name=c.after;f->second.sort_key=inventory_folded(c.after);}}
+        else if (auto i=items_.find(c.id);i!=items_.end()) {i->second.name=c.after;i->second.sort_key=inventory_folded(c.after);}
+        break;
+    case Change::description: if (auto i=items_.find(c.id);i!=items_.end()) i->second.description=c.after; break;
+    case Change::thumbnail: if (auto f=folders_.find(c.id);f!=folders_.end()) f->second.thumbnail=c.after; break;
+    case Change::favorite:
+        if (c.folder) {if (auto f=folders_.find(c.id);f!=folders_.end()) {f->second.favorite=c.now;index_favorite_locked(c.id,c.now);}}
+        else if (auto i=items_.find(c.id);i!=items_.end()) {i->second.favorite=c.now;index_favorite_locked(c.id,c.now);}
+        break;
+    case Change::terms: if (auto i=items_.find(c.id);i!=items_.end()) copy_terms(c.terms_after,i->second); break;
+    case Change::remove_item: erase_item_locked(c.id); break;
+    case Change::remove_folder: erase_folder_locked(c.id); break;
+    case Change::add_item:
+        if (!items_.contains(c.id) && folders_.contains(c.item.parent)) {
+            items_.emplace(c.id,c.item); child_items_[c.item.parent].push_back(c.id); placeholders_.insert(c.id); invalidate_folder_date_locked(c.item.parent);
+        }
+        break;
+    case Change::add_folder:
+        if (!folders_.contains(c.id) && folders_.contains(c.record.parent)) {
+            folders_.emplace(c.id,c.record); child_folders_[c.record.parent].push_back(c.id); placeholders_.insert(c.id); invalidate_folder_date_locked(c.record.parent);
+        }
+        break;
+    }
+}
+// Each step is put back only where the entry still shows it: a later edit of the same entry stays.
+void Inventory::undo_change_locked(const Change& c) {
+    switch (c.kind) {
+    case Change::parent:
+        if (c.folder) {if (auto f=folders_.find(c.id);f!=folders_.end() && f->second.parent==c.after) place_folder_locked(c.id,c.before);}
+        else if (auto i=items_.find(c.id);i!=items_.end() && i->second.parent==c.after) place_item_locked(c.id,c.before);
+        break;
+    case Change::name:
+        if (c.folder) {if (auto f=folders_.find(c.id);f!=folders_.end() && f->second.name==c.after) {f->second.name=c.before;f->second.sort_key=inventory_folded(c.before);}}
+        else if (auto i=items_.find(c.id);i!=items_.end() && i->second.name==c.after) {i->second.name=c.before;i->second.sort_key=inventory_folded(c.before);}
+        break;
+    case Change::description: if (auto i=items_.find(c.id);i!=items_.end() && i->second.description==c.after) i->second.description=c.before; break;
+    case Change::thumbnail: if (auto f=folders_.find(c.id);f!=folders_.end() && f->second.thumbnail==c.after) f->second.thumbnail=c.before; break;
+    case Change::favorite:
+        if (c.folder) {if (auto f=folders_.find(c.id);f!=folders_.end() && f->second.favorite==c.now) {f->second.favorite=c.was;index_favorite_locked(c.id,c.was);}}
+        else if (auto i=items_.find(c.id);i!=items_.end() && i->second.favorite==c.now) {i->second.favorite=c.was;index_favorite_locked(c.id,c.was);}
+        break;
+    case Change::terms: if (auto i=items_.find(c.id);i!=items_.end() && same_terms(i->second,c.terms_after)) copy_terms(c.item,i->second); break;
+    case Change::remove_item:
+        if (!items_.contains(c.id) && folders_.contains(c.item.parent)) {
+            items_.emplace(c.id,c.item); child_items_[c.item.parent].push_back(c.id); invalidate_folder_date_locked(c.item.parent);
+            if (c.item.favorite) index_favorite_locked(c.id,true);
+        }
+        break;
+    case Change::remove_folder:
+        if (!folders_.contains(c.id) && folders_.contains(c.record.parent)) {
+            folders_.emplace(c.id,c.record); child_folders_[c.record.parent].push_back(c.id); invalidate_folder_date_locked(c.record.parent);
+            if (c.record.favorite && c.record.owner==agent_) index_favorite_locked(c.id,true);
+        }
+        break;
+    case Change::add_item: if (placeholders_.contains(c.id)) erase_item_locked(c.id); break;
+    case Change::add_folder: if (placeholders_.contains(c.id)) erase_folder_locked(c.id); break;
+    }
+}
+// A folder's contents as steps that delete them, deepest first, so undoing (newest first) puts each folder back before
+// what was in it. Applied as it goes.
+void Inventory::remove_subtree_locked(Op& op,const std::string& folder,bool include_self) {
+    const auto walk=[&](auto&& self,const std::string& id,unsigned depth)->void {
+        if (depth>128) return;
+        if (auto children=child_folders_.find(id);children!=child_folders_.end()) {const auto nested=children->second;for (const auto& child:nested) self(self,child,depth+1);}
+        if (auto items=child_items_.find(id);items!=child_items_.end()) {
+            const auto nested=items->second;
+            for (const auto& key:nested) if (const auto item=items_.find(key);item!=items_.end()) {
+                Change change; change.kind=Change::remove_item; change.id=key; change.item=item->second;
+                op.changes.push_back(std::move(change)); apply_change_locked(op.changes.back());
+            }
+        }
+        if (id==folder && !include_self) return;
+        if (const auto record=folders_.find(id);record!=folders_.end()) {
+            Change change; change.kind=Change::remove_folder; change.id=id; change.folder=true; change.record=record->second;
+            op.changes.push_back(std::move(change)); apply_change_locked(op.changes.back());
+        }
+    };
+    walk(walk,folder,0);
+}
+// The folders from `folder` up to Trash, Trash itself left out; empty when it is not in Trash.
+std::vector<std::string> Inventory::trash_chain_locked(std::string_view folder) const {
+    std::vector<std::string> chain;
+    for (unsigned depth=0;depth<=128 && !folder.empty();++depth) {
+        const auto found=folders_.find(folder);
+        if (found==folders_.end() || found->second.owner!=agent_) return {};
+        if (found->second.preferred_type==14) return chain;
+        chain.push_back(found->first); folder=found->second.parent;
+    }
+    return {};
+}
+std::vector<std::string> Inventory::descendants_locked(std::string_view folder) const {
+    std::vector<std::string> out; std::vector<std::string> pending{std::string(folder)}; std::set<std::string> seen;
+    while (!pending.empty()) {
+        auto key=std::move(pending.back()); pending.pop_back();
+        if (!seen.insert(key).second) continue;
+        if (auto children=child_folders_.find(key);children!=child_folders_.end()) for (const auto& child:children->second) {out.push_back(child);pending.push_back(child);}
+    }
+    return out;
+}
+
+// --- The queue ---------------------------------------------------------------------------------------------------
+
+std::uint64_t Inventory::queue_op_locked(Op op) {
+    if (ops_.size()>=256) {
+        // Planning may already have shown some of it (a deletion takes things out as it plans).
+        for (auto change=op.changes.rbegin();change!=op.changes.rend();++change) undo_change_locked(*change);
+        rebuild_locked(); return 0;
+    }
+    op.ticket=next_ticket_++;
+    for (const auto& change:op.changes) apply_change_locked(change);
+    ops_.push_back(std::move(op));
+    ++op_epoch_; operation_error_.clear();
+    rebuild_locked(); changed_.notify_all();
+    return ops_.back().ticket;
+}
+// The oldest edit, ready to go: false when there is none. One acting on a folder made here that the server never made
+// cannot go (dropping it with that folder's edit normally sees to this first).
+bool Inventory::prepare_head_locked() {
+    while (!ops_.empty()) {
+        auto& head=ops_.front();
+        if (head.phase!=Op::Phase::queued) return true;
+        // An edit the circuit sends waits for a region; one that cannot be sent for a minute is given up.
+        if (head.deadline==std::chrono::steady_clock::time_point{}) head.deadline=std::chrono::steady_clock::now()+std::chrono::seconds(60);
+        if (std::any_of(head.uses.begin(),head.uses.end(),[&](const std::string& id){return placeholders_.contains(id) && folders_.contains(id);})) {
+            fail_head_locked("what it acts on was not made"); rebuild_locked(); continue;
+        }
+        return true;
+    }
+    return false;
+}
+// The server has the oldest edit: fetch its folders again (even ones fully loaded) to see it there.
+void Inventory::enter_verify_locked(Op& op,std::set<std::string> folders,std::chrono::seconds wait) {
+    op.phase=Op::Phase::verifying; op.verify_after=fetch_started_; op.deadline=std::chrono::steady_clock::now()+wait;
+    op.misses.clear(); op.verify.clear();
+    for (const auto& id:folders) {
+        if (!folders_.contains(id) || placeholders_.contains(id)) continue;
+        op.folders.insert(id); op.verify.insert(id); forced_.insert(id);
+        if (queued_.contains(id)) std::erase(queue_,id); else queued_.insert(id);
+        queue_.push_front(id);
+    }
+    if (op.verify.empty()) {finish_head_locked();return;}
+    changed_.notify_all();
+}
+void Inventory::finish_head_locked() {
+    if (ops_.empty()) return;
+    const auto folders=std::move(ops_.front().folders);
+    ops_.pop_front();
+    release_locked(folders);
+    ++revision_; changed_.notify_all();
+}
+// Folders nothing holds any more are fetched if an answer for them was set aside meanwhile.
+void Inventory::release_locked(const std::set<std::string>& folders) {
+    for (const auto& id:folders) if (!held_locked(id) && deferred_.erase(id)) refresh_locked(id);
+}
+void Inventory::fail_head_locked(std::string reason) {
+    if (ops_.empty()) return;
+    // What cannot stand without it: an edit acting on a folder it (or one dropped with it) was making, and a permanent
+    // deletion resting on a move it made (what it deletes, or a folder between that and Trash, moved in or out).
+    std::vector<std::size_t> dropped{0};
+    std::set<std::string> gone,moved;
+    const auto note=[&](const Op& op) {
+        if (!op.created.empty()) gone.insert(op.created);
+        for (const auto& change:op.changes) {
+            if (change.kind==Change::parent) {moved.insert(change.id);moved.insert(change.before);}
+            else if (change.kind>=Change::remove_item) moved.insert(change.id);
+        }
+    };
+    note(ops_.front());
+    for (std::size_t n=1;n<ops_.size();++n) {
+        const auto& op=ops_[n];
+        const bool depends=std::any_of(op.uses.begin(),op.uses.end(),[&](const std::string& id){return gone.contains(id);});
+        const bool unsafe=op.destructive && std::any_of(op.watch.begin(),op.watch.end(),[&](const std::string& id){return moved.contains(id);});
+        if (depends || unsafe) {dropped.push_back(n);note(op);}
+    }
+    // Newest first, so each step finds the entries as it left them.
+    std::set<std::string> folders;
+    for (auto n=dropped.rbegin();n!=dropped.rend();++n) {
+        const auto& op=ops_[*n];
+        for (auto change=op.changes.rbegin();change!=op.changes.rend();++change) undo_change_locked(*change);
+        folders.insert(op.folders.begin(),op.folders.end());
+    }
+    // One message says why: the failed edit's own. Outfits window edits dropped with it are answered without one.
+    const auto& head=ops_.front();
+    std::string message=head.failure;
+    if (head.outfit && !reason.empty()) message=reason; // the outfit service says what went wrong in full
+    else if (!reason.empty()) message+=": "+reason;
+    std::size_t later=0;
+    for (const auto n:dropped) if (n!=0 && !ops_[n].outfit) ++later;
+    if (later) message+=later==1?" (a later change was undone with it)":" ("+std::to_string(later)+" later changes were undone with it)";
+    for (const auto n:dropped) if (ops_[n].outfit) outfit_results_.push_back({ops_[n].ticket,ops_[n].edit.kind,false,n==0?message:std::string{},{}});
+    if (!head.outfit || later) notices_.push_back(std::move(message));
+    for (auto n=dropped.rbegin();n!=dropped.rend();++n) ops_.erase(ops_.begin()+std::ptrdiff_t(*n));
+    while (notices_.size()>8) notices_.pop_front();
+    while (outfit_results_.size()>64) outfit_results_.pop_front();
+    // Then what the server has, for everything it touched.
+    deferred_.insert(folders.begin(),folders.end());
+    release_locked(folders);
+    ++op_epoch_; ++revision_; changed_.notify_all();
+}
+// The server named a folder made here: from now on everything uses its id, the edits still waiting included.
+// By value: the caller's ids live in an edit this rewrites (the made-up id is that edit's own `created`); held by
+// reference, they would change part way through, and the edits after it would keep the made-up id.
+void Inventory::rekey_locked(std::string from,std::string to) {
+    if (from==to) return;
+    resolved_[from]=to;
+    for (auto& [made,real]:resolved_) if (real==from) real=to;
+    placeholders_.erase(from);
+    if (auto node=folders_.extract(from)) {
+        const auto parent=node.mapped().parent;
+        if (auto siblings=child_folders_.find(parent);siblings!=child_folders_.end()) {
+            std::erase(siblings->second,from);
+            if (!folders_.contains(to)) siblings->second.push_back(to);
+        }
+        if (!folders_.contains(to)) {node.key()=to;node.mapped().id=to;node.mapped().version=-1;folders_.insert(std::move(node));}
+        invalidate_folder_date_locked(parent);
+    }
+    if (auto node=child_folders_.extract(from)) {
+        auto& into=child_folders_[to];
+        for (const auto& id:node.mapped()) {if (auto f=folders_.find(id);f!=folders_.end()) f->second.parent=to;if (std::find(into.begin(),into.end(),id)==into.end()) into.push_back(id);}
+    }
+    if (auto node=child_items_.extract(from)) {
+        auto& into=child_items_[to];
+        for (const auto& id:node.mapped()) {if (auto i=items_.find(id);i!=items_.end()) i->second.parent=to;if (std::find(into.begin(),into.end(),id)==into.end()) into.push_back(id);}
+    }
+    for (auto* set:{&expanded_,&queued_,&deferred_,&forced_,&invalidated_}) swap_id(*set,from,to);
+    swap_id(expanded_pins_,from,to); swap_id(search_collapsed_,from,to); swap_id(favorite_ids_,from,to); swap_id(recent_folders_,from,to);
+    swap_id(selected_,from,to);
+    for (auto& tree:filtered_trees_) {swap_id(tree.selected,from,to);swap_id(tree.collapsed,from,to);}
+    for (const auto& id:placeholders_) if (auto i=items_.find(id);i!=items_.end()) swap_id(i->second.linked,from,to);
+    folder_dates_.erase(from);
+    for (auto& op:ops_) {
+        for (auto* set:{&op.folders,&op.uses,&op.watch,&op.verify}) swap_id(*set,from,to);
+        if (auto miss=op.misses.extract(from)) {miss.key()=to;op.misses.insert(std::move(miss));}
+        swap_id(op.destination,from,to); swap_id(op.created,from,to);
+        for (auto& id:op.items) swap_id(id,from,to);
+        swap_id(op.edit.set,from,to); swap_id(op.edit.item,from,to);
+        for (auto& id:op.edit.items) swap_id(id,from,to);
+        for (auto& id:op.edit.folders) swap_id(id,from,to);
+        for (auto& favorite:op.favorites) swap_id(favorite.id,from,to);
+        for (auto& change:op.changes) {
+            swap_id(change.id,from,to); swap_id(change.before,from,to); swap_id(change.after,from,to);
+            swap_id(change.item.parent,from,to); swap_id(change.item.linked,from,to);
+            swap_id(change.record.id,from,to); swap_id(change.record.parent,from,to);
+        }
+    }
+    ++op_epoch_; ++revision_;
+}
+// Every pending edit shown again, oldest first, after a fetch was written while the model was let go. An edit the
+// server has taken does not bring back what it showed in a folder already fetched since.
+void Inventory::reapply_ops_locked() {
+    for (const auto& op:ops_) for (const auto& change:op.changes) {
+        if (op.phase==Op::Phase::verifying && (change.kind==Change::add_item || change.kind==Change::add_folder) &&
+            !op.verify.contains(change.kind==Change::add_item?change.item.parent:change.record.parent)) continue;
+        apply_change_locked(change);
+    }
+}
+void Inventory::expire_ops_locked(std::chrono::steady_clock::time_point now) {
+    if (ops_.empty()) return;
+    auto& head=ops_.front();
+    if (head.deadline==std::chrono::steady_clock::time_point{} || now<head.deadline) return;
+    const bool udp=head.kind==Op::Kind::move || head.kind==Op::Kind::copy || head.kind==Op::Kind::create_item;
+    if (head.phase==Op::Phase::verifying && head.kind!=Op::Kind::move) {
+        // The server has it; folders that could not be fetched to check come in once nothing holds them.
+        deferred_.insert(head.verify.begin(),head.verify.end());
+        finish_head_locked(); rebuild_locked(); return;
+    }
+    std::string reason=head.phase==Op::Phase::queued ? "it could not be sent" : head.phase==Op::Phase::verifying ? "the region did not make it" : "the region did not answer";
+    if (udp && head.kind!=Op::Kind::move && head.phase==Op::Phase::sent && !head.arrived.empty())
+        reason="only "+std::to_string(head.arrived.size())+" of "+std::to_string(head.expected)+" arrived";
+    fail_head_locked(reason); rebuild_locked();
+}
+void Inventory::count_arrival_locked(const std::string& item,const std::string& parent,std::uint32_t callback,bool known) {
+    if (ops_.empty()) return;
+    auto& head=ops_.front();
+    if ((head.kind!=Op::Kind::copy && head.kind!=Op::Kind::create_item) || head.phase!=Op::Phase::sent) return;
+    // Its callback, or (when the event carries none) a new item in its folder.
+    const bool ours=callback ? callback==head.callback : !known && head.destination==parent && head.arrived.size()<head.expected;
+    if (!ours) return;
+    head.arrived.insert(item);
+    if (head.arrived.size()>=head.expected) enter_verify_locked(head,{head.destination},std::chrono::seconds(30));
+}
+// An answer for a folder some edit holds: whether it may be written into the model.
+Inventory::Held Inventory::held_batch_locked(const std::string& folder,std::uint64_t seq,bool ok,const std::set<std::string>& received) {
+    deferred_.insert(folder); // unless written below, the folder is fetched again once nothing holds it
+    auto& head=ops_.front();
+    if (head.phase!=Op::Phase::verifying || !head.verify.contains(folder) || seq<=head.verify_after) return Held::keep;
+    const auto others=[&]{return std::any_of(ops_.begin()+1,ops_.end(),[&](const Op& op){return op.folders.contains(folder);});};
+    bool shows=ok;
+    // A move is there once its entries are in the folder they went to and gone from the ones they left; a copy or a
+    // new item once what the region sent is in its folder. An AIS request answered for itself.
+    if (shows && head.kind==Op::Kind::move) for (const auto& change:head.changes) {
+        if (change.after==folder && !received.contains(change.id)) shows=false;
+        if (change.before==folder && received.contains(change.id)) shows=false;
+    }
+    if (shows && (head.kind==Op::Kind::copy || head.kind==Op::Kind::create_item))
+        for (const auto& id:head.arrived) if (!received.contains(id)) shows=false;
+    if (shows) {
+        head.verify.erase(folder);
+        const bool write=!others();
+        if (write) deferred_.erase(folder);
+        if (head.verify.empty()) finish_head_locked();
+        return write?Held::merge:Held::keep;
+    }
+    if (++head.misses[folder]<4) {
+        forced_.insert(folder);
+        if (queued_.contains(folder)) std::erase(queue_,folder); else queued_.insert(folder);
+        queue_.push_front(folder);
+        return Held::retry;
+    }
+    if (head.kind==Op::Kind::move || head.kind==Op::Kind::copy || head.kind==Op::Kind::create_item) {
+        // Undone, and this folder is written as the server has it when nothing else holds it.
+        fail_head_locked(ok?"the region did not make it":"it could not be confirmed");
+        if (held_locked(folder)) return Held::keep;
+        deferred_.erase(folder); return ok?Held::merge:Held::keep;
+    }
+    // An AIS request the server took, in a folder that could not be fetched: it comes in later.
+    head.verify.erase(folder);
+    if (head.verify.empty()) finish_head_locked();
+    return Held::keep;
+}
+
+// --- Outfits window edits, worked out as ao::edit_inventory will make them ------------------------------------------
+
+std::string Inventory::child_named_locked(std::string_view parent,std::string_view name) const {
+    if (auto children=child_folders_.find(parent);children!=child_folders_.end())
+        for (const auto& id:children->second) if (const auto f=folders_.find(id);f!=folders_.end() && f->second.owner==agent_ && f->second.name==name) return id;
+    return {};
+}
+const InventoryItem* Inventory::link_end_locked(const InventoryItem& link) const {
+    const InventoryItem* item=&link; std::set<std::string> seen;
+    while (is_link(*item)) {
+        if (!seen.insert(item->id).second || seen.size()>16) return nullptr;
+        const auto next=items_.find(link_target(*item)); if (next==items_.end()) return nullptr;
+        item=&next->second;
+    }
+    return item;
+}
+// A folder and those below it in the order the server walks them (each folder's subfolders by id; folder links followed
+// when asked). Nothing when any of them is not fully here: the edit could not be worked out.
+std::optional<std::vector<std::string>> Inventory::folder_tree_locked(const std::string& folder,bool follow_links) const {
+    std::vector<std::string> tree{folder}; std::set<std::string> visited{folder};
+    for (std::size_t n=0;n<tree.size();++n) {
+        const auto found=folders_.find(tree[n]);
+        if (found==folders_.end() || found->second.owner!=agent_ || found->second.state!=InventoryLoad::complete || tree.size()>1024) return {};
+        std::vector<std::string> children;
+        if (auto c=child_folders_.find(tree[n]);c!=child_folders_.end()) children=c->second;
+        std::sort(children.begin(),children.end());
+        for (const auto& child:children) if (visited.insert(child).second) tree.push_back(child);
+        if (!follow_links) continue;
+        std::vector<std::string> items;
+        if (auto c=child_items_.find(tree[n]);c!=child_items_.end()) items=c->second;
+        std::sort(items.begin(),items.end());
+        for (const auto& id:items) if (const auto& item=items_.at(id);is_folder_link(item) && visited.insert(link_target(item)).second) tree.push_back(link_target(item));
+    }
+    return tree;
+}
+Inventory::Change Inventory::link_change_locked(const std::string& parent,const LinkEntry& entry) const {
+    InventoryItem link; link.id=make_id(); link.parent=parent; link.type="link"; link.inventory_type=entry.inventory_type; link.linked=entry.target;
+    link.name=entry.name; link.sort_key=inventory_folded(entry.name); link.description=entry.description;
+    link.owner=link.creator=agent_; link.created_at=seconds_now();
+    Change change; change.kind=Change::add_item; change.id=link.id; change.item=std::move(link);
+    return change;
+}
+// The links of an outfit (`outfit`) or collection set rewritten to `desired`: one link kept for each wanted item (its
+// description brought up to date), every other link to something wearable deleted, and links added for the rest. In an
+// outfit, folder links go too and original items move out to their system folder.
+void Inventory::plan_rewrite_locked(Op& op,const std::vector<std::string>& tree,const std::vector<LinkEntry>& desired,bool outfit) const {
+    std::map<std::string,const LinkEntry*> wanted; for (const auto& entry:desired) wanted.emplace(entry.target,&entry);
+    std::set<std::string> kept;
+    const auto system=[&](std::int64_t type) {
+        if (auto children=child_folders_.find(root_);children!=child_folders_.end())
+            for (const auto& id:children->second) if (const auto f=folders_.find(id);f!=folders_.end() && f->second.owner==agent_ && f->second.preferred_type==type) return id;
+        return root_;
+    };
+    const auto remove=[&](const InventoryItem& item){Change change;change.kind=Change::remove_item;change.id=item.id;change.item=item;op.changes.push_back(std::move(change));};
+    for (const auto& folder:tree) {
+        op.folders.insert(folder);
+        std::vector<std::string> ids; if (auto c=child_items_.find(folder);c!=child_items_.end()) ids=c->second;
+        std::sort(ids.begin(),ids.end());
+        for (const auto& id:ids) {
+            const auto& entry=items_.at(id);
+            if (is_folder_link(entry)) {if (outfit) remove(entry);continue;}
+            if (!is_link(entry)) {
+                if (!outfit || !wearable(entry)) continue;
+                Change change; change.kind=Change::parent; change.id=entry.id; change.before=folder;
+                change.after=system(is_object(entry)?6:is_clothing(entry)?5:13);
+                op.folders.insert(change.after); op.changes.push_back(std::move(change));
+                continue;
+            }
+            const auto* end=link_end_locked(entry);
+            if (!end || !wearable(*end)) continue;
+            const auto& target=link_target(entry);
+            const auto found=wanted.find(target);
+            if (found==wanted.end() || !kept.insert(target).second) {remove(entry);continue;}
+            if (entry.description!=found->second->description) {
+                Change change; change.kind=Change::description; change.id=entry.id; change.before=entry.description; change.after=found->second->description;
+                op.changes.push_back(std::move(change));
+            }
+        }
+    }
+    for (const auto& entry:desired) if (!kept.contains(entry.target)) op.changes.push_back(link_change_locked(tree.front(),entry));
+}
+// The steps an Outfits window edit takes, or why it cannot be made.
+std::string Inventory::plan_outfit_locked(Op& op,const ao::Edit& edit) {
+    const auto system=[&](std::int64_t type) {for (const auto& [id,f]:folders_) if (f.owner==agent_ && f.preferred_type==type) return id;return std::string{};};
+    const auto my_outfits=system(48),cof=system(46),trash=system(14);
+    const auto owned=[&](const std::string& id)->const InventoryFolder* {const auto f=folders_.find(id);return f!=folders_.end() && f->second.owner==agent_?&f->second:nullptr;};
+    const auto is_outfit=[&](const std::string& id) {
+        const auto* folder=owned(id); if (!folder || folder->preferred_type!=47 || my_outfits.empty()) return false;
+        std::string_view parent=folder->parent;
+        for (unsigned depth=0;depth<128 && !parent.empty();++depth) {if (parent==my_outfits) return true;const auto* up=owned(std::string(parent));if (!up) return false;parent=up->parent;}
+        return false;
+    };
+    const auto collections=[&]{const auto prism=child_named_locked(root_,"#Prism");return prism.empty()?std::string{}:child_named_locked(prism,"Collections");}();
+    const auto category=[&]{const auto* f=owned(edit.item);return f && !collections.empty() && f->parent==collections;}();
+    // No other folder in `parent` with this name, compared as the server does.
+    const auto unique=[&](const std::string& parent,const std::string& name,const std::string& except) {
+        if (auto children=child_folders_.find(parent);children!=child_folders_.end())
+            for (const auto& id:children->second) if (id!=except && ascii_lower(folders_.at(id).name)==ascii_lower(name)) return false;
+        return true;
+    };
+    const auto new_folder=[&](const std::string& parent,const std::string& name,std::int64_t type,const std::string& thumbnail) {
+        InventoryFolder folder; folder.id=make_id(); folder.parent=parent; folder.owner=agent_; folder.name=name; folder.sort_key=inventory_folded(name);
+        folder.preferred_type=type; folder.state=InventoryLoad::complete; folder.created_at=seconds_now(); folder.thumbnail=thumbnail;
+        Change change; change.kind=Change::add_folder; change.id=folder.id; change.folder=true; change.record=std::move(folder);
+        op.created=change.id; op.changes.push_back(std::move(change)); op.folders.insert(parent); op.uses.insert(parent);
+        return op.created;
+    };
+    const auto rename=[&](const std::string& id,const std::string& name) {
+        const auto& folder=folders_.at(id);
+        op.folders.insert(folder.parent); op.uses.insert(id);
+        if (folder.name==name) return;
+        Change change; change.kind=Change::name; change.id=id; change.folder=true; change.before=folder.name; change.after=name;
+        op.changes.push_back(std::move(change));
+    };
+    const auto to_trash=[&](const std::string& id) {
+        const auto& folder=folders_.at(id);
+        Change change; change.kind=Change::parent; change.id=id; change.folder=true; change.before=folder.parent; change.after=trash;
+        op.folders.insert({folder.parent,trash,id}); op.uses.insert({id,trash}); op.changes.push_back(std::move(change));
+    };
+    // The wearables an outfit's folders link to (or hold), as the server collects them for a copy of it.
+    const auto entries=[&](const std::vector<std::string>& tree,std::vector<LinkEntry>& out) {
+        std::set<std::string> seen;
+        for (const auto& folder:tree) for (const bool links:{false,true}) {
+            std::vector<std::string> ids; if (auto c=child_items_.find(folder);c!=child_items_.end()) ids=c->second;
+            std::sort(ids.begin(),ids.end());
+            for (const auto& id:ids) {
+                const auto& entry=items_.at(id);
+                if (is_link(entry)!=links || is_folder_link(entry)) continue;
+                const auto& target=links?link_target(entry):entry.id;
+                const auto found=items_.find(target); if (found==items_.end()) return false;
+                const auto* item=link_end_locked(found->second); if (!item) return false;
+                if (!wearable(*item) || !seen.insert(target).second) continue;
+                if (entry.inventory_type.empty()) return false;
+                out.push_back({target,entry.inventory_type,item->name,entry.description});
+            }
+        }
+        return true;
+    };
+    // Items chosen for an outfit or set, checked as the server checks them; the description each link gets comes from
+    // `order` (the item's place and layer).
+    const auto chosen=[&](const std::vector<std::string>& ids,std::vector<LinkEntry>& out,bool set)->std::string {
+        if (ids.size()>256) return set?"Choose one or more items":"Too many outfit items";
+        std::set<std::string> seen; std::set<unsigned> bodyparts; std::map<unsigned,unsigned> layers; unsigned total=0;
+        for (std::size_t index=0;index<ids.size();++index) {
+            const auto found=items_.find(ids[index]); if (found==items_.end()) return "An item is still loading";
+            const auto* item=link_end_locked(found->second);
+            if (!item || !seen.insert(item->id).second) return set?"A set item is unavailable or duplicated":"An outfit item is unavailable or duplicated";
+            if (!wearable(*item)) return set?"Sets support clothing, body parts and attachments":"Choose clothing, body parts or attachments";
+            if (item->inventory_type.empty()) return "Item metadata unavailable";
+            const auto type=item->flags&255; std::string description;
+            if (is_bodypart(*item)) {if (type>3 || !bodyparts.insert(type).second) return set?"A set cannot contain two body parts of the same type":"Choose only one body part of each type";description="@"+std::to_string(type*100);}
+            if (is_clothing(*item)) {if (type<4 || type>16 || ++total>60) return set?"A set has too many clothing layers":"Too many clothing layers";description="@"+std::to_string(type*100+layers[type]++);}
+            if (set) {description=std::to_string(index);description=std::string(4-std::min<std::size_t>(4,description.size()),'0')+description;}
+            out.push_back({item->id,item->inventory_type,item->name,description});
+        }
+        return {};
+    };
+    switch (edit.kind) {
+    case ao::Edit::outfit_set_base:
+        if (!is_outfit(edit.set)) return "Select an outfit under My Outfits";
+        op.uses={edit.set}; op.failure="The outfit could not be made the active outfit"; return {};
+    case ao::Edit::collection_initialize:
+        op.failure="Collections could not be set up"; return {};
+    case ao::Edit::outfit_create: {
+        const auto name=outfit_name(edit.name); if (!name) return "Enter an outfit name";
+        if (my_outfits.empty()) return "Outfit folders are unavailable";
+        new_folder(my_outfits,*name,47,{}); op.failure="Could not create the outfit"; return {};
+    }
+    case ao::Edit::outfit_rename: {
+        if (!is_outfit(edit.set)) return "Select an outfit under My Outfits";
+        const auto name=outfit_name(edit.name); if (!name) return "Enter an outfit name";
+        rename(edit.set,*name); op.failure="Could not rename the outfit"; return {};
+    }
+    case ao::Edit::outfit_delete:
+        if (!is_outfit(edit.set)) return "Select an outfit under My Outfits";
+        if (trash.empty()) return "Trash is unavailable";
+        to_trash(edit.set); op.failure="Could not move the outfit to Trash"; return {};
+    case ao::Edit::outfit_photo: {
+        const auto* folder=owned(edit.set); if (!folder) return "Select an outfit or collection set";
+        std::string asset;
+        if (!edit.asset.empty()) {if (!parse_uuid(edit.asset)) return "Texture asset unavailable";asset=edit.asset;}
+        else if (!edit.item.empty()) {
+            const auto found=items_.find(edit.item); const auto* texture=found==items_.end()?nullptr:link_end_locked(found->second);
+            if (!texture || (texture->type!="texture" && texture->type!="0")) return "Select a texture in Inventory";
+            if (!parse_uuid(texture->asset)) return "Texture asset unavailable";
+            asset=texture->asset;
+        }
+        op.folders.insert(folder->parent); op.uses.insert(edit.set); op.failure="Could not change the photo";
+        if (folder->thumbnail!=asset) {
+            Change change; change.kind=Change::thumbnail; change.id=edit.set; change.folder=true; change.before=folder->thumbnail; change.after=asset;
+            op.changes.push_back(std::move(change));
+        }
+        return {};
+    }
+    case ao::Edit::outfit_duplicate: case ao::Edit::outfit_save_as: {
+        const bool copy=edit.kind==ao::Edit::outfit_duplicate;
+        if (copy && !is_outfit(edit.set)) return "Select an outfit under My Outfits";
+        const auto name=outfit_name(edit.name); if (!name) return "Enter an outfit name";
+        if (my_outfits.empty()) return "Outfit folders are unavailable";
+        if (!copy && cof.empty()) return "Current outfit is unavailable";
+        const auto tree=folder_tree_locked(copy?edit.set:cof,copy);
+        std::vector<LinkEntry> links;
+        if (!tree || !entries(*tree,links)) return copy?"Outfit is still loading":"Current outfit is still loading";
+        if (!copy && links.empty()) return "Current outfit is empty or still loading";
+        const auto folder=new_folder(my_outfits,*name,47,copy?folders_.at(edit.set).thumbnail:std::string{});
+        for (const auto& link:links) op.changes.push_back(link_change_locked(folder,link));
+        if (copy) op.uses.insert(edit.set);
+        op.failure=copy?"Could not duplicate the outfit":"Could not save the outfit";
+        return {};
+    }
+    case ao::Edit::outfit_save_changes: case ao::Edit::outfit_edit: {
+        if (!is_outfit(edit.set)) return "Select an outfit under My Outfits";
+        std::vector<LinkEntry> links;
+        if (edit.kind==ao::Edit::outfit_edit) {if (auto why=chosen(edit.items,links,false);!why.empty()) return why;}
+        else {
+            const auto worn=cof.empty()?std::nullopt:folder_tree_locked(cof,false);
+            if (!worn || !entries(*worn,links)) return "Current outfit is still loading";
+            if (links.empty()) return "Current outfit is empty or still loading";
+        }
+        const auto tree=folder_tree_locked(edit.set,false);
+        if (!tree) return "Outfit is still loading";
+        // Every link in it must lead somewhere known, or what the server keeps could not be told.
+        for (const auto& folder:*tree) if (auto c=child_items_.find(folder);c!=child_items_.end())
+            for (const auto& id:c->second) if (is_link(items_.at(id)) && !link_end_locked(items_.at(id))) return "Outfit is still loading";
+        plan_rewrite_locked(op,*tree,links,true);
+        op.folders.insert(folders_.at(edit.set).parent); op.uses.insert(edit.set); op.failure="Could not save the outfit";
+        return {};
+    }
+    case ao::Edit::collection_create_category: {
+        if (collections.empty()) return "Collections are still being set up";
+        const auto name=collection_name(edit.name); if (!name) return "Enter a short name without slashes";
+        if (!unique(collections,*name,{})) return "A folder with this name already exists";
+        new_folder(collections,*name,-1,{}); op.failure="Could not create the category"; return {};
+    }
+    case ao::Edit::collection_rename_category: {
+        if (!category) return "Select a collection category";
+        const auto name=collection_name(edit.name); if (!name) return "Enter a short name without slashes";
+        if (!unique(collections,*name,edit.item)) return "A folder with this name already exists";
+        rename(edit.item,*name); op.failure="Could not rename the category"; return {};
+    }
+    case ao::Edit::collection_delete_category: case ao::Edit::collection_delete_set: {
+        if (!category) return "Select a collection category";
+        const bool set=edit.kind==ao::Edit::collection_delete_set;
+        if (set) {const auto* f=owned(edit.set);if (!f || f->parent!=edit.item) return "Select a collection set";}
+        if (trash.empty()) return "Trash is unavailable";
+        to_trash(set?edit.set:edit.item); op.uses.insert(edit.item);
+        op.failure=set?"Could not move the set to Trash":"Could not move the category to Trash"; return {};
+    }
+    case ao::Edit::collection_save_set: {
+        if (!category) return "Select a collection category";
+        const auto name=collection_name(edit.name); if (!name) return "Enter a short name without slashes";
+        if (!unique(edit.item,*name,edit.set)) return "A folder with this name already exists";
+        if (edit.items.empty()) return "Choose one or more items";
+        std::vector<LinkEntry> links;
+        if (auto why=chosen(edit.items,links,true);!why.empty()) return why;
+        op.uses.insert(edit.item); op.failure="Could not save the set";
+        if (edit.set.empty()) {
+            const auto folder=new_folder(edit.item,*name,-1,{});
+            for (const auto& link:links) op.changes.push_back(link_change_locked(folder,link));
+            return {};
+        }
+        const auto* set=owned(edit.set);
+        if (!set || set->parent!=edit.item) return "Set was moved";
+        if (set->state!=InventoryLoad::complete) return "Set is still loading";
+        if (auto c=child_folders_.find(edit.set);c!=child_folders_.end() && !c->second.empty()) return "Set contains items or subfolders that cannot be edited";
+        if (auto c=child_items_.find(edit.set);c!=child_items_.end()) for (const auto& id:c->second) {
+            const auto& entry=items_.at(id);
+            if (!is_link(entry)) return "Set contains items or subfolders that cannot be edited";
+            if (!link_end_locked(entry)) return "Set is still loading";
+        }
+        plan_rewrite_locked(op,{edit.set},links,false);
+        op.folders.insert(edit.item); rename(edit.set,*name);
+        return {};
+    }
+    default: return "This change is not available here";
+    }
+}
+}

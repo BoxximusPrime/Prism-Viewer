@@ -1,0 +1,234 @@
+{
+  "date": "2026-11-06",
+  "capture": "build\\performance\\20261106-080008-179-33136-0",
+  "source": "live, staring at a wall in a busy area (user description)",
+  "frames": 294,
+  "seconds": 2.4446398,
+  "stop_reason": "manual",
+  "renderer": "direct",
+  "viewport": [
+    3440,
+    1369
+  ],
+  "vsync": true,
+  "complete": true,
+  "executable_sha256": "c25585e9109f6eb8f52723310f7eceb9ebab3b937847ff8855f6c5a298a58f68",
+  "matches_tested_release": true,
+  "stationary_camera": true,
+  "stable_counts_per_frame": {
+    "instances": 4474,
+    "main_culled_instances": 3752,
+    "main_visible_instances": 722,
+    "occlusion_tests": 691,
+    "occlusion_culled_instances": 387,
+    "occlusion_culled_draws": 1157,
+    "occlusion_occluders": 5,
+    "prepared_instances": 335,
+    "main_direct_draws": 1069,
+    "opaque_candidates": 547,
+    "transparent_candidates": 522,
+    "candidate_triangles": 157511,
+    "avatars": 1,
+    "skin_draws": 0,
+    "selected_lights": 43,
+    "ready_probes": 1,
+    "probe_draws": 0,
+    "ready_meshes": 1238,
+    "ready_textures": 2667,
+    "pending_resources": 0,
+    "failed_resources": 4,
+    "dropped_draws": 0,
+    "ui_geometry_allocations": 0
+  },
+  "derived": {
+    "occlusion_rejection_percent_of_frustum_survivors": 53.601108033241,
+    "occlusion_rejection_percent_of_testable_bounds": 56.00578871201158,
+    "bounds_retained_without_query": 31,
+    "main_draw_candidates_without_occlusion": 2226,
+    "draw_rejection_percent": 51.97663971248877,
+    "derivation_note": "Potential pre-occlusion draw count is reconstructed from submitted plus rejected face counts, not measured in a disabled run. No skin-validation failures, draw drops or probe draws were recorded."
+  },
+  "timings_ms": {
+    "occlusion_ms": {
+      "samples": 294,
+      "min": 0.1303,
+      "median": 0.15455,
+      "p95": 0.1954,
+      "p99": 0.2284,
+      "max": 0.4681
+    },
+    "cpu_pre_present_ms": {
+      "samples": 294,
+      "min": 1.7103,
+      "median": 2.0769,
+      "p95": 2.5962,
+      "p99": 3.8501,
+      "max": 6.332
+    },
+    "cpu_record_ms": {
+      "samples": 294,
+      "min": 1.2701,
+      "median": 1.3942999999999999,
+      "p95": 1.6115,
+      "p99": 1.8232,
+      "max": 3.9185
+    },
+    "draw_prepare_ms": {
+      "samples": 294,
+      "min": 0.36169999999999997,
+      "median": 0.39345,
+      "p95": 0.4640000000000001,
+      "p99": 0.6345000000000001,
+      "max": 1.2451
+    },
+    "resource_prepare_ms": {
+      "samples": 294,
+      "min": 0.0728,
+      "median": 0.0857,
+      "p95": 0.1138,
+      "p99": 0.1398,
+      "max": 0.28759999999999997
+    },
+    "cpu_record_opaque_ms": {
+      "samples": 294,
+      "min": 0.2567,
+      "median": 0.2826,
+      "p95": 0.3354,
+      "p99": 0.3792,
+      "max": 0.7474
+    },
+    "cpu_record_transparent_ms": {
+      "samples": 294,
+      "min": 0.2323,
+      "median": 0.24764999999999998,
+      "p95": 0.2932,
+      "p99": 0.3274,
+      "max": 0.5769
+    },
+    "gpu_renderer_ms": {
+      "samples": 294,
+      "min": 1.065216027200222,
+      "median": 1.103696005884558,
+      "p95": 2.169407904148102,
+      "p99": 2.4139839224517345,
+      "max": 3.499424085021019
+    },
+    "gpu_opaque_ms": {
+      "samples": 294,
+      "min": 0.9372800122946501,
+      "median": 0.9718879882711917,
+      "p95": 1.810271991416812,
+      "p99": 2.2810238879173994,
+      "max": 3.135936101898551
+    },
+    "gpu_transparent_ms": {
+      "samples": 294,
+      "min": 0.0221760001295479,
+      "median": 0.023295999199035577,
+      "p95": 0.05964799856883474,
+      "p99": 0.06025599941494875,
+      "max": 0.060319998738123104
+    },
+    "ui_update_ms": {
+      "samples": 294,
+      "min": 0.0267,
+      "median": 0.03945,
+      "p95": 0.146,
+      "p99": 0.1956,
+      "max": 0.3596
+    },
+    "ui_record_ms": {
+      "samples": 294,
+      "min": 0.0953,
+      "median": 0.1072,
+      "p95": 0.1323,
+      "p99": 0.1672,
+      "max": 0.2222
+    },
+    "ui_controls_ms": {
+      "samples": 294,
+      "min": 0.0044,
+      "median": 0.0093,
+      "p95": 0.0229,
+      "p99": 0.0362,
+      "max": 0.0396
+    },
+    "ui_geometry_upload_ms": {
+      "samples": 294,
+      "min": 0.009,
+      "median": 0.0103,
+      "p95": 0.0135,
+      "p99": 0.0175,
+      "max": 0.0189
+    },
+    "cpu_present_ms": {
+      "samples": 294,
+      "min": 0.1393,
+      "median": 6.1899,
+      "p95": 6.5227,
+      "p99": 6.7284,
+      "max": 6.8387
+    },
+    "frame_slot_wait_ms": {
+      "samples": 294,
+      "min": 0.0,
+      "median": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "world_update_ms": {
+      "samples": 294,
+      "min": 0.0531,
+      "median": 0.1169,
+      "p95": 0.3311,
+      "p99": 0.3591,
+      "max": 0.4437
+    },
+    "instance_gather_ms": {
+      "samples": 294,
+      "min": 0.0507,
+      "median": 0.0799,
+      "p95": 0.1459,
+      "p99": 0.2136,
+      "max": 0.3499
+    },
+    "capture_collect_ms": {
+      "samples": 294,
+      "min": 0.0697,
+      "median": 0.09225,
+      "p95": 0.1296,
+      "p99": 0.1608,
+      "max": 0.3955
+    }
+  },
+  "frame_interval_ms": {
+    "max": 9.4405,
+    "median": 8.3358,
+    "p95": 8.5538,
+    "p99": 8.951600000000001,
+    "samples": 293
+  },
+  "occlusion_reuse": {
+    "reused_frames": 294,
+    "rebuild_frames": 0,
+    "coverage_contributors": 5,
+    "raster_cells_during_capture": 0,
+    "note": "All coverage was built before capture. Reused frames report no new budget exhaustion, so this capture cannot establish whether the earlier rebuild hit a budget."
+  },
+  "health": {
+    "gpu_stage_results_valid": true,
+    "streaming_worker_counters_unchanged": true,
+    "no_uploads": true,
+    "no_ui_geometry_allocations": true
+  },
+  "conclusion": "Occlusion consistently removes 387 of 722 frustum survivors and 1157 potential main-view draws, leaving 335 prepared instances and 1069 main draws. Cached culling costs a median 0.15455 ms. Rejection and cache reuse work in this live scene.",
+  "limitations": [
+    "Only 2.44 seconds / 294 frames; limited tail-latency evidence.",
+    "No matched disabled capture, so net CPU/GPU speedup is unmeasured. Previous live captures have different cameras/workloads.",
+    "All frames reuse coverage; camera-motion/rebuild cost is unmeasured.",
+    "Aggregate counters cannot identify the 335 survivors or establish why their bounds were retained. Conservative bounds, clipping and incomplete opaque coverage can leave truly hidden objects submitted.",
+    "No scene image or object-level visibility trace was captured; visual correctness is not established by this telemetry alone."
+  ],
+  "next_measurement": "Use the same camera/location and renderer for a longer enabled/--no-occlusion pair. Capture camera movement separately."
+}

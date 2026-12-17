@@ -1,0 +1,608 @@
+<template name="settings">
+<head>
+</head>
+<body>
+<prism-window id="settings" title="Settings" class="panel window-animated">
+        <div class="settings-layout">
+            <div class="settings-nav content-pane">
+                <div id="settings-group-general" class="settings-group" data-group="general">General</div>
+                <div class="settings-children" data-group="general">
+                    <button id="settings-link-general" class="settings-link flat" data-page="general" data-group="general">General</button>
+                    <button id="settings-link-camera" class="settings-link flat" data-page="camera" data-group="general">Camera</button>
+                    <button id="settings-link-keybindings" class="settings-link flat" data-page="keybindings" data-group="general">Keybindings</button>
+                    <button id="settings-link-audio" class="settings-link flat" data-page="audio" data-group="general">Audio</button>
+                    <button id="settings-link-voice" class="settings-link flat" data-page="voice" data-group="general">Voice</button>
+                    <button id="settings-link-storage" class="settings-link flat" data-page="storage" data-group="general">Storage</button>
+                    <button id="settings-link-account" class="settings-link flat" data-page="account" data-group="general">Account</button>
+                </div>
+                <div id="settings-group-performance" class="settings-group" data-group="performance">Performance</div>
+                <div class="settings-children" data-group="performance">
+                    <button id="settings-link-detail" class="settings-link flat" data-page="detail" data-group="performance">Detail</button>
+                    <button id="settings-link-frame" class="settings-link flat" data-page="frame" data-group="performance">Frame</button>
+                </div>
+                <div id="settings-group-graphics" class="settings-group" data-group="graphics">Graphics</div>
+                <div class="settings-children" data-group="graphics">
+                    <button id="settings-link-preset" class="settings-link flat" data-page="preset" data-group="graphics">Preset</button>
+                    <button id="settings-link-costs" class="settings-link flat" data-page="costs" data-group="graphics">Feature cost</button>
+                    <button id="settings-link-ambient-occlusion" class="settings-link flat" data-page="ambient-occlusion" data-group="graphics">Ambient occlusion</button>
+                    <button id="settings-link-antialiasing" class="settings-link flat" data-page="antialiasing" data-group="graphics">Antialiasing</button>
+                    <button id="settings-link-avatar-physics" class="settings-link flat" data-page="avatar-physics" data-group="graphics">Avatar physics</button>
+                    <button id="settings-link-bloom" class="settings-link flat" data-page="bloom" data-group="graphics">Bloom</button>
+                    <button id="settings-link-clouds" class="settings-link flat" data-page="clouds" data-group="graphics">Clouds</button>
+                    <button id="settings-link-dof" class="settings-link flat" data-page="dof" data-group="graphics">Depth of field</button>
+                    <button id="settings-link-ssgi" class="settings-link flat" data-page="ssgi" data-group="graphics">Global illumination</button>
+                    <button id="settings-link-hair" class="settings-link flat" data-page="hair" data-group="graphics">Hair</button>
+                    <button id="settings-link-hdr" class="settings-link flat" data-page="hdr" data-group="graphics">HDR</button>
+                    <button id="settings-link-motion-blur" class="settings-link flat" data-page="motion-blur" data-group="graphics">Motion blur</button>
+                    <button id="settings-link-physical-sky" class="settings-link flat" data-page="physical-sky" data-group="graphics">Physical sky</button>
+                    <button id="settings-link-ssr" class="settings-link flat" data-page="ssr" data-group="graphics">Reflections</button>
+                    <button id="settings-link-resolution" class="settings-link flat" data-page="resolution" data-group="graphics">Resolution</button>
+                    <button id="settings-link-rez" class="settings-link flat" data-page="rez" data-group="graphics">Rez effect</button>
+                    <button id="settings-link-shadows" class="settings-link flat" data-page="shadows" data-group="graphics">Shadows</button>
+                    <button id="settings-link-skin" class="settings-link flat" data-page="skin" data-group="graphics">Skin</button>
+                    <button id="settings-link-volumetric-fog" class="settings-link flat" data-page="volumetric-fog" data-group="graphics">Volumetric fog</button>
+                    <button id="settings-link-water" class="settings-link flat" data-page="water" data-group="graphics">Water</button>
+                </div>
+                <div id="settings-group-interface" class="settings-group" data-group="interface">Interface</div>
+                <div class="settings-children" data-group="interface">
+                    <button id="settings-link-accessibility" class="settings-link flat" data-page="accessibility" data-group="interface">Accessibility</button>
+                    <button id="settings-link-overlays" class="settings-link flat" data-page="overlays" data-group="interface">Overlays</button>
+                </div>
+            </div>
+            <div id="settings-pages" class="settings-pages content-pane">
+                <div id="settings-page-general" class="settings-page gone" data-page="general">
+                    <div class="settings-heading"><h1>General</h1></div>
+                    <div class="settings-section">
+                        <h2>Nameplates</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="nameplate-self">My nameplate</label><input id="nameplate-self" type="checkbox" checked /></div>
+                            <div class="setting"><label for="nameplate-others">Others' nameplates</label><input id="nameplate-others" type="checkbox" checked /></div>
+                            <div class="setting"><label for="nameplate-friends">Friends only</label><input id="nameplate-friends" type="checkbox" /></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Group titles</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="group-title-show-mine">Show my group to others</label><input id="group-title-show-mine" type="checkbox" checked /></div>
+                            <div class="setting"><label for="group-title-show-others">Show others' groups</label><input id="group-title-show-others" type="checkbox" checked /></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Land</h2>
+                        <div class="settings-card">
+                            <div class="setting settings-choice"><label for="ban-lines">Ban lines</label><select id="ban-lines"><option value="off">Off</option><option value="collision" selected="selected">When blocked</option><option value="nearby">When nearby</option></select></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Link previews</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="link-previews">Show in messages</label><input id="link-previews" type="checkbox" checked /></div>
+                            <div class="setting settings-choice" title="A link's site sees your IP address when it loads. Trusted: YouTube, Imgur, GIPHY and large image hosts, whose logs the sender can't read. No site checks every picture."><label for="link-previews-strangers">From non-friends</label><select id="link-previews-strangers"><option value="none" selected="selected">None</option><option value="trusted">Trusted sites</option><option value="all">All sites</option></select></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-camera" class="settings-page gone" data-page="camera">
+                    <div class="settings-heading"><h1>Camera</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="shoulder-camera">Shoulder camera</label><input id="shoulder-camera" type="checkbox" checked /></div>
+                            <div class="setting" title="Open the right-click menu on fully transparent objects too, such as the invisible prims vendors put over a Pay or Buy area"><label for="right-click-transparent">Right-click transparent objects</label><input id="right-click-transparent" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="camera-smoothing">Camera smoothing</label><input id="camera-smoothing" type="range" min="0" max="1" step="0.01" value="0.05" /><span id="camera-smoothing-value" class="setting-value">0.05 s</span><button id="camera-smoothing-reset" class="setting-reset">Reset</button></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-keybindings" class="settings-page gone" data-page="keybindings">
+                    <div class="settings-heading"><h1>Keybindings</h1><button id="keybindings-reset">Reset all</button></div>
+                    <p class="keybindings-note">Double-click a row, then press the new key. Escape cancels, Backspace clears.</p>
+                    <div class="key-columns"><span class="key-action">Action</span><span class="key-binding">Binding</span><span class="key-default">Default</span><span class="key-reset"></span></div>
+                    <div id="keybindings-rows"></div>
+                </div>
+                <div id="settings-page-audio" class="settings-page gone" data-page="audio">
+                    <div class="settings-heading"><h1>Audio</h1></div>
+                    <div class="settings-section">
+                        <h2>Volume</h2>
+                        <div class="settings-card">
+                            <div class="setting slider" title="Everything Prism plays: sound effects, gestures, music and voice."><label for="audio-master-volume">Master volume</label><input id="audio-master-volume" type="range" min="0" max="1" step="0.01" value="1.0" /><span id="audio-master-volume-value" class="setting-value">100%</span><button id="audio-master-mute" class="flat speaker-mute setting-mute" title="Mute"><span class="music-speaker"></span><span class="music-cone"></span><span class="music-wave"></span><span class="music-slash"></span></button></div>
+                            <div class="setting slider" title="Sounds in the world, from objects and scripts."><label for="audio-sfx-volume">Sound effects</label><input id="audio-sfx-volume" type="range" min="0" max="1" step="0.01" value="1.0" /><span id="audio-sfx-volume-value" class="setting-value">100%</span><button id="audio-sfx-mute" class="flat speaker-mute setting-mute" title="Mute"><span class="music-speaker"></span><span class="music-cone"></span><span class="music-wave"></span><span class="music-slash"></span></button></div>
+                            <div class="setting slider" title="The interface's own sounds: clicks, windows opening and closing, messages arriving."><label for="audio-ui-volume">Interface sounds</label><input id="audio-ui-volume" type="range" min="0" max="1" step="0.01" value="1.0" /><span id="audio-ui-volume-value" class="setting-value">100%</span><button id="audio-ui-mute" class="flat speaker-mute setting-mute" title="Mute"><span class="music-speaker"></span><span class="music-cone"></span><span class="music-wave"></span><span class="music-slash"></span></button></div>
+                            <div class="setting slider" title="Sounds from avatar gestures and from attachments worn by avatars."><label for="audio-gesture-volume">Gestures</label><input id="audio-gesture-volume" type="range" min="0" max="1" step="0.01" value="1.0" /><span id="audio-gesture-volume-value" class="setting-value">100%</span><button id="audio-gesture-mute" class="flat speaker-mute setting-mute" title="Mute"><span class="music-speaker"></span><span class="music-cone"></span><span class="music-wave"></span><span class="music-slash"></span></button></div>
+                            <div class="setting slider" title="The parcel's music stream."><label for="parcel-music-volume">Music</label><input id="parcel-music-volume" type="range" min="0" max="1" step="0.01" value="0.5" /><span id="parcel-music-volume-value" class="setting-value">50%</span><button id="parcel-music-settings-mute" class="flat speaker-mute setting-mute" title="Mute"><span class="music-speaker"></span><span class="music-cone"></span><span class="music-wave"></span><span class="music-slash"></span></button></div>
+                            <div class="setting slider" title="Other people's voices in voice chat."><label for="audio-voice-volume">Voice</label><input id="audio-voice-volume" type="range" min="0" max="1" step="0.01" value="1.0" /><span id="audio-voice-volume-value" class="setting-value">100%</span><button id="audio-voice-mute" class="flat speaker-mute setting-mute" title="Mute"><span class="music-speaker"></span><span class="music-cone"></span><span class="music-wave"></span><span class="music-slash"></span></button></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Music</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="parcel-music-autoplay">Autoplay parcel music</label><input id="parcel-music-autoplay" type="checkbox" /></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-voice" class="settings-page gone" data-page="voice">
+                    <div class="settings-heading"><h1>Voice</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="voice-enabled">Voice chat</label><input id="voice-enabled" type="checkbox" checked /></div>
+                            <div class="setting settings-choice voice-device" title="The microphone voice records from. Windows default follows the default communication device in Windows' sound settings."><label for="voice-input-device">Microphone</label><select id="voice-input-device"><option value="" selected="selected">Windows default</option></select></div>
+                            <div class="setting settings-choice voice-device" title="Where other people's voices play."><label for="voice-output-device">Speakers</label><select id="voice-output-device"><option value="" selected="selected">Windows default</option></select></div>
+                            <div class="setting slider" title="Turns your microphone up or down before your voice is sent, for a microphone that is too quiet or too loud."><label for="voice-input-gain">Microphone gain</label><input id="voice-input-gain" type="range" min="-12" max="24" step="1" value="0" /><span id="voice-input-gain-value" class="setting-value">0 dB</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Microphone test</h2>
+                        <div class="settings-card">
+                            <div class="voice-test">
+                                <div class="voice-test-label"><span>Level</span><span id="voice-meter-state"></span></div>
+                                <div id="voice-meter"><div class="voice-zone voice-zone-target"></div><div class="voice-zone voice-zone-warning"></div><div class="voice-zone voice-zone-clip"></div><div id="voice-meter-fill"></div><div id="voice-meter-peak"></div></div>
+                                <div class="voice-meter-scale"><span class="voice-scale-quiet">Too quiet</span><span class="voice-scale-target">Normal speech</span><span class="voice-scale-warning">Loud</span><span class="voice-scale-clip">Too loud</span></div>
+                                </div>
+                        </div>
+                    </div>
+                    <div id="voice-status"></div>
+                </div>
+                <div id="settings-page-storage" class="settings-page gone" data-page="storage">
+                    <div class="settings-heading"><h1>Storage</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting settings-choice"><label for="asset-cache">Disk cache</label><select id="asset-cache"><option value="2">2 GB</option><option value="4">4 GB</option><option value="8">8 GB</option><option value="16" selected="selected">16 GB</option><option value="32">32 GB</option><option value="64">64 GB</option></select></div>
+                            <div class="setting"><label for="clear-asset-cache">Asset cache</label><button id="clear-asset-cache">Clear</button></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-account" class="settings-page gone" data-page="account">
+                    <div class="settings-heading"><h1>Account</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="logout">Second Life session</label><button id="logout">Log out</button></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-detail" class="settings-page gone" data-page="detail">
+                    <div class="settings-heading"><h1>Detail</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting settings-choice"><label for="draw-distance">Draw distance</label><select id="draw-distance">
+                                    <option value="32">32 m</option><option value="64">64 m</option><option value="96">96 m</option><option value="128" selected="selected">128 m</option><option value="192">192 m</option><option value="256">256 m</option><option value="320">320 m</option><option value="384">384 m</option><option value="512">512 m</option>
+                                </select></div>
+                            <div class="setting settings-choice"><label for="object-detail">Object detail</label><select id="object-detail"><option value="0.5">Low</option><option value="1">Medium</option><option value="2">High</option><option value="4" selected="selected">Ultra</option></select></div>
+                            <div class="setting settings-choice"><label for="avatar-detail">Avatar detail</label><select id="avatar-detail"><option value="0.5">Low</option><option value="1">Medium</option><option value="2">High</option><option value="4" selected="selected">Ultra</option></select></div>
+                            <div class="setting settings-choice"><label for="max-full-avatars">Max full-detail avatars</label><select id="max-full-avatars"><option value="0">Unlimited</option><option value="1">1</option><option value="4">4</option><option value="8">8</option><option value="12" selected="selected">12</option><option value="16">16</option><option value="24">24</option><option value="32">32</option><option value="64">64</option></select></div>
+                            <div class="setting settings-choice"><label for="scene-batch">Objects appear and leave</label><select id="scene-batch"><option value="0">Every frame</option><option value="50">20 times a second</option><option value="100" selected="selected">10 times a second</option><option value="200">5 times a second</option></select></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-preset" class="settings-page gone" data-page="preset">
+                    <div class="settings-heading"><h1>Preset</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting settings-choice"><label for="graphics-preset">Quality</label><select id="graphics-preset"><option value="ultra" selected="selected">Ultra</option><option value="custom">Custom</option></select></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-costs" class="settings-page gone" data-page="costs">
+                    <div class="settings-heading"><h1>Feature cost</h1><span id="feature-cost-total"></span></div>
+                    <div id="feature-cost-rows"></div>
+                </div>
+                <div id="settings-page-antialiasing" class="settings-page gone" data-page="antialiasing">
+                    <div class="settings-heading"><h1>Antialiasing</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting settings-choice"><label for="antialiasing">Method</label><select id="antialiasing"><option value="none" selected="selected">None</option><option value="temporal">Temporal</option><option value="dlss">NVIDIA DLSS</option></select></div>
+                            <div class="setting"><label for="aa-resolution-scaling">Resolution scaling</label><input id="aa-resolution-scaling" type="checkbox" /></div>
+                            <div class="setting settings-choice"><label for="aa-resolution-scale">Render scale</label><select id="aa-resolution-scale"><option value="0.75" selected="selected">75%</option><option value="0.67">67%</option><option value="0.58">58%</option><option value="0.5">50%</option></select></div>
+                            <div class="setting slider"><label for="taa-sharpen">Sharpening</label><input id="taa-sharpen" type="range" min="0" max="1" step="0.05" value="0.5" /><span id="taa-sharpen-value" class="setting-value">0.50</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-resolution" class="settings-page gone" data-page="resolution">
+                    <div class="settings-heading"><h1>Resolution</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="resolution-scaling">Resolution scaling</label><input id="resolution-scaling" type="checkbox" /></div>
+                            <div class="setting settings-choice"><label for="resolution-scale">Render scale</label><select id="resolution-scale"><option value="0.75" selected="selected">75%</option><option value="0.67">67%</option><option value="0.58">58%</option><option value="0.5">50%</option></select></div>
+                            <div class="setting"><label for="frame-generation">Frame generation</label><input id="frame-generation" type="checkbox" /></div>
+                            <div class="setting settings-choice"><label for="frame-generator">Generator</label><select id="frame-generator"><option value="0" selected="selected">AMD FSR</option><option value="2">NVIDIA DLSS 2x</option><option value="3">NVIDIA DLSS 3x</option><option value="4">NVIDIA DLSS 4x</option><option value="6">NVIDIA DLSS 6x</option></select></div>
+                            <div class="setting"><label for="variable-rate-shading">Variable rate shading</label><input id="variable-rate-shading" type="checkbox" /></div>
+                            <div class="setting slider"><label for="shading-rate-threshold">Coarse below</label><input id="shading-rate-threshold" type="range" min="0.01" max="0.1" step="0.01" value="0.02" /><span id="shading-rate-threshold-value" class="setting-value">0.02</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-shadows" class="settings-page gone" data-page="shadows">
+                    <div class="settings-heading"><h1>Shadows</h1><button id="shadow-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <h2>Sun</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="sun-shadows">Sun shadows</label><input id="sun-shadows" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="shadow-detail-range">Detail range (m)</label><input id="shadow-detail-range" type="range" min="0" max="10" step="0.5" value="5" /><span id="shadow-detail-range-value" class="setting-value">5.00</span></div>
+                            <div class="setting slider"><label for="shadow-detail-blur">Detail blur</label><input id="shadow-detail-blur" type="range" min="0" max="2" step="0.1" value="1" /><span id="shadow-detail-blur-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="shadow-softness">Softness</label><input id="shadow-softness" type="range" min="0" max="3" step="0.1" value="1" /><span id="shadow-softness-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="shadow-penumbra">Widest soft edge (m)</label><input id="shadow-penumbra" type="range" min="0.1" max="0.4" step="0.05" value="0.4" /><span id="shadow-penumbra-value" class="setting-value">0.40</span></div>
+                            <div class="setting slider"><label for="shadow-distance">Distance (m)</label><input id="shadow-distance" type="range" min="64" max="256" step="64" value="256" /><span id="shadow-distance-value" class="setting-value">256</span></div>
+                            <div class="setting slider"><label for="shadow-ring-interval">Distant update interval (frames)</label><input id="shadow-ring-interval" type="range" min="1" max="16" step="1" value="4" /><span id="shadow-ring-interval-value" class="setting-value">4</span></div>
+                            <div class="setting"><label for="shadow-cache-middle">Cache 16 to 64 m</label><input id="shadow-cache-middle" type="checkbox" /></div>
+                            <div class="setting slider"><label for="shadow-sun-step">Sun step (degrees)</label><input id="shadow-sun-step" type="range" min="0" max="0.25" step="0.01" value="0" /><span id="shadow-sun-step-value" class="setting-value">Off</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Contact</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="contact-shadows">Contact shadows</label><input id="contact-shadows" type="checkbox" checked /></div>
+                            <div class="setting"><label for="projector-shadow-contact">Projector contact shadows</label><input id="projector-shadow-contact" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="contact-shadow-length">Contact length (m)</label><input id="contact-shadow-length" type="range" min="0.05" max="1" step="0.05" value="0.3" /><span id="contact-shadow-length-value" class="setting-value">0.30</span></div>
+                            <div class="setting slider"><label for="contact-shadow-thickness">Contact thickness (m)</label><input id="contact-shadow-thickness" type="range" min="0.02" max="0.5" step="0.02" value="0.1" /><span id="contact-shadow-thickness-value" class="setting-value">0.10</span></div>
+                            <div class="setting slider"><label for="contact-shadow-steps">Contact samples</label><input id="contact-shadow-steps" type="range" min="8" max="48" step="4" value="24" /><span id="contact-shadow-steps-value" class="setting-value">24</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Projectors</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="projector-shadows">Projector shadows</label><input id="projector-shadows" type="range" min="0" max="8" step="1" value="2" /><span id="projector-shadows-value" class="setting-value">2</span></div>
+                            <div class="setting slider"><label for="projector-shadow-quality">Projector shadow quality</label><input id="projector-shadow-quality" type="range" min="0" max="2" step="1" value="1" /><span id="projector-shadow-quality-value" class="setting-value">Medium</span></div>
+                            <div class="setting"><label for="projector-shadow-soft">Soft projector shadows</label><input id="projector-shadow-soft" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="projector-shadow-size">Projector light size</label><input id="projector-shadow-size" type="range" min="0.02" max="1" step="0.01" value="0.15" /><span id="projector-shadow-size-value" class="setting-value">0.15</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-ambient-occlusion" class="settings-page gone" data-page="ambient-occlusion">
+                    <div class="settings-heading"><h1>Ambient occlusion</h1><button id="ambient-occlusion-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="ambient-occlusion">Ambient occlusion</label><input id="ambient-occlusion" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="ambient-occlusion-strength">Strength</label><input id="ambient-occlusion-strength" type="range" min="0" max="2" step="0.05" value="1" /><span id="ambient-occlusion-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="ambient-occlusion-radius">Radius</label><input id="ambient-occlusion-radius" type="range" min="0.1" max="3" step="0.05" value="0.75" /><span id="ambient-occlusion-radius-value" class="setting-value">0.75</span></div>
+                            <div class="setting slider"><label for="ambient-occlusion-falloff">Falloff</label><input id="ambient-occlusion-falloff" type="range" min="0.1" max="1" step="0.05" value="0.6" /><span id="ambient-occlusion-falloff-value" class="setting-value">0.60</span></div>
+                            <div class="setting slider"><label for="ambient-occlusion-contrast">Contrast</label><input id="ambient-occlusion-contrast" type="range" min="0.5" max="4" step="0.05" value="2.2" /><span id="ambient-occlusion-contrast-value" class="setting-value">2.20</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-ssgi" class="settings-page gone" data-page="ssgi">
+                    <div class="settings-heading"><h1>Global illumination</h1><button id="ssgi-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="ssgi">Screen-space global illumination</label><input id="ssgi" type="checkbox" /></div>
+                            <div class="setting slider"><label for="ssgi-strength">Strength</label><input id="ssgi-strength" type="range" min="0" max="2" step="0.05" value="1" /><span id="ssgi-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="ssgi-radius">Radius (m)</label><input id="ssgi-radius" type="range" min="0.5" max="8" step="0.25" value="3" /><span id="ssgi-radius-value" class="setting-value">3.00</span></div>
+                            <div class="setting slider"><label for="ssgi-directions">Directions</label><input id="ssgi-directions" type="range" min="1" max="4" step="1" value="2" /><span id="ssgi-directions-value" class="setting-value">2</span></div>
+                            <div class="setting slider"><label for="ssgi-steps">Samples per direction</label><input id="ssgi-steps" type="range" min="2" max="8" step="1" value="4" /><span id="ssgi-steps-value" class="setting-value">4</span></div>
+                            <div class="setting slider"><label for="ssgi-steadiness">Steadiness</label><input id="ssgi-steadiness" type="range" min="0" max="0.97" step="0.01" value="0.9" /><span id="ssgi-steadiness-value" class="setting-value">0.90</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-ssr" class="settings-page gone" data-page="ssr">
+                    <div class="settings-heading"><h1>Reflections</h1><button id="ssr-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="reflection-probes">Reflection probes</label><input id="reflection-probes" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="probe-distance">Probe distance (m)</label><input id="probe-distance" type="range" min="16" max="256" step="8" value="64" /><span id="probe-distance-value" class="setting-value">64</span></div>
+                            <div class="setting slider"><label for="probe-small-objects">Probe smallest object (texels)</label><input id="probe-small-objects" type="range" min="0" max="8" step="1" value="2" /><span id="probe-small-objects-value" class="setting-value">2</span></div>
+                            <div class="setting slider"><label for="probe-dynamic-interval">Avatar probe interval (s)</label><input id="probe-dynamic-interval" type="range" min="0.1" max="2" step="0.1" value="0.5" /><span id="probe-dynamic-interval-value" class="setting-value">0.50</span></div>
+                            <div class="setting"><label for="ssr">Screen-space reflections</label><input id="ssr" type="checkbox" /></div>
+                            <div class="setting slider"><label for="ssr-strength">Strength</label><input id="ssr-strength" type="range" min="0" max="1" step="0.05" value="1" /><span id="ssr-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="ssr-distance">Distance (m)</label><input id="ssr-distance" type="range" min="2" max="64" step="1" value="16" /><span id="ssr-distance-value" class="setting-value">16</span></div>
+                            <div class="setting slider"><label for="ssr-steps">Samples per ray</label><input id="ssr-steps" type="range" min="8" max="64" step="4" value="24" /><span id="ssr-steps-value" class="setting-value">24</span></div>
+                            <div class="setting slider"><label for="ssr-thickness">Surface thickness (m)</label><input id="ssr-thickness" type="range" min="0.05" max="2" step="0.05" value="0.35" /><span id="ssr-thickness-value" class="setting-value">0.35</span></div>
+                            <div class="setting slider"><label for="ssr-roughness">Roughest surface</label><input id="ssr-roughness" type="range" min="0.1" max="1" step="0.05" value="0.6" /><span id="ssr-roughness-value" class="setting-value">0.60</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-skin" class="settings-page gone" data-page="skin">
+                    <div class="settings-heading"><h1>Skin</h1><button id="skin-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <h2>Scattering</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="skin-shading">Light scattering in skin</label><input id="skin-shading" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="skin-strength">Spread under the surface</label><input id="skin-strength" type="range" min="0" max="1" step="0.05" value="1" /><span id="skin-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="skin-transmission">Light through thin parts</label><input id="skin-transmission" type="range" min="0" max="2" step="0.05" value="1" /><span id="skin-transmission-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="skin-distance">Scatter distance (mm)</label><input id="skin-distance" type="range" min="0.5" max="6" step="0.1" value="2.5" /><span id="skin-distance-value" class="setting-value">2.50</span></div>
+                            <div class="setting slider"><label for="skin-range">Range (m)</label><input id="skin-range" type="range" min="4" max="64" step="4" value="24" /><span id="skin-range-value" class="setting-value">24</span></div>
+                            <div class="setting slider"><label for="skin-samples">Samples</label><input id="skin-samples" type="range" min="3" max="12" step="1" value="6" /><span id="skin-samples-value" class="setting-value">6</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Outfit</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="skin-outfit">Hair and clothing block light through thin parts</label><input id="skin-outfit" type="checkbox" checked /></div>
+                            <div class="setting"><label for="skin-hair-shadows">Hair casts shadows</label><input id="skin-hair-shadows" type="checkbox" checked /></div>
+                        </div>
+                    </div>
+                    <div id="skin-debug" class="settings-section">
+                        <h2>Debug</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="skin-show">Show skin surfaces</label><input id="skin-show" type="checkbox" /></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-hair" class="settings-page gone" data-page="hair">
+                    <div class="settings-heading"><h1>Hair</h1><button id="hair-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <h2>Shading</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="hair-shading">Hair shading</label><input id="hair-shading" type="checkbox" checked /></div>
+                            <div class="setting"><label for="hair-styled">Styled</label><input id="hair-styled" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="hair-shine">Shine</label><input id="hair-shine" type="range" min="0" max="2" step="0.05" value="1" /><span id="hair-shine-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="hair-color">Shine color</label><input id="hair-color" type="range" min="0" max="1" step="0.05" value="0.5" /><span id="hair-color-value" class="setting-value">0.50</span></div>
+                            <div class="setting slider"><label for="hair-roughness">Highlight width</label><input id="hair-roughness" type="range" min="0.15" max="1" step="0.05" value="0.4" /><span id="hair-roughness-value" class="setting-value">0.40</span></div>
+                            <div class="setting slider"><label for="hair-streaks">Streaks</label><input id="hair-streaks" type="range" min="0" max="1" step="0.05" value="0.6" /><span id="hair-streaks-value" class="setting-value">0.60</span></div>
+                            <div class="setting slider"><label for="hair-strands">Strands</label><input id="hair-strands" type="range" min="32" max="512" step="16" value="192" /><span id="hair-strands-value" class="setting-value">192</span></div>
+                            <div class="setting slider"><label for="hair-ambient">Shine in shade</label><input id="hair-ambient" type="range" min="0" max="2" step="0.05" value="1" /><span id="hair-ambient-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="hair-detail">Strand detail</label><input id="hair-detail" type="range" min="0" max="1" step="0.05" value="0.5" /><span id="hair-detail-value" class="setting-value">0.50</span></div>
+                            <div class="setting slider"><label for="hair-volume">Rounding</label><input id="hair-volume" type="range" min="0" max="1" step="0.05" value="0.5" /><span id="hair-volume-value" class="setting-value">0.50</span></div>
+                            <div class="setting slider"><label for="hair-range">Range (m)</label><input id="hair-range" type="range" min="4" max="64" step="4" value="24" /><span id="hair-range-value" class="setting-value">24</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Light through hair</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="hair-rim">Rim</label><input id="hair-rim" type="range" min="0" max="2" step="0.05" value="0.6" /><span id="hair-rim-value" class="setting-value">0.60</span></div>
+                            <div class="setting slider"><label for="hair-rim-width">Rim width</label><input id="hair-rim-width" type="range" min="0" max="1" step="0.05" value="0.6" /><span id="hair-rim-width-value" class="setting-value">0.60</span></div>
+                            <div class="setting slider"><label for="hair-rim-color">Rim color</label><input id="hair-rim-color" type="range" min="0" max="1" step="0.05" value="0.5" /><span id="hair-rim-color-value" class="setting-value">0.50</span></div>
+                            <div class="setting slider"><label for="hair-backlight">Backlight</label><input id="hair-backlight" type="range" min="0" max="2" step="0.05" value="1" /><span id="hair-backlight-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="hair-depth">Light depth (cm)</label><input id="hair-depth" type="range" min="0.5" max="10" step="0.5" value="3" /><span id="hair-depth-value" class="setting-value">3.00</span></div>
+                            <div class="setting slider"><label for="hair-scattering">Multiple scattering</label><input id="hair-scattering" type="range" min="0" max="1" step="0.05" value="1" /><span id="hair-scattering-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="hair-tint">Depth color</label><input id="hair-tint" type="range" min="0" max="2" step="0.05" value="1" /><span id="hair-tint-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="hair-opacity">Self-shadowing</label><input id="hair-opacity" type="range" min="0" max="1" step="0.05" value="1" /><span id="hair-opacity-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="hair-softness">Shadow softness</label><input id="hair-softness" type="range" min="0" max="1" step="0.05" value="1" /><span id="hair-softness-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="hair-lights">Shadowed lights</label><input id="hair-lights" type="range" min="0" max="8" step="1" value="4" /><span id="hair-lights-value" class="setting-value">4</span></div>
+                        </div>
+                    </div>
+                    <div id="hair-debug" class="settings-section">
+                        <h2>Debug</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="hair-show">Show hair surfaces</label><input id="hair-show" type="checkbox" /></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-avatar-physics" class="settings-page gone" data-page="avatar-physics">
+                    <div class="settings-heading"><h1>Avatar physics</h1><button id="avatar-physics-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="avatar-physics">Body physics on avatars</label><input id="avatar-physics" type="checkbox" checked /></div>
+                            <div class="setting"><label for="avatar-physics-others">Also on other people's avatars</label><input id="avatar-physics-others" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="avatar-physics-strength">Movement strength</label><input id="avatar-physics-strength" type="range" min="0" max="2" step="0.05" value="1" /><span id="avatar-physics-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="avatar-physics-reach">Reach (how far a part can move)</label><input id="avatar-physics-reach" type="range" min="0" max="1.5" step="0.05" value="1" /><span id="avatar-physics-reach-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-bloom" class="settings-page gone" data-page="bloom">
+                    <div class="settings-heading"><h1>Bloom</h1><button id="bloom-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <h2>Glow</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="bloom-glow">Glow intensity</label><input id="bloom-glow" type="range" min="0.25" max="3" step="0.05" value="1" /><span id="bloom-glow-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="bloom-spread">Spread</label><input id="bloom-spread" type="range" min="0" max="1" step="0.05" value="0.7" /><span id="bloom-spread-value" class="setting-value">0.70</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Bright areas</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="automatic-exposure">Automatic exposure</label><input id="automatic-exposure" type="checkbox" checked /></div>
+                            <div class="setting"><label for="bloom-automatic">Bloom from bright areas</label><input id="bloom-automatic" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="bloom-threshold">Threshold</label><input id="bloom-threshold" type="range" min="0.25" max="4" step="0.05" value="1.5" /><span id="bloom-threshold-value" class="setting-value">1.50</span></div>
+                            <div class="setting slider"><label for="bloom-strength">Strength</label><input id="bloom-strength" type="range" min="0" max="2" step="0.05" value="0.5" /><span id="bloom-strength-value" class="setting-value">0.50</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-hdr" class="settings-page gone" data-page="hdr">
+                    <div class="settings-heading"><h1>HDR</h1><button id="hdr-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting" title="Only where Windows has the display in HDR mode."><label for="hdr">HDR</label><input id="hdr" type="checkbox" checked /></div>
+                            <div class="setting slider" title="How bright white is, the interface's with it."><label for="hdr-paper-white">Paper white (nits)</label><input id="hdr-paper-white" type="range" min="80" max="500" step="10" value="200" /><span id="hdr-paper-white-value" class="setting-value">200</span></div>
+                            <div class="setting slider" title="The brightest highlights. Auto (far left) is the peak the display reports."><label for="hdr-peak">Peak (nits)</label><input id="hdr-peak" type="range" min="0" max="4000" step="50" value="0" /><span id="hdr-peak-value" class="setting-value">Auto</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-dof" class="settings-page gone" data-page="dof">
+                    <div class="settings-heading"><h1>Depth of field</h1><button id="dof-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="dof-samples">Samples</label><input id="dof-samples" type="range" min="16" max="192" step="8" value="64" /><span id="dof-samples-value" class="setting-value">64</span></div>
+                            <div class="setting slider"><label for="dof-reach">Largest blur</label><input id="dof-reach" type="range" min="1" max="5" step="0.25" value="3" /><span id="dof-reach-value" class="setting-value">3.00</span></div>
+                            <div class="setting slider"><label for="dof-crisp">Edge crispness</label><input id="dof-crisp" type="range" min="0" max="1.5" step="0.05" value="0.5" /><span id="dof-crisp-value" class="setting-value">0.50</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-motion-blur" class="settings-page gone" data-page="motion-blur">
+                    <div class="settings-heading"><h1>Motion blur</h1><button id="motion-blur-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="motion-blur">Motion blur</label><input id="motion-blur" type="checkbox" /></div>
+                            <div class="setting"><label for="motion-blur-camera">Camera movement</label><input id="motion-blur-camera" type="checkbox" /></div>
+                            <div class="setting slider"><label for="motion-blur-camera-strength">Camera strength</label><input id="motion-blur-camera-strength" type="range" min="0.1" max="2" step="0.05" value="0.5" /><span id="motion-blur-camera-strength-value" class="setting-value">0.50</span></div>
+                            <div class="setting"><label for="motion-blur-objects">Object movement</label><input id="motion-blur-objects" type="checkbox" /></div>
+                            <div class="setting slider"><label for="motion-blur-object-strength">Object strength</label><input id="motion-blur-object-strength" type="range" min="0.1" max="2" step="0.05" value="0.5" /><span id="motion-blur-object-strength-value" class="setting-value">0.50</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-water" class="settings-page gone" data-page="water">
+                    <div class="settings-heading"><h1>Water</h1><button id="water-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <h2>Waves</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="water-wave-scale">Wave size</label><input id="water-wave-scale" type="range" min="0.1" max="4" step="0.05" value="1" /><span id="water-wave-scale-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-wave-strength">Wave strength</label><input id="water-wave-strength" type="range" min="0" max="2" step="0.05" value="1" /><span id="water-wave-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-ripples">Ripples</label><input id="water-ripples" type="range" min="0" max="3" step="0.05" value="1" /><span id="water-ripples-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-wave-speed">Wave speed</label><input id="water-wave-speed" type="range" min="0" max="3" step="0.05" value="1" /><span id="water-wave-speed-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-shallow-damping">Shallow damping</label><input id="water-shallow-damping" type="range" min="0" max="1" step="0.05" value="1" /><span id="water-shallow-damping-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Surface</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="water-region">Region water</label><input id="water-region" type="range" min="0" max="1" step="0.05" value="1" /><span id="water-region-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-clarity">Clarity</label><input id="water-clarity" type="range" min="0.25" max="4" step="0.05" value="1" /><span id="water-clarity-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-underwater-clarity">Underwater clarity</label><input id="water-underwater-clarity" type="range" min="0.25" max="4" step="0.05" value="1.5" /><span id="water-underwater-clarity-value" class="setting-value">1.50</span></div>
+                            <div class="setting slider"><label for="water-roughness">Roughness</label><input id="water-roughness" type="range" min="0.02" max="0.5" step="0.01" value="0.07" /><span id="water-roughness-value" class="setting-value">0.07</span></div>
+                            <div class="setting slider"><label for="water-glitter">Sun glitter</label><input id="water-glitter" type="range" min="0" max="4" step="0.05" value="1" /><span id="water-glitter-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-refraction">Refraction</label><input id="water-refraction" type="range" min="0" max="2" step="0.05" value="1" /><span id="water-refraction-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-foam">Foam</label><input id="water-foam" type="range" min="0" max="2" step="0.05" value="1" /><span id="water-foam-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-caustics">Caustics</label><input id="water-caustics" type="range" min="0" max="3" step="0.05" value="1" /><span id="water-caustics-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-caustic-speed">Caustic speed</label><input id="water-caustic-speed" type="range" min="0" max="3" step="0.05" value="1" /><span id="water-caustic-speed-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-caustic-size">Caustic size</label><input id="water-caustic-size" type="range" min="0.25" max="4" step="0.05" value="1" /><span id="water-caustic-size-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-god-rays">God rays</label><input id="water-god-rays" type="range" min="0" max="3" step="0.05" value="1" /><span id="water-god-rays-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Wakes</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="water-wakes">Wake height</label><input id="water-wakes" type="range" min="0" max="3" step="0.05" value="1" /><span id="water-wakes-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-wake-speed">Wake speed</label><input id="water-wake-speed" type="range" min="0.25" max="3" step="0.05" value="1" /><span id="water-wake-speed-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-wake-life">Wake life</label><input id="water-wake-life" type="range" min="0.25" max="4" step="0.05" value="1" /><span id="water-wake-life-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="water-wake-foam">Wake foam</label><input id="water-wake-foam" type="range" min="0" max="3" step="0.05" value="1" /><span id="water-wake-foam-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Reflections</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="water-reflections">Reflections</label><input id="water-reflections" type="range" min="0" max="1" step="0.05" value="1" /><span id="water-reflections-value" class="setting-value">1.00</span></div>
+                            <div class="setting"><label for="water-nearby-reflections">Nearby reflections</label><input id="water-nearby-reflections" type="checkbox" checked /></div>
+                            <div class="setting"><label for="water-planar-reflections">Planar reflections</label><input id="water-planar-reflections" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="water-planar-resolution">Planar reflection detail</label><input id="water-planar-resolution" type="range" min="0.25" max="1" step="0.05" value="0.5" /><span id="water-planar-resolution-value" class="setting-value">0.50</span></div>
+                            <div class="setting slider"><label for="water-planar-minimum">Planar reflection min. water %</label><input id="water-planar-minimum" type="range" min="0" max="10" step="0.5" value="2" /><span id="water-planar-minimum-value" class="setting-value">2.00</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-volumetric-fog" class="settings-page gone" data-page="volumetric-fog">
+                    <div class="settings-heading"><h1>Volumetric fog</h1><button id="volumetric-fog-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="volumetric-fog">Volumetric fog</label><input id="volumetric-fog" type="checkbox" /></div>
+                            <div class="setting slider"><label for="volumetric-fog-shadowing">Shadowing</label><input id="volumetric-fog-shadowing" type="range" min="0" max="1" step="0.05" value="1" /><span id="volumetric-fog-shadowing-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="volumetric-fog-density">Mist density</label><input id="volumetric-fog-density" type="range" min="0" max="1" step="0.05" value="0.2" /><span id="volumetric-fog-density-value" class="setting-value">0.20</span></div>
+                            <div class="setting slider"><label for="volumetric-fog-start">Mist starts at (m)</label><input id="volumetric-fog-start" type="range" min="0" max="16" step="0.5" value="4" /><span id="volumetric-fog-start-value" class="setting-value">4.00</span></div>
+                            <div class="setting slider"><label for="volumetric-fog-ambient">Ambient light in mist</label><input id="volumetric-fog-ambient" type="range" min="0" max="1" step="0.05" value="0.4" /><span id="volumetric-fog-ambient-value" class="setting-value">0.40</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-physical-sky" class="settings-page gone" data-page="physical-sky">
+                    <div class="settings-heading"><h1>Physical sky</h1><button id="physical-sky-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="physical-sky">Physical sky</label><input id="physical-sky" type="checkbox" /></div>
+                            <div class="setting"><label for="physical-sky-matched">Match the region's brightness</label><input id="physical-sky-matched" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="physical-sky-colour">Region's colour</label><input id="physical-sky-colour" type="range" min="0" max="1" step="0.05" value="1" /><span id="physical-sky-colour-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Bright sky</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="physical-sky-highlight-start">Bright sky starts at</label><input id="physical-sky-highlight-start" type="range" min="0.2" max="1" step="0.01" value="0.47" /><span id="physical-sky-highlight-start-value" class="setting-value">0.47</span></div>
+                            <div class="setting slider"><label for="physical-sky-highlight-strength">Bright sky strength</label><input id="physical-sky-highlight-strength" type="range" min="0.05" max="1" step="0.05" value="0.25" /><span id="physical-sky-highlight-strength-value" class="setting-value">0.25</span></div>
+                            <div class="setting slider"><label for="physical-sky-highlight-whitening">Bright sky whitening</label><input id="physical-sky-highlight-whitening" type="range" min="0" max="2" step="0.05" value="1.4" /><span id="physical-sky-highlight-whitening-value" class="setting-value">1.40</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Sun</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="physical-sky-sun-core">Sun's bright core</label><input id="physical-sky-sun-core" type="range" min="0" max="0.5" step="0.05" value="0.2" /><span id="physical-sky-sun-core-value" class="setting-value">0.20</span></div>
+                            <div class="setting slider"><label for="physical-sky-sun-core-width">Sun core width</label><input id="physical-sky-sun-core-width" type="range" min="0.25" max="4" step="0.05" value="1" /><span id="physical-sky-sun-core-width-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="physical-sky-glow">Glow around the sun</label><input id="physical-sky-glow" type="range" min="0" max="4" step="0.05" value="1" /><span id="physical-sky-glow-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Air</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="physical-sky-haze">Haze in the air</label><input id="physical-sky-haze" type="range" min="0" max="4" step="0.05" value="1" /><span id="physical-sky-haze-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="physical-sky-air">Blue of the air</label><input id="physical-sky-air" type="range" min="0" max="4" step="0.05" value="1" /><span id="physical-sky-air-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="physical-sky-altitude">Height changes the sky</label><input id="physical-sky-altitude" type="range" min="0" max="1" step="0.05" value="1" /><span id="physical-sky-altitude-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="physical-sky-fog">Region's fog</label><input id="physical-sky-fog" type="range" min="0" max="1" step="0.05" value="1" /><span id="physical-sky-fog-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="physical-sky-ozone">Ozone</label><input id="physical-sky-ozone" type="range" min="0" max="2" step="0.05" value="1" /><span id="physical-sky-ozone-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-clouds" class="settings-page gone" data-page="clouds">
+                    <div class="settings-heading"><h1>Clouds</h1><button id="clouds-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting settings-choice" title="Flat draws Second Life's own cloud layer. Volumetric builds clouds in the sky from the same region settings."><label for="cloud-mode">Clouds</label><select id="cloud-mode"><option value="off">Off</option><option value="flat" selected="selected">Flat (Second Life)</option><option value="volumetric">Volumetric</option></select></div>
+                            <div class="setting settings-choice" title="Volumetric clouds only. Higher quality takes more samples at a finer size and costs more time each frame."><label for="cloud-quality">Quality</label><select id="cloud-quality"><option value="low">Low</option><option value="medium" selected="selected">Medium</option><option value="high">High</option></select></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Shape</h2>
+                        <div class="settings-card">
+                            <div class="setting slider" title="Volumetric clouds: how high the bottom of the cloud layer is, above the region's zero."><label for="cloud-altitude">Cloud base height (m)</label><input id="cloud-altitude" type="range" min="500" max="8000" step="100" value="4200" /><span id="cloud-altitude-value" class="setting-value">4200</span></div>
+                            <div class="setting slider" title="Volumetric clouds: how deep the cloud layer is from bottom to top."><label for="cloud-thickness">Layer thickness (m)</label><input id="cloud-thickness" type="range" min="300" max="3000" step="100" value="1500" /><span id="cloud-thickness-value" class="setting-value">1500</span></div>
+                            <div class="setting slider" title="Adds to the region's cloud cover. 0 keeps the region's own; below 0 clears the sky, above 0 fills it."><label for="cloud-coverage">Extra cover</label><input id="cloud-coverage" type="range" min="-0.5" max="0.5" step="0.05" value="0" /><span id="cloud-coverage-value" class="setting-value">0.00</span></div>
+                            <div class="setting slider" title="How solid the clouds are. 1 is the region's own."><label for="cloud-density">Thickness inside</label><input id="cloud-density" type="range" min="0.25" max="4" step="0.05" value="1" /><span id="cloud-density-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="How large the cloud pattern is. 1 is the region's own scale."><label for="cloud-size">Cloud size</label><input id="cloud-size" type="range" min="0.25" max="4" step="0.05" value="1" /><span id="cloud-size-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="How much the edges of volumetric clouds are worn into wisps."><label for="cloud-detail">Wispy edges</label><input id="cloud-detail" type="range" min="0" max="3" step="0.05" value="1" /><span id="cloud-detail-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Light</h2>
+                        <div class="settings-card">
+                            <div class="setting slider" title="How much sun or moon light the clouds catch. 1 is the region's own."><label for="cloud-sunlight">Sunlight</label><input id="cloud-sunlight" type="range" min="0" max="3" step="0.05" value="1" /><span id="cloud-sunlight-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="How much light from the surrounding sky the clouds catch."><label for="cloud-ambient">Sky light</label><input id="cloud-ambient" type="range" min="0" max="3" step="0.05" value="1" /><span id="cloud-ambient-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="How bright the edges glow when you look toward the sun."><label for="cloud-silver">Silver lining</label><input id="cloud-silver" type="range" min="0" max="3" step="0.05" value="1" /><span id="cloud-silver-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="How dark volumetric clouds make their own insides and undersides."><label for="cloud-shadow">Self-shadowing</label><input id="cloud-shadow" type="range" min="0" max="3" step="0.05" value="1" /><span id="cloud-shadow-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="Volumetric clouds: soft edges and shading between bulges. 0 is hard-edged."><label for="cloud-billows">Billows</label><input id="cloud-billows" type="range" min="0" max="2" step="0.05" value="1" /><span id="cloud-billows-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="Volumetric clouds: how much the brightest parts are softened so lit tops keep their shape. 0 lets them clip to white."><label for="cloud-highlights">Highlights</label><input id="cloud-highlights" type="range" min="0" max="2" step="0.05" value="1" /><span id="cloud-highlights-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="Volumetric clouds: how much moonlight they catch at night. Second Life's clouds catch none (0)."><label for="cloud-moonlight">Moonlight</label><input id="cloud-moonlight" type="range" min="0" max="10" step="0.1" value="4" /><span id="cloud-moonlight-value" class="setting-value">4.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Distance and motion</h2>
+                        <div class="settings-card">
+                            <div class="setting slider" title="How much far-off clouds fade into the sky's haze."><label for="cloud-haze">Distance haze</label><input id="cloud-haze" type="range" min="0" max="3" step="0.05" value="1" /><span id="cloud-haze-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider" title="How fast the clouds move across the sky, times the region's own speed."><label for="cloud-drift">Drift speed</label><input id="cloud-drift" type="range" min="0" max="5" step="0.05" value="1" /><span id="cloud-drift-value" class="setting-value">1.00</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-rez" class="settings-page gone" data-page="rez">
+                    <div class="settings-heading"><h1>Rez effect</h1><button id="rez-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting settings-choice"><label for="rez-style">Style</label><select id="rez-style"><option value="off">Off</option><option value="prism" selected="selected">Prism</option><option value="crystallize">Crystallize</option><option value="gem">Gem</option><option value="refine">Refine</option></select></div>
+                            <div class="setting slider"><label for="rez-duration">Duration (s)</label><input id="rez-duration" type="range" min="0.2" max="3" step="0.05" value="0.9" /><span id="rez-duration-value" class="setting-value">0.90</span></div>
+                            <div class="setting slider"><label for="rez-strength">Glow</label><input id="rez-strength" type="range" min="0" max="2" step="0.05" value="1" /><span id="rez-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting"><label for="rez-replay">Preview</label><button id="rez-replay">Replay</button></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-frame" class="settings-page gone" data-page="frame">
+                    <div class="settings-heading"><h1>Frame</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="vsync">VSync</label><input id="vsync" type="checkbox" checked /></div>
+                            <div class="setting settings-choice"><label for="foreground-fps">Frame rate limit</label><select id="foreground-fps"><option value="0" selected="selected">No limit</option><option value="30">30 FPS</option><option value="60">60 FPS</option><option value="90">90 FPS</option><option value="120">120 FPS</option><option value="144">144 FPS</option><option value="165">165 FPS</option><option value="240">240 FPS</option></select></div>
+                            <div class="setting settings-choice"><label for="background-fps">In background</label><select id="background-fps"><option value="0">No limit</option><option value="5">5 FPS</option><option value="10">10 FPS</option><option value="15" selected="selected">15 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></div>
+                            <div id="render-thread-row" class="setting"><label for="render-thread">Render thread</label><input id="render-thread" type="checkbox" checked /></div>
+                            <div class="setting"><label for="show-frame-rate">Show frame rate</label><input id="show-frame-rate" type="checkbox" /></div>
+                        </div>
+                    </div>
+                    <div id="performance-capture" class="settings-section">
+                        <h2>Capture</h2>
+                        <div class="settings-card">
+                            <div class="performance-actions">
+                                <button id="performance-start" class="button-accent key-title" data-action="debug.capture" title="F4">Capture 15 seconds</button>
+                                <button id="performance-stop" disabled="disabled">Stop</button>
+                                <button id="performance-open" disabled="disabled">Open capture folder</button>
+                                <button id="monitor-open" class="key-title" data-action="debug.resource_monitor" title="F6">Resource monitor</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="performance-status"></div>
+                </div>
+                <div id="settings-page-accessibility" class="settings-page" data-page="accessibility">
+                    <div class="settings-heading"><h1>Accessibility</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="reduce-motion">Reduce motion</label><input id="reduce-motion" type="checkbox" /></div>
+                            <div class="setting"><label for="reduce-transparency">Reduce transparency</label><input id="reduce-transparency" type="checkbox" /></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-overlays" class="settings-page gone" data-page="overlays">
+                    <div class="settings-heading"><h1>Overlays</h1></div>
+                    <div class="settings-section">
+                        <div class="settings-card">
+                            <div class="setting"><label for="show-look-targets">Show look-at targets</label><input id="show-look-targets" type="checkbox" /></div>
+                            <div class="setting"><label for="show-dev-menu">Show Dev menu</label><input id="show-dev-menu" type="checkbox" /></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </prism-window>
+</body>
+</template>

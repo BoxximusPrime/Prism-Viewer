@@ -1,0 +1,26 @@
+#hover-height { left: 36vw; top: 30vh; width: 350dp; height: 226dp; min-width: 280dp; min-height: 226dp; padding: 10dp; }
+.hover-height-option { display: flex; align-items: center; gap: 6dp; margin: 2dp 0 4dp; }
+#hover-height .window-content { overflow: hidden; }
+.hover-height-row { display: flex; align-items: center; gap: 10dp; }
+#hover-height-slider { flex: 1 1 0; min-width: 0; }
+#hover-height-value { width: 76dp; text-align: right; }
+#hover-height-value.invalid { border-color: #e38d81; }
+#hover-height-status { color: #e2a29a; font-size: 11dp; }
+.hover-shoes { display: flex; flex-direction: column; gap: 6dp; margin-top: 4dp; padding-top: 8dp; border-top: 1dp #353535; }
+.hover-shoes-row { display: flex; align-items: center; gap: 8dp; }
+.hover-shoes-label { color: #bebebe; }
+#hover-shoes-list { box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 26dp; padding: 3dp 7dp; background-color: #1A1A1E; border: 1dp #505050; border-radius: 4dp; }
+#hover-shoes-list:hover { border-color: #acacac; }
+#hover-shoes-list selectvalue { margin-right: 16dp; white-space: nowrap; overflow: hidden; }
+#hover-shoes-list selectarrow { width: 16dp; height: 16dp; decorator: image(inventory-icons/chevron-down.png); }
+#hover-shoes-list selectbox { max-height: 190dp; overflow-y: auto; background-color: #1f1f1f; border: 1dp #505050; border-radius: 4dp; }
+#hover-shoes-list option { padding: 4dp 7dp; white-space: nowrap; }
+#hover-shoes-list option:hover, #hover-shoes-list option:checked { background-color: #2b603b; }
+.shoe-footwear { color: #98dfac; }
+.shoe-point { color: #959595; }
+#hover-shoes-extra { width: 60dp; text-align: right; }
+#hover-shoes-extra.invalid { border-color: #e38d81; }
+#hover-shoes-apply { flex: 1 1 0; min-width: 0; }
+#hover-shoes-status { color: #b0b0b0; font-size: 11dp; }
+#hover-shoes-status.error { color: #e2a29a; }
+#avatar-menu button.gone { display: none; }

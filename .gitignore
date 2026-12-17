@@ -1,0 +1,51 @@
+# Local dependencies and build output
+/.deps/
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+/CMakeUserPresets.json
+/CMakeCache.txt
+/CMakeFiles/
+/compile_commands.json
+
+# Visual Studio user settings
+.vs/
+*.suo
+*.user
+
+# Local captures
+/diagnostics-captures/
+
+# Grid recordings, asset bundles, crash dumps and logs written outside build/
+*.events
+!/fixtures/*.events
+!/data/scenes/*.events
+*-[0-9]*-assets/
+*.dmp
+*.log
+/*.bmp
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Editor and operating system files
+*.swp
+*.swo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

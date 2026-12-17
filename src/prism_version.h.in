@@ -1,0 +1,8 @@
+// Written by tools/cmake/version.cmake at each build; edit the template, src/prism_version.h.in.
+#pragma once
+#define PRISM_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define PRISM_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define PRISM_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define PRISM_VERSION_TEXT "@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@"
+#define PRISM_COMMIT "@PRISM_COMMIT@"
+#define PRISM_BUILD_DATE "@PRISM_BUILD_DATE@"

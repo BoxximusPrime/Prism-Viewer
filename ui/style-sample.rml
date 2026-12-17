@@ -1,0 +1,49 @@
+<!-- Fragment loaded by --ui-style-sample; uses the production theme unchanged. -->
+<div id="style-sample" style="position: absolute; left: 24dp; top: 90dp; width: 340dp; pointer-events: none;">
+    <prism-window id="sample-glass" title="Prism" style="position: relative; top: 0; left: 0; width: 340dp;">
+        <label for="sample-input">Name</label>
+        <input id="sample-input" type="text" value="Cedar Cove" />
+        <div class="option"><label for="sample-check">Voice</label><input id="sample-check" type="checkbox" checked="checked" /></div>
+        <div class="divider"></div>
+        <div style="display: flex; justify-content: space-between;">
+            <button class="primary">Connect</button>
+            <button>Cancel</button>
+            <button id="sample-disabled" disabled="disabled">Disabled</button>
+        </div>
+    </prism-window>
+    <div id="sample-toolbar" class="glass toolbar" style="margin-top: 12dp; width: 240dp; pointer-events: auto;">
+        <button class="flat selected">World</button><button class="flat">Avatar</button><button class="flat">Tools</button>
+    </div>
+    <div id="sample-text" class="floating-text" style="margin-top: 18dp; line-height: 1.6;">
+        <div>Maya: This light is lovely.</div>
+        <div><span class="accent">You:</span> Coming over.</div>
+    </div>
+</div>
+
+<!-- Preview conversations only; these are not connected to the messaging service. -->
+<div id="dm-chiclets">
+    <button class="dm-chiclet active" data-person="maya" title="Maya"><span class="dm-chiclet-portrait"><img src="dm/avatar-fallback.png" /></span><span class="dm-unread gone">0</span></button>
+    <button class="dm-chiclet" data-person="jonah" title="Jonah"><span class="dm-chiclet-portrait"><img src="dm/avatar-fallback.png" /></span><span class="dm-unread">2</span></button>
+    <button class="dm-chiclet" data-person="iris" title="Iris"><span class="dm-chiclet-portrait"><img src="dm/avatar-fallback.png" /></span><span class="dm-unread">1</span></button>
+</div>
+<prism-window id="dm-preview" class="dm-window" title="Maya" icon="dm/avatar-fallback.png" action-icon="dm/minimize.png" action-title="Minimize" data-person="maya">
+    <div class="dm-actions">
+        <button class="flat dm-action" title="Profile" disabled="disabled"><img src="dm/person.png" /></button>
+        <button class="flat dm-action" title="Add friend" disabled="disabled"><img src="dm/add-person.png" /></button>
+        <button class="flat dm-action" title="Voice call" disabled="disabled"><img src="dm/phone.png" /></button>
+        <button class="flat dm-action" title="Offer teleport" disabled="disabled"><img src="dm/teleport-offer.png" /></button>
+        <button class="flat dm-action" title="Request teleport" disabled="disabled"><img src="dm/teleport-request.png" /></button>
+        <button class="flat dm-action" title="Add person" disabled="disabled"><img src="dm/add-person.png" /></button>
+        <button class="flat dm-action" title="More" disabled="disabled"><img src="inventory-icons/ellipsis.png" /></button>
+    </div>
+    <div class="dm-history">
+        <div class="dm-thread" data-person="maya">
+            <div class="dm-row incoming"><prism-chat-bubble class="dm-message incoming">Found a spot by the water.</prism-chat-bubble></div>
+            <div class="dm-row outgoing"><prism-chat-bubble class="dm-message outgoing">On my way.</prism-chat-bubble></div>
+            <div class="dm-row incoming"><prism-chat-bubble class="dm-message incoming">The light is lovely here.</prism-chat-bubble></div>
+        </div>
+        <div class="dm-thread gone" data-person="jonah"><div class="dm-row incoming"><prism-chat-bubble class="dm-message incoming">Are you nearby?</prism-chat-bubble></div><div class="dm-row incoming"><prism-chat-bubble class="dm-message incoming">I'll meet you there.</prism-chat-bubble></div></div>
+        <div class="dm-thread gone" data-person="iris"><div class="dm-row incoming"><prism-chat-bubble class="dm-message incoming">See you soon!</prism-chat-bubble></div></div>
+    </div>
+    <div class="dm-compose"><input class="dm-draft" data-person="maya" type="text" placeholder="Message" /><input class="dm-draft gone" data-person="jonah" type="text" placeholder="Message" /><input class="dm-draft gone" data-person="iris" type="text" placeholder="Message" /><button class="flat dm-send" title="Send" disabled="disabled">Send</button></div>
+</prism-window>

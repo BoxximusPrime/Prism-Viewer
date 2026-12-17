@@ -1,0 +1,1274 @@
+{
+  "schema": 1,
+  "captured_utc": "2026-11-06T22:52:19.986364+00:00",
+  "note": "Live clothing recovery and HUD panel sharpness confirmed. HUD detail policy and detach isolation checks pass in Release and validation. Scenery HTTP 403 cause and crowd deformation remain open. No real-account screenshots were taken. Reference code was inspected, not imported.",
+  "prism": [
+    {
+      "path": "E:/Prism/CMakeLists.txt",
+      "bytes": 59355,
+      "sha256": "fda5dd7092066d424470ff5008d578315217fcb2197cad30d19bcaf25faba862"
+    },
+    {
+      "path": "E:/Prism/doc/m6/architecture.md",
+      "bytes": 38252,
+      "sha256": "f868df72931bc02d5a71052fb1417c790ff3de725d0af480a6bad2745581ce73"
+    },
+    {
+      "path": "E:/Prism/doc/m6/implementation.md",
+      "bytes": 108771,
+      "sha256": "20165765ff12f5d6e287543a27305f5d6107c5134ba14de8f7d8595894fe4a96"
+    },
+    {
+      "path": "E:/Prism/shaders/avatar_hud.hlsl",
+      "bytes": 1149,
+      "sha256": "941eb8bbef3ab7008db0847f6ebc09806041fa51406509c182dd6f564b9a6961"
+    },
+    {
+      "path": "E:/Prism/shaders/avatar_hud_pick.hlsl",
+      "bytes": 203,
+      "sha256": "635936b1c95847f6c1e69b451a8e34cc2cae1a1ffbea021aaddb212bb41c4cee"
+    },
+    {
+      "path": "E:/Prism/shaders/avatar_skin_benchmark.hlsl",
+      "bytes": 1823,
+      "sha256": "f8407a2809f75088f6e57962d4a7ad1f9a4140834afb69627295437efee2e340"
+    },
+    {
+      "path": "E:/Prism/shaders/avatar_skin_test.hlsl",
+      "bytes": 1400,
+      "sha256": "7fad75c882b30e9870b8e107b2a88a5fe69010f8463cba57f69f76617a93a762"
+    },
+    {
+      "path": "E:/Prism/shaders/avatar_skinning.hlsli",
+      "bytes": 1695,
+      "sha256": "5222e7c087cfd200d9f17350ddad3e33ca4abddafabbc4a132aa65100c649abc"
+    },
+    {
+      "path": "E:/Prism/shaders/indirect_abi.hlsli",
+      "bytes": 412,
+      "sha256": "9ba22c7ffe2fed25778cc941fe5bd865665d2b6892da4afadf7d83142c17a77f"
+    },
+    {
+      "path": "E:/Prism/shaders/scene.hlsl",
+      "bytes": 25410,
+      "sha256": "64d21d77a9b189dc1a9b6ba665da257d74fecbb825e5036dd1004c39a601d035"
+    },
+    {
+      "path": "E:/Prism/src/animation_assets.cpp",
+      "bytes": 2766,
+      "sha256": "c9c1c700cb99837e3e1ed3df2316322453eff8f6da941bd4f7c655a185bbf53e"
+    },
+    {
+      "path": "E:/Prism/src/animation_assets.h",
+      "bytes": 1839,
+      "sha256": "08e3a5b41bd5e09fb7fbdb8cf316ad887af06f1d3f39876ca49d3758b35b8904"
+    },
+    {
+      "path": "E:/Prism/src/animation_capture.cpp",
+      "bytes": 4061,
+      "sha256": "05b3d7f6f0ef9bba553a350389856dcce13a9fdcf2d9eee570c8328d3fe7d7f4"
+    },
+    {
+      "path": "E:/Prism/src/animation_capture.h",
+      "bytes": 323,
+      "sha256": "22a0d4488417a0effd618f1530ad2347772424e4231016be7f3447beec0053e9"
+    },
+    {
+      "path": "E:/Prism/src/animation_decode.cpp",
+      "bytes": 11512,
+      "sha256": "7585b47b5c101409927104425c4aa04048b4a0b37dd8247bcfdfecfaf37968d8"
+    },
+    {
+      "path": "E:/Prism/src/animation_decode.h",
+      "bytes": 1456,
+      "sha256": "4f69d587418e385cedf82b6840569b1b030bd8f8c631019ac9158c7f834012ac"
+    },
+    {
+      "path": "E:/Prism/src/appearance_bootstrap.cpp",
+      "bytes": 11704,
+      "sha256": "f3550159e86782b946a0b288ebc8509487b56bbb979511383b9475adc168aa0e"
+    },
+    {
+      "path": "E:/Prism/src/appearance_bootstrap.h",
+      "bytes": 1041,
+      "sha256": "f84c70e6cfd88b9d312296ddb392828bf1adf4101aaef8e3dbf09f6361684a89"
+    },
+    {
+      "path": "E:/Prism/src/asset_bundle.cpp",
+      "bytes": 40425,
+      "sha256": "474728c46b1e5734a60fd67078fa79ee39bc134c070d04648ec64422a31c0bbb"
+    },
+    {
+      "path": "E:/Prism/src/asset_bundle.h",
+      "bytes": 5396,
+      "sha256": "525e8a31c2ff4f1ee7331c7edf87350bd445ffc31d45747894e0b0178cda07c9"
+    },
+    {
+      "path": "E:/Prism/src/asset_cache.h",
+      "bytes": 16177,
+      "sha256": "cd8eb15f8bda009f3680f7417790ad1c00d1c3ba1cf6aac096ffb212d5efd29f"
+    },
+    {
+      "path": "E:/Prism/src/asset_disk_cache.cpp",
+      "bytes": 14647,
+      "sha256": "4cfdf8b61110437a673e094c988145c115959f2bb971c53091efc21065cef4b0"
+    },
+    {
+      "path": "E:/Prism/src/asset_disk_cache.h",
+      "bytes": 1311,
+      "sha256": "e772569cc700558420e37cf462e2bcf87f5ad6ba942f477c1a507c565980a5f2"
+    },
+    {
+      "path": "E:/Prism/src/asset_streamer.cpp",
+      "bytes": 16534,
+      "sha256": "d891f2ca804a771a784636c9e0bf8f4ef6420d0e7399b50ba233ffcca28762e0"
+    },
+    {
+      "path": "E:/Prism/src/asset_streamer.h",
+      "bytes": 4631,
+      "sha256": "d42563b63f1b121113a263f55e072b1eff78903499aabb2d7aea44fc947da09f"
+    },
+    {
+      "path": "E:/Prism/src/attachment_restore.h",
+      "bytes": 1636,
+      "sha256": "049e9f53f940354b7cf9e64f286b1dd92652afb884398507c5655040c042957a"
+    },
+    {
+      "path": "E:/Prism/src/avatar.cpp",
+      "bytes": 16140,
+      "sha256": "77c2f20a6745a1023e2c83d0e555278e7481863b786f917c8dcea6e8b353fa78"
+    },
+    {
+      "path": "E:/Prism/src/avatar.h",
+      "bytes": 2852,
+      "sha256": "e056ba7c85e4d832e912d73a1b88e1d64665b35196dd5323b5ad5da6ff5e208d"
+    },
+    {
+      "path": "E:/Prism/src/avatar_animation.cpp",
+      "bytes": 14278,
+      "sha256": "eaf878185f268fe7db0cc8ac08a1b6bb3b3e0696c2976de110f3d85c01686a50"
+    },
+    {
+      "path": "E:/Prism/src/avatar_animation.h",
+      "bytes": 3287,
+      "sha256": "3200ac8bfb64358e925f2ca480d59940708cf9cfb6c2c5e37ab80440a1ed68ea"
+    },
+    {
+      "path": "E:/Prism/src/avatar_assets.cpp",
+      "bytes": 7722,
+      "sha256": "6b6eedf501f8e67902f9286127b4ad3bf22bb3756a21dddccb607da6f5d370af"
+    },
+    {
+      "path": "E:/Prism/src/avatar_assets.h",
+      "bytes": 1648,
+      "sha256": "525b6b1bf59f8e6562b82d2941fbf67154f6db504a7755dc3db7086db390dc7f"
+    },
+    {
+      "path": "E:/Prism/src/avatar_constraints.cpp",
+      "bytes": 10389,
+      "sha256": "dc749d185023151efc132a38f6d4ceda898d20eaa0ce563529f9876944675643"
+    },
+    {
+      "path": "E:/Prism/src/avatar_constraints.h",
+      "bytes": 1163,
+      "sha256": "071e97d7c06c3b0a0ed8c09d692e7487488f3c1d7e9312927ce6d1b6cfb0c79b"
+    },
+    {
+      "path": "E:/Prism/src/avatar_content.cpp",
+      "bytes": 2781,
+      "sha256": "5a9df6b379aee39717cad39ae5f42ba5ec96601b608f64c4da7279083ec1ba2e"
+    },
+    {
+      "path": "E:/Prism/src/avatar_content.h",
+      "bytes": 493,
+      "sha256": "010459eb51a6241dde660e26a2a4b48adfb829c7ed9044a381eb524c0b5eec63"
+    },
+    {
+      "path": "E:/Prism/src/avatar_cpu_main.cpp",
+      "bytes": 7957,
+      "sha256": "3a3b2a6be4457317beea594a661a884c8a339eb7cc13fd040eb87f60767ea02c"
+    },
+    {
+      "path": "E:/Prism/src/avatar_definition.cpp",
+      "bytes": 21387,
+      "sha256": "b28f5c8f0087a8afadef6e017e713e3fa8f83b4c2832ecd78d77fbabb1ac3b0a"
+    },
+    {
+      "path": "E:/Prism/src/avatar_definition.h",
+      "bytes": 2684,
+      "sha256": "a7250e2ec0c5e586e3930bd05ac3ce1f9f900860832d5bd7a87bf2ed47e9b88a"
+    },
+    {
+      "path": "E:/Prism/src/avatar_expression.h",
+      "bytes": 3032,
+      "sha256": "7eddb8cdc4bf2aedbd5cb6544410ae8b448d5552837ca8f564b2ebecdb35d53a"
+    },
+    {
+      "path": "E:/Prism/src/avatar_face.cpp",
+      "bytes": 5039,
+      "sha256": "2e228dd8aa78e3c77d5ae5718c3a652f02c8b69c7da3fb60fdd8f86b56d9a704"
+    },
+    {
+      "path": "E:/Prism/src/avatar_face.h",
+      "bytes": 872,
+      "sha256": "afaef29c8a45cc899ca093f0dbb5a18a84d4b38e4469d0a7c17695151c288d6d"
+    },
+    {
+      "path": "E:/Prism/src/avatar_frame.cpp",
+      "bytes": 52466,
+      "sha256": "be7927477a3eeb3623348b08e1d1dfa759f6db92d2b23d8fd90a52d73a806c2b"
+    },
+    {
+      "path": "E:/Prism/src/avatar_frame.h",
+      "bytes": 2963,
+      "sha256": "1f28274ab205c08c3b7fc6122f92804241fba7efc8fa2cb281bd786915ccb2cf"
+    },
+    {
+      "path": "E:/Prism/src/avatar_gpu_main.cpp",
+      "bytes": 38447,
+      "sha256": "c9435fdea92d45006bc3db7f6d0657c8d6a17f24aac5c08d61ea3dfc848da6e3"
+    },
+    {
+      "path": "E:/Prism/src/avatar_hand.cpp",
+      "bytes": 2985,
+      "sha256": "9e52162297a4e3d236ac06453af27d0b4542a7652cfb7738b8847dc3d5347df9"
+    },
+    {
+      "path": "E:/Prism/src/avatar_hand.h",
+      "bytes": 873,
+      "sha256": "6a0938fd3e595b1ad04874d2e48e4173632652ac38196778e01a0d144300db2c"
+    },
+    {
+      "path": "E:/Prism/src/avatar_hud.cpp",
+      "bytes": 5912,
+      "sha256": "3801d309b7a4df304fd9cc8dc17b1263f0a5cfacd2224d70b7649c124374503d"
+    },
+    {
+      "path": "E:/Prism/src/avatar_hud.h",
+      "bytes": 1209,
+      "sha256": "c4e693f6958d3c401502876610b0b84808c406fe399d868790378bce574f572e"
+    },
+    {
+      "path": "E:/Prism/src/avatar_look.cpp",
+      "bytes": 3227,
+      "sha256": "2729bc9e8eb8917ea7f041da11476862f46cade6a9bd8a72c9dbeabe0de94724"
+    },
+    {
+      "path": "E:/Prism/src/avatar_look.h",
+      "bytes": 836,
+      "sha256": "a3b3d877c45a324143a1721dff4f4e0bc12cd3107b1f55173a39b56d75bf6cb5"
+    },
+    {
+      "path": "E:/Prism/src/avatar_mesh.cpp",
+      "bytes": 10674,
+      "sha256": "33aeb6cdf24f67a6b5fdb0e38edfe713dcbbbe79801ce73fd127f8759109a149"
+    },
+    {
+      "path": "E:/Prism/src/avatar_mesh.h",
+      "bytes": 1689,
+      "sha256": "025cc6d30a814b1f29c254547dbcb91608919e9f2db0afb8e119a63822ef36f7"
+    },
+    {
+      "path": "E:/Prism/src/avatar_motion.cpp",
+      "bytes": 3276,
+      "sha256": "2424ab14f638e7655805e81ed86e22e52673985f7f901b7954d9dc2e3b48bafd"
+    },
+    {
+      "path": "E:/Prism/src/avatar_motion.h",
+      "bytes": 491,
+      "sha256": "1cddce9d9ef73d05dca53e88c1b464a307e6a068fbe7e369af0957c3488f839a"
+    },
+    {
+      "path": "E:/Prism/src/avatar_placement.cpp",
+      "bytes": 3167,
+      "sha256": "2720e3b954aa106ab041709994dff567db91d2eb798d6a50ce35fbdc1cea8820"
+    },
+    {
+      "path": "E:/Prism/src/avatar_placement.h",
+      "bytes": 627,
+      "sha256": "aa5c9ba6ce388cc9ad8d2c3d6268e6bc4ca79de17d8f592fb0d78d68ed4f49bc"
+    },
+    {
+      "path": "E:/Prism/src/avatar_pose.cpp",
+      "bytes": 12134,
+      "sha256": "580d084f6b3e891acb793960c66d4a827fb1f2f3075c7f227b5f765e287f8461"
+    },
+    {
+      "path": "E:/Prism/src/avatar_pose.h",
+      "bytes": 3256,
+      "sha256": "032de9534827075c528c07204bd6658fe1cac35cbbc725bc80d195579ca11407"
+    },
+    {
+      "path": "E:/Prism/src/avatar_protocol.cpp",
+      "bytes": 5554,
+      "sha256": "5aa60799f0cc9eba05b25b880461b91a966c7e28d525c40f97fcd52533f0a631"
+    },
+    {
+      "path": "E:/Prism/src/avatar_protocol.h",
+      "bytes": 2450,
+      "sha256": "489874a2de0e6c08d1a0dc456afe53c870c9f6fbaef9542f75775d62b48d551c"
+    },
+    {
+      "path": "E:/Prism/src/avatar_quality.cpp",
+      "bytes": 3361,
+      "sha256": "d0fb17a046d6e71a0ad02a753bb2bfc7c2ca16914085c1637155f20a9e49d404"
+    },
+    {
+      "path": "E:/Prism/src/avatar_quality.h",
+      "bytes": 637,
+      "sha256": "608a71702a3c428a9e94c77da61cd24dad90d0557b435e4127bfb2fd8f2afcf3"
+    },
+    {
+      "path": "E:/Prism/src/avatar_schedule.cpp",
+      "bytes": 1595,
+      "sha256": "c7ffbaeaa745df7c03eaafb7f38adaf1b07ebdaedc607d97178d8c17bf440aab"
+    },
+    {
+      "path": "E:/Prism/src/avatar_schedule.h",
+      "bytes": 390,
+      "sha256": "b912e8b53dfe7dc5f73f6279316edbfa53177a93dfd6d55734d3d5832c53f033"
+    },
+    {
+      "path": "E:/Prism/src/avatar_skin.cpp",
+      "bytes": 12582,
+      "sha256": "20c9a2f9b999b99bb14a416410f996d547e9995b27c627180170abdbebed8163"
+    },
+    {
+      "path": "E:/Prism/src/avatar_skin.h",
+      "bytes": 2322,
+      "sha256": "c647f250b814b2e06f4d9d376474cdea7ef2b1a46f102c2a0da37c8c81b68951"
+    },
+    {
+      "path": "E:/Prism/src/avatar_snapshot.cpp",
+      "bytes": 8460,
+      "sha256": "07a17ab66f28149c118dd47aea657f467febf0fcbe46612750c19b7b7051e1d9"
+    },
+    {
+      "path": "E:/Prism/src/avatar_snapshot.h",
+      "bytes": 2820,
+      "sha256": "cdfcfcd37e475f2a55685e6bbea64b853e695e18dda322f7b597a8f2cb331597"
+    },
+    {
+      "path": "E:/Prism/src/avatar_system.cpp",
+      "bytes": 12259,
+      "sha256": "544adddd7ed32249b562bc897bea9e2625cf0c7f61721c0925cbc7b3688941b3"
+    },
+    {
+      "path": "E:/Prism/src/avatar_system.h",
+      "bytes": 1613,
+      "sha256": "40b5b8e124f3907f3fb58e1fbdca1cbb1e8052c870e6dc9abc6790d51f21b1fa"
+    },
+    {
+      "path": "E:/Prism/src/avatar_textures.h",
+      "bytes": 3046,
+      "sha256": "8871d3448e56633b5cd1cb848443d67a0ab8f3712c4a4df7871940cd7b090aaf"
+    },
+    {
+      "path": "E:/Prism/src/baked_texture.cpp",
+      "bytes": 2621,
+      "sha256": "77924639904cad725d93b7a53275a3f731f0d5cca78c1b4ac014ea9d250d2180"
+    },
+    {
+      "path": "E:/Prism/src/baked_texture.h",
+      "bytes": 1106,
+      "sha256": "e66cb36c40762083b3ed02bef5b4fc325cd708384d21258504dbd76fbcfb2568"
+    },
+    {
+      "path": "E:/Prism/src/character_controller.cpp",
+      "bytes": 5967,
+      "sha256": "f655cadbf432b8ac97cad23b3a02551d44173d1c4362719388267ac7b258ba72"
+    },
+    {
+      "path": "E:/Prism/src/character_controller.h",
+      "bytes": 1399,
+      "sha256": "31808f00174b1845d77e0968da4cdfb50edc6b6bb808a4427a22f1760091ca23"
+    },
+    {
+      "path": "E:/Prism/src/gpu_uploads.cpp",
+      "bytes": 11086,
+      "sha256": "2d261a69c2bf5aa80be232fef70341ae07f50e01130ee99136dc55eb69e9caa3"
+    },
+    {
+      "path": "E:/Prism/src/gpu_uploads.h",
+      "bytes": 2579,
+      "sha256": "f552a6279bba6b3d6baf521565e05edd82bedb99bb5ca407f0e89b79e721f6f5"
+    },
+    {
+      "path": "E:/Prism/src/hud_controller.cpp",
+      "bytes": 1356,
+      "sha256": "5573c193b26932a91c4d57a4d0378ae33a0a555fe88a6f2284d9e0c20ddcccdc"
+    },
+    {
+      "path": "E:/Prism/src/hud_controller.h",
+      "bytes": 659,
+      "sha256": "5317461dbb8cc16d2ec23f2cf7febc4f9df3dda3fae15e549ef413d200ab75b5"
+    },
+    {
+      "path": "E:/Prism/src/indirect_abi.h",
+      "bytes": 1647,
+      "sha256": "0e2995736fdc8667e8ec3b253388bd11e3878b284056f825796629b94cb6eb2e"
+    },
+    {
+      "path": "E:/Prism/src/main.cpp",
+      "bytes": 283955,
+      "sha256": "43055b6bc55ff2de5f0625076324704d951b4e9345ae6ad3953c553b983fec39"
+    },
+    {
+      "path": "E:/Prism/src/mesh_assets.cpp",
+      "bytes": 7146,
+      "sha256": "6448c771ec820a9d0bcbde3e3f82d86387fb5a5b7a9e406aef368c0f418459aa"
+    },
+    {
+      "path": "E:/Prism/src/mesh_assets.h",
+      "bytes": 3454,
+      "sha256": "50c94ca2d1085378bfc6efe0f332365a5aa13f9b26f9bb91364f4f6f763b57f9"
+    },
+    {
+      "path": "E:/Prism/src/mesh_capture.cpp",
+      "bytes": 3139,
+      "sha256": "0edf910ddaf730d854e37ef584d4ba7b7e3e2bfe95f04d4b7cc3a271d23b96d0"
+    },
+    {
+      "path": "E:/Prism/src/mesh_capture.h",
+      "bytes": 314,
+      "sha256": "970621346bdd47f97962192f4a8964a2661268f934b5bf8fe3fd6e57ca880324"
+    },
+    {
+      "path": "E:/Prism/src/mesh_decode.cpp",
+      "bytes": 21506,
+      "sha256": "bde01a5ba0978d61a9471e59fab5db2b66a4786a4579f0d10ec95b18067c5d9c"
+    },
+    {
+      "path": "E:/Prism/src/mesh_decode.h",
+      "bytes": 2031,
+      "sha256": "3a27da453eb009abd6e7e6281792d1bef7149b95d05b6c4258ba34f9a43bd8ba"
+    },
+    {
+      "path": "E:/Prism/src/morph_data.h",
+      "bytes": 2292,
+      "sha256": "3b5d5f808c79609acad0f833a07d0aa91e73edfe9320f594128ecc7d6ed07a3c"
+    },
+    {
+      "path": "E:/Prism/src/packet_reader.h",
+      "bytes": 1870,
+      "sha256": "243df39d8123bb93d56540c0b34a3c92168c7918708ca127ebc7debe9e6801ed"
+    },
+    {
+      "path": "E:/Prism/src/renderer.cpp",
+      "bytes": 154430,
+      "sha256": "1ea867d3fe1dca4e55199c43726cf2e0d95a2f04eefd7b7ccd84818a8088c642"
+    },
+    {
+      "path": "E:/Prism/src/renderer.h",
+      "bytes": 17839,
+      "sha256": "2fc8c30ea182fe65517630a3336040b1cb7aca7908f5d669e67f00a76f3a6216"
+    },
+    {
+      "path": "E:/Prism/src/renderer_hud.cpp",
+      "bytes": 7203,
+      "sha256": "75379388c9359e18a536ba40a97197bc80147d8f67382136a2fd30e3ccb754d4"
+    },
+    {
+      "path": "E:/Prism/src/scene.h",
+      "bytes": 4387,
+      "sha256": "0277bbdf5537d8a04d342323c27645f6e41bbbe41e767e44712b92d80c5b9c80"
+    },
+    {
+      "path": "E:/Prism/src/session.cpp",
+      "bytes": 51356,
+      "sha256": "8e8e5a2e4873ed1ab1aa37e05b3db42698665a45443906e91e6ba9088934ddd3"
+    },
+    {
+      "path": "E:/Prism/src/session.h",
+      "bytes": 6281,
+      "sha256": "85bd5be2682ad149af29acacca2000a04815356a8af7d4346872f377ac4f964f"
+    },
+    {
+      "path": "E:/Prism/src/session_capabilities.cpp",
+      "bytes": 12458,
+      "sha256": "e77a25cf526b24706293057b0873639e8c365e51d579542c9a297fd47dce1f4c"
+    },
+    {
+      "path": "E:/Prism/src/session_capabilities.h",
+      "bytes": 2372,
+      "sha256": "b1fd0c3ed24a1785b718e71e222387cb41ff53fb955a09be0aec3c8763184c7a"
+    },
+    {
+      "path": "E:/Prism/src/session_circuit.cpp",
+      "bytes": 33926,
+      "sha256": "341b4ae565b8289980649081c7825b92eb453465a4cdf366abcf257947f9787b"
+    },
+    {
+      "path": "E:/Prism/src/session_circuit.h",
+      "bytes": 3078,
+      "sha256": "532a8a328725b6efebb4b5d95bdc6152c948516e7fc7dee48b9d235a2ffa9839"
+    },
+    {
+      "path": "E:/Prism/src/session_login.cpp",
+      "bytes": 10277,
+      "sha256": "b82c2c08c80de488987442a1997327d0bbfc7f5b3d85592b6ff0d8c70e959298"
+    },
+    {
+      "path": "E:/Prism/src/session_login.h",
+      "bytes": 1829,
+      "sha256": "ffd7622a808b3519ecf124f7d95b7d6ee8785e5d7cfa710564f258161f774a46"
+    },
+    {
+      "path": "E:/Prism/src/session_messages.cpp",
+      "bytes": 16953,
+      "sha256": "ff62cabf58f51613b29cbeed1ab2a271f561f4679e1cd76dd3691bea4470f7aa"
+    },
+    {
+      "path": "E:/Prism/src/session_messages.h",
+      "bytes": 4396,
+      "sha256": "1952184d1113c59382b3d49ececa5de5846f477396d2f6bbf9899a5faa516c8e"
+    },
+    {
+      "path": "E:/Prism/src/session_packet.cpp",
+      "bytes": 6232,
+      "sha256": "9e29bf7dd490d5ea8e39f66decc0cbfd84318fcdffab53edb51ff9a315904bdc"
+    },
+    {
+      "path": "E:/Prism/src/session_packet.h",
+      "bytes": 1549,
+      "sha256": "ed3f9e666c27d729f757f5dc84b9a186a909876d0095249fc94d31344345f6a3"
+    },
+    {
+      "path": "E:/Prism/src/session_touch.cpp",
+      "bytes": 2067,
+      "sha256": "9cc7b908b3d247317baf4c0b36cec3e562c6d635ff1d418a0dbb8ce8f4915ef6"
+    },
+    {
+      "path": "E:/Prism/src/session_touch.h",
+      "bytes": 511,
+      "sha256": "8455533ec12d9af41d8527a30c2f122e4dbe6520e9638225d4e23425ee0e4d97"
+    },
+    {
+      "path": "E:/Prism/src/skin_data.h",
+      "bytes": 1044,
+      "sha256": "3f4b0949e27fd1b3100170a985e93f9268e8e2b01196f8a36665aa39e68edc75"
+    },
+    {
+      "path": "E:/Prism/src/texture_assets.cpp",
+      "bytes": 9030,
+      "sha256": "08336c131746cc2e01dffba906e3548bc4d4968855d2b22302230022d5bd8dc4"
+    },
+    {
+      "path": "E:/Prism/src/texture_assets.h",
+      "bytes": 5116,
+      "sha256": "64b9a71664f00b467ceeee1188b1782041d52633daeca1c372875833124da516"
+    },
+    {
+      "path": "E:/Prism/src/texture_decode.cpp",
+      "bytes": 14810,
+      "sha256": "3220fc165194f91570695956a990209e489fe6a01ebd2193818b8d6d99863057"
+    },
+    {
+      "path": "E:/Prism/src/texture_decode.h",
+      "bytes": 1571,
+      "sha256": "b62ab82e744bcdf8d6ffdd967eea79a02411e05aaea93033159a1a0a6558a8ae"
+    },
+    {
+      "path": "E:/Prism/src/ui_look_targets.cpp",
+      "bytes": 2544,
+      "sha256": "c9c6a5cc74f8efa65362ccf4a40dcad450e0bb1b3bdbc18adb31deffd66a5e22"
+    },
+    {
+      "path": "E:/Prism/src/ui_look_targets.h",
+      "bytes": 853,
+      "sha256": "600a766f4b1ea445b9e643869cf60f389f9b2b0ca851b57e827868d1b97a9e11"
+    },
+    {
+      "path": "E:/Prism/src/world.cpp",
+      "bytes": 23457,
+      "sha256": "eb5625b383f173434a3c4bc19dd503a2cd26ad926992f5a728f5c345f8f5f3a7"
+    },
+    {
+      "path": "E:/Prism/src/world.h",
+      "bytes": 4833,
+      "sha256": "5e43a7bfcd46ad6d806aa0b07c55883700de6df32887d82268f57b7b47179fa9"
+    },
+    {
+      "path": "E:/Prism/src/world_hud.cpp",
+      "bytes": 2381,
+      "sha256": "c249171b087ab9fd4bf25a21b95b58c420448dffdb8693291a77c3266c13e4fc"
+    },
+    {
+      "path": "E:/Prism/src/world_protocol.cpp",
+      "bytes": 17878,
+      "sha256": "0148c33fbfce02586730be963f218724639f2c7dcfd42c3477f1007262ee8bf5"
+    },
+    {
+      "path": "E:/Prism/src/world_protocol.h",
+      "bytes": 4083,
+      "sha256": "28003b472c32b941c1a01035c3fe6dd075c1c2f3d3d4890f4780f6fd2b6968b4"
+    },
+    {
+      "path": "E:/Prism/src/world_replay.cpp",
+      "bytes": 43221,
+      "sha256": "a73fece5eff809d64429e66251f5672ccb13057b98b36b7bebbdd6cc7085593f"
+    },
+    {
+      "path": "E:/Prism/src/world_replay.h",
+      "bytes": 2496,
+      "sha256": "9489b6116cc24cacdfd1e38a674356623b6f2cb82664e95202f497d4a35bea71"
+    },
+    {
+      "path": "E:/Prism/src/world_scene.cpp",
+      "bytes": 71621,
+      "sha256": "f5b47bd0d827d8512abe22fe80ebb3a95a7f6ea492e5ecb7f587ec4fd9042ff3"
+    },
+    {
+      "path": "E:/Prism/src/world_scene.h",
+      "bytes": 13740,
+      "sha256": "d6a70dd477140d8d4c2b9f01f7bcfa5a0d2447601c5531ac83992cc4b16e91c3"
+    },
+    {
+      "path": "E:/Prism/src/world_worker.cpp",
+      "bytes": 49856,
+      "sha256": "58bff1697c68f742367309ab1a3a6bc37b6ededa6e1a65ffb4581b8b3cf9f886"
+    },
+    {
+      "path": "E:/Prism/src/world_worker.h",
+      "bytes": 5937,
+      "sha256": "2d64f71ff8770f581f684ff739160c7e5505f4bfd035ee3db5fef3a38fab0be1"
+    },
+    {
+      "path": "E:/Prism/tests/animation_assets_tests.cpp",
+      "bytes": 4882,
+      "sha256": "5be15a0a09275fa89b5ca2c3c119e7116c9220f19896c27742f99eb934592e04"
+    },
+    {
+      "path": "E:/Prism/tests/animation_decode_tests.cpp",
+      "bytes": 11909,
+      "sha256": "6a0c489275874c5f1e7ede520df492b2c3b8d90b36a2a2d3d1e8fdaffb44d8e0"
+    },
+    {
+      "path": "E:/Prism/tests/appearance_bootstrap_tests.cpp",
+      "bytes": 9403,
+      "sha256": "18e229a3e066f55001699ffea9a99a7bf19c69feafe6f0322c72a9c07ff0979f"
+    },
+    {
+      "path": "E:/Prism/tests/asset_bundle_tests.cpp",
+      "bytes": 25945,
+      "sha256": "e876abd6f6a9d5b9dc2b4503cb172e213c64344c795e1bb38969d2719a63cb7d"
+    },
+    {
+      "path": "E:/Prism/tests/asset_client_tests.cpp",
+      "bytes": 14884,
+      "sha256": "4bd8ba2c3a1fd9eb0748e3d0ab70954fdd8ee4803b11be1641b9188e08380b34"
+    },
+    {
+      "path": "E:/Prism/tests/asset_disk_cache_tests.cpp",
+      "bytes": 15478,
+      "sha256": "0f19402e1a6aeff4d26e871dcb42c3a10ad3cdd612fee518d084aa50e315df54"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_animation_tests.cpp",
+      "bytes": 16555,
+      "sha256": "c88a4daa61dfc52cf04cbb48b8e8e5eaa832835a42481c7460d744c7a2a88404"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_assets_tests.cpp",
+      "bytes": 11598,
+      "sha256": "f927cd7c2ea0b0cc0664b423f28da87b0023f456c04043e2256a5c09792e964b"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_constraints_tests.cpp",
+      "bytes": 6614,
+      "sha256": "72f7e7fc14f10ba5033cbe6cf8d7af8e12f12a0a8235cd84341b7c9d13f0cd03"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_definition_tests.cpp",
+      "bytes": 9790,
+      "sha256": "b14a238379704fa7272a05aed5a63ff5fa1bf8aa6d6861ec2e6ef6c89410966b"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_face_tests.cpp",
+      "bytes": 5513,
+      "sha256": "8443089ca616d70af459238c8403bfdc6aa1bb767eff765fc7a7a1472ad84882"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_frame_tests.cpp",
+      "bytes": 32838,
+      "sha256": "d28d7c4acee7d3c4651d4d6131c2720e8abe463e9f01ac7c40932283e4900fed"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_hud_tests.cpp",
+      "bytes": 2503,
+      "sha256": "2551404b3b2036e52c84452f2f89e481b9e4e5ba913eff01b2a6dc832619003f"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_look_tests.cpp",
+      "bytes": 3457,
+      "sha256": "6485668ecf91873d16e520be02d861814762f37abd1a6b97fe74fd386d0e6ecc"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_mesh_tests.cpp",
+      "bytes": 17865,
+      "sha256": "fd53314a3d952154bfddf4c1f33c14254ec2f01ed55b94024275fca767f8afbb"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_motion_tests.cpp",
+      "bytes": 7228,
+      "sha256": "264c0be7d442b46582eb189816de7dfcee796dadf9380109dd1000c8ae7600d5"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_pool_tests.cpp",
+      "bytes": 3741,
+      "sha256": "4d43bc3b62fa2f24cda40a59f92a2f44cb6f0726e8f8934c7099e64b1f3c7784"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_pose_tests.cpp",
+      "bytes": 13308,
+      "sha256": "bc0998f9654a1dddb0936ad24399dd11fa344199e45bb8869f2716f3cc57c78e"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_protocol_tests.cpp",
+      "bytes": 15211,
+      "sha256": "e0c697a59695e665fd72fd7519e3aa5fddb09487c0c62a07e161ccdd0891775e"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_quality_tests.cpp",
+      "bytes": 2296,
+      "sha256": "055a97ac3f1ebc9fa4bb3ba291bf5adf18d478b0385be200feba7b7699cf3cc8"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_schedule_tests.cpp",
+      "bytes": 2007,
+      "sha256": "157bb07dc1a39528db7ec12ebd6a90a68886dea92c20f559186aa40a71c66450"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_skin_gpu_tests.cpp",
+      "bytes": 17220,
+      "sha256": "d485c48b2f1c62af52278cb7cb5ce53c33024200593d457b77ce74412e4c6d99"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_skin_tests.cpp",
+      "bytes": 15977,
+      "sha256": "5d0f43a0f436d2a2b3f97bca62db8ce69597551b481e05167a90dc753be9ae2b"
+    },
+    {
+      "path": "E:/Prism/tests/avatar_snapshot_tests.cpp",
+      "bytes": 8236,
+      "sha256": "5644f0653d1852281afc19c1506b085bdcf3714e740a54616ad3c4b790672a7d"
+    },
+    {
+      "path": "E:/Prism/tests/baked_fixture.h",
+      "bytes": 2435,
+      "sha256": "950687345e889ac48bd025d43d09b4ccf2ebd5087cf306e9367fdd8fbdc345ca"
+    },
+    {
+      "path": "E:/Prism/tests/character_controller_tests.cpp",
+      "bytes": 14374,
+      "sha256": "301d81a06a857400f4433c0ddb2d93fc83b08d07f9b632898a9edb43161ac839"
+    },
+    {
+      "path": "E:/Prism/tests/hud_controller_tests.cpp",
+      "bytes": 2236,
+      "sha256": "01a266ffd9da1a17067464f6680d73b37574cf58cb6a3a0e6fc9872a659d0c82"
+    },
+    {
+      "path": "E:/Prism/tests/mesh_assets_tests.cpp",
+      "bytes": 8867,
+      "sha256": "c2ab5755873ced28ef85c17086da3873b38609a715f8a606d88d57d3bc72fe90"
+    },
+    {
+      "path": "E:/Prism/tests/mesh_decode_tests.cpp",
+      "bytes": 18247,
+      "sha256": "1a08f1015999bd840082b98e1452c145ef7e7758712de993f03c41deb6b61d99"
+    },
+    {
+      "path": "E:/Prism/tests/mesh_fixture.h",
+      "bytes": 3162,
+      "sha256": "45b52677573621b674f1fd8c2820386c8a196b1653f4d4ee53260da0c0500e12"
+    },
+    {
+      "path": "E:/Prism/tests/renderer_hud_smoke.cpp",
+      "bytes": 9892,
+      "sha256": "ce3d73e0e508ade4f07c864dda51fe17e452c545b14e09658c06cc38ef6a17bd"
+    },
+    {
+      "path": "E:/Prism/tests/renderer_hud_smoke.h",
+      "bytes": 107,
+      "sha256": "6b871beb7503952aaa059ccc1dec0537970d283d9d5a2c642929f99fda9f8d84"
+    },
+    {
+      "path": "E:/Prism/tests/renderer_skin_smoke.cpp",
+      "bytes": 24289,
+      "sha256": "fca3fbdfd1543f96bb74c83562b5b7a77f3858acaff20f75be2b113053441d73"
+    },
+    {
+      "path": "E:/Prism/tests/renderer_skin_smoke.h",
+      "bytes": 139,
+      "sha256": "96056af3bb219dc636c778848a4078c462cbec101d6bf71a11d47992fc5d2c8f"
+    },
+    {
+      "path": "E:/Prism/tests/session_capabilities_tests.cpp",
+      "bytes": 14389,
+      "sha256": "81cf012c16e991a16a41b48c9387ef618eef4cc01d97a69cfb557c69e1e6a774"
+    },
+    {
+      "path": "E:/Prism/tests/session_circuit_tests.cpp",
+      "bytes": 25772,
+      "sha256": "d9e838f6b8b826b14f17763df65eb18d1ca4ee8c346e655228099c5d421990b2"
+    },
+    {
+      "path": "E:/Prism/tests/session_http_tests.cpp",
+      "bytes": 15844,
+      "sha256": "4e9ead71736fc72efe7487c924767d9360caba84cf6330d05432434220ae31b1"
+    },
+    {
+      "path": "E:/Prism/tests/session_login_tests.cpp",
+      "bytes": 7201,
+      "sha256": "f4c392ce5fd9b45adb508b672bdf73d5f54cbb5ff7bc288c47b7aec499d0c0bd"
+    },
+    {
+      "path": "E:/Prism/tests/session_messages_tests.cpp",
+      "bytes": 18140,
+      "sha256": "e4bb1894ff0ccf88c56c77be009d0fc610b770b5161601a517487b62c86578c7"
+    },
+    {
+      "path": "E:/Prism/tests/session_owner_tests.cpp",
+      "bytes": 24431,
+      "sha256": "8a11d2b23ec05cdbabf39a7f01f8d6dd398ed509dba19f90c770e42abce4a86d"
+    },
+    {
+      "path": "E:/Prism/tests/session_packet_tests.cpp",
+      "bytes": 4818,
+      "sha256": "4c39df4c309dcfe783c1e30c870b9a3a2c5856e0a79c0f769b92136c429dcc47"
+    },
+    {
+      "path": "E:/Prism/tests/session_touch_tests.cpp",
+      "bytes": 2116,
+      "sha256": "ef36451071654489256d5575dca532e633f3fcbada248c710b9c41b60d3a018f"
+    },
+    {
+      "path": "E:/Prism/tests/texture_assets_tests.cpp",
+      "bytes": 11552,
+      "sha256": "e14843196f9a738de760fb95fdcc906a25e4c2a728a932cac7c11b85b290b64b"
+    },
+    {
+      "path": "E:/Prism/tests/texture_decode_tests.cpp",
+      "bytes": 10064,
+      "sha256": "ef4fbb0a91d58065ef4161016e6b0c2ef968d1740c3c5efde8f115496564bba1"
+    },
+    {
+      "path": "E:/Prism/tests/world_protocol_tests.cpp",
+      "bytes": 20068,
+      "sha256": "cc5c1fe87a975a1d1fdddeb0526ef9909b1eb3595517401761968c5b2ff17878"
+    },
+    {
+      "path": "E:/Prism/tests/world_replay_tests.cpp",
+      "bytes": 16025,
+      "sha256": "51ca226b100f0b247b7c09ba011892c3244a01ce9ddc00f780fad980a71a2394"
+    },
+    {
+      "path": "E:/Prism/tests/world_worker_tests.cpp",
+      "bytes": 29375,
+      "sha256": "eb11a764b5a4d1c0aaeb699cebeb95710d259a3fff71c1f81d1011ab223af1c0"
+    },
+    {
+      "path": "E:/Prism/tools/avatar_capture_fixture.h",
+      "bytes": 1737,
+      "sha256": "71019526edbc2d35585d6175bcb64891cf7915bb6f0eab1dabc0fcc1d257b61f"
+    },
+    {
+      "path": "E:/Prism/tools/avatar_frame_benchmark.cpp",
+      "bytes": 9140,
+      "sha256": "a403eb50f406d9df9eb99f74a7cd46ec3ac1a35f44a8a08754f9a9d71750fb1e"
+    },
+    {
+      "path": "E:/Prism/tools/avatar_replay_fixture.h",
+      "bytes": 2545,
+      "sha256": "a73336445c343c937ed2f578b5197ea310e89c32538aa12baa468218bd4093a2"
+    },
+    {
+      "path": "E:/Prism/tools/avatar_skin_benchmark.cpp",
+      "bytes": 21083,
+      "sha256": "26afc389f86b38fc5e54d36f09404ffeb41e9c766b577b571111799040f84d02"
+    },
+    {
+      "path": "E:/Prism/tools/recording/check-avatars.bat",
+      "bytes": 688,
+      "sha256": "d523ede283fd8e6b311ed6628d7114911831b988c80b0846ba6236c06c08a3f1"
+    },
+    {
+      "path": "E:/Prism/tools/recording/record-avatars.bat",
+      "bytes": 1211,
+      "sha256": "73cc2d43e4d518069960620493f06901f8e41962d9f0d5518a6b63f78ea7246b"
+    },
+    {
+      "path": "E:/Prism/ui/settings.rcss",
+      "bytes": 7895,
+      "sha256": "c68ebbef8d31061855c73ce0bb6d6770142fd0c45acc0d85a54ae1fad7723617"
+    },
+    {
+      "path": "E:/Prism/ui/settings.rml",
+      "bytes": 15655,
+      "sha256": "6af202fcc4a3be931449fee995f947acd21e32f17eac4d3b6f5478c4d4da71f5"
+    },
+    {
+      "path": "E:/Prism/src/texture_budget.h",
+      "bytes": 1330,
+      "sha256": "6dd3e547e1e10dd179b37b8ae5e61a18a232f5af6b56aaad1bec449c36625f9a"
+    },
+    {
+      "path": "E:/Prism/tests/world_mesh_tests.cpp",
+      "bytes": 6339,
+      "sha256": "5337ec539537c9fa8c0b5e68c5da6ead47d47e4dab00d6a36e2e29cce03594e8"
+    },
+    {
+      "path": "E:/Prism/src/memory_budget.h",
+      "bytes": 1307,
+      "sha256": "069f2bfb383b65bd95ea60638fc80a39ddaf5179f05fdf00ee36f8a22a85da3e"
+    },
+    {
+      "path": "E:/Prism/src/memory_budget.cpp",
+      "bytes": 3617,
+      "sha256": "b3b0d8c2b4df704e81667aab540e0bd4840658a42f475fd8c36722150e976388"
+    },
+    {
+      "path": "E:/Prism/tests/memory_budget_tests.cpp",
+      "bytes": 4427,
+      "sha256": "6efc12f51dcce3eafa0f9705b05fe5b8b5e5c17ead80918aa150a4a31d88db51"
+    },
+    {
+      "path": "E:/Prism/src/asset_pipeline.h",
+      "bytes": 4229,
+      "sha256": "5c63672c23b92981603813bc7e3f48e30abe217f268aefe7de7cd1ba8b9e7110"
+    },
+    {
+      "path": "E:/Prism/src/asset_pipeline.cpp",
+      "bytes": 8718,
+      "sha256": "de92b1cbc96515c6a0ec49a46f7f53eaca1a9cda9538fed8f26e41c91ffc1f09"
+    },
+    {
+      "path": "E:/Prism/src/texture_codec_memory.cpp",
+      "bytes": 2761,
+      "sha256": "4f24e5fd90ca98527eef92b72ca0f86e5dc1747727e5532dfba5c5129b12ed5d"
+    },
+    {
+      "path": "E:/Prism/src/ui_renderer.cpp",
+      "bytes": 34959,
+      "sha256": "53df11b3c898b6ecb8c8f239ad6710a9b4f96bee4a675f1c5ebba0f78af280da"
+    },
+    {
+      "path": "E:/Prism/src/ui_renderer.h",
+      "bytes": 5834,
+      "sha256": "8a813dc5ee38433a1b2ea4228702467bda77307dfc18d7e61f73b0ab8b285c29"
+    },
+    {
+      "path": "E:/Prism/tests/asset_streaming_stress_tests.cpp",
+      "bytes": 6995,
+      "sha256": "720b8b9bff0ffd75e1f5057e517bce9666e108e36af802d19401d0f97ac86468"
+    },
+    {
+      "path": "E:/Prism/tests/legacy_material_tests.cpp",
+      "bytes": 8036,
+      "sha256": "7877261b65bf66737de18a49e24cb2739f84252bdaf6371d1ec4acb8a9cbd4c6"
+    },
+    {
+      "path": "E:/Prism/doc/memory-budgets.md",
+      "bytes": 8555,
+      "sha256": "70af186a568ae3edeabbf2c549aef71c5a9efeaf8d121fd38523dbb76db65689"
+    },
+    {
+      "path": "E:/Prism/doc/asset-streaming.md",
+      "bytes": 33717,
+      "sha256": "9b293d2793efb9ba9259a4b17805e2141ff02aab26d95d9972690cc97db462e8"
+    },
+    {
+      "path": "E:/Prism/tests/recording_launcher_tests.py",
+      "bytes": 1447,
+      "sha256": "d5f756d7f19507fd8063fd08517de036ad41c3d21185b8fc97e1bc4250807eb6"
+    }
+  ],
+  "boxxy_reference": [
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llavatarappearance.cpp",
+      "bytes": 74147,
+      "sha256": "7878e23930df7293508d264dffc81735fe6ae383f97615dac30ec91fae462fa3"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llavatarappearancedefines.cpp",
+      "bytes": 20613,
+      "sha256": "eb65f885cb9feefd69d8eb268cc6f709bbfb2795c264b37850b5469de18c33e4"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llavatarappearancedefines.h",
+      "bytes": 9138,
+      "sha256": "5dfd08c24c845ee8b825b4d31be5ca63e6f154b6bfaeadae93c64ca1a8945bd1"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llavatarjoint.h",
+      "bytes": 4838,
+      "sha256": "39e2bd57c4cc0fc1bae8362ccc544b2cd75308d97e4500d84e6031e3252fed88"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llavatarjointmesh.cpp",
+      "bytes": 12250,
+      "sha256": "e0a7afd380f467ca6042c925adf7dcc984e4835b85ea7a7eb35b751215c1d050"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/lldriverparam.cpp",
+      "bytes": 18777,
+      "sha256": "08769234e594286d93af1d61cc66d4946f8fddf98bb3d2eab289b42e35f76bb1"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llpolymesh.cpp",
+      "bytes": 43768,
+      "sha256": "ebe99549e9c4207a806e55e2361aa54b3e2f6ce5ab0440d39269dee5313b12a8"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llpolymorph.cpp",
+      "bytes": 27582,
+      "sha256": "c589ea52c67354bbd138a1d7a3e4c02a9441945fa4a2f0df0cf39b16d95d746f"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llappearance/llpolyskeletaldistortion.cpp",
+      "bytes": 10898,
+      "sha256": "07fe9188e9274c386653648e57f07f376cd5c4e3d4da6a460c47160f549bb798"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llanimationstates.cpp",
+      "bytes": 34330,
+      "sha256": "0c9e33c65a8e62488ebb4f8e645f4746800e8641bc7a81ff72839045adccb656"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llcharacter.cpp",
+      "bytes": 17472,
+      "sha256": "5d9a6d20506c575e99ca8dae1211b4cc318a25a15dc338bac33a168e441d3bec"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llhandmotion.cpp",
+      "bytes": 9194,
+      "sha256": "5cee11882e875ad1191b46b57883808eb220607ca50832a1e2c633d487ebac68"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llheadrotmotion.cpp",
+      "bytes": 20221,
+      "sha256": "bcd68a8cfc45adc4e9c09ca8d0c2bdbea408c5993ef0a2293fe8e4a1e3a58dfa"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llheadrotmotion.h",
+      "bytes": 7838,
+      "sha256": "4f2d9161235028fdf09d4f790e0d3ddfdba43630e2360f61cb3a3afb771cf7e4"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/lljoint.cpp",
+      "bytes": 33045,
+      "sha256": "b2914974ee765e15237688067f521eb3da213b2775308496079e533b99f41827"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/lljoint.h",
+      "bytes": 10247,
+      "sha256": "f6a3da386ecf8558dccee604f2bb0fc872840154dc86725b82c1a0e93c103ee1"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/lljointstate.h",
+      "bytes": 4033,
+      "sha256": "7011257c1fc813c66d80e49baa3b044e46a91cfa29bf4ed00fd45e6f1c735b5c"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llkeyframemotion.cpp",
+      "bytes": 99108,
+      "sha256": "40e082dec1042c6a005d7f8776b78b34edaf900f2d771412b5ba45ed49cfb9e1"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llkeyframemotion.h",
+      "bytes": 16058,
+      "sha256": "072931ecb8fa98fa831c72af43123c3e5923016bd97240bff9363637c6e37a7b"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llmotioncontroller.cpp",
+      "bytes": 42635,
+      "sha256": "72c16b61c86fad16cad8d11ab75732eb22fe39cd33a6d0a6a3eb8a8d5e26d885"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llpose.cpp",
+      "bytes": 18139,
+      "sha256": "89fd281da79ca223bde5800f899745e014439ab01ae382a4515f7878ad21f5a9"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcharacter/llvisualparam.cpp",
+      "bytes": 11125,
+      "sha256": "d1bd418cbc2e1016c33c09a60b6d140af0a6d795a8e1acab7d1c96039b82edb6"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcommon/indra_constants.cpp",
+      "bytes": 5296,
+      "sha256": "530b13294da6f7980d639d31d61f78e1a082c6b5aedbd3f75d352b5eeeac0415"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcommon/indra_constants.h",
+      "bytes": 16716,
+      "sha256": "00dfa98ab2aad8a78384b8e3b9b787717894920de061e38a97d2c75c792d12ba"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llcommon/llassettype.cpp",
+      "bytes": 11008,
+      "sha256": "a6e6dd0011cd3ac513a7fe9d3a1762055a25f3f0f9f3125440f857431c33f021"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llimage/llimageworker.cpp",
+      "bytes": 6978,
+      "sha256": "dd5be76d3e9326c3c7908d91dc51fef1ba8e4285e3c9f194bdf61ad4d7a27744"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llinventory/llfoldertype.h",
+      "bytes": 3440,
+      "sha256": "f614c03c85c11e31d1d04c3e6fd6051943fadd4205fa6f4410c5a454a3a5ecf8"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llinventory/llinventory.cpp",
+      "bytes": 57032,
+      "sha256": "9941e71e83b42b68e31d1a35aea8331530e3fde6ced84d0b150f9bb1505f17c0"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llmath/llquantize.h",
+      "bytes": 4401,
+      "sha256": "191b1239064a6cd225e56465e0f09e3650123994566ce440245d86d86552ce25"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llmath/llquaternion.cpp",
+      "bytes": 26733,
+      "sha256": "32b7291fcb4ae2618260a042e8143f589b8b2ff87de751444641bc16df49d13b"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llmath/llvolume.cpp",
+      "bytes": 222345,
+      "sha256": "1965be5912ad6d48ec3f3e3cc3f2b2c76696a083692874a071ec2bb1b5dc9d81"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llmath/xform.cpp",
+      "bytes": 3621,
+      "sha256": "db58796a7e8a42e906aa149df2552427fa40e131f53dd4a25e4a4f1796b541df"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llmessage/llcircuit.cpp",
+      "bytes": 44011,
+      "sha256": "00e7e4d44ea915805daa215318ae3ce2bf89d1f62673d5be1ba20f0a33d79280"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llmessage/llnamevalue.cpp",
+      "bytes": 24941,
+      "sha256": "5116657dada20f22ccb3a8d58ea600194a9060d479b93f827b91352ef76d8c74"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/llprimitive/llmodel.cpp",
+      "bytes": 69054,
+      "sha256": "0eb9920dbb4d8488f8827e55130691bf47a1070b9adb5c37592d7767c799521f"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/app_settings/shaders/class1/avatar/avatarSkinV.glsl",
+      "bytes": 1649,
+      "sha256": "f7851860139e8a96d76f5189ff80e6903fb1ce4f33d6ddf577e40d3d1819f73b"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llagentwearables.cpp",
+      "bytes": 60206,
+      "sha256": "bc4c96ce261e18cdbc4db4951f2a0c6777c26690f1b2a7b0f279cf9a543ade1e"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llappearancemgr.cpp",
+      "bytes": 177168,
+      "sha256": "b648449318d797ed59dcdc0f4cc1ff0c22797918ffaad0901a4addb72f85230e"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llattachmentsmgr.cpp",
+      "bytes": 19321,
+      "sha256": "c1bf9ebf50868cecad0cfa1a01afbf1b48202437621df5b24703ad5b9c0a11d6"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llemote.cpp",
+      "bytes": 4623,
+      "sha256": "9e349ef6c0e4c0bf11eaf517773e0d51fea9729419b1b0b1380a7e0c6aedf4fc"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llemote.h",
+      "bytes": 4108,
+      "sha256": "2cd38bfa522c27e49c20c979f582ddbb26a88906f2402445c23cea984af99e53"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llhudeffectlookat.cpp",
+      "bytes": 27702,
+      "sha256": "1cb9a061dea77aaaa799aeb267c1219cde0819193ea32251be225cf7ed14e937"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llhudeffectlookat.h",
+      "bytes": 2963,
+      "sha256": "61b38d751c85d19f5c4c4e99adb6959328b8a8df5275e79b0769e78bb140616b"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llhudobject.h",
+      "bytes": 3679,
+      "sha256": "43aa5d61cf13dc7c41caded49391f5cd0371c34a648efaa39480925f0e2152a1"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llinventorymodel.cpp",
+      "bytes": 196138,
+      "sha256": "30d3a76fe7d8600c81611593e3ee02beaf1cdb4835ea4233b941b6574e52d8be"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llinventorymodelbackgroundfetch.cpp",
+      "bytes": 62908,
+      "sha256": "24c25d84e06fe62ab55c085f14172875736a08f28df8d176440d6a79f7ce803f"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llskinningutil.cpp",
+      "bytes": 15180,
+      "sha256": "296aef5d987eaa71f2465f97a6e4066c80aa3c1da7703e5dbfe333c3a966fb89"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llstartup.cpp",
+      "bytes": 161009,
+      "sha256": "0fc1a52e41a2eb3548d2b7bb57103990fdf017b65da72afc46d900f87bd9ad2b"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/lltoolgrab.cpp",
+      "bytes": 39209,
+      "sha256": "dd4ec6dbb457f2aef97b7a4671d264605408170dc085fbd6b44bc401833efae2"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llviewerdisplay.cpp",
+      "bytes": 76663,
+      "sha256": "1f76440569f52f263e83766bf6789db9e2b92df508e6a75d7be36ed4c941d64b"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llviewerjointmesh.cpp",
+      "bytes": 14601,
+      "sha256": "5ee186674f93c6caa9d0c37a5645d6054e476241cc0dcbe443540493f2ff4a22"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llviewerobject.cpp",
+      "bytes": 269151,
+      "sha256": "e196eae50d2f2932165a2d4935c53e0843d36aa6c0156019af46f65c64121ff6"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llviewerwindow.cpp",
+      "bytes": 259602,
+      "sha256": "713dd0bdd17e4a7437994c3147fbbfcb76827da45d5d2db791cbf05615b35670"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llvoavatar.cpp",
+      "bytes": 464847,
+      "sha256": "2ac9f432a0bdc6d0137dd156eb586a6a7245757f35c932195be9dc8415feb6a8"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llvoavatarself.cpp",
+      "bytes": 103950,
+      "sha256": "869498dfacf05009cde804392fb8f8ecb3ef20d54a393e64523cfcbaa2ca128f"
+    },
+    {
+      "path": "E:/BoxxyViewer/indra/newview/llvovolume.cpp",
+      "bytes": 246633,
+      "sha256": "acd9e5495390ccbe869b4b13673da8dcd01ce711d26276ba1956709ef0c39764"
+    },
+    {
+      "path": "E:/BoxxyViewer/scripts/messages/message_template.msg",
+      "bytes": 240549,
+      "sha256": "613f11f28e9ae02a34643dd6c03c9f94b78da3bbea524d34aeb772f5cb4e614d"
+    }
+  ]
+}

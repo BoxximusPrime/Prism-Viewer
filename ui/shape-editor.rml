@@ -1,0 +1,38 @@
+<template name="shape-editor">
+
+     <head></head>
+
+     <body>
+          <!-- Picture cameras, live while the viewer runs: #shape-sliders sets data-picture-zoom (all panels), data-picture-size (pixels)
+     and data-picture-projection (orthographic or perspective); each panel button sets data-zoom (times the overall zoom) and
+     data-lift (metres up from where the reference viewer aims). Saving this file redraws the pictures. -->
+          <prism-window id="shape-editor" title="Edit Shape" class="shape-editor-window hidden window-animated">
+               <div class="shape-top">
+                    <div class="shape-sex"><button id="shape-female" class="shape-sex-button"
+                              title="A female shape">Female</button><button id="shape-male" class="shape-sex-button"
+                              title="A male shape">Male</button></div>
+                    <div id="shape-height"
+                         title="Standing height as Second Life measures it, from the soles to the top of the head">
+                    </div>
+               </div>
+               <div id="shape-parts"><button class="shape-part" data-part="0" data-zoom="1.25"
+                         data-lift="0">Body</button><button class="shape-part" data-part="1" data-zoom="1.4"
+                         data-lift="0">Head</button><button class="shape-part" data-part="2" data-zoom="1.9"
+                         data-lift="0">Eyes</button><button class="shape-part" data-part="3" data-zoom="1.5"
+                         data-lift="0">Ears</button><button class="shape-part" data-part="4" data-zoom="1.6"
+                         data-lift="0">Nose</button><button class="shape-part" data-part="5" data-zoom="1.6"
+                         data-lift="0">Mouth</button><button class="shape-part" data-part="6" data-zoom="1.5"
+                         data-lift="0">Chin</button><button class="shape-part" data-part="7" data-zoom="1.3"
+                         data-lift="0">Torso</button><button class="shape-part" data-part="8" data-zoom="1.25"
+                         data-lift="0">Legs</button></div>
+               <div id="shape-sliders" data-picture-zoom="1.8" data-picture-size="256"
+                    data-picture-projection="orthographic"></div>
+               <div class="shape-footer">
+                    <div id="shape-status"></div>
+                    <button id="shape-revert" title="Put every slider back to the shape you are wearing">Revert</button>
+                    <button id="shape-save" class="button-accent" disabled="disabled"
+                         title="Save these changes to the shape you are wearing, for everyone to see">Save</button>
+               </div>
+          </prism-window>
+     </body>
+</template>

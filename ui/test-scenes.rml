@@ -1,0 +1,6 @@
+<template name="test-scenes"><head></head><body>
+<prism-window id="test-scenes" title="Test scenes" class="hidden window-animated">
+    <div id="ts-list"></div>
+    <button id="ts-leave" class="flat gone">Back to login</button>
+</prism-window>
+</body></template>

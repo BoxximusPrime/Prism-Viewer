@@ -1,0 +1,32 @@
+<template name="profile-edit"><head></head><body>
+<prism-window id="profile-edit" title="Edit Profile" icon="dm/person.png" class="profile-window hidden window-animated">
+  <div class="profile-layout">
+    <div class="profile-main">
+      <div class="profile-tabs"><button id="pe-tab-main" class="flat selected">Profile</button><button id="pe-tab-picks" class="flat">Picks</button><button id="pe-tab-life" class="flat">First Life</button></div>
+      <div id="pe-page-main" class="profile-page pe-page">
+        <button id="pe-image" class="flat pe-photo" title="Change picture"><img id="pe-image-img" src="dm/avatar-fallback.png" /></button>
+        <textarea id="pe-about" class="pe-text" placeholder="About you"></textarea>
+      </div>
+      <div id="pe-page-picks" class="profile-page pe-page gone">
+        <div class="pe-picks">
+          <div class="pe-pick-column">
+            <div id="pe-picks-list" class="profile-scroll pe-picks-list"></div>
+            <div class="pe-pick-buttons"><button id="pe-pick-add" title="A new pick where you are standing">New</button><button id="pe-pick-remove">Delete</button></div>
+          </div>
+          <div id="pe-pick-detail" class="pe-pick-detail">
+            <input id="pe-pick-name" type="text" maxlength="63" placeholder="Name" />
+            <button id="pe-pick-image" class="flat pe-photo pe-pick-photo" title="Change picture"><img id="pe-pick-image-img" src="dm/avatar-fallback.png" /></button>
+            <textarea id="pe-pick-description" class="pe-text" placeholder="Description"></textarea>
+            <div id="pe-pick-location"></div>
+          </div>
+        </div>
+      </div>
+      <div id="pe-page-life" class="profile-page pe-page gone">
+        <button id="pe-life-image" class="flat pe-photo" title="Change picture"><img id="pe-life-image-img" src="dm/avatar-fallback.png" /></button>
+        <textarea id="pe-life" class="pe-text" placeholder="About your first life"></textarea>
+      </div>
+      <div class="pe-footer"><div id="pe-status"></div><button id="pe-cancel">Cancel</button><button id="pe-save" class="button-accent" disabled="disabled">Save</button></div>
+    </div>
+  </div>
+</prism-window>
+</body></template>

@@ -1,0 +1,12 @@
+<template name="texture-upload"><head></head><body>
+<prism-window id="texture-upload" title="Upload texture" class="hidden">
+    <div class="texture-upload-preview"><img id="texture-upload-image" /></div>
+    <div id="texture-upload-size"></div>
+    <label for="texture-upload-name">Name</label>
+    <input id="texture-upload-name" type="text" maxlength="63" />
+    <label for="texture-upload-description">Description</label>
+    <input id="texture-upload-description" type="text" maxlength="127" />
+    <div id="texture-upload-status"></div>
+    <div class="texture-upload-buttons"><button id="texture-upload-cancel">Cancel</button><button id="texture-upload-send" class="button-accent" disabled="disabled">Upload</button></div>
+</prism-window>
+</body></template>

@@ -1,0 +1,90 @@
+/* About Land (src/ui_parcel_info.cpp): the agent's parcel, one page per tab. */
+#parcel-info { left: 14vw; top: 10vh; width: 620dp; height: 560dp; min-width: 460dp; min-height: 340dp; max-width: 94vw; max-height: 90vh; font-size: 13dp; }
+#parcel-info .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 10dp; }
+.pl-layout { display: flex; flex: 1 1 0; min-height: 0; gap: 10dp; }
+.pl-tabs { flex-shrink: 0; width: 120dp; box-sizing: border-box; padding: 6dp; overflow-y: auto; }
+.pl-tab { display: block; width: 100%; box-sizing: border-box; height: 30dp; padding: 0 10dp; margin-bottom: 2dp; text-align: left; color: var(--muted); border-radius: 5dp; }
+.pl-tab:hover { color: var(--text); }
+#parcel-info .pl-tab.selected { color: #f5f5f5; background-color: #21382a; border-color: transparent; }
+#pl-pages { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.pl-page { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; padding-right: 4dp; }
+.pl-page.gone { display: none; }
+.pl-page scrollbarvertical { width: 8dp; margin-left: 4dp; }
+.pl-page slidertrack { background-color: #1D1D1D; border-radius: 4dp; }
+.pl-page scrollbarvertical sliderbar { width: 8dp; min-height: 20dp; background-color: var(--edge); border-radius: 4dp; }
+.pl-page sliderarrowdec, .pl-page sliderarrowinc { display: none; }
+.pl-section { flex-shrink: 0; padding: 4dp 0 10dp; border-bottom: 1dp #303030; }
+.pl-section:last-child { border-bottom: 0dp transparent; }
+.pl-section-fill { flex: 1 1 auto; min-height: 160dp; display: flex; flex-direction: column; }
+.pl-section-title { flex: 1 1 0; min-height: 22dp; padding-top: 4dp; font-size: 12dp; font-weight: bold; color: #cfcfcf; }
+.pl-section-head { display: flex; align-items: center; gap: 4dp; margin-bottom: 6dp; flex-shrink: 0; }
+.pl-row { display: flex; align-items: center; gap: 6dp; min-height: 30dp; margin-top: 4dp; }
+.pl-row-top { align-items: flex-start; }
+.pl-row > label { width: 116dp; flex-shrink: 0; margin: 0; color: var(--muted); white-space: nowrap; }
+.pl-row-top > label { padding-top: 6dp; }
+.pl-row > button, .pl-section-head > button { flex-shrink: 0; padding: 4dp 10dp; }
+.pl-value { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-link { color: #8fd3a5; }
+.pl-muted { flex-shrink: 0; color: var(--muted); }
+.pl-grow { flex: 1 1 0; min-width: 0; }
+.pl-wide { flex: 1 1 0; min-width: 0; }
+#parcel-info input.pl-number { width: 72dp; flex-shrink: 0; }
+.pl-readout { width: 56dp; flex-shrink: 0; text-align: right; color: var(--muted); }
+.pl-text { display: block; flex: 1 1 0; min-width: 0; height: 64dp; box-sizing: border-box; padding: 5dp 8dp; white-space: pre-wrap; color: var(--text); background-color: #1A1A1E; border: 1dp var(--edge); border-radius: var(--control-radius); }
+.pl-text:focus { border-color: var(--accent); }
+.pl-check { display: flex; align-items: center; gap: 6dp; min-width: 0; }
+.pl-check input { flex-shrink: 0; }
+.pl-check label { margin: 0; }
+.pl-row > .pl-check { margin-right: 10dp; }
+.pl-line { min-height: 28dp; }
+.pl-indent { margin-left: 22dp; }
+.pl-grid { display: flex; flex-wrap: wrap; align-items: center; }
+.pl-grid > * { width: 33%; min-height: 28dp; box-sizing: border-box; }
+.pl-grid-label { display: flex; align-items: center; color: var(--muted); }
+.pl-thumb { width: 128dp; height: 96dp; padding: 0; background-color: #131313; border-radius: 6dp; }
+.pl-actions { display: flex; flex-wrap: wrap; gap: 6dp; padding-top: 10dp; flex-shrink: 0; }
+.pl-actions button { padding: 5dp 12dp; }
+.pl-covenant { height: 140dp; margin-top: 8dp; padding: 8dp; overflow-y: auto; white-space: pre-wrap; color: #cfcfcf; }
+#pl-covenant-modified { margin-top: 4dp; font-size: 12dp; }
+.pl-table { flex: 1 1 auto; min-height: 120dp; display: flex; flex-direction: column; overflow: hidden; }
+.pl-table-head { display: flex; flex-shrink: 0; height: 26dp; align-items: center; padding: 0 8dp; color: var(--muted); font-size: 12dp; border-bottom: 1dp #303030; }
+.pl-table-rows { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.pl-col-type { width: 48dp; flex-shrink: 0; }
+.pl-col-name { flex: 1 1 0; min-width: 0; }
+.pl-col-count { width: 56dp; flex-shrink: 0; text-align: right; }
+.pl-col-date { width: 110dp; flex-shrink: 0; text-align: right; }
+.pl-columns { display: flex; flex: 1 1 auto; min-height: 180dp; gap: 10dp; padding-top: 8dp; }
+.pl-column { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.pl-list { flex: 1 1 0; min-height: 100dp; overflow-y: auto; }
+.pl-thumb img { width: 100%; height: 100%; border-radius: 6dp; pointer-events: none; }
+.pl-thumb img.gone { display: none; }
+.pl-table-row { display: flex; align-items: center; height: 24dp; padding: 0 8dp; }
+.pl-table-row:hover, .pl-list-row:hover { background-color: #262626; }
+.pl-table-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-list-row { display: flex; align-items: center; gap: 8dp; height: 24dp; padding: 0 8dp; }
+.pl-list-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-list-note { flex-shrink: 0; color: var(--muted); font-size: 12dp; }
+.pl-online { color: #8fd3a5; }
+#pl-pages input:disabled, #pl-pages textarea:disabled, #pl-pages select:disabled { opacity: 0.6; cursor: default; }
+#pl-pages { position: relative; }
+.pl-subpanel { margin-top: 6dp; padding: 4dp 10dp 8dp; }
+.pl-subpanel.gone, .pl-picker.gone, .pl-status.gone, #pl-pages .gone { display: none; }
+.pl-picker { position: absolute; right: 8dp; width: 260dp; padding: 6dp; z-index: 10; background-color: #1b1b1b; border: 1dp #494949; border-radius: 6dp; }
+#pl-picker-search { display: block; width: 100%; box-sizing: border-box; margin-bottom: 4dp; }
+#pl-picker-search.gone { display: none; }
+#pl-picker-results { max-height: 220dp; overflow-y: auto; }
+.pl-pick { display: flex; width: 100%; height: 28dp; padding: 4dp 8dp; text-align: left; border-radius: 5dp; }
+.pl-pick span { pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-pick-note { padding: 8dp 6dp; color: var(--muted); }
+.pl-table-row.selected, .pl-list-row.selected { background-color: #21382a; }
+.pl-table-row span, .pl-list-row span { pointer-events: none; }
+.pl-link:hover { text-decoration: underline; cursor: pointer; }
+.pl-status { flex-shrink: 0; padding: 6dp 2dp 0; color: #e0b070; }
+/* Script Info: the parcel's scripts, from About Land. */
+#parcel-scripts { left: 22vw; top: 14vh; width: 640dp; height: 440dp; min-width: 420dp; min-height: 260dp; max-width: 94vw; max-height: 90vh; font-size: 13dp; }
+#parcel-scripts .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 10dp; }
+#parcel-scripts .pl-table { margin-top: 8dp; }
+.ps-col-size, .ps-col-urls { width: 52dp; flex-shrink: 0; text-align: right; padding-right: 12dp; }
+.ps-col-name, .ps-col-owner { flex: 1 1 0; min-width: 0; padding-right: 8dp; }
+.ps-col-at { width: 96dp; flex-shrink: 0; text-align: right; }
+.ps-note { padding: 8dp; color: var(--muted); }

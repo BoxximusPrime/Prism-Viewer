@@ -1,0 +1,11 @@
+<template name="object-contents"><head></head><body>
+<prism-window id="object-contents" title="Object contents" class="hidden window-animated">
+    <div id="object-contents-name"></div>
+    <div id="object-contents-list"></div>
+    <div id="object-contents-status"></div>
+    <div class="object-contents-actions">
+        <button id="object-contents-copy" disabled="disabled" title="Copy everything into a new folder in your inventory">Copy to inventory</button>
+        <button id="object-contents-wear" class="button-accent" disabled="disabled" title="Copy everything into a new folder in Clothing, and add it to what you are wearing">Copy and add to outfit</button>
+    </div>
+</prism-window>
+</body></template>

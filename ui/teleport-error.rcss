@@ -1,0 +1,7 @@
+#teleport-error-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; pointer-events: auto; background-color: rgba(0, 0, 0, 70); }
+#teleport-error-dialog { position: relative; left: auto; top: auto; width: 380dp; min-width: 0; max-width: 92vw; max-height: 90vh; }
+#teleport-error-dialog .window-resize { display: none; }
+#teleport-error-dialog .window-move { pointer-events: none; cursor: default; }
+#teleport-error-reason { white-space: pre-wrap; word-break: break-word; }
+#teleport-error-actions { display: flex; justify-content: flex-end; gap: 8dp; margin-top: 18dp; }
+#teleport-error-ok { min-width: 64dp; }

@@ -1,0 +1,1185 @@
+{
+  "date": "2026-11-08",
+  "workload": "Recorded avatar replay, 64 copies, 12 full-detail + 52 impostors, same fixed simulation ticks and camera, indexed indirect, automatic avatar workers, no UI, no vsync",
+  "command": "<exe> --hidden --no-ui --world-replay build/avatars-20261105-035100-2040.events --asset-bundle build/avatars-20261105-035100-2040-assets --timed-replay --fixed-tick --frames 4500 --no-vsync --indexed-indirect --avatar-workers auto --avatar-benchmark-copies 64 --camera-local 45 250 1375 -1 0 -.35 --perf-capture <output> --perf-warmup-frames 3200 --perf-seconds 5",
+  "order": [
+    "before-1",
+    "after-1",
+    "before-2",
+    "after-2"
+  ],
+  "common_frames": {
+    "first": 3201,
+    "last": 3722,
+    "count_per_run": 522
+  },
+  "executables": {
+    "before": {
+      "path": "build\\release\\Release\\prism-impostor-retained-before.exe",
+      "sha256": "c3859aa69b84c4324fed14ca77d796d5f61e90c8f7c9d9b37c713acfdb8e4362"
+    },
+    "after": {
+      "path": "build\\release\\Release\\prism.exe",
+      "sha256": "832f374747efd04e6e3f4889e1fa47cd06e3d190b593ca965fe1ea8952cd8982"
+    }
+  },
+  "captures": {
+    "before-1": "build\\impostor-retained-before-1\\20261108-085719-736-39844-0",
+    "after-1": "build\\impostor-retained-after-1\\20261108-091709-287-3780-0",
+    "before-2": "build\\impostor-retained-before-2\\20261108-091736-419-47708-0",
+    "after-2": "build\\impostor-retained-after-2\\20261108-091804-474-43380-0"
+  },
+  "runs": {
+    "before-1": {
+      "frame_interval_ms": {
+        "mean": 9.110065325670497,
+        "median": 8.85965,
+        "p95": 11.167179999999998,
+        "max": 20.680699999999998
+      },
+      "cpu_pre_present_ms": {
+        "mean": 8.716996168582375,
+        "median": 8.59925,
+        "p95": 10.329794999999999,
+        "max": 11.7685
+      },
+      "cpu_renderer_pre_present_ms": {
+        "mean": 6.692915134099617,
+        "median": 6.5949,
+        "p95": 7.9870399999999995,
+        "max": 9.5031
+      },
+      "cpu_record_ms": {
+        "mean": 6.48287030651341,
+        "median": 6.399150000000001,
+        "p95": 7.744155,
+        "max": 9.2968
+      },
+      "gpu_renderer_ms": {
+        "mean": 3.592241405584346,
+        "median": 3.4616319462656975,
+        "p95": 4.267684835940599,
+        "max": 4.828928038477898
+      },
+      "gpu_shadow_depth_ms": {
+        "mean": 2.7250349151427318,
+        "median": 2.6192000368610024,
+        "p95": 3.279825544450432,
+        "max": 3.9029759354889393
+      },
+      "draw_prepare_ms": {
+        "mean": 2.4894741379310346,
+        "median": 2.4227999999999996,
+        "p95": 3.0041200000000003,
+        "max": 4.2633
+      },
+      "indirect_prepare_ms": {
+        "mean": 0.9094737547892721,
+        "median": 0.9013,
+        "p95": 1.0795949999999999,
+        "max": 1.6597
+      },
+      "avatar_gather_ms": {
+        "mean": 0.4144283524904215,
+        "median": 0.4048,
+        "p95": 0.45636999999999994,
+        "max": 0.7856
+      },
+      "avatar_join_ms": {
+        "mean": 0.6704647509578544,
+        "median": 0.6763,
+        "p95": 0.837585,
+        "max": 1.0426
+      },
+      "avatar_scene_ms": {
+        "mean": 0.5648044061302682,
+        "median": 0.54645,
+        "p95": 0.71212,
+        "max": 1.3989
+      },
+      "avatar_publication_ms": {
+        "mean": 0.10932413793103449,
+        "median": 0.1033,
+        "p95": 0.13296,
+        "max": 0.4439
+      },
+      "avatar_render_records_ms": {
+        "mean": 0.6427452107279693,
+        "median": 0.6252,
+        "p95": 0.78031,
+        "max": 1.5037000000000003
+      },
+      "avatar_async_jobs": {
+        "mean": 4.183908045977011,
+        "median": 0.0,
+        "p95": 28.0,
+        "max": 28.0
+      },
+      "avatar_async_published": {
+        "mean": 4.137931034482759,
+        "median": 0.0,
+        "p95": 28.0,
+        "max": 28.0
+      },
+      "prepared_instances": {
+        "mean": 5210.0,
+        "median": 5210.0,
+        "p95": 5210.0,
+        "max": 5210.0
+      },
+      "visibility_cpu_face_visits": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "indirect_retained_objects": {
+        "mean": 5466.0,
+        "median": 5466.0,
+        "p95": 5466.0,
+        "max": 5466.0
+      },
+      "shadow_0_casters": {
+        "mean": 2378.0,
+        "median": 2378.0,
+        "p95": 2378.0,
+        "max": 2378.0
+      },
+      "shadow_0_skinned": {
+        "mean": 2125.0,
+        "median": 2125.0,
+        "p95": 2125.0,
+        "max": 2125.0
+      },
+      "shadow_0_triangles": {
+        "mean": 28094107.0,
+        "median": 28094107.0,
+        "p95": 28094107.0,
+        "max": 28094107.0
+      },
+      "shadow_1_casters": {
+        "mean": 2477.0,
+        "median": 2477.0,
+        "p95": 2477.0,
+        "max": 2477.0
+      },
+      "shadow_1_skinned": {
+        "mean": 2144.0,
+        "median": 2144.0,
+        "p95": 2144.0,
+        "max": 2144.0
+      },
+      "shadow_1_triangles": {
+        "mean": 29185019.0,
+        "median": 29185019.0,
+        "p95": 29185019.0,
+        "max": 29185019.0
+      },
+      "impostor_full": {
+        "mean": 12.0,
+        "median": 12.0,
+        "p95": 12.0,
+        "max": 12.0
+      },
+      "impostor_cached": {
+        "mean": 52.0,
+        "median": 52.0,
+        "p95": 52.0,
+        "max": 52.0
+      },
+      "impostor_updates": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "impostor_fallbacks": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "impostor_bytes": {
+        "mean": 9699328.0,
+        "median": 9699328.0,
+        "p95": 9699328.0,
+        "max": 9699328.0
+      },
+      "invalid_skin_instances": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "dropped_draws": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "gpu_visibility_fallback": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      }
+    },
+    "after-1": {
+      "frame_interval_ms": {
+        "mean": 5.046076819923371,
+        "median": 5.0188999999999995,
+        "p95": 6.024114999999999,
+        "max": 9.8357
+      },
+      "cpu_pre_present_ms": {
+        "mean": 4.795668965517241,
+        "median": 4.74695,
+        "p95": 5.738295,
+        "max": 6.4004
+      },
+      "cpu_renderer_pre_present_ms": {
+        "mean": 3.004976245210728,
+        "median": 2.93255,
+        "p95": 3.79678,
+        "max": 4.2726
+      },
+      "cpu_record_ms": {
+        "mean": 2.8251452107279693,
+        "median": 2.785,
+        "p95": 3.5890299999999997,
+        "max": 4.0707
+      },
+      "gpu_renderer_ms": {
+        "mean": 1.742199663442142,
+        "median": 1.509344030637294,
+        "p95": 2.813478303141892,
+        "max": 3.593120025470853
+      },
+      "gpu_shadow_depth_ms": {
+        "mean": 0.766940934648666,
+        "median": 0.7013599970377982,
+        "p95": 1.089391979621723,
+        "max": 1.836064038798213
+      },
+      "draw_prepare_ms": {
+        "mean": 0.8960555555555555,
+        "median": 0.89135,
+        "p95": 1.0956849999999998,
+        "max": 1.3381
+      },
+      "indirect_prepare_ms": {
+        "mean": 0.5369863984674329,
+        "median": 0.5309,
+        "p95": 0.597555,
+        "max": 0.883
+      },
+      "avatar_gather_ms": {
+        "mean": 0.39795172413793106,
+        "median": 0.39065,
+        "p95": 0.43804,
+        "max": 0.6333
+      },
+      "avatar_join_ms": {
+        "mean": 0.6686281609195402,
+        "median": 0.6636,
+        "p95": 0.9004099999999999,
+        "max": 1.1664
+      },
+      "avatar_scene_ms": {
+        "mean": 0.3040411877394636,
+        "median": 0.29045,
+        "p95": 0.406685,
+        "max": 0.8592
+      },
+      "avatar_publication_ms": {
+        "mean": 0.12230842911877395,
+        "median": 0.1179,
+        "p95": 0.14522999999999997,
+        "max": 0.3678
+      },
+      "avatar_render_records_ms": {
+        "mean": 0.21178793103448282,
+        "median": 0.20680000000000004,
+        "p95": 0.26655500000000004,
+        "max": 0.4931
+      },
+      "avatar_async_jobs": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "avatar_async_published": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "impostor_prepare_ms": {
+        "mean": 0.34787528735632184,
+        "median": 0.339,
+        "p95": 0.43563499999999994,
+        "max": 0.8015
+      },
+      "impostor_bounds_reused": {
+        "mean": 49.89272030651341,
+        "median": 50.0,
+        "p95": 50.0,
+        "max": 50.0
+      },
+      "impostor_bounds_rebuilt": {
+        "mean": 14.10727969348659,
+        "median": 14.0,
+        "p95": 14.0,
+        "max": 37.0
+      },
+      "prepared_instances": {
+        "mean": 1575.7931034482758,
+        "median": 1583.0,
+        "p95": 1682.0,
+        "max": 1682.0
+      },
+      "visibility_cpu_face_visits": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "indirect_retained_objects": {
+        "mean": 1686.0,
+        "median": 1686.0,
+        "p95": 1686.0,
+        "max": 1686.0
+      },
+      "shadow_0_casters": {
+        "mean": 612.0,
+        "median": 612.0,
+        "p95": 612.0,
+        "max": 612.0
+      },
+      "shadow_0_skinned": {
+        "mean": 452.0,
+        "median": 452.0,
+        "p95": 452.0,
+        "max": 452.0
+      },
+      "shadow_0_triangles": {
+        "mean": 5743773.0,
+        "median": 5743773.0,
+        "p95": 5743773.0,
+        "max": 5743773.0
+      },
+      "shadow_1_casters": {
+        "mean": 693.0,
+        "median": 693.0,
+        "p95": 693.0,
+        "max": 693.0
+      },
+      "shadow_1_skinned": {
+        "mean": 452.0,
+        "median": 452.0,
+        "p95": 452.0,
+        "max": 452.0
+      },
+      "shadow_1_triangles": {
+        "mean": 6476807.0,
+        "median": 6476807.0,
+        "p95": 6476807.0,
+        "max": 6476807.0
+      },
+      "impostor_full": {
+        "mean": 12.0,
+        "median": 12.0,
+        "p95": 12.0,
+        "max": 12.0
+      },
+      "impostor_cached": {
+        "mean": 52.0,
+        "median": 52.0,
+        "p95": 52.0,
+        "max": 52.0
+      },
+      "impostor_updates": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "impostor_fallbacks": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "impostor_bytes": {
+        "mean": 10223616.0,
+        "median": 10223616.0,
+        "p95": 10223616.0,
+        "max": 10223616.0
+      },
+      "invalid_skin_instances": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "dropped_draws": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "gpu_visibility_fallback": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      }
+    },
+    "before-2": {
+      "frame_interval_ms": {
+        "mean": 9.54337337164751,
+        "median": 9.328600000000002,
+        "p95": 11.38102,
+        "max": 18.9513
+      },
+      "cpu_pre_present_ms": {
+        "mean": 9.136530076628352,
+        "median": 9.0454,
+        "p95": 10.57615,
+        "max": 13.0955
+      },
+      "cpu_renderer_pre_present_ms": {
+        "mean": 7.022716666666667,
+        "median": 6.98305,
+        "p95": 8.219465,
+        "max": 11.1146
+      },
+      "cpu_record_ms": {
+        "mean": 6.807809961685824,
+        "median": 6.7848500000000005,
+        "p95": 8.010114999999999,
+        "max": 9.6584
+      },
+      "gpu_renderer_ms": {
+        "mean": 4.144289954547624,
+        "median": 3.815232077613473,
+        "p95": 5.459945509210229,
+        "max": 5.780064035207033
+      },
+      "gpu_shadow_depth_ms": {
+        "mean": 3.1301399502881813,
+        "median": 2.8359679272398353,
+        "p95": 4.35925112105906,
+        "max": 4.753088112920523
+      },
+      "draw_prepare_ms": {
+        "mean": 2.638078544061303,
+        "median": 2.5654,
+        "p95": 3.159665,
+        "max": 3.8024999999999998
+      },
+      "indirect_prepare_ms": {
+        "mean": 0.9910373563218391,
+        "median": 0.97645,
+        "p95": 1.15293,
+        "max": 1.7724
+      },
+      "avatar_gather_ms": {
+        "mean": 0.4178632183908046,
+        "median": 0.4066,
+        "p95": 0.47236999999999996,
+        "max": 0.9515
+      },
+      "avatar_join_ms": {
+        "mean": 0.7182434865900383,
+        "median": 0.7205999999999999,
+        "p95": 0.934335,
+        "max": 1.2464
+      },
+      "avatar_scene_ms": {
+        "mean": 0.5855206896551725,
+        "median": 0.56185,
+        "p95": 0.744385,
+        "max": 1.4324
+      },
+      "avatar_publication_ms": {
+        "mean": 0.11345670498084291,
+        "median": 0.1083,
+        "p95": 0.13704,
+        "max": 0.3471
+      },
+      "avatar_render_records_ms": {
+        "mean": 0.6760572796934866,
+        "median": 0.6591,
+        "p95": 0.8363799999999996,
+        "max": 1.2094000000000003
+      },
+      "avatar_async_jobs": {
+        "mean": 4.176245210727969,
+        "median": 0.0,
+        "p95": 34.0,
+        "max": 34.0
+      },
+      "avatar_async_published": {
+        "mean": 4.168582375478927,
+        "median": 0.0,
+        "p95": 34.0,
+        "max": 34.0
+      },
+      "prepared_instances": {
+        "mean": 5210.0,
+        "median": 5210.0,
+        "p95": 5210.0,
+        "max": 5210.0
+      },
+      "visibility_cpu_face_visits": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "indirect_retained_objects": {
+        "mean": 5466.0,
+        "median": 5466.0,
+        "p95": 5466.0,
+        "max": 5466.0
+      },
+      "shadow_0_casters": {
+        "mean": 2378.0,
+        "median": 2378.0,
+        "p95": 2378.0,
+        "max": 2378.0
+      },
+      "shadow_0_skinned": {
+        "mean": 2125.0,
+        "median": 2125.0,
+        "p95": 2125.0,
+        "max": 2125.0
+      },
+      "shadow_0_triangles": {
+        "mean": 28094107.0,
+        "median": 28094107.0,
+        "p95": 28094107.0,
+        "max": 28094107.0
+      },
+      "shadow_1_casters": {
+        "mean": 2477.0,
+        "median": 2477.0,
+        "p95": 2477.0,
+        "max": 2477.0
+      },
+      "shadow_1_skinned": {
+        "mean": 2144.0,
+        "median": 2144.0,
+        "p95": 2144.0,
+        "max": 2144.0
+      },
+      "shadow_1_triangles": {
+        "mean": 29185019.0,
+        "median": 29185019.0,
+        "p95": 29185019.0,
+        "max": 29185019.0
+      },
+      "impostor_full": {
+        "mean": 12.0,
+        "median": 12.0,
+        "p95": 12.0,
+        "max": 12.0
+      },
+      "impostor_cached": {
+        "mean": 52.0,
+        "median": 52.0,
+        "p95": 52.0,
+        "max": 52.0
+      },
+      "impostor_updates": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "impostor_fallbacks": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "impostor_bytes": {
+        "mean": 9699328.0,
+        "median": 9699328.0,
+        "p95": 9699328.0,
+        "max": 9699328.0
+      },
+      "invalid_skin_instances": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "dropped_draws": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "gpu_visibility_fallback": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      }
+    },
+    "after-2": {
+      "frame_interval_ms": {
+        "mean": 4.977292720306513,
+        "median": 4.92595,
+        "p95": 6.034205,
+        "max": 12.2723
+      },
+      "cpu_pre_present_ms": {
+        "mean": 4.714622988505747,
+        "median": 4.60405,
+        "p95": 5.758299999999999,
+        "max": 6.3704
+      },
+      "cpu_renderer_pre_present_ms": {
+        "mean": 2.973979118773946,
+        "median": 2.77735,
+        "p95": 3.838485,
+        "max": 4.2792
+      },
+      "cpu_record_ms": {
+        "mean": 2.799345785440613,
+        "median": 2.6032,
+        "p95": 3.63805,
+        "max": 4.1726
+      },
+      "gpu_renderer_ms": {
+        "mean": 1.6849438773139855,
+        "median": 1.5092960093170404,
+        "p95": 2.6371902902610596,
+        "max": 3.148159943521023
+      },
+      "gpu_shadow_depth_ms": {
+        "mean": 0.7575117847775162,
+        "median": 0.7022880017757416,
+        "p95": 1.0492767789401114,
+        "max": 1.6838399460539222
+      },
+      "draw_prepare_ms": {
+        "mean": 0.8603672413793103,
+        "median": 0.8480000000000001,
+        "p95": 1.07677,
+        "max": 1.4273
+      },
+      "indirect_prepare_ms": {
+        "mean": 0.5371199233716475,
+        "median": 0.52945,
+        "p95": 0.619375,
+        "max": 0.8764
+      },
+      "avatar_gather_ms": {
+        "mean": 0.3955913793103448,
+        "median": 0.38985000000000003,
+        "p95": 0.436275,
+        "max": 0.6379
+      },
+      "avatar_join_ms": {
+        "mean": 0.660633908045977,
+        "median": 0.6559999999999999,
+        "p95": 0.8598149999999999,
+        "max": 1.2296
+      },
+      "avatar_scene_ms": {
+        "mean": 0.28537605363984675,
+        "median": 0.27695000000000003,
+        "p95": 0.3697149999999999,
+        "max": 0.5801
+      },
+      "avatar_publication_ms": {
+        "mean": 0.11846168582375478,
+        "median": 0.1162,
+        "p95": 0.13951,
+        "max": 0.2191
+      },
+      "avatar_render_records_ms": {
+        "mean": 0.20851839080459775,
+        "median": 0.2057,
+        "p95": 0.263985,
+        "max": 0.40499999999999997
+      },
+      "avatar_async_jobs": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "avatar_async_published": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "impostor_prepare_ms": {
+        "mean": 0.347089846743295,
+        "median": 0.33645,
+        "p95": 0.433875,
+        "max": 0.7219
+      },
+      "impostor_bounds_reused": {
+        "mean": 49.87356321839081,
+        "median": 50.0,
+        "p95": 50.0,
+        "max": 50.0
+      },
+      "impostor_bounds_rebuilt": {
+        "mean": 14.126436781609195,
+        "median": 14.0,
+        "p95": 14.0,
+        "max": 36.0
+      },
+      "prepared_instances": {
+        "mean": 1575.7931034482758,
+        "median": 1484.0,
+        "p95": 1682.0,
+        "max": 1682.0
+      },
+      "visibility_cpu_face_visits": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "indirect_retained_objects": {
+        "mean": 1686.0,
+        "median": 1686.0,
+        "p95": 1686.0,
+        "max": 1686.0
+      },
+      "shadow_0_casters": {
+        "mean": 612.0,
+        "median": 612.0,
+        "p95": 612.0,
+        "max": 612.0
+      },
+      "shadow_0_skinned": {
+        "mean": 452.0,
+        "median": 452.0,
+        "p95": 452.0,
+        "max": 452.0
+      },
+      "shadow_0_triangles": {
+        "mean": 5743773.0,
+        "median": 5743773.0,
+        "p95": 5743773.0,
+        "max": 5743773.0
+      },
+      "shadow_1_casters": {
+        "mean": 693.0,
+        "median": 693.0,
+        "p95": 693.0,
+        "max": 693.0
+      },
+      "shadow_1_skinned": {
+        "mean": 452.0,
+        "median": 452.0,
+        "p95": 452.0,
+        "max": 452.0
+      },
+      "shadow_1_triangles": {
+        "mean": 6476807.0,
+        "median": 6476807.0,
+        "p95": 6476807.0,
+        "max": 6476807.0
+      },
+      "impostor_full": {
+        "mean": 12.0,
+        "median": 12.0,
+        "p95": 12.0,
+        "max": 12.0
+      },
+      "impostor_cached": {
+        "mean": 52.0,
+        "median": 52.0,
+        "p95": 52.0,
+        "max": 52.0
+      },
+      "impostor_updates": {
+        "mean": 2.0,
+        "median": 2.0,
+        "p95": 2.0,
+        "max": 2.0
+      },
+      "impostor_fallbacks": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "impostor_bytes": {
+        "mean": 10223616.0,
+        "median": 10223616.0,
+        "p95": 10223616.0,
+        "max": 10223616.0
+      },
+      "invalid_skin_instances": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "dropped_draws": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      },
+      "gpu_visibility_fallback": {
+        "mean": 0.0,
+        "median": 0.0,
+        "p95": 0.0,
+        "max": 0.0
+      }
+    }
+  },
+  "comparison": {
+    "frame_interval_ms": {
+      "before_median_average": 9.094125000000002,
+      "after_median_average": 4.972424999999999,
+      "change_percent": -45.32266710651109,
+      "before_mean_average": 9.326719348659005,
+      "after_mean_average": 5.011684770114942
+    },
+    "cpu_pre_present_ms": {
+      "before_median_average": 8.822325,
+      "after_median_average": 4.6754999999999995,
+      "change_percent": -47.00376601406092,
+      "before_mean_average": 8.926763122605363,
+      "after_mean_average": 4.7551459770114946
+    },
+    "cpu_renderer_pre_present_ms": {
+      "before_median_average": 6.788975000000001,
+      "after_median_average": 2.85495,
+      "change_percent": -57.947260079761676,
+      "before_mean_average": 6.857815900383142,
+      "after_mean_average": 2.989477681992337
+    },
+    "cpu_record_ms": {
+      "before_median_average": 6.5920000000000005,
+      "after_median_average": 2.6941,
+      "change_percent": -59.130764563106794,
+      "before_mean_average": 6.645340134099618,
+      "after_mean_average": 2.812245498084291
+    },
+    "gpu_renderer_ms": {
+      "before_median_average": 3.638432011939585,
+      "after_median_average": 1.5093200199771672,
+      "change_percent": -58.517294949464386,
+      "before_mean_average": 3.868265680065985,
+      "after_mean_average": 1.7135717703780637
+    },
+    "gpu_shadow_depth_ms": {
+      "before_median_average": 2.727583982050419,
+      "after_median_average": 0.7018239994067699,
+      "change_percent": -74.26938990603749,
+      "before_mean_average": 2.9275874327154563,
+      "after_mean_average": 0.7622263597130912
+    },
+    "draw_prepare_ms": {
+      "before_median_average": 2.4940999999999995,
+      "after_median_average": 0.869675,
+      "change_percent": -65.1307084719939,
+      "before_mean_average": 2.563776340996169,
+      "after_mean_average": 0.8782113984674329
+    },
+    "indirect_prepare_ms": {
+      "before_median_average": 0.938875,
+      "after_median_average": 0.5301750000000001,
+      "change_percent": -43.530821461855936,
+      "before_mean_average": 0.9502555555555556,
+      "after_mean_average": 0.5370531609195401
+    },
+    "avatar_gather_ms": {
+      "before_median_average": 0.4057,
+      "after_median_average": 0.39025,
+      "change_percent": -3.8082326842494463,
+      "before_mean_average": 0.41614578544061304,
+      "after_mean_average": 0.3967715517241379
+    },
+    "avatar_join_ms": {
+      "before_median_average": 0.69845,
+      "after_median_average": 0.6597999999999999,
+      "change_percent": -5.53368172381703,
+      "before_mean_average": 0.6943541187739464,
+      "after_mean_average": 0.6646310344827586
+    },
+    "avatar_scene_ms": {
+      "before_median_average": 0.5541499999999999,
+      "after_median_average": 0.2837,
+      "change_percent": -48.80447532256609,
+      "before_mean_average": 0.5751625478927203,
+      "after_mean_average": 0.2947086206896552
+    },
+    "avatar_publication_ms": {
+      "before_median_average": 0.1058,
+      "after_median_average": 0.11705,
+      "change_percent": 10.633270321361055,
+      "before_mean_average": 0.11139042145593869,
+      "after_mean_average": 0.12038505747126436
+    },
+    "avatar_render_records_ms": {
+      "before_median_average": 0.64215,
+      "after_median_average": 0.20625000000000002,
+      "change_percent": -67.88133613641672,
+      "before_mean_average": 0.659401245210728,
+      "after_mean_average": 0.21015316091954028
+    },
+    "avatar_async_jobs": {
+      "before_median_average": 0.0,
+      "after_median_average": 2.0,
+      "change_percent": null,
+      "before_mean_average": 4.18007662835249,
+      "after_mean_average": 2.0
+    },
+    "avatar_async_published": {
+      "before_median_average": 0.0,
+      "after_median_average": 2.0,
+      "change_percent": null,
+      "before_mean_average": 4.153256704980842,
+      "after_mean_average": 2.0
+    },
+    "prepared_instances": {
+      "before_median_average": 5210.0,
+      "after_median_average": 1533.5,
+      "change_percent": -70.56621880998081,
+      "before_mean_average": 5210.0,
+      "after_mean_average": 1575.7931034482758
+    },
+    "visibility_cpu_face_visits": {
+      "before_median_average": 0.0,
+      "after_median_average": 0.0,
+      "change_percent": null,
+      "before_mean_average": 0.0,
+      "after_mean_average": 0.0
+    },
+    "indirect_retained_objects": {
+      "before_median_average": 5466.0,
+      "after_median_average": 1686.0,
+      "change_percent": -69.15477497255763,
+      "before_mean_average": 5466.0,
+      "after_mean_average": 1686.0
+    },
+    "shadow_0_casters": {
+      "before_median_average": 2378.0,
+      "after_median_average": 612.0,
+      "change_percent": -74.2640874684609,
+      "before_mean_average": 2378.0,
+      "after_mean_average": 612.0
+    },
+    "shadow_0_skinned": {
+      "before_median_average": 2125.0,
+      "after_median_average": 452.0,
+      "change_percent": -78.72941176470589,
+      "before_mean_average": 2125.0,
+      "after_mean_average": 452.0
+    },
+    "shadow_0_triangles": {
+      "before_median_average": 28094107.0,
+      "after_median_average": 5743773.0,
+      "change_percent": -79.5552391111773,
+      "before_mean_average": 28094107.0,
+      "after_mean_average": 5743773.0
+    },
+    "shadow_1_casters": {
+      "before_median_average": 2477.0,
+      "after_median_average": 693.0,
+      "change_percent": -72.02260799354056,
+      "before_mean_average": 2477.0,
+      "after_mean_average": 693.0
+    },
+    "shadow_1_skinned": {
+      "before_median_average": 2144.0,
+      "after_median_average": 452.0,
+      "change_percent": -78.9179104477612,
+      "before_mean_average": 2144.0,
+      "after_mean_average": 452.0
+    },
+    "shadow_1_triangles": {
+      "before_median_average": 29185019.0,
+      "after_median_average": 6476807.0,
+      "change_percent": -77.80776843078293,
+      "before_mean_average": 29185019.0,
+      "after_mean_average": 6476807.0
+    },
+    "impostor_full": {
+      "before_median_average": 12.0,
+      "after_median_average": 12.0,
+      "change_percent": 0.0,
+      "before_mean_average": 12.0,
+      "after_mean_average": 12.0
+    },
+    "impostor_cached": {
+      "before_median_average": 52.0,
+      "after_median_average": 52.0,
+      "change_percent": 0.0,
+      "before_mean_average": 52.0,
+      "after_mean_average": 52.0
+    },
+    "impostor_updates": {
+      "before_median_average": 2.0,
+      "after_median_average": 2.0,
+      "change_percent": 0.0,
+      "before_mean_average": 2.0,
+      "after_mean_average": 2.0
+    },
+    "impostor_fallbacks": {
+      "before_median_average": 0.0,
+      "after_median_average": 0.0,
+      "change_percent": null,
+      "before_mean_average": 0.0,
+      "after_mean_average": 0.0
+    },
+    "impostor_bytes": {
+      "before_median_average": 9699328.0,
+      "after_median_average": 10223616.0,
+      "change_percent": 5.405405405405395,
+      "before_mean_average": 9699328.0,
+      "after_mean_average": 10223616.0
+    },
+    "invalid_skin_instances": {
+      "before_median_average": 0.0,
+      "after_median_average": 0.0,
+      "change_percent": null,
+      "before_mean_average": 0.0,
+      "after_mean_average": 0.0
+    },
+    "dropped_draws": {
+      "before_median_average": 0.0,
+      "after_median_average": 0.0,
+      "change_percent": null,
+      "before_mean_average": 0.0,
+      "after_mean_average": 0.0
+    },
+    "gpu_visibility_fallback": {
+      "before_median_average": 0.0,
+      "after_median_average": 0.0,
+      "change_percent": null,
+      "before_mean_average": 0.0,
+      "after_mean_average": 0.0
+    }
+  },
+  "limitations": [
+    "Controlled replay with repeated avatars, not a fresh live capture of the populated location.",
+    "Measures the combined changes; does not isolate each optimization.",
+    "Before captures lack the new impostor preparation/bounds metrics.",
+    "Detailed cast shadows and dynamic reflections of cached avatars are intentionally omitted.",
+    "Pose work prepares a subsequent image, so animation can lag by a capture cycle."
+  ],
+  "changes": [
+    "Retain avatar membership, resource readiness and root-relative aggregate bounds; project one box per avatar.",
+    "Prune cached original geometry before detailed preparation; admit only selected captures and omit their detailed cast shadows/dynamic reflections.",
+    "Keep capture-only originals out of retained indirect object/face tables.",
+    "Use image refresh feedback to budget background poses; reuse unchanged attachment records and scene publication groups.",
+    "Keep existing linear HDR premultiplied color and alpha shaders."
+  ],
+  "validation": {
+    "release_build": "passed",
+    "graphics_validation_build": "passed",
+    "test_executions_passed": 17,
+    "release_tests": [
+      "avatar_frame",
+      "avatar_pool",
+      "performance_capture",
+      "avatar_renderer",
+      "avatar_renderer_indirect",
+      "performance_capture_renderer",
+      "scene_streaming",
+      "shadow_renderer",
+      "shadow_renderer_indirect",
+      "visibility_renderer",
+      "crowd_renderer",
+      "crowd_renderer_indirect",
+      "renderer",
+      "renderer_indirect"
+    ],
+    "validation_tests": [
+      "performance_capture_renderer",
+      "avatar_renderer",
+      "avatar_renderer_indirect"
+    ],
+    "image_regression": {
+      "mean_absolute_rgb_byte_error": 0.0100116,
+      "blonde_pixels": 5861,
+      "checks": "Blonde translucent hair, alpha mask, legacy/PBR colors and placement passed in direct and indirect paths."
+    }
+  },
+  "remaining_costs": "Main-thread input gathering, full-detail avatar evaluation, flat scene membership scans and remaining scenery/draw preparation still run each frame. A new live populated-scene capture is needed to measure that workload.",
+  "configuration": {
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "driver_version": "32.0.16.2101",
+    "viewport": [
+      1280,
+      720
+    ],
+    "graphics_validation": false,
+    "sun_shadows": {
+      "cascades": 2,
+      "caster_extension_m": 128.0,
+      "depth_bias_texels": 0.05,
+      "distance_m": 64.0,
+      "mode": 1,
+      "normal_bias_texels": 0.35,
+      "pcf_comparison_samples": 4,
+      "probe_maps": 1,
+      "raster_bias": 1,
+      "resolution": 2048,
+      "slope_bias": 1.5
+    },
+    "reflection_probes": true,
+    "max_full_avatars": 12.0,
+    "fixed_tick": true,
+    "avatar_copies": 64,
+    "avatar_workers_requested": 4294967295,
+    "camera_start": [
+      45.0,
+      1375.0,
+      -250.0,
+      -1.5707963705062866,
+      -0.3366747796535492
+    ],
+    "gpu_visibility_enabled": true,
+    "indirect_submission_mode": 2
+  },
+  "configuration_matches": true,
+  "capture_integrity": {
+    "before-1": {
+      "complete": true,
+      "overflow": false,
+      "invalid_gpu_stage_frames": 0,
+      "saved_frames": 550,
+      "stop_reason": "duration"
+    },
+    "after-1": {
+      "complete": true,
+      "overflow": false,
+      "invalid_gpu_stage_frames": 0,
+      "saved_frames": 962,
+      "stop_reason": "duration"
+    },
+    "before-2": {
+      "complete": true,
+      "overflow": false,
+      "invalid_gpu_stage_frames": 0,
+      "saved_frames": 523,
+      "stop_reason": "duration"
+    },
+    "after-2": {
+      "complete": true,
+      "overflow": false,
+      "invalid_gpu_stage_frames": 0,
+      "saved_frames": 971,
+      "stop_reason": "duration"
+    }
+  }
+}

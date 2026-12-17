@@ -1,0 +1,1761 @@
+{
+  "date": "2026-11-06",
+  "scope": [
+    "Diagnostics off outside performance capture and --metrics logging",
+    "Avoid unused asset-cache and per-object statistics during capture",
+    "Reuse small UI GPU geometry and text nodes; update capture controls only on changes"
+  ],
+  "method": {
+    "viewport": [
+      1720,
+      685
+    ],
+    "hidden": true,
+    "vsync": false,
+    "fixed_tick": true,
+    "adaptive_streaming": true,
+    "frames": 18000,
+    "capture_warmup_frames": 12000,
+    "compared_capture_frames": [
+      12001,
+      17998
+    ],
+    "order_per_workload": [
+      "before",
+      "after",
+      "after",
+      "before"
+    ],
+    "off_scene": "No UI, --metrics or --perf-capture. External GetProcessTimes and elapsed wall time include startup, streaming, screenshot and shutdown.",
+    "capture_hud": "Same Settings panel and FPS HUD, recorded after warmup. Per-frame percentiles exclude boundary/screenshot frames.",
+    "percentiles": "Nearest rank; comparisons average the two per-run medians."
+  },
+  "runs": {
+    "off-scene-1-before": {
+      "name": "off-scene-1-before",
+      "version": "before",
+      "workload": "off-scene",
+      "exit_code": 0,
+      "wall_seconds": 18.888897700002417,
+      "process_cpu_seconds": 43.84375,
+      "directory": "build/perf-round3-comparison/off-scene-1-before",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1230596136,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1245708288,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26199278388,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1402597376,
+        "dropped_draws": 0,
+        "failed": 0
+      }
+    },
+    "off-scene-2-after": {
+      "name": "off-scene-2-after",
+      "version": "after",
+      "workload": "off-scene",
+      "exit_code": 0,
+      "wall_seconds": 17.804696199978935,
+      "process_cpu_seconds": 40.671875,
+      "directory": "build/perf-round3-comparison/off-scene-2-after",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1273587752,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1288699904,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26199294772,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1445572608,
+        "dropped_draws": 0,
+        "failed": 0
+      }
+    },
+    "off-scene-3-after": {
+      "name": "off-scene-3-after",
+      "version": "after",
+      "workload": "off-scene",
+      "exit_code": 0,
+      "wall_seconds": 15.066979800001718,
+      "process_cpu_seconds": 34.40625,
+      "directory": "build/perf-round3-comparison/off-scene-3-after",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1261266984,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1276379136,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26199294772,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1433251840,
+        "dropped_draws": 0,
+        "failed": 0
+      }
+    },
+    "off-scene-4-before": {
+      "name": "off-scene-4-before",
+      "version": "before",
+      "workload": "off-scene",
+      "exit_code": 0,
+      "wall_seconds": 17.982747800007928,
+      "process_cpu_seconds": 41.90625,
+      "directory": "build/perf-round3-comparison/off-scene-4-before",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1220372520,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1235484672,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26199278388,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1392373760,
+        "dropped_draws": 0,
+        "failed": 0
+      }
+    },
+    "capture-hud-1-before": {
+      "name": "capture-hud-1-before",
+      "version": "before",
+      "workload": "capture-hud",
+      "exit_code": 0,
+      "wall_seconds": 34.57600599998841,
+      "process_cpu_seconds": 53.515625,
+      "directory": "build/perf-round3-comparison/capture-hud-1-before",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1218275368,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1233387520,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26182775604,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1406779392,
+        "dropped_draws": 0,
+        "failed": 0
+      },
+      "capture": "build/perf-round3-comparison/capture-hud-1-before/capture/20261106-051928-897-40816-0",
+      "complete": true,
+      "build": [
+        {
+          "bytes": 5617664,
+          "file": "prism.exe",
+          "sha256": "d4aa3dbbde36ee0d3f2031be757386ed7d7764193c5934555d84fd3242067b13"
+        },
+        {
+          "bytes": 11804,
+          "file": "scene_vs.dxil",
+          "sha256": "9a85470a14363fc2f54c1af6a990c41893f75d6fa0802b6dad3c7247f529c716"
+        },
+        {
+          "bytes": 57380,
+          "file": "scene_ps.dxil",
+          "sha256": "121fc51adcbbfab7ced260e81a6d2d0d0e6756e56332af31d9633d25d491bedb"
+        },
+        {
+          "bytes": 11992,
+          "file": "scene_indirect_vs.dxil",
+          "sha256": "4bfa571a255fe171c0480f4744cceececd45a40c7af7dbee42ae1ec19e917838"
+        },
+        {
+          "bytes": 58516,
+          "file": "scene_indirect_ps.dxil",
+          "sha256": "1ae04044687485d6bbe8988fce3e2680084f857d03f4ba2909fe49c2e850c085"
+        },
+        {
+          "bytes": 5436,
+          "file": "scene_indirect_cull.dxil",
+          "sha256": "534b4619886c6aa050288e2826fd14fe96260102a6765ec56f65b50b77017aea"
+        },
+        {
+          "bytes": 2868,
+          "file": "probe_sky_vs.dxil",
+          "sha256": "2d362291fea87665411f200f7ce184878642a59c44cae312b30a10e09a58a9da"
+        },
+        {
+          "bytes": 4168,
+          "file": "probe_sky_ps.dxil",
+          "sha256": "e4cf8cdaadc66a04ebf73b7865e6c29de98742ee089bc1554ac0467468561233"
+        },
+        {
+          "bytes": 5432,
+          "file": "probe_filter.dxil",
+          "sha256": "204e24446f8024d9f0db2781aadbe12e570c7b4f2abdad34fbfe2ff84235cd5b"
+        },
+        {
+          "bytes": 2880,
+          "file": "tone_vs.dxil",
+          "sha256": "5a96e51d0b370213f3d7d396a163eff2452fdd9bee00e33eaf60e0bbba75f3ff"
+        },
+        {
+          "bytes": 4144,
+          "file": "tone_ps.dxil",
+          "sha256": "724c41faf06a636a4166a832235d3f39115a5b5b5894f91f905a07bb3568e216"
+        },
+        {
+          "bytes": 4548,
+          "file": "ui_vs.dxil",
+          "sha256": "1d3404ffcdec167038f07a0845e34fa552df4012ddd1b4473bd2682aa58d5695"
+        },
+        {
+          "bytes": 4024,
+          "file": "ui_ps.dxil",
+          "sha256": "de5a9d6f37e32a69e323b566fc0f3eb132abf7d4ed9c2425af59b4e8f4ad93ce"
+        },
+        {
+          "bytes": 4452,
+          "file": "glass_down.dxil",
+          "sha256": "0cf938639a1c6a35d7ba2c8cc2307b10cddf4af63f8e1c51b2930fde70333dab"
+        },
+        {
+          "bytes": 5012,
+          "file": "glass_h.dxil",
+          "sha256": "75b83ff6bd450d60ae9c85ec65fd229075b4271fefda02931c3b5b41131d6332"
+        },
+        {
+          "bytes": 4996,
+          "file": "glass_v.dxil",
+          "sha256": "0e316a8fac91d09147f0a331a20a87804494e7f582c728190122ee128f4e8ddd"
+        },
+        {
+          "bytes": 3220,
+          "file": "glass_vs.dxil",
+          "sha256": "58136dbc2dee5bd750174796d5b8a7f01941e03219b81498c4751a6560affa72"
+        },
+        {
+          "bytes": 5788,
+          "file": "glass_ps.dxil",
+          "sha256": "92b8f1f492ea3d095001b6d8f993b1bc49d6590517b0fe375bd53904894cee1c"
+        },
+        {
+          "bytes": 3372,
+          "file": "camera_pick.dxil",
+          "sha256": "b2131c96926ffca13c468f7fbbfcaa030ae92179f62ff0b189c109c00fcf45e6"
+        }
+      ],
+      "samples": 5998,
+      "timings_ms": {
+        "capture_collect_ms": {
+          "median": 0.0623,
+          "p95": 0.1178,
+          "p99": 0.1945,
+          "max": 0.729
+        },
+        "cpu_record_ms": {
+          "median": 1.02225,
+          "p95": 1.8477,
+          "p99": 2.6667,
+          "max": 15.0937
+        },
+        "cpu_pre_present_ms": {
+          "median": 1.4871,
+          "p95": 2.6537,
+          "p99": 5.3341,
+          "max": 19.9511
+        },
+        "frame_interval_ms": {
+          "median": 1.7273999999999998,
+          "p95": 3.3122,
+          "p99": 7.0656,
+          "max": 20.237499999999997
+        },
+        "gpu_renderer_ms": {
+          "median": 0.4303680034354329,
+          "p95": 0.4483840020839125,
+          "p99": 0.466880010208115,
+          "max": 1.3019520556554198
+        },
+        "ui_record_ms": {
+          "median": 0.4555,
+          "p95": 0.8433,
+          "p99": 1.788,
+          "max": 14.2856
+        },
+        "ui_update_ms": {
+          "median": 0.0986,
+          "p95": 0.1901,
+          "p99": 2.1379,
+          "max": 5.538
+        },
+        "ui_geometry_upload_ms": {
+          "median": 0.0202,
+          "p95": 0.038,
+          "p99": 0.5097,
+          "max": 6.5029
+        }
+      },
+      "counter_ranges": {
+        "instances": [
+          545,
+          545
+        ],
+        "ready_meshes": [
+          451,
+          451
+        ],
+        "ready_textures": [
+          544,
+          544
+        ],
+        "main_visible_instances": [
+          133,
+          133
+        ],
+        "main_direct_draws": [
+          395,
+          395
+        ],
+        "selected_lights": [
+          22,
+          22
+        ],
+        "ready_probes": [
+          1,
+          1
+        ],
+        "pending_resources": [
+          0,
+          0
+        ],
+        "failed_resources": [
+          4,
+          4
+        ],
+        "dropped_draws": [
+          0,
+          0
+        ],
+        "upload_pending_bytes": [
+          0,
+          0
+        ],
+        "texture_pending_bytes": [
+          0,
+          0
+        ]
+      },
+      "ui_buffers": {
+        "allocations": 330,
+        "frames_with_allocations": 60,
+        "reused_geometry_pairs": 5998,
+        "max_pool_bytes": 1758208
+      }
+    },
+    "capture-hud-2-after": {
+      "name": "capture-hud-2-after",
+      "version": "after",
+      "workload": "capture-hud",
+      "exit_code": 0,
+      "wall_seconds": 19.059040600026492,
+      "process_cpu_seconds": 38.25,
+      "directory": "build/perf-round3-comparison/capture-hud-2-after",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1289840680,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1304952832,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26182820660,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1478238208,
+        "dropped_draws": 0,
+        "failed": 0
+      },
+      "capture": "build/perf-round3-comparison/capture-hud-2-after/capture/20261106-051954-862-1496-0",
+      "complete": true,
+      "build": [
+        {
+          "bytes": 5655040,
+          "file": "prism.exe",
+          "sha256": "e316fccb9568ee6d6d28bf25cdb1ccfe15079d55641cd8e39863664248a75853"
+        },
+        {
+          "bytes": 11804,
+          "file": "scene_vs.dxil",
+          "sha256": "9a85470a14363fc2f54c1af6a990c41893f75d6fa0802b6dad3c7247f529c716"
+        },
+        {
+          "bytes": 57380,
+          "file": "scene_ps.dxil",
+          "sha256": "121fc51adcbbfab7ced260e81a6d2d0d0e6756e56332af31d9633d25d491bedb"
+        },
+        {
+          "bytes": 11992,
+          "file": "scene_indirect_vs.dxil",
+          "sha256": "4bfa571a255fe171c0480f4744cceececd45a40c7af7dbee42ae1ec19e917838"
+        },
+        {
+          "bytes": 58516,
+          "file": "scene_indirect_ps.dxil",
+          "sha256": "1ae04044687485d6bbe8988fce3e2680084f857d03f4ba2909fe49c2e850c085"
+        },
+        {
+          "bytes": 5436,
+          "file": "scene_indirect_cull.dxil",
+          "sha256": "534b4619886c6aa050288e2826fd14fe96260102a6765ec56f65b50b77017aea"
+        },
+        {
+          "bytes": 2868,
+          "file": "probe_sky_vs.dxil",
+          "sha256": "2d362291fea87665411f200f7ce184878642a59c44cae312b30a10e09a58a9da"
+        },
+        {
+          "bytes": 4168,
+          "file": "probe_sky_ps.dxil",
+          "sha256": "e4cf8cdaadc66a04ebf73b7865e6c29de98742ee089bc1554ac0467468561233"
+        },
+        {
+          "bytes": 5432,
+          "file": "probe_filter.dxil",
+          "sha256": "204e24446f8024d9f0db2781aadbe12e570c7b4f2abdad34fbfe2ff84235cd5b"
+        },
+        {
+          "bytes": 2880,
+          "file": "tone_vs.dxil",
+          "sha256": "5a96e51d0b370213f3d7d396a163eff2452fdd9bee00e33eaf60e0bbba75f3ff"
+        },
+        {
+          "bytes": 4144,
+          "file": "tone_ps.dxil",
+          "sha256": "724c41faf06a636a4166a832235d3f39115a5b5b5894f91f905a07bb3568e216"
+        },
+        {
+          "bytes": 4548,
+          "file": "ui_vs.dxil",
+          "sha256": "1d3404ffcdec167038f07a0845e34fa552df4012ddd1b4473bd2682aa58d5695"
+        },
+        {
+          "bytes": 4024,
+          "file": "ui_ps.dxil",
+          "sha256": "de5a9d6f37e32a69e323b566fc0f3eb132abf7d4ed9c2425af59b4e8f4ad93ce"
+        },
+        {
+          "bytes": 4452,
+          "file": "glass_down.dxil",
+          "sha256": "0cf938639a1c6a35d7ba2c8cc2307b10cddf4af63f8e1c51b2930fde70333dab"
+        },
+        {
+          "bytes": 5012,
+          "file": "glass_h.dxil",
+          "sha256": "75b83ff6bd450d60ae9c85ec65fd229075b4271fefda02931c3b5b41131d6332"
+        },
+        {
+          "bytes": 4996,
+          "file": "glass_v.dxil",
+          "sha256": "0e316a8fac91d09147f0a331a20a87804494e7f582c728190122ee128f4e8ddd"
+        },
+        {
+          "bytes": 3220,
+          "file": "glass_vs.dxil",
+          "sha256": "58136dbc2dee5bd750174796d5b8a7f01941e03219b81498c4751a6560affa72"
+        },
+        {
+          "bytes": 5788,
+          "file": "glass_ps.dxil",
+          "sha256": "92b8f1f492ea3d095001b6d8f993b1bc49d6590517b0fe375bd53904894cee1c"
+        },
+        {
+          "bytes": 3372,
+          "file": "camera_pick.dxil",
+          "sha256": "b2131c96926ffca13c468f7fbbfcaa030ae92179f62ff0b189c109c00fcf45e6"
+        }
+      ],
+      "samples": 5998,
+      "timings_ms": {
+        "capture_collect_ms": {
+          "median": 0.0085,
+          "p95": 0.0098,
+          "p99": 0.0136,
+          "max": 0.4449
+        },
+        "cpu_record_ms": {
+          "median": 0.5476,
+          "p95": 0.6452,
+          "p99": 0.7642,
+          "max": 3.9664
+        },
+        "cpu_pre_present_ms": {
+          "median": 0.7474,
+          "p95": 0.8838,
+          "p99": 1.115,
+          "max": 5.2646
+        },
+        "frame_interval_ms": {
+          "median": 0.8578,
+          "p95": 1.9222,
+          "p99": 3.1859,
+          "max": 10.7674
+        },
+        "gpu_renderer_ms": {
+          "median": 0.42723200749605894,
+          "p95": 0.646271975710988,
+          "p99": 0.9056000271812081,
+          "max": 1.9188160076737404
+        },
+        "ui_record_ms": {
+          "median": 0.2348,
+          "p95": 0.2732,
+          "p99": 0.3527,
+          "max": 3.6458
+        },
+        "ui_update_ms": {
+          "median": 0.0216,
+          "p95": 0.0304,
+          "p99": 0.056,
+          "max": 1.953
+        },
+        "ui_geometry_upload_ms": {
+          "median": 0.0127,
+          "p95": 0.0156,
+          "p99": 0.0242,
+          "max": 3.4055
+        }
+      },
+      "counter_ranges": {
+        "instances": [
+          545,
+          545
+        ],
+        "ready_meshes": [
+          451,
+          451
+        ],
+        "ready_textures": [
+          544,
+          544
+        ],
+        "main_visible_instances": [
+          133,
+          133
+        ],
+        "main_direct_draws": [
+          395,
+          395
+        ],
+        "selected_lights": [
+          22,
+          22
+        ],
+        "ready_probes": [
+          1,
+          1
+        ],
+        "pending_resources": [
+          0,
+          0
+        ],
+        "failed_resources": [
+          4,
+          4
+        ],
+        "dropped_draws": [
+          0,
+          0
+        ],
+        "upload_pending_bytes": [
+          0,
+          0
+        ],
+        "texture_pending_bytes": [
+          0,
+          0
+        ]
+      },
+      "ui_buffers": {
+        "allocations": 2,
+        "frames_with_allocations": 1,
+        "reused_geometry_pairs": 6118,
+        "max_pool_bytes": 1426048
+      }
+    },
+    "capture-hud-3-after": {
+      "name": "capture-hud-3-after",
+      "version": "after",
+      "workload": "capture-hud",
+      "exit_code": 0,
+      "wall_seconds": 22.23528819999774,
+      "process_cpu_seconds": 41.65625,
+      "directory": "build/perf-round3-comparison/capture-hud-3-after",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1230071848,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1245184000,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26182837044,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1418469376,
+        "dropped_draws": 0,
+        "failed": 0
+      },
+      "capture": "build/perf-round3-comparison/capture-hud-3-after/capture/20261106-052014-246-43112-0",
+      "complete": true,
+      "build": [
+        {
+          "bytes": 5655040,
+          "file": "prism.exe",
+          "sha256": "e316fccb9568ee6d6d28bf25cdb1ccfe15079d55641cd8e39863664248a75853"
+        },
+        {
+          "bytes": 11804,
+          "file": "scene_vs.dxil",
+          "sha256": "9a85470a14363fc2f54c1af6a990c41893f75d6fa0802b6dad3c7247f529c716"
+        },
+        {
+          "bytes": 57380,
+          "file": "scene_ps.dxil",
+          "sha256": "121fc51adcbbfab7ced260e81a6d2d0d0e6756e56332af31d9633d25d491bedb"
+        },
+        {
+          "bytes": 11992,
+          "file": "scene_indirect_vs.dxil",
+          "sha256": "4bfa571a255fe171c0480f4744cceececd45a40c7af7dbee42ae1ec19e917838"
+        },
+        {
+          "bytes": 58516,
+          "file": "scene_indirect_ps.dxil",
+          "sha256": "1ae04044687485d6bbe8988fce3e2680084f857d03f4ba2909fe49c2e850c085"
+        },
+        {
+          "bytes": 5436,
+          "file": "scene_indirect_cull.dxil",
+          "sha256": "534b4619886c6aa050288e2826fd14fe96260102a6765ec56f65b50b77017aea"
+        },
+        {
+          "bytes": 2868,
+          "file": "probe_sky_vs.dxil",
+          "sha256": "2d362291fea87665411f200f7ce184878642a59c44cae312b30a10e09a58a9da"
+        },
+        {
+          "bytes": 4168,
+          "file": "probe_sky_ps.dxil",
+          "sha256": "e4cf8cdaadc66a04ebf73b7865e6c29de98742ee089bc1554ac0467468561233"
+        },
+        {
+          "bytes": 5432,
+          "file": "probe_filter.dxil",
+          "sha256": "204e24446f8024d9f0db2781aadbe12e570c7b4f2abdad34fbfe2ff84235cd5b"
+        },
+        {
+          "bytes": 2880,
+          "file": "tone_vs.dxil",
+          "sha256": "5a96e51d0b370213f3d7d396a163eff2452fdd9bee00e33eaf60e0bbba75f3ff"
+        },
+        {
+          "bytes": 4144,
+          "file": "tone_ps.dxil",
+          "sha256": "724c41faf06a636a4166a832235d3f39115a5b5b5894f91f905a07bb3568e216"
+        },
+        {
+          "bytes": 4548,
+          "file": "ui_vs.dxil",
+          "sha256": "1d3404ffcdec167038f07a0845e34fa552df4012ddd1b4473bd2682aa58d5695"
+        },
+        {
+          "bytes": 4024,
+          "file": "ui_ps.dxil",
+          "sha256": "de5a9d6f37e32a69e323b566fc0f3eb132abf7d4ed9c2425af59b4e8f4ad93ce"
+        },
+        {
+          "bytes": 4452,
+          "file": "glass_down.dxil",
+          "sha256": "0cf938639a1c6a35d7ba2c8cc2307b10cddf4af63f8e1c51b2930fde70333dab"
+        },
+        {
+          "bytes": 5012,
+          "file": "glass_h.dxil",
+          "sha256": "75b83ff6bd450d60ae9c85ec65fd229075b4271fefda02931c3b5b41131d6332"
+        },
+        {
+          "bytes": 4996,
+          "file": "glass_v.dxil",
+          "sha256": "0e316a8fac91d09147f0a331a20a87804494e7f582c728190122ee128f4e8ddd"
+        },
+        {
+          "bytes": 3220,
+          "file": "glass_vs.dxil",
+          "sha256": "58136dbc2dee5bd750174796d5b8a7f01941e03219b81498c4751a6560affa72"
+        },
+        {
+          "bytes": 5788,
+          "file": "glass_ps.dxil",
+          "sha256": "92b8f1f492ea3d095001b6d8f993b1bc49d6590517b0fe375bd53904894cee1c"
+        },
+        {
+          "bytes": 3372,
+          "file": "camera_pick.dxil",
+          "sha256": "b2131c96926ffca13c468f7fbbfcaa030ae92179f62ff0b189c109c00fcf45e6"
+        }
+      ],
+      "samples": 5998,
+      "timings_ms": {
+        "capture_collect_ms": {
+          "median": 0.0091,
+          "p95": 0.0265,
+          "p99": 0.0383,
+          "max": 0.3822
+        },
+        "cpu_record_ms": {
+          "median": 0.5852,
+          "p95": 1.7451,
+          "p99": 2.1147,
+          "max": 3.1675
+        },
+        "cpu_pre_present_ms": {
+          "median": 0.79985,
+          "p95": 2.3534,
+          "p99": 2.9473,
+          "max": 11.091
+        },
+        "frame_interval_ms": {
+          "median": 0.941,
+          "p95": 2.921,
+          "p99": 4.0587,
+          "max": 11.451899999999998
+        },
+        "gpu_renderer_ms": {
+          "median": 0.42766399565152824,
+          "p95": 0.46115199802443385,
+          "p99": 0.7831359980627894,
+          "max": 1.4017920475453138
+        },
+        "ui_record_ms": {
+          "median": 0.2411,
+          "p95": 0.7913,
+          "p99": 1.0073,
+          "max": 2.0009
+        },
+        "ui_update_ms": {
+          "median": 0.0247,
+          "p95": 0.0759,
+          "p99": 0.2131,
+          "max": 6.5387
+        },
+        "ui_geometry_upload_ms": {
+          "median": 0.0128,
+          "p95": 0.0332,
+          "p99": 0.0464,
+          "max": 0.5527
+        }
+      },
+      "counter_ranges": {
+        "instances": [
+          545,
+          545
+        ],
+        "ready_meshes": [
+          451,
+          451
+        ],
+        "ready_textures": [
+          544,
+          544
+        ],
+        "main_visible_instances": [
+          133,
+          133
+        ],
+        "main_direct_draws": [
+          395,
+          395
+        ],
+        "selected_lights": [
+          22,
+          22
+        ],
+        "ready_probes": [
+          1,
+          1
+        ],
+        "pending_resources": [
+          0,
+          0
+        ],
+        "failed_resources": [
+          4,
+          4
+        ],
+        "dropped_draws": [
+          0,
+          0
+        ],
+        "upload_pending_bytes": [
+          0,
+          0
+        ],
+        "texture_pending_bytes": [
+          0,
+          0
+        ]
+      },
+      "ui_buffers": {
+        "allocations": 2,
+        "frames_with_allocations": 1,
+        "reused_geometry_pairs": 6164,
+        "max_pool_bytes": 1747904
+      }
+    },
+    "capture-hud-4-before": {
+      "name": "capture-hud-4-before",
+      "version": "before",
+      "workload": "capture-hud",
+      "exit_code": 0,
+      "wall_seconds": 34.1309105999826,
+      "process_cpu_seconds": 57.625,
+      "directory": "build/perf-round3-comparison/capture-hud-4-before",
+      "final_scene": {
+        "replay_records_fed": 606,
+        "replay_records_total": 606,
+        "world_active": 1,
+        "visible_objects": 289,
+        "prims": 38,
+        "sculpts": 1,
+        "avatars": 1,
+        "sculpt_ready": 1,
+        "sculpt_pending": 0,
+        "sculpt_failed": 0,
+        "attachments": 27,
+        "unsupported": 0,
+        "mesh_instances": 223,
+        "mesh_ready": 223,
+        "mesh_pending": 0,
+        "mesh_failed": 0,
+        "mesh_uv_fallback_faces": 2,
+        "terrain": 256,
+        "texture_total": 547,
+        "texture_ready": 543,
+        "texture_pending": 0,
+        "texture_representations": 548,
+        "texture_representations_ready": 544,
+        "texture_representations_pending": 0,
+        "texture_representations_failed": 4,
+        "texture_failed": 4,
+        "texture_limit": 0,
+        "texture_visible_pending": 0,
+        "texture_evicted": 0,
+        "texture_evictions": 0,
+        "pbr_material_total": 20,
+        "pbr_material_ready": 20,
+        "pbr_material_pending": 0,
+        "pbr_material_failed": 0,
+        "pbr_assigned_faces": 78,
+        "pbr_unresolved_faces": 0,
+        "glow_suppressed_faces": 23,
+        "unsupported_texgen_faces": 0,
+        "object_light_records": 24,
+        "object_projector_records": 17,
+        "light_records": 24,
+        "light_projector_records": 15,
+        "light_deferred_projectors": 0,
+        "light_state_overflow": 0,
+        "light_candidates": 22,
+        "light_selected": 22,
+        "light_projectors_selected": 15,
+        "light_projector_maps": 5,
+        "light_culled": 0,
+        "light_inactive": 2,
+        "light_invalid": 0,
+        "light_missing_maps": 0,
+        "light_dropped": 0,
+        "legacy_material_total": 104,
+        "legacy_material_ready": 104,
+        "legacy_material_pending": 0,
+        "legacy_material_failed": 0,
+        "legacy_assigned_faces": 209,
+        "legacy_unresolved_faces": 0,
+        "legacy_material_limit": 0,
+        "texture_deferred_objects": 0,
+        "texture_deferred_projectors": 0,
+        "world_input_queued": 0,
+        "world_output_queued": 0,
+        "scene_needs_frame": 0,
+        "mesh_upload_queued_bytes": 0,
+        "mesh_upload_remaining_bytes": 0,
+        "texture_upload_queued_bytes": 0,
+        "texture_gpu_count": 544,
+        "texture_gpu_bytes": 1203857448,
+        "texture_gpu_retired_bytes": 0,
+        "texture_gpu_allocation_bytes": 1218969600,
+        "texture_gpu_retired_allocation_bytes": 0,
+        "texture_budget_sampled": 1,
+        "texture_pool_budget_bytes": 26182775604,
+        "video_local_budget_bytes": 32945209344,
+        "video_local_usage_bytes": 1392361472,
+        "dropped_draws": 0,
+        "failed": 0
+      },
+      "capture": "build/perf-round3-comparison/capture-hud-4-before/capture/20261106-052044-203-43304-0",
+      "complete": true,
+      "build": [
+        {
+          "bytes": 5617664,
+          "file": "prism.exe",
+          "sha256": "d4aa3dbbde36ee0d3f2031be757386ed7d7764193c5934555d84fd3242067b13"
+        },
+        {
+          "bytes": 11804,
+          "file": "scene_vs.dxil",
+          "sha256": "9a85470a14363fc2f54c1af6a990c41893f75d6fa0802b6dad3c7247f529c716"
+        },
+        {
+          "bytes": 57380,
+          "file": "scene_ps.dxil",
+          "sha256": "121fc51adcbbfab7ced260e81a6d2d0d0e6756e56332af31d9633d25d491bedb"
+        },
+        {
+          "bytes": 11992,
+          "file": "scene_indirect_vs.dxil",
+          "sha256": "4bfa571a255fe171c0480f4744cceececd45a40c7af7dbee42ae1ec19e917838"
+        },
+        {
+          "bytes": 58516,
+          "file": "scene_indirect_ps.dxil",
+          "sha256": "1ae04044687485d6bbe8988fce3e2680084f857d03f4ba2909fe49c2e850c085"
+        },
+        {
+          "bytes": 5436,
+          "file": "scene_indirect_cull.dxil",
+          "sha256": "534b4619886c6aa050288e2826fd14fe96260102a6765ec56f65b50b77017aea"
+        },
+        {
+          "bytes": 2868,
+          "file": "probe_sky_vs.dxil",
+          "sha256": "2d362291fea87665411f200f7ce184878642a59c44cae312b30a10e09a58a9da"
+        },
+        {
+          "bytes": 4168,
+          "file": "probe_sky_ps.dxil",
+          "sha256": "e4cf8cdaadc66a04ebf73b7865e6c29de98742ee089bc1554ac0467468561233"
+        },
+        {
+          "bytes": 5432,
+          "file": "probe_filter.dxil",
+          "sha256": "204e24446f8024d9f0db2781aadbe12e570c7b4f2abdad34fbfe2ff84235cd5b"
+        },
+        {
+          "bytes": 2880,
+          "file": "tone_vs.dxil",
+          "sha256": "5a96e51d0b370213f3d7d396a163eff2452fdd9bee00e33eaf60e0bbba75f3ff"
+        },
+        {
+          "bytes": 4144,
+          "file": "tone_ps.dxil",
+          "sha256": "724c41faf06a636a4166a832235d3f39115a5b5b5894f91f905a07bb3568e216"
+        },
+        {
+          "bytes": 4548,
+          "file": "ui_vs.dxil",
+          "sha256": "1d3404ffcdec167038f07a0845e34fa552df4012ddd1b4473bd2682aa58d5695"
+        },
+        {
+          "bytes": 4024,
+          "file": "ui_ps.dxil",
+          "sha256": "de5a9d6f37e32a69e323b566fc0f3eb132abf7d4ed9c2425af59b4e8f4ad93ce"
+        },
+        {
+          "bytes": 4452,
+          "file": "glass_down.dxil",
+          "sha256": "0cf938639a1c6a35d7ba2c8cc2307b10cddf4af63f8e1c51b2930fde70333dab"
+        },
+        {
+          "bytes": 5012,
+          "file": "glass_h.dxil",
+          "sha256": "75b83ff6bd450d60ae9c85ec65fd229075b4271fefda02931c3b5b41131d6332"
+        },
+        {
+          "bytes": 4996,
+          "file": "glass_v.dxil",
+          "sha256": "0e316a8fac91d09147f0a331a20a87804494e7f582c728190122ee128f4e8ddd"
+        },
+        {
+          "bytes": 3220,
+          "file": "glass_vs.dxil",
+          "sha256": "58136dbc2dee5bd750174796d5b8a7f01941e03219b81498c4751a6560affa72"
+        },
+        {
+          "bytes": 5788,
+          "file": "glass_ps.dxil",
+          "sha256": "92b8f1f492ea3d095001b6d8f993b1bc49d6590517b0fe375bd53904894cee1c"
+        },
+        {
+          "bytes": 3372,
+          "file": "camera_pick.dxil",
+          "sha256": "b2131c96926ffca13c468f7fbbfcaa030ae92179f62ff0b189c109c00fcf45e6"
+        }
+      ],
+      "samples": 5998,
+      "timings_ms": {
+        "capture_collect_ms": {
+          "median": 0.0616,
+          "p95": 0.1178,
+          "p99": 0.1734,
+          "max": 0.9753
+        },
+        "cpu_record_ms": {
+          "median": 1.0145499999999998,
+          "p95": 1.8801,
+          "p99": 2.6193,
+          "max": 15.9239
+        },
+        "cpu_pre_present_ms": {
+          "median": 1.4814,
+          "p95": 2.6735,
+          "p99": 4.8883,
+          "max": 24.7876
+        },
+        "frame_interval_ms": {
+          "median": 1.7219,
+          "p95": 3.4055999999999997,
+          "p99": 7.2204,
+          "max": 25.036099999999998
+        },
+        "gpu_renderer_ms": {
+          "median": 0.4308159986976534,
+          "p95": 0.44720000005327165,
+          "p99": 0.46163200750015676,
+          "max": 0.9646720136515796
+        },
+        "ui_record_ms": {
+          "median": 0.4498,
+          "p95": 0.8517,
+          "p99": 1.6014,
+          "max": 14.7899
+        },
+        "ui_update_ms": {
+          "median": 0.1002,
+          "p95": 0.1979,
+          "p99": 1.6647,
+          "max": 7.4655
+        },
+        "ui_geometry_upload_ms": {
+          "median": 0.0194,
+          "p95": 0.0382,
+          "p99": 0.4485,
+          "max": 6.996700000000001
+        }
+      },
+      "counter_ranges": {
+        "instances": [
+          545,
+          545
+        ],
+        "ready_meshes": [
+          451,
+          451
+        ],
+        "ready_textures": [
+          544,
+          544
+        ],
+        "main_visible_instances": [
+          133,
+          133
+        ],
+        "main_direct_draws": [
+          395,
+          395
+        ],
+        "selected_lights": [
+          22,
+          22
+        ],
+        "ready_probes": [
+          1,
+          1
+        ],
+        "pending_resources": [
+          0,
+          0
+        ],
+        "failed_resources": [
+          4,
+          4
+        ],
+        "dropped_draws": [
+          0,
+          0
+        ],
+        "upload_pending_bytes": [
+          0,
+          0
+        ],
+        "texture_pending_bytes": [
+          0,
+          0
+        ]
+      },
+      "ui_buffers": {
+        "allocations": 328,
+        "frames_with_allocations": 60,
+        "reused_geometry_pairs": 5998,
+        "max_pool_bytes": 1758208
+      }
+    }
+  },
+  "capture_comparison": {
+    "capture_collect_ms": {
+      "before_median_ms": 0.061950000000000005,
+      "after_median_ms": 0.0088,
+      "change_percent": -85.7949959644875
+    },
+    "cpu_record_ms": {
+      "before_median_ms": 1.0184,
+      "after_median_ms": 0.5664,
+      "change_percent": -44.3833464257659
+    },
+    "cpu_pre_present_ms": {
+      "before_median_ms": 1.48425,
+      "after_median_ms": 0.773625,
+      "change_percent": -47.87771601819101
+    },
+    "frame_interval_ms": {
+      "before_median_ms": 1.72465,
+      "after_median_ms": 0.8994,
+      "change_percent": -47.8502884643261
+    },
+    "gpu_renderer_ms": {
+      "before_median_ms": 0.43059200106654316,
+      "after_median_ms": 0.4274480015737936,
+      "change_percent": -0.7301574309235059
+    },
+    "ui_record_ms": {
+      "before_median_ms": 0.45265,
+      "after_median_ms": 0.23795,
+      "change_percent": -47.43179056666299
+    },
+    "ui_update_ms": {
+      "before_median_ms": 0.09939999999999999,
+      "after_median_ms": 0.02315,
+      "change_percent": -76.71026156941649
+    },
+    "ui_geometry_upload_ms": {
+      "before_median_ms": 0.019799999999999998,
+      "after_median_ms": 0.012750000000000001,
+      "change_percent": -35.606060606060595
+    }
+  },
+  "off_process_comparison": {
+    "wall_seconds": {
+      "before_mean": 18.435822750005173,
+      "after_mean": 16.435837999990326,
+      "change_percent": -10.848361785287208
+    },
+    "process_cpu_seconds": {
+      "before_mean": 42.875,
+      "after_mean": 37.5390625,
+      "change_percent": -12.445335276967928
+    }
+  },
+  "off_scene_images_identical": false,
+  "off_scene_image_differences": {
+    "off-scene-4-before": {
+      "bounds": [
+        358,
+        334,
+        1321,
+        443
+      ],
+      "max_channel_delta": 1,
+      "mean_absolute_channel_delta": 1.6975046681378375e-06
+    },
+    "off-scene-2-after": {
+      "bounds": [
+        246,
+        325,
+        888,
+        459
+      ],
+      "max_channel_delta": 11,
+      "mean_absolute_channel_delta": 0.005454931251060941
+    },
+    "off-scene-3-after": {
+      "bounds": [
+        246,
+        325,
+        331,
+        437
+      ],
+      "max_channel_delta": 2,
+      "mean_absolute_channel_delta": 3.9608442256549536e-05
+    }
+  },
+  "benchmarked_executables": {
+    "before_sha256": "d4aa3dbbde36ee0d3f2031be757386ed7d7764193c5934555d84fd3242067b13",
+    "after_sha256": "e316fccb9568ee6d6d28bf25cdb1ccfe15079d55641cd8e39863664248a75853"
+  },
+  "limits": [
+    "Smaller saved room: 545 instances, 451 ready meshes, 544 ready textures; four missing resource observations from the bundle.",
+    "External process timings include startup/streaming/shutdown and vary across runs; they do not isolate per-frame instrumentation cost.",
+    "FPS graph density changes with measured frame rate. These hidden uncapped runs do not predict live 120 Hz FPS.",
+    "Replay screenshots are not byte-identical (including baseline repeats); differences are recorded separately. The deterministic diagnostics transition fixture verifies exact off/on/off scene pixels.",
+    "Ordinary draw-path measurements precede the final minimized poll fix (disable upload-worker timing after capture stops) and test-only changes; steady drawing behavior is unchanged.",
+    "No fresh live capture of the larger scene was available; no shadows implemented."
+  ],
+  "verification": {
+    "release": {
+      "tests": [
+        "performance_capture",
+        "performance_capture_renderer",
+        "renderer",
+        "diagnostics",
+        "diagnostics_indirect",
+        "diagnostics_metrics",
+        "renderer_indirect",
+        "index_pages",
+        "ui",
+        "ui_indirect",
+        "world_renderer",
+        "avatar_renderer",
+        "avatar_renderer_indirect",
+        "world_residency",
+        "world_logout",
+        "world_hidden",
+        "frame_metrics",
+        "indirect_image",
+        "index_page_metrics",
+        "ui_indirect_metrics"
+      ],
+      "passed": true,
+      "final_lifecycle_rerun": {
+        "tests": [
+          "performance_capture_renderer",
+          "diagnostics",
+          "diagnostics_indirect",
+          "diagnostics_metrics",
+          "world_renderer",
+          "world_logout",
+          "world_hidden"
+        ],
+        "passed": true
+      },
+      "final_executable_sha256": "d32750b276c38c623c9142ce81c616a177bf8665892fe1fbdc7bb8adec4aa72f"
+    },
+    "validation": {
+      "tests": [
+        "performance_capture_renderer",
+        "renderer",
+        "diagnostics",
+        "diagnostics_indirect",
+        "diagnostics_metrics",
+        "renderer_indirect",
+        "index_pages",
+        "ui",
+        "ui_indirect",
+        "world_renderer",
+        "avatar_renderer",
+        "avatar_renderer_indirect",
+        "world_residency",
+        "world_logout",
+        "world_hidden"
+      ],
+      "passed": true,
+      "final_lifecycle_rerun": {
+        "tests": [
+          "performance_capture_renderer",
+          "diagnostics",
+          "diagnostics_indirect",
+          "diagnostics_metrics",
+          "world_renderer",
+          "world_logout",
+          "world_hidden"
+        ],
+        "passed": true
+      },
+      "final_executable_sha256": "81d37293fc4608f9d6486a929517f2f6e98014d830c097ba458b2481be86f10c"
+    },
+    "regressions": [
+      "Idle frames allocate no timer queries and omit resource scans and optional timings",
+      "Direct and indirect off/on/off/restart transitions; --metrics retains aggregate diagnostics outside captures",
+      "Capture GPU samples drain while drawing continues or through idle/minimized polling; upload-worker timing stops in both cases",
+      "Exact scene pixels across diagnostics mode transitions",
+      "Identical small meshes share buffers until last release; surviving references preserve their pixels",
+      "64 queued small-mesh updates reuse buffers without new allocations and retain the latest GPU pixels",
+      "Lightweight capture pending/failed counts match full statistics through loading, failure, removal and reset",
+      "Existing UI capture controls, reload, graph pixels, resizing, world transitions, reflections and skinning checks"
+    ]
+  }
+}

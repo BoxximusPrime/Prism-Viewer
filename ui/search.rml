@@ -1,0 +1,97 @@
+<template name="search"><head></head><body>
+<prism-window id="search" title="Search" icon="inventory-icons/search.png" class="hidden window-animated">
+<div class="sr-tabs">
+    <button class="sr-tab flat selected" data-tab="0">People</button>
+    <button class="sr-tab flat" data-tab="1">Groups</button>
+    <button class="sr-tab flat" data-tab="2">Places</button>
+    <button class="sr-tab flat" data-tab="3">Land Sales</button>
+    <button class="sr-tab flat" data-tab="4">Events</button>
+    <button class="sr-tab flat" data-tab="5">Classifieds</button>
+</div>
+<div class="sr-body">
+    <div class="sr-main">
+        <div class="sr-query">
+            <div id="sr-text-box" class="sr-search"><img src="inventory-icons/search.png" /><input id="sr-text" type="text" maxlength="63" placeholder="Search" /></div>
+            <select id="sr-place-category" class="sr-select">
+                <option value="-1" selected="selected">Any category</option>
+                <option value="1">Linden Location</option>
+                <option value="3">Arts &amp; Culture</option>
+                <option value="4">Business</option>
+                <option value="5">Educational</option>
+                <option value="6">Gaming</option>
+                <option value="7">Hangout</option>
+                <option value="8">Newcomer Friendly</option>
+                <option value="9">Parks &amp; Nature</option>
+                <option value="10">Residential</option>
+                <option value="11">Shopping</option>
+                <option value="14">Rental</option>
+                <option value="2">Adult</option>
+                <option value="13">Other</option>
+            </select>
+            <select id="sr-land-type" class="sr-select">
+                <option value="0" selected="selected">All types</option>
+                <option value="1">Auction</option>
+                <option value="2">Mainland</option>
+                <option value="3">Estate</option>
+            </select>
+            <select id="sr-event-category" class="sr-select">
+                <option value="0" selected="selected">Any category</option>
+                <option value="18">Discussion</option>
+                <option value="19">Sports</option>
+                <option value="20">Live Music</option>
+                <option value="30">Live DJ</option>
+                <option value="22">Commercial</option>
+                <option value="23">Nightlife</option>
+                <option value="24">Games &amp; Contests</option>
+                <option value="25">Pageants</option>
+                <option value="26">Education</option>
+                <option value="27">Arts &amp; Culture</option>
+                <option value="28">Charity &amp; Support</option>
+                <option value="29">Miscellaneous</option>
+            </select>
+            <select id="sr-classified-category" class="sr-select">
+                <option value="0" selected="selected">Any category</option>
+                <option value="1">Shopping</option>
+                <option value="2">Land Rental</option>
+                <option value="3">Property Rental</option>
+                <option value="4">Special Attraction</option>
+                <option value="5">New Products</option>
+                <option value="6">Employment</option>
+                <option value="7">Wanted</option>
+                <option value="8">Service</option>
+                <option value="9">Personal</option>
+            </select>
+            <button id="sr-go" class="primary">Search</button>
+        </div>
+        <div id="sr-options" class="sr-options">
+            <div class="sr-check"><input id="sr-pg" type="checkbox" checked="" /><label for="sr-pg">General</label></div>
+            <div class="sr-check"><input id="sr-mature" type="checkbox" checked="" /><label for="sr-mature">Moderate</label></div>
+            <div class="sr-check"><input id="sr-adult" type="checkbox" /><label for="sr-adult">Adult</label></div>
+            <div id="sr-land-limits" class="sr-group">
+                <div class="sr-check"><input id="sr-limit-price" type="checkbox" /><label for="sr-limit-price">Max L$</label></div>
+                <input id="sr-price" class="sr-number" type="text" maxlength="9" />
+                <div class="sr-check"><input id="sr-limit-area" type="checkbox" /><label for="sr-limit-area">Min area</label></div>
+                <input id="sr-area" class="sr-number" type="text" maxlength="7" />
+            </div>
+            <div id="sr-event-when" class="sr-group">
+                <select id="sr-event-mode" class="sr-select">
+                    <option value="upcoming" selected="selected">Now &amp; upcoming</option>
+                    <option value="date">By day</option>
+                </select>
+                <button id="sr-day-back" class="flat sr-day-step">&lt;</button>
+                <span id="sr-day"></span>
+                <button id="sr-day-forward" class="flat sr-day-step">&gt;</button>
+            </div>
+        </div>
+        <div id="sr-head" class="sr-head"></div>
+        <div id="sr-list" class="sr-list"></div>
+        <div class="sr-foot">
+            <span id="sr-count"></span>
+            <button id="sr-prev" class="flat gone">Previous</button>
+            <button id="sr-next" class="flat gone">Next</button>
+        </div>
+    </div>
+    <div id="sr-detail" class="sr-detail content-pane gone"></div>
+</div>
+</prism-window>
+</body></template>

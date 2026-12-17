@@ -1,0 +1,23 @@
+<template name="physics-editor">
+
+     <head></head>
+
+     <body>
+          <prism-window id="physics-editor" title="Edit Physics" class="physics-editor-window hidden window-animated">
+               <div id="physics-parts"><button class="physics-part" data-part="0">Breasts Bounce</button><button
+                         class="physics-part" data-part="1">Breasts Cleavage</button><button class="physics-part"
+                         data-part="2">Breasts Sway</button><button class="physics-part" data-part="3">Belly
+                         Bounce</button><button class="physics-part" data-part="4">Butt Bounce</button><button
+                         class="physics-part" data-part="5">Butt Sway</button><button class="physics-part"
+                         data-part="6">Advanced</button></div>
+               <div id="physics-help"></div>
+               <div id="physics-sliders"></div>
+               <div class="physics-footer">
+                    <div id="physics-status"></div>
+                    <button id="physics-revert" title="Put every slider back to the physics you are wearing">Revert</button>
+                    <button id="physics-save" class="button-accent" disabled="disabled"
+                         title="Save these changes to the physics you are wearing (or to a new one when you wear none), for everyone to see">Save</button>
+               </div>
+          </prism-window>
+     </body>
+</template>

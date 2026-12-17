@@ -1,0 +1,32 @@
+<template name="world-map"><head></head><body>
+<prism-window id="world-map" title="World Map" class="hidden window-animated">
+    <div class="map-top">
+        <div class="map-search"><img src="location-search.png" /><input id="map-search" type="text" maxlength="63" placeholder="Find a region" /></div>
+        <button id="map-me">My location</button>
+        <label class="map-people-toggle"><input id="map-people" type="checkbox" checked="checked" />People</label>
+        <button id="map-side-toggle" class="selected">Info</button>
+    </div>
+    <div class="map-body">
+        <div id="map-canvas"></div>
+        <div id="map-side">
+            <div id="map-place" class="gone">
+                <img id="map-place-image" class="gone" />
+                <div id="map-place-name"></div>
+                <div id="map-place-region" class="map-place-line"></div>
+                <div id="map-place-owner" class="map-place-line"></div>
+                <div id="map-place-description"></div>
+            </div>
+            <div id="map-friends" class="gone">
+                <h2>Friends</h2>
+                <div id="map-friends-list"></div>
+            </div>
+        </div>
+    </div>
+    <div class="map-bottom">
+        <div id="map-destination"></div>
+        <input id="map-zoom" type="range" min="0" max="100" step="1" value="50" title="Zoom" />
+        <button id="map-copy" disabled="disabled">Copy SLurl</button>
+        <button id="map-teleport" class="button-accent" disabled="disabled">Teleport</button>
+    </div>
+</prism-window>
+</body></template>

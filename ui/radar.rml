@@ -1,0 +1,18 @@
+<template name="radar"><head></head><body>
+<prism-window id="radar" title="Radar" icon="dock/radar.png" class="radar-window hidden window-animated">
+<div class="radar-search-row"><div class="radar-search"><img src="inventory-icons/search.png" /><input id="radar-search" type="text" placeholder="Search nearby" maxlength="64" /></div></div>
+<div id="radar-summary" class="radar-summary">0 avatars nearby</div>
+<div id="radar-list" class="radar-list"></div>
+<div class="radar-footer">
+<label class="radar-option"><input id="radar-mini-enabled" type="checkbox" /><span>Mini radar</span></label>
+<button id="radar-vip-toggle" class="radar-vip-toggle" title="Show or hide the VIP list">VIP list</button>
+</div>
+<div id="radar-vip-editor" class="radar-vip-editor gone">
+<div class="radar-note">Avatars whose name matches an entry are listed first, in green.</div>
+<div class="radar-vip-add"><input id="radar-vip-input" type="text" placeholder="Name to watch" maxlength="64" /><button id="radar-vip-add" class="button-accent">Add</button></div>
+<div id="radar-vip-list" class="radar-vip-list"></div>
+</div>
+</prism-window>
+<div id="radar-mini" class="radar-mini gone"><div id="radar-mini-grip"><span></span><span></span><span></span><span></span><span></span><span></span></div><div id="radar-mini-near" class="radar-mini-column"></div><div id="radar-mini-far" class="radar-mini-column"></div></div>
+<div id="radar-mini-menu" class="gone"><button id="radar-mini-lock" class="flat">Lock Position</button></div>
+</body></template>

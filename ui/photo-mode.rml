@@ -1,0 +1,124 @@
+<rml>
+<head>
+    <title>Photo mode</title>
+    <link type="text/rcss" href="theme.rcss" />
+    <link type="text/rcss" href="photo-mode.rcss" />
+</head>
+<body id="photo-mode">
+    <div id="photo-crop-top" class="photo-crop"></div>
+    <div id="photo-crop-bottom" class="photo-crop"></div>
+    <div id="photo-crop-left" class="photo-crop"></div>
+    <div id="photo-crop-right" class="photo-crop"></div>
+    <div id="photo-frame">
+        <div id="photo-guide-v1" class="photo-guide v"></div>
+        <div id="photo-guide-v2" class="photo-guide v"></div>
+        <div id="photo-guide-h1" class="photo-guide h"></div>
+        <div id="photo-guide-h2" class="photo-guide h"></div>
+        <div id="photo-guide-d1" class="photo-guide d"></div>
+        <div id="photo-guide-d2" class="photo-guide d"></div>
+    </div>
+    <div id="photo-flash"></div>
+    <div id="photo-focus-mark"><div></div></div>
+    <div id="photo-tick-left" class="photo-tick"></div>
+    <div id="photo-tick-right" class="photo-tick"></div>
+    <div id="photo-tick-bottom" class="photo-tick"></div>
+
+    <div id="photo-left" class="photo-edge">
+        <div class="photo-rail photo-glass">
+            <div id="photo-tool-lens" class="photo-tool">
+                <button id="photo-lens" class="photo-icon"><img src="photo/lens.png" /></button>
+                <div class="photo-bridge"></div>
+                <div class="photo-fly photo-glass">
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Focal length</span><span id="photo-focal-value" class="photo-value">21 mm</span></div>
+                        <input id="photo-focal" type="range" min="0" max="1" step="0.002" value="0.2" />
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Aperture</span><span id="photo-aperture-value" class="photo-value">Off</span></div>
+                        <input id="photo-aperture" type="range" min="0" max="1" step="0.002" value="0" />
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Focus</span><span id="photo-focus-value" class="photo-value">5.0 m</span></div>
+                        <input id="photo-focus" type="range" min="0" max="1" step="0.002" value="0.45" />
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Yaw</span><span id="photo-yaw-value" class="photo-value">0.0°</span></div>
+                        <input id="photo-yaw" type="range" min="-45" max="45" step="0.1" value="0" />
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Pitch</span><span id="photo-pitch-value" class="photo-value">0.0°</span></div>
+                        <input id="photo-pitch" type="range" min="-30" max="30" step="0.1" value="0" />
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Roll</span><span id="photo-roll-value" class="photo-value">0</span></div>
+                        <input id="photo-roll" type="range" min="-180" max="180" step="1" value="0" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="photo-right" class="photo-edge">
+        <div class="photo-rail photo-glass">
+            <div id="photo-tool-light" class="photo-tool">
+                <button id="photo-light" class="photo-icon"><img src="photo/light.png" /></button>
+                <div class="photo-bridge"></div>
+                <div class="photo-fly photo-glass">
+                    <div class="photo-chips">
+                        <button id="photo-env-region" class="photo-chip">Region</button>
+                        <button id="photo-env-sunrise" class="photo-chip">Sunrise</button>
+                        <button id="photo-env-midday" class="photo-chip">Midday</button>
+                        <button id="photo-env-sunset" class="photo-chip">Sunset</button>
+                        <button id="photo-env-midnight" class="photo-chip">Midnight</button>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Time</span><span id="photo-time-value" class="photo-value">12:00</span></div>
+                        <input id="photo-time" type="range" min="0" max="1" step="0.0005" value="0.5" />
+                    </div>
+                </div>
+            </div>
+            <div id="photo-tool-look" class="photo-tool">
+                <button id="photo-look" class="photo-icon"><img src="photo/look.png" /></button>
+                <div class="photo-bridge"></div>
+                <div class="photo-fly photo-glass">
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Brightness</span><span id="photo-brightness-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-brightness" type="range" min="-2" max="2" step="0.02" value="0" /><button id="photo-brightness-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Contrast</span><span id="photo-contrast-value" class="photo-value">1.00</span></div>
+                        <div class="photo-slide"><input id="photo-contrast" type="range" min="0" max="2" step="0.01" value="1" /><button id="photo-contrast-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Gamma</span><span id="photo-gamma-value" class="photo-value">1.00</span></div>
+                        <div class="photo-slide"><input id="photo-gamma" type="range" min="-1" max="1" step="0.01" value="0" /><button id="photo-gamma-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Saturation</span><span id="photo-saturation-value" class="photo-value">1.00</span></div>
+                        <div class="photo-slide"><input id="photo-saturation" type="range" min="0" max="2" step="0.01" value="1" /><button id="photo-saturation-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Sepia</span><span id="photo-sepia-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-sepia" type="range" min="0" max="1" step="0.01" value="0" /><button id="photo-sepia-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="photo-bottom" class="photo-edge">
+        <div class="photo-strip photo-glass">
+            <button id="photo-freeze" class="photo-icon"><img src="photo/freeze.png" /></button>
+            <button id="photo-aspect" class="photo-chip">Window</button>
+            <button id="photo-guides" class="photo-icon"><img src="photo/guides.png" /></button>
+            <button id="photo-shutter"><div></div></button>
+            <button id="photo-backdrop" class="photo-icon"><img src="photo/backdrop.png" /></button>
+            <button id="photo-eyes" class="photo-chip">Eye contact</button>
+            <button id="photo-pose" class="photo-icon"><img src="photo/pose.png" /></button>
+            <button id="photo-huds" class="photo-icon"><img src="photo/huds.png" /></button>
+            <button id="photo-folder" class="photo-icon"><img src="photo/folder.png" /></button>
+            <button id="photo-exit" class="photo-icon"><img src="photo/close.png" /></button>
+        </div>
+    </div>
+</body>
+</rml>

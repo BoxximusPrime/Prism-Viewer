@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "prism": {
+      "command": "uv",
+      "args": ["run", "--script", "${CLAUDE_PROJECT_DIR:-.}/tools/prism_mcp.py"]
+    }
+  }
+}

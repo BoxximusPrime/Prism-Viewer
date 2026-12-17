@@ -1,0 +1,20 @@
+<template name="ao">
+<head>
+</head>
+<body>
+<prism-window id="ao" title="Animation overrider" icon="inventory-icons/prism/Inv_Animation.png" class="ao-window panel hidden window-animated">
+        <div class="ao-toolbar"><label class="ao-option"><input id="ao-enabled" type="checkbox" /><span>Enabled</span></label><select id="ao-sets"></select><button id="ao-activate" class="button-accent">Activate</button><button id="ao-new">New set</button><button id="ao-remove-set">Remove</button></div>
+        <div id="ao-create-row" class="ao-toolbar gone"><input id="ao-new-name" type="text" maxlength="63" placeholder="Set name" /><button id="ao-create" class="button-accent">Create</button><button id="ao-create-cancel">Cancel</button></div>
+        <div class="ao-columns"><div class="ao-state-pane"><div class="ao-heading">Animation state</div><div id="ao-states"></div></div><div class="ao-animation-pane"><div class="ao-heading">Linked animations</div><div id="ao-animations"></div></div></div>
+        <div class="ao-toolbar ao-playback"><button id="ao-play" class="button-accent">Play</button><button id="ao-up" title="Move up">Up</button><button id="ao-down" title="Move down">Down</button><button id="ao-remove-animation">Remove link</button><span class="ao-spacer"></span><button id="ao-previous">Previous</button><button id="ao-next">Next</button></div>
+        <div id="ao-drop" class="ao-toolbar ao-drop"><button id="ao-add">Add selected animation</button><button id="ao-inventory">Inventory</button><span class="ao-spacer"></span><label class="ao-option"><input id="ao-sits" type="checkbox" /><span>Override scripted sits</span></label></div>
+        <div class="ao-options"><label class="ao-option"><input id="ao-cycle" type="checkbox" /><span>Timed cycle</span></label><input id="ao-seconds" type="text" maxlength="7" value="30" /><span>seconds</span><label class="ao-option"><input id="ao-random" type="checkbox" /><span>Random order</span></label><label class="ao-option"><input id="ao-entry" type="checkbox" checked="checked" /><span>Random on action</span></label></div>
+        <div class="ao-toolbar ao-transfers"><button id="ao-import">Import from Firestorm</button><button id="ao-export-card">Export notecard</button></div>
+        <div id="ao-status"></div>
+    </prism-window>
+<prism-window id="ao-firestorm" title="Import from Firestorm" icon="inventory-icons/prism/Inv_Animation.png" class="ao-firestorm-window panel hidden window-animated">
+        <div id="ao-firestorm-list"></div>
+        <div id="ao-firestorm-status"></div>
+    </prism-window>
+</body>
+</template>

@@ -1,0 +1,365 @@
+{
+  "date_utc": "2026-11-08",
+  "scope": [
+    "Probe shadow reuse within a six-face capture",
+    "Conservative local-light grid"
+  ],
+  "method": {
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "size": [
+      3440,
+      1369
+    ],
+    "renderer": "retained GPU visibility",
+    "hidden": true,
+    "vsync": false,
+    "fixed_tick": true,
+    "warmup_frames": 12000,
+    "measured_frames_per_run": 3000,
+    "order": [
+      "baseline-1",
+      "optimized-1",
+      "optimized-2",
+      "baseline-2"
+    ],
+    "comparison": "Average of the two per-run medians; screenshot frames excluded",
+    "baseline_flags": [
+      "--no-light-culling",
+      "--no-probe-shadow-reuse"
+    ],
+    "optimized_flags": [],
+    "gpu_workloads_serial": true
+  },
+  "runs": {
+    "baseline-1": {
+      "frames": 3000,
+      "capture": "E:\\Prism\\build\\probe-light-optimization-final\\baseline-1\\capture\\20261108-061226-677-38428-0",
+      "gpu_renderer_ms": {
+        "n": 2999,
+        "mean": 2.2298950728658795,
+        "median": 1.9523520022630692
+      },
+      "gpu_opaque_ms": {
+        "n": 2999,
+        "mean": 1.5176645337323564,
+        "median": 1.3415359426289797
+      },
+      "gpu_transparent_ms": {
+        "n": 2999,
+        "mean": 0.2169379339432381,
+        "median": 0.20636800036299974
+      },
+      "gpu_shadow_depth_ms": {
+        "n": 2999,
+        "mean": 0.36661209151058427,
+        "median": 0.2897600061260164
+      },
+      "cpu_pre_present_ms": {
+        "n": 2999,
+        "mean": 2.0268873624541515,
+        "median": 1.8934
+      },
+      "shadow_maps": {
+        "n": 2999,
+        "mean": 2.0,
+        "median": 2.0
+      },
+      "probe_shadow_reused": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "selected_lights": {
+        "n": 2999,
+        "mean": 22.0,
+        "median": 22.0
+      },
+      "ready_probes": {
+        "n": 2999,
+        "mean": 1.0,
+        "median": 1.0
+      },
+      "pending_resources": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "candidate_triangles": {
+        "n": 2999,
+        "mean": 1145375.0,
+        "median": 1145375.0
+      },
+      "shadow_2_triangles": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "invalid_gpu_stage_frames": 0
+    },
+    "optimized-1": {
+      "frames": 3000,
+      "capture": "E:\\Prism\\build\\probe-light-optimization-final\\optimized-1\\capture\\20261108-061257-921-41632-0",
+      "gpu_renderer_ms": {
+        "n": 2999,
+        "mean": 2.086275851474494,
+        "median": 1.8196479650214314
+      },
+      "gpu_opaque_ms": {
+        "n": 2999,
+        "mean": 1.417060139934958,
+        "median": 1.244192011654377
+      },
+      "gpu_transparent_ms": {
+        "n": 2999,
+        "mean": 0.1842973151120937,
+        "median": 0.1738559949444607
+      },
+      "gpu_shadow_depth_ms": {
+        "n": 2999,
+        "mean": 0.35738342650226623,
+        "median": 0.2889920142479241
+      },
+      "cpu_pre_present_ms": {
+        "n": 2999,
+        "mean": 1.8886679893297766,
+        "median": 1.7594
+      },
+      "shadow_maps": {
+        "n": 2999,
+        "mean": 2.0,
+        "median": 2.0
+      },
+      "probe_shadow_reused": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "selected_lights": {
+        "n": 2999,
+        "mean": 22.0,
+        "median": 22.0
+      },
+      "ready_probes": {
+        "n": 2999,
+        "mean": 1.0,
+        "median": 1.0
+      },
+      "pending_resources": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "candidate_triangles": {
+        "n": 2999,
+        "mean": 1145375.0,
+        "median": 1145375.0
+      },
+      "shadow_2_triangles": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "invalid_gpu_stage_frames": 0
+    },
+    "optimized-2": {
+      "frames": 3000,
+      "capture": "E:\\Prism\\build\\probe-light-optimization-final\\optimized-2\\capture\\20261108-061328-379-44184-0",
+      "gpu_renderer_ms": {
+        "n": 2999,
+        "mean": 2.0816453711821308,
+        "median": 1.812224043533206
+      },
+      "gpu_opaque_ms": {
+        "n": 2999,
+        "mean": 1.4000158558145324,
+        "median": 1.2376640224829316
+      },
+      "gpu_transparent_ms": {
+        "n": 2999,
+        "mean": 0.18790562173429903,
+        "median": 0.17359999765176326
+      },
+      "gpu_shadow_depth_ms": {
+        "n": 2999,
+        "mean": 0.3595057231101272,
+        "median": 0.2889600000344217
+      },
+      "cpu_pre_present_ms": {
+        "n": 2999,
+        "mean": 1.873260286762254,
+        "median": 1.7551
+      },
+      "shadow_maps": {
+        "n": 2999,
+        "mean": 2.0,
+        "median": 2.0
+      },
+      "probe_shadow_reused": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "selected_lights": {
+        "n": 2999,
+        "mean": 22.0,
+        "median": 22.0
+      },
+      "ready_probes": {
+        "n": 2999,
+        "mean": 1.0,
+        "median": 1.0
+      },
+      "pending_resources": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "candidate_triangles": {
+        "n": 2999,
+        "mean": 1145375.0,
+        "median": 1145375.0
+      },
+      "shadow_2_triangles": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "invalid_gpu_stage_frames": 0
+    },
+    "baseline-2": {
+      "frames": 3000,
+      "capture": "E:\\Prism\\build\\probe-light-optimization-final\\baseline-2\\capture\\20261108-061400-682-21964-0",
+      "gpu_renderer_ms": {
+        "n": 2999,
+        "mean": 2.2035367540312074,
+        "median": 1.9560959190130234
+      },
+      "gpu_opaque_ms": {
+        "n": 2999,
+        "mean": 1.5074096268158446,
+        "median": 1.3461440103128552
+      },
+      "gpu_transparent_ms": {
+        "n": 2999,
+        "mean": 0.2178415204024516,
+        "median": 0.20707199291791767
+      },
+      "gpu_shadow_depth_ms": {
+        "n": 2999,
+        "mean": 0.35148088300466185,
+        "median": 0.2895359939429909
+      },
+      "cpu_pre_present_ms": {
+        "n": 2999,
+        "mean": 1.9890666888962987,
+        "median": 1.895
+      },
+      "shadow_maps": {
+        "n": 2999,
+        "mean": 2.0,
+        "median": 2.0
+      },
+      "probe_shadow_reused": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "selected_lights": {
+        "n": 2999,
+        "mean": 22.0,
+        "median": 22.0
+      },
+      "ready_probes": {
+        "n": 2999,
+        "mean": 1.0,
+        "median": 1.0
+      },
+      "pending_resources": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "candidate_triangles": {
+        "n": 2999,
+        "mean": 1145375.0,
+        "median": 1145375.0
+      },
+      "shadow_2_triangles": {
+        "n": 2999,
+        "mean": 0.0,
+        "median": 0.0
+      },
+      "invalid_gpu_stage_frames": 0
+    }
+  },
+  "median_comparison": {
+    "gpu_renderer_ms": {
+      "baseline_ms": 1.9542239606380463,
+      "optimized_ms": 1.8159360042773187,
+      "reduction_percent": 7.076361724455425
+    },
+    "gpu_opaque_ms": {
+      "baseline_ms": 1.3438399764709175,
+      "optimized_ms": 1.2409280170686543,
+      "reduction_percent": 7.658051643360255
+    },
+    "gpu_transparent_ms": {
+      "baseline_ms": 0.2067199966404587,
+      "optimized_ms": 0.17372799629811198,
+      "reduction_percent": 15.95975274696266
+    },
+    "gpu_shadow_depth_ms": {
+      "baseline_ms": 0.28964800003450364,
+      "optimized_ms": 0.2889760071411729,
+      "reduction_percent": 0.23200329132281364
+    },
+    "cpu_pre_present_ms": {
+      "baseline_ms": 1.8942,
+      "optimized_ms": 1.75725,
+      "reduction_percent": 7.229965156794432
+    }
+  },
+  "replay_image_variability": {
+    "baseline-1 vs baseline-2": {
+      "mean_byte_difference": 0.004096451888720902,
+      "max_byte_difference": 29
+    },
+    "optimized-1 vs optimized-2": {
+      "mean_byte_difference": 0.12766108345932356,
+      "max_byte_difference": 47
+    },
+    "baseline-1 vs optimized-1": {
+      "mean_byte_difference": 0.12080162343361589,
+      "max_byte_difference": 47
+    }
+  },
+  "validation": {
+    "unchanged_six_face_probe_shadow_passes_before": 6,
+    "unchanged_six_face_probe_shadow_passes_after": 1,
+    "fixture_images": "byte-identical with culling/reuse toggled",
+    "checks": [
+      "Static and dynamic probes; moving casters; sun direction; skin palette changes; static-probe avatar exclusion",
+      "Local/ambient lighting and unrelated static revision changes do not flush the sun shadow cache",
+      "Every GPU light cell against CPU sphere/AABB reference, light counts through 128",
+      "Fixture, legacy, opaque PBR and blended PBR image equivalence, including cell boundaries",
+      "Moved lights and camera, outside-grid fallback",
+      "D3D12 validation: renderer, renderer_indirect, visibility_renderer, shadow_renderer, shadow_renderer_indirect",
+      "Performance capture serialization and renderer timing contracts"
+    ],
+    "timing_runs_same_build": true,
+    "invalid_gpu_stage_frames": 0
+  },
+  "limits": [
+    "Saved room has 22 selected lights and 1 settled automatic probe; the latest live trace had 128 lights and 16 probes. This is not a measurement of live-session savings.",
+    "No probe capture occurred in the settled timing window; its speedup isolates light culling. Six-to-one shadow reuse is verified separately by GPU renderer tests.",
+    "Separate replay runs vary even with identical settings due to asynchronous scene/probe initialization; use controlled fixture equality for correctness, not cross-process screenshot equality.",
+    "CPU caster preparation remains; only unchanged probe-shadow GPU visibility/depth passes are skipped.",
+    "Other GPUs were not tested."
+  ],
+  "build_sha256": {
+    "E:\\Prism\\build\\release\\Release\\prism.exe": "1d523e0993b4dd0bf5891376a130118e625c838752333a8f014356f392d509e5",
+    "E:\\Prism\\build\\release\\scene_ps.dxil": "8552fa7e3fe3ca1f27d25b7014c9b162435edf02ab3fb4026b048c7283346016",
+    "E:\\Prism\\build\\release\\scene_indirect_ps.dxil": "031e8638e36d3f175af03eb0a73e0774913e6cb3f20a09231ebc2fefdb3c59a7",
+    "E:\\Prism\\build\\release\\light_grid.dxil": "b8ad296ce705e0896e9e38a28e62a918e15b2c593883d20d59158402c8a1581c"
+  }
+}

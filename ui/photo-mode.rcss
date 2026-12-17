@@ -1,0 +1,98 @@
+/* Photo mode (ui_photo.cpp): its own document, shown in place of the rest of the interface. Lens on the left, light on
+   the right, the shutter along the bottom; all of it out of sight until the pointer comes near.
+   Opacity is inherited here, not multiplied: only the rails, the strip and the panels set it. */
+#photo-mode { font-size: 13dp; color: #ffffff; font-effect: shadow(0dp 1dp #000000c8); }
+.photo-glass {
+    pointer-events: auto;
+    border: 1dp transparent;
+    border-radius: 14dp;
+    decorator: prism-glass(rgba(10, 14, 20, 118) rgba(255, 255, 255, 34) 0.2 8dp 0dp 2dp 2) border-box;
+}
+
+/* The picture's frame: what lies outside the chosen shape is dimmed, the guides lie inside it. */
+.photo-crop { position: absolute; background-color: #000000a0; pointer-events: none; }
+#photo-frame { position: absolute; box-sizing: border-box; pointer-events: none; }
+#photo-frame.cropped { border: 1dp #ffffff38; }
+.photo-guide { position: absolute; display: none; background-color: #ffffff40; }
+.photo-guide.v { top: 0; bottom: 0; width: 1dp; }
+.photo-guide.h { left: 0; right: 0; height: 1dp; }
+.photo-guide.d { left: 50%; top: 50%; height: 1dp; }
+#photo-flash { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background-color: #000000; opacity: 0; pointer-events: none; transition: opacity 0.3s cubic-out; }
+body.flash #photo-flash { opacity: 0.55; transition: opacity 0.02s linear-in-out; }
+/* Where a click put the focus: a ring that closes on the point and fades. */
+#photo-focus-mark { position: absolute; width: 46dp; height: 46dp; margin: -23dp 0 0 -23dp; box-sizing: border-box; border: 1dp #00000070; border-radius: 23dp; opacity: 0; pointer-events: none; transform: scale(0.5); transition: opacity transform 0.5s cubic-out; }
+#photo-focus-mark div { width: 100%; height: 100%; box-sizing: border-box; border: 1.5dp #ffffff; border-radius: 22dp; }
+body.focused #photo-focus-mark { opacity: 1; transform: scale(1); transition: opacity transform 0.03s linear-in-out; }
+
+/* Where the controls are, shown for a moment whenever the pointer moves. */
+.photo-tick { position: absolute; background-color: #ffffff70; border-radius: 2dp; opacity: 0; pointer-events: none; transition: opacity 0.4s cubic-out; }
+#photo-tick-left { left: 4dp; top: 50%; width: 3dp; height: 36dp; margin-top: -18dp; }
+#photo-tick-right { right: 4dp; top: 50%; width: 3dp; height: 36dp; margin-top: -18dp; }
+#photo-tick-bottom { bottom: 4dp; left: 50%; width: 36dp; height: 3dp; margin-left: -18dp; }
+body.awake .photo-tick { opacity: 1; }
+body.near-left #photo-tick-left, body.near-right #photo-tick-right, body.near-bottom #photo-tick-bottom { opacity: 0; }
+
+.photo-edge { position: absolute; pointer-events: none; }
+#photo-left { left: 10dp; top: 50%; transform: translateY(-50%); }
+#photo-right { right: 10dp; top: 50%; transform: translateY(-50%); }
+#photo-bottom { bottom: 12dp; left: 50%; transform: translateX(-50%); }
+.photo-rail { padding: 4dp; opacity: 0; transition: opacity 0.3s cubic-out; }
+.photo-strip { display: flex; align-items: center; padding: 4dp 10dp; border-radius: 28dp; opacity: 0; transition: opacity 0.3s cubic-out; }
+body.intro .photo-rail, body.intro .photo-strip,
+body.near-left #photo-left .photo-rail, #photo-left:hover .photo-rail, #photo-left.open .photo-rail,
+body.near-right #photo-right .photo-rail, #photo-right:hover .photo-rail, #photo-right.open .photo-rail,
+body.near-bottom #photo-bottom .photo-strip, #photo-bottom:hover .photo-strip { opacity: 1; }
+
+#photo-mode button { display: block; padding: 0; color: #ffffff; background-color: transparent; border: 0dp transparent; border-radius: 10dp; transition: none; }
+.photo-icon { width: 36dp; height: 36dp; }
+.photo-icon img { display: block; width: 20dp; height: 20dp; margin: 8dp; image-color: #ffffff98; pointer-events: none; }
+#photo-mode button.photo-icon:hover, #photo-mode button.photo-chip:hover { background-color: #ffffff16; }
+.photo-icon.on img, .photo-tool:hover .photo-icon img, .photo-tool.pinned .photo-icon img { image-color: #ffffff; }
+#photo-mode button.photo-icon.on, #photo-mode .photo-tool.pinned button.photo-icon { background-color: #ffffff1c; }
+.photo-chip { height: 28dp; padding: 0 9dp; line-height: 28dp; white-space: nowrap; }
+#photo-mode button.photo-chip { padding: 0 9dp; }
+#photo-mode button.photo-chip.on { background-color: #ffffff24; }
+#photo-aspect { width: 62dp; margin: 0 2dp; text-align: center; }
+#photo-mode button#photo-aspect { padding: 0; }
+#photo-mode button#photo-shutter { width: 46dp; height: 46dp; margin: 0 12dp; border: 2dp #ffffff; border-radius: 23dp; }
+#photo-shutter div { width: 34dp; height: 34dp; margin: 4dp; border-radius: 17dp; background-color: #ffffff; pointer-events: none; }
+#photo-shutter:hover div { background-color: #e4e4e4; }
+#photo-shutter:active div { width: 30dp; height: 30dp; margin: 6dp; border-radius: 15dp; }
+
+/* A tool's panel opens beside its icon, towards the picture, while the pointer is on either or the icon was clicked. */
+.photo-tool { position: relative; }
+.photo-bridge { position: absolute; top: 0; width: 14dp; height: 100%; pointer-events: auto; }
+#photo-left .photo-bridge { left: 100%; }
+#photo-right .photo-bridge { right: 100%; }
+.photo-fly { position: absolute; top: 50%; width: 224dp; padding: 10dp 14dp 12dp 14dp; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 0.18s cubic-out; }
+#photo-left .photo-fly { left: 48dp; }
+#photo-right .photo-fly { right: 48dp; }
+/* Hidden panels take no pointer: their buttons and values would otherwise open them from beside another tool. */
+.photo-fly { visibility: hidden; }
+.photo-tool:hover .photo-fly, .photo-tool.pinned .photo-fly, .photo-tool.holding .photo-fly { visibility: visible; opacity: 1; pointer-events: auto; }
+.photo-control { margin-top: 6dp; }
+.photo-row { display: flex; }
+.photo-row span { flex: 1 1 auto; }
+.photo-row span.photo-value { flex: 0 0 auto; text-align: right; cursor: pointer; pointer-events: auto; }
+/* A look slider and, beside it, the button that puts it back; faint while there is nothing to put back. */
+.photo-slide { display: flex; align-items: center; }
+#photo-mode .photo-slide input[type=range] { flex: 1 1 auto; width: auto; }
+#photo-mode button.photo-reset { flex: 0 0 auto; width: 22dp; height: 22dp; margin-left: 6dp; border-radius: 11dp; }
+#photo-mode button.photo-reset:hover { background-color: #ffffff16; }
+.photo-reset img { display: block; width: 14dp; height: 14dp; margin: 4dp; image-color: #ffffffc0; pointer-events: none; }
+#photo-mode button.photo-reset.idle { pointer-events: none; }
+.photo-reset.idle img { image-color: #ffffff38; }
+#photo-eyes { margin: 0 2dp; }
+.photo-chips { display: flex; flex-wrap: wrap; margin: 0 -4dp 2dp -4dp; }
+#photo-mode input[type=range] { display: block; width: 100%; height: 20dp; }
+#photo-mode input[type=range] slidertrack { height: 2dp; margin-top: 9dp; background-color: #ffffff58; border: 0dp transparent; border-radius: 1dp; }
+#photo-mode input[type=range] sliderbar { width: 12dp; height: 12dp; margin-top: 4dp; background-color: #ffffff; border: 0dp transparent; border-radius: 6dp; }
+
+/* While a slider is dragged only that control stays, so the picture shows the change. */
+body.adjusting #photo-left .photo-rail, body.adjusting #photo-right .photo-rail, body.adjusting #photo-bottom .photo-strip { opacity: 0; }
+body.adjusting .photo-fly { decorator: none; }
+body.adjusting .photo-fly .photo-control, body.adjusting .photo-fly .photo-chips { visibility: hidden; }
+body.adjusting .photo-fly .photo-control.active { visibility: visible; }
+
+/* Tab: nothing but the picture and its frame. */
+body.bare .photo-edge, body.bare .photo-tick, body#photo-mode.bare .photo-fly { visibility: hidden; }

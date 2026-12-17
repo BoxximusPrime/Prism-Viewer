@@ -1,0 +1,14 @@
+/* Open (object menu): src/ui_object_contents.cpp. */
+#object-contents { left: 34vw; top: 16vh; width: 380dp; height: 420dp; min-width: 300dp; min-height: 240dp; max-width: 94vw; max-height: 90vh; }
+#object-contents .window-content { display: flex; flex-direction: column; overflow: hidden; gap: 8dp; padding: 10dp; }
+#object-contents-name { flex-shrink: 0; font-size: 15dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#object-contents-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4dp; background-color: #131313; border: 1dp #3a3a3a; border-radius: 6dp; }
+.object-contents-row { display: flex; align-items: center; gap: 8dp; height: 26dp; padding: 0 6dp; border-radius: 3dp; }
+.object-contents-row:hover { background-color: #262626; }
+.object-contents-row img { width: 16dp; height: 16dp; flex-shrink: 0; }
+.object-contents-item { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+.object-contents-note { flex-shrink: 0; color: #8a8a8a; font-size: 11dp; }
+.object-contents-empty { padding: 8dp; color: var(--muted); }
+#object-contents-status { flex-shrink: 0; min-height: 16dp; color: #b0b0b0; font-size: 12dp; }
+#object-contents-status.error { color: #e2a29a; }
+.object-contents-actions { display: flex; justify-content: flex-end; gap: 6dp; flex-shrink: 0; }

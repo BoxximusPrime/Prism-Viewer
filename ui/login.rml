@@ -1,0 +1,53 @@
+<template name="login">
+<head>
+</head>
+<body>
+<div id="login-page">
+    <div id="login-transit"><img id="login-transit-image" /><div id="login-transit-shade"></div></div>
+    <div id="login-art"><div id="login-art-image"></div></div>
+    <div id="login-flash"></div>
+    <div id="login-brand"><img src="login-assets/logo.png" /><span>PRISM</span></div>
+    <div id="login-scenes" class="gone"><span>Test scenes</span><div id="login-scenes-list"></div></div>
+    <div id="login-grid" class="unloaded">
+        <div id="grid-line"><div id="grid-dot"></div><span id="grid-summary"></span><span id="grid-online"></span></div>
+        <div id="grid-items"></div>
+    </div>
+    <prism-window id="login" title="Log in" class="panel">
+        <div id="login-spectrum"></div>
+        <div id="login-entry">
+            <div id="login-accounts"></div>
+            <button id="login-add" class="flat"><img src="inventory-icons/plus.png" /><span>Add account</span></button>
+            <div id="login-fields">
+                <input id="draft" type="text" maxlength="128" placeholder="Username" />
+                <input id="password" type="password" maxlength="1024" placeholder="Password" />
+                <div class="option"><input id="remember-login" type="checkbox" /><label for="remember-login">Remember me</label></div>
+            </div>
+            <div id="login-start"><button id="login-start-last" class="flat">Last location</button><button id="login-start-home" class="flat">Home</button><button id="login-start-place" class="flat gone"></button></div>
+            <button id="login-submit" class="button-accent">Log in</button>
+        </div>
+        <div id="login-mfa" class="gone">
+            <input id="token" type="password" maxlength="128" placeholder="Verification code" />
+            <div class="login-choice"><button id="mfa-cancel">Cancel</button><button id="mfa-submit" class="primary">Continue</button></div>
+        </div>
+        <div id="login-terms" class="gone">
+            <div id="challenge-text"></div>
+            <div class="login-choice"><button id="terms-decline">Decline</button><button id="terms-accept" class="primary">Accept</button></div>
+        </div>
+        <div id="login-status"></div>
+    </prism-window>
+    <div id="login-wait">
+        <div id="login-wait-who"><div id="login-wait-face"><img id="login-wait-avatar" src="dm/avatar-fallback.png" /></div><span id="login-wait-name"></span></div>
+        <div id="login-wait-place"></div>
+        <div id="login-wait-state"></div>
+    </div>
+    <button id="login-cancel" class="flat">Cancel</button>
+    <div id="login-progress"><div id="login-progress-beam"></div></div>
+</div>
+<div id="prepare-page" class="gone">
+    <div id="prepare-panel">
+        <div id="prepare-title">Preparing shaders</div>
+        <div id="prepare-bar"><div id="prepare-fill"></div></div>
+    </div>
+</div>
+</body>
+</template>

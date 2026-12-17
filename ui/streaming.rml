@@ -1,0 +1,23 @@
+<template name="streaming">
+<head>
+</head>
+<body>
+<prism-window id="streaming" title="Asset streaming" class="hidden">
+        <div id="streaming-unavailable" class="gone">Unavailable</div>
+        <div id="streaming-content">
+            <div class="streaming-heading">CPU assets</div>
+            <div class="streaming-row streaming-columns"><span class="streaming-name">Asset</span><span>Pending</span><span>Ready</span><span>Failed</span></div>
+            <div id="streaming-rows"></div>
+            <div class="streaming-heading">Pipeline</div>
+            <div class="streaming-row streaming-columns"><span class="streaming-name">Stage</span><span>Queued</span><span>Active</span></div>
+            <div class="streaming-row"><span class="streaming-name">Fetch</span><span id="streaming-fetch-queued">0</span><span id="streaming-fetch-active">0</span></div>
+            <div class="streaming-row"><span class="streaming-name">Decode</span><span id="streaming-decode-queued">0</span><span id="streaming-decode-active">0</span></div>
+            <div class="streaming-heading">Particles</div>
+            <div id="streaming-particles"></div>
+            <div class="streaming-heading">Avatars not drawn</div>
+            <div id="streaming-held"></div>
+            <div id="streaming-failure-section" class="gone"><div class="streaming-heading">Failed assets</div><div id="streaming-failures"></div><div id="streaming-more"></div></div>
+        </div>
+    </prism-window>
+</body>
+</template>

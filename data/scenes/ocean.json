@@ -1,0 +1,153 @@
+{
+ "title": "Ocean",
+ "order": 3,
+ "events": "ocean.events",
+ "size": 512,
+ "water": 20.0,
+ "views": [
+  {
+   "name": "shore",
+   "label": "Shore",
+   "position": [
+    180.0,
+    247.5,
+    25.489
+   ],
+   "look_at": [
+    220.0,
+    367.5,
+    24
+   ],
+   "note": "the sea and the haze gauges from the beach"
+  },
+  {
+   "name": "sunset-shore",
+   "label": "Toward the sun",
+   "position": [
+    99.9,
+    276.8,
+    23.484
+   ],
+   "look_at": [
+    -13.1,
+    340.8,
+    26
+   ],
+   "note": "the sun over the water, west"
+  },
+  {
+   "name": "pier",
+   "label": "Pier",
+   "position": [
+    176,
+    312.0,
+    23.3
+   ],
+   "look_at": [
+    176,
+    232.0,
+    25
+   ],
+   "note": "back at the island from the end of the pier"
+  },
+  {
+   "name": "underwater",
+   "label": "Underwater",
+   "position": [
+    180,
+    277.0,
+    17
+   ],
+   "look_at": [
+    183,
+    292.0,
+    14
+   ],
+   "note": "below the surface beside the pier: blocks by depth"
+  },
+  {
+   "name": "cliff",
+   "label": "Cliff",
+   "position": [
+    350,
+    148,
+    24
+   ],
+   "look_at": [
+    298,
+    192,
+    32
+   ],
+   "note": "the headland's cliff and the lighthouse from the sea"
+  },
+  {
+   "name": "horizon",
+   "label": "Horizon",
+   "position": [
+    260,
+    420,
+    21
+   ],
+   "look_at": [
+    360,
+    560,
+    21
+   ],
+   "note": "1 m over open water, at the horizon"
+  },
+  {
+   "name": "sky",
+   "label": "Sky",
+   "position": [
+    200,
+    330,
+    22
+   ],
+   "look_at": [
+    230,
+    380,
+    60
+   ],
+   "note": "the sky, 40 degrees up"
+  },
+  {
+   "name": "lagoon",
+   "label": "Lagoon",
+   "position": [
+    107.375,
+    280.375,
+    23.5
+   ],
+   "look_at": [
+    90,
+    300,
+    19
+   ],
+   "note": "shallow water over sand"
+  },
+  {
+   "name": "aerial",
+   "label": "Aerial",
+   "position": [
+    40,
+    -40,
+    170
+   ],
+   "look_at": [
+    220,
+    220,
+    20
+   ],
+   "note": "the island from the air"
+  }
+ ],
+ "day_position": 0.62,
+ "sun": [
+  290,
+  14
+ ],
+ "settings": {
+  "graphics.draw_distance": 512
+ },
+ "prims": 230
+}

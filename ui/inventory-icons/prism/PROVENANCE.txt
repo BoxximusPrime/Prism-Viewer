@@ -1,0 +1,4 @@
+Inventory item icons copied without modification from the original Prism viewer:
+indra/newview/skins/default/textures/icons/Inv_*.png (E:/BoxxyViewer).
+The original viewer includes the LGPL 2.1 license in its LICENSE file; a copy
+is included in third_party/licenses/SecondLife-LGPL-2.1.txt.

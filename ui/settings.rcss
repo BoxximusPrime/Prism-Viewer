@@ -1,0 +1,108 @@
+#settings { width: 880dp; height: 710dp; max-width: 94vw; max-height: 86vh; }
+#settings .window-content { display: flex; flex-direction: column; overflow: hidden; }
+/* Fixed-height row so each column scrolls on its own (same height:0 trick as the inventory columns). */
+.settings-layout { display: flex; flex: 1 1 0; height: 0; min-height: 0; gap: 10dp; }
+
+/* Sidebar: category names are small headings, pages are the links under them. */
+.settings-nav { width: 240dp; flex: 0 1 240dp; min-width: 110dp; box-sizing: border-box; min-height: 0; overflow-y: auto; clip: always; padding: 8dp 8dp 10dp; }
+.settings-group, .settings-link { display: block; width: 100%; box-sizing: border-box; text-align: left; }
+/* Each category: its name, then its pages on a card of their own. */
+.settings-group { color: #b4b4b4; font-size: 12dp; font-weight: bold; text-transform: uppercase; padding: 0 6dp 6dp; }
+.settings-group.open { color: var(--text); }
+.settings-children { margin: 0 0 14dp; padding: 3dp; background-color: #1a1c1f; border: 1dp #2c2e31; border-radius: 6dp; }
+.settings-link { margin: 1dp 0; padding: 6dp 10dp; color: #c4c4c4; border-radius: 4dp; }
+.settings-link:hover { background-color: #24272a; }
+.settings-link:hover { color: var(--text); }
+.settings-link.selected { color: #f2f2f2; background-color: #414141; border-color: transparent; }
+.settings-page.gone { display: none; }
+
+/* Pages: a title, then sections of rows on cards. */
+.settings-pages { flex: 1 1 auto; min-width: 150dp; min-height: 0; box-sizing: border-box; overflow-y: auto; clip: always; padding: 12dp 16dp 4dp; }
+.settings-heading { display: flex; align-items: center; justify-content: space-between; min-height: 30dp; margin-bottom: 12dp; }
+.settings-heading h1 { font-size: 20dp; margin: 0; }
+.settings-heading button { padding: 4dp 12dp; }
+.settings-section { margin-bottom: 16dp; }
+.settings-section h2 { display: block; font-size: 11dp; font-weight: normal; text-transform: uppercase; color: #8a8a8a; margin: 0 0 6dp 2dp; }
+.settings-card { padding: 0 12dp; background-color: #1a1c1f; border: 1dp #282a2d; border-radius: 6dp; }
+
+/* One row for every setting: label on the left, control on the right. Sliders add a value at the end. */
+.setting { display: flex; align-items: center; min-height: 38dp; border-bottom: 1dp #282a2d; }
+.setting:last-child { border-bottom-width: 0; }
+.setting.unavailable { opacity: 0.45; }
+.setting label { flex: 1 1 auto; margin: 4dp 12dp 4dp 0; }
+.setting.slider label { flex: 0 0 40%; }
+.setting.slider input { flex: 1 1 0; min-width: 0; }
+.setting-value { flex-shrink: 0; width: 56dp; text-align: right; color: var(--muted); white-space: nowrap; }
+.setting-reset { flex-shrink: 0; margin-left: 10dp; padding: 3dp 10dp; }
+.setting select { width: 150dp; flex-shrink: 0; }
+#logout.gone { display: none; }
+
+/* Keybindings: action, its key, the default. Double-click a row to set its key; a changed row shows Reset while hovered. */
+.key-columns, .key-row { display: flex; align-items: center; }
+.key-columns { padding: 0 13dp 6dp; font-size: 11dp; text-transform: uppercase; color: #8a8a8a; }
+.key-row { min-height: 32dp; border-bottom: 1dp #282a2d; cursor: pointer; }
+.key-row:last-child { border-bottom-width: 0; }
+.key-row:hover { background-color: #212427; }
+.key-action { flex: 1 1 auto; min-width: 0; margin-right: 12dp; }
+.key-binding, .key-default { flex: 0 0 150dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key-default { color: var(--muted); }
+.key-row.changed .key-binding { color: #e8b84a; }
+/* Reset keeps its width on every row so the columns line up; it shows only on a hovered row with a changed key. */
+.key-reset { flex: 0 0 auto; width: 62dp; box-sizing: border-box; margin-left: 8dp; visibility: hidden; }
+.key-row.changed:hover .key-reset { visibility: visible; }
+.keybindings-note { display: block; margin: -4dp 2dp 14dp; color: var(--muted); }
+.key-row.stolen .key-binding { color: #ee4a3f; }
+.key-row.listening { background-color: #2a3340; }
+.key-row.listening .key-binding { color: #8fc3ff; }
+
+@media (max-width: 460dp) {
+    #settings { width: 94vw; }
+    .settings-nav { width: 116dp; padding-left: 4dp; padding-right: 4dp; }
+    .settings-group, .settings-link { padding-left: 6dp; padding-right: 6dp; }
+    .settings-pages { padding-left: 10dp; padding-right: 6dp; }
+    .setting.slider, .settings-choice { flex-wrap: wrap; padding-bottom: 6dp; }
+    .setting.slider label, .settings-choice label { flex: 1 1 100%; }
+    .settings-choice select { width: 100%; box-sizing: border-box; }
+}
+.voice-device select { width: 260dp; max-width: 60%; }
+.voice-device selectvalue { overflow: hidden; text-overflow: ellipsis; }
+#voice-meter-state { color: #e8b84a; }
+#voice-meter-state.clipping { color: #ee4a3f; }
+/* The level bar: -60 dBFS at the left, full scale at the right. Its zones match meter_level() in src/voice.cpp:
+   normal speech -24 to -12 dBFS (60-80%), loud -12 to -6 (80-90%), too loud above -6 (90-100%). */
+#voice-meter { position: relative; height: 12dp; margin-top: 6dp; background-color: #1d1d1d; border: 1dp #505050; border-radius: 4dp; overflow: hidden; }
+.voice-zone { position: absolute; top: 0; height: 100%; }
+.voice-zone-target { left: 60%; width: 20%; background-color: #62d65a2e; }
+.voice-zone-warning { left: 80%; width: 10%; background-color: #e8b84a40; }
+.voice-zone-clip { left: 90%; width: 10%; background-color: #ee4a3f4d; }
+#voice-meter-fill { position: absolute; left: 0; top: 0; width: 0%; height: 100%; background-color: #62d65a; }
+#voice-meter.warning #voice-meter-fill { background-color: #e8b84a; }
+#voice-meter.clipping #voice-meter-fill { background-color: #ee4a3f; }
+#voice-meter-peak { position: absolute; top: 0; left: 0%; width: 2dp; height: 100%; background-color: #f5f5f5; opacity: 0; }
+.voice-meter-scale { position: relative; height: 16dp; margin-top: 3dp; font-size: 11dp; color: var(--muted); }
+.voice-meter-scale span { position: absolute; top: 0; text-align: center; white-space: nowrap; }
+.voice-scale-quiet { left: 0; width: 60%; }
+.voice-scale-target { left: 60%; width: 20%; color: #8fdc88; }
+.voice-scale-warning { left: 80%; width: 10%; color: #e8b84a; }
+.voice-scale-clip { right: 0; color: #ee4a3f; }
+#voice-status { margin: -4dp 2dp 0; color: #e6ad69; }
+.voice-test { padding: 10dp 0 12dp; }
+.voice-test-label { display: flex; justify-content: space-between; align-items: center; }
+.performance-actions { display: flex; flex-wrap: wrap; gap: 8dp; padding: 12dp 0; }
+.performance-actions button { padding: 5dp 12dp; }
+#performance-status { margin: -4dp 2dp 0; }
+/* A mute button after each volume's percentage. */
+.setting-mute { flex-shrink: 0; margin-left: 6dp; }
+/* Feature cost: each feature's time on the graphics card, its share of the frame as a bar, and its switch. */
+#feature-cost-total { color: var(--muted); white-space: nowrap; }
+.feature-cost-row { display: flex; align-items: center; min-height: 34dp; border-bottom: 1dp #282a2d; }
+.feature-cost-row:last-child { border-bottom-width: 0; }
+.feature-cost-name { flex: 0 0 38%; margin-right: 12dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feature-cost-name.link { cursor: pointer; }
+.feature-cost-name.link:hover { color: #8fc3ff; }
+.feature-cost-bar { flex: 1 1 0; min-width: 0; height: 6dp; background-color: #24272a; border-radius: 3dp; overflow: hidden; }
+.feature-cost-fill { width: 0%; height: 100%; background-color: #7c8cf0; border-radius: 3dp; }
+.feature-cost-value { flex-shrink: 0; width: 64dp; text-align: right; color: var(--muted); white-space: nowrap; }
+.feature-cost-toggle { flex-shrink: 0; margin-left: 14dp; }
+span.feature-cost-toggle { width: 16dp; }
+.feature-cost-row.off .feature-cost-name, .feature-cost-row.off .feature-cost-value { color: #6a6a6a; }

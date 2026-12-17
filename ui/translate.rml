@@ -1,0 +1,9 @@
+<template name="translate"><head></head><body>
+<prism-window id="translate" title="Translation" class="translate-window hidden window-animated">
+<label class="translate-option"><input id="translate-enabled" type="checkbox" /><span>Translate chat on this computer</span></label>
+<div id="translate-about" class="translate-note"></div>
+<div class="translate-state"><span id="translate-dot" class="translate-dot"></span><span id="translate-state-text">Off</span></div>
+<div id="translate-progress" class="translate-progress gone"><div id="translate-progress-fill" class="translate-progress-fill"></div></div>
+<div id="translate-progress-text" class="translate-note gone"></div>
+</prism-window>
+</body></template>

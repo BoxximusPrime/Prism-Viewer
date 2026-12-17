@@ -1,0 +1,130 @@
+<template name="color-picker"><head></head><body>
+<prism-window id="color-picker" title="Color" class="color-picker-window hidden window-animated">
+<div class="color-layout">
+    <div class="color-modes">
+        <button class="color-mode selected" data-mode="spectrum" title="Hue across, saturation down; lightness at the side">Spectrum</button>
+        <button class="color-mode" data-mode="square" title="Saturation across, brightness down; hue at the side">Square</button>
+        <button class="color-mode" data-mode="sliders" title="Hue, saturation and lightness">HSL</button>
+    </div>
+
+    <div class="color-stage">
+        <div class="color-page" data-mode="spectrum">
+            <prism-color-surface id="color-spectrum" class="color-field" axis="xy" title="Hue and saturation" />
+            <prism-color-surface id="color-spectrum-light" class="color-strip" axis="y" title="Lightness" />
+        </div>
+        <div class="color-page gone" data-mode="square">
+            <prism-color-surface id="color-square" class="color-field" axis="xy" title="Saturation and brightness" />
+            <prism-color-surface id="color-square-hue" class="color-strip" axis="y" title="Hue" />
+        </div>
+        <div class="color-page color-sliders gone" data-mode="sliders">
+            <div class="color-slider-row">
+                <label for="color-h">Hue</label>
+                <prism-color-surface id="color-slider-h" class="color-track" axis="x" />
+                <input id="color-h" class="color-num" type="text" maxlength="8" /><span class="color-unit">&#176;</span>
+            </div>
+            <div class="color-slider-row">
+                <label for="color-s">Saturation</label>
+                <prism-color-surface id="color-slider-s" class="color-track" axis="x" />
+                <input id="color-s" class="color-num" type="text" maxlength="8" /><span class="color-unit">%</span>
+            </div>
+            <div class="color-slider-row">
+                <label for="color-l">Lightness</label>
+                <prism-color-surface id="color-slider-l" class="color-track" axis="x" />
+                <input id="color-l" class="color-num" type="text" maxlength="8" /><span class="color-unit">%</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="color-compare">
+        <div id="color-new" class="color-compare-new"><span>New</span></div>
+        <button id="color-original" class="color-compare-original" title="Go back to the colour you started with"><span>Original</span></button>
+    </div>
+
+    <div class="color-values">
+        <div class="color-section-head">
+            <span class="color-section-title">Values</span>
+            <button id="color-paste" class="color-action" title="Set the colour from the clipboard: hex, RGB, normalized or a vector">Paste</button>
+        </div>
+        <div class="color-row">
+            <label for="color-r">RGB</label>
+            <span class="color-channel color-red">R</span><input id="color-r" class="color-num" type="text" maxlength="5" />
+            <span class="color-channel color-green">G</span><input id="color-g" class="color-num" type="text" maxlength="5" />
+            <span class="color-channel color-blue">B</span><input id="color-b" class="color-num" type="text" maxlength="5" />
+            <button class="color-action color-copy" data-format="rgb" title="Copy as 0-255 components">Copy</button>
+        </div>
+        <div class="color-row">
+            <label for="color-hex">Hex</label>
+            <input id="color-hex" class="color-wide" type="text" maxlength="9" />
+            <button class="color-action color-copy" data-format="hex" title="Copy as #RRGGBB">Copy</button>
+        </div>
+        <div class="color-row">
+            <label for="color-nr">Normalized</label>
+            <span class="color-channel color-red">R</span><input id="color-nr" class="color-num" type="text" maxlength="8" />
+            <span class="color-channel color-green">G</span><input id="color-ng" class="color-num" type="text" maxlength="8" />
+            <span class="color-channel color-blue">B</span><input id="color-nb" class="color-num" type="text" maxlength="8" />
+            <button class="color-action color-copy" data-format="normalized" title="Copy as 0-1 components">Copy</button>
+        </div>
+        <div class="color-row">
+            <label for="color-vector">Vector</label>
+            <input id="color-vector" class="color-wide" type="text" maxlength="64" />
+            <button class="color-action color-copy" data-format="vector" title="Copy as an LSL vector">Copy</button>
+        </div>
+    </div>
+
+    <div class="color-swatches">
+        <div class="color-swatch-group">
+            <span class="color-swatch-label">Palette</span>
+            <div class="color-swatch-lines">
+            <div class="color-swatch-line">
+                <button class="color-swatch" data-color="#FFFFFF" title="#FFFFFF" style="background-color: #FFFFFF;"></button>
+                <button class="color-swatch" data-color="#C0C0C0" title="#C0C0C0" style="background-color: #C0C0C0;"></button>
+                <button class="color-swatch" data-color="#808080" title="#808080" style="background-color: #808080;"></button>
+                <button class="color-swatch" data-color="#404040" title="#404040" style="background-color: #404040;"></button>
+                <button class="color-swatch" data-color="#000000" title="#000000" style="background-color: #000000;"></button>
+                <button class="color-swatch" data-color="#FF0000" title="#FF0000" style="background-color: #FF0000;"></button>
+                <button class="color-swatch" data-color="#FF8000" title="#FF8000" style="background-color: #FF8000;"></button>
+                <button class="color-swatch" data-color="#FFFF00" title="#FFFF00" style="background-color: #FFFF00;"></button>
+                <button class="color-swatch" data-color="#80FF00" title="#80FF00" style="background-color: #80FF00;"></button>
+                <button class="color-swatch" data-color="#00FF00" title="#00FF00" style="background-color: #00FF00;"></button>
+            </div>
+            <div class="color-swatch-line">
+                <button class="color-swatch" data-color="#00FF80" title="#00FF80" style="background-color: #00FF80;"></button>
+                <button class="color-swatch" data-color="#00FFFF" title="#00FFFF" style="background-color: #00FFFF;"></button>
+                <button class="color-swatch" data-color="#0080FF" title="#0080FF" style="background-color: #0080FF;"></button>
+                <button class="color-swatch" data-color="#0000FF" title="#0000FF" style="background-color: #0000FF;"></button>
+                <button class="color-swatch" data-color="#8000FF" title="#8000FF" style="background-color: #8000FF;"></button>
+                <button class="color-swatch" data-color="#FF00FF" title="#FF00FF" style="background-color: #FF00FF;"></button>
+                <button class="color-swatch" data-color="#FF0080" title="#FF0080" style="background-color: #FF0080;"></button>
+                <button class="color-swatch" data-color="#800000" title="#800000" style="background-color: #800000;"></button>
+                <button class="color-swatch" data-color="#804000" title="#804000" style="background-color: #804000;"></button>
+                <button class="color-swatch" data-color="#008080" title="#008080" style="background-color: #008080;"></button>
+            </div>
+            </div>
+        </div>
+        <div class="color-swatch-group">
+            <span class="color-swatch-label">Recent</span>
+            <div class="color-swatch-lines">
+            <div id="color-recent" class="color-swatch-line">
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+                <button class="color-swatch empty" disabled="disabled"></button>
+            </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="color-footer">
+        <div id="color-status"></div>
+        <button id="color-cancel">Cancel</button>
+        <button id="color-ok" class="primary">OK</button>
+    </div>
+</div>
+</prism-window>
+</body></template>

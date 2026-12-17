@@ -1,0 +1,4 @@
+Fallback avatar and toolbar icons are copied from the original Prism viewer's
+skins/default/textures/icons directory: Generic_Person_Large, Generic_Person,
+Conv_toolbar_open_call, Conv_toolbar_add_person, Conv_toolbar_arrow_sw,
+Conv_toolbar_arrow_ne, and Conv_toolbar_collapse.

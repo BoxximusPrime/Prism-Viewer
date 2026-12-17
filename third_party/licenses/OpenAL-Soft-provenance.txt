@@ -1,0 +1,23 @@
+OpenAL Soft 1.25.2
+Source: https://github.com/kcat/openal-soft
+Revision: b2c48f7718ef3fcf67921a8b6534c4914e328970
+License: LGPL version 2 or later (see OpenAL-Soft-LGPL.txt).
+Source is fetched unchanged by CMake into build/release/_deps/openal_soft-src.
+
+Bundled component notices copied from this revision:
+  COPYING -> OpenAL-Soft-LGPL.txt
+  BSD-3Clause -> OpenAL-Soft-BSD-3-Clause.txt
+  LICENSE-pffft -> OpenAL-Soft-PFFFT.txt
+  fmt-11.2.0/LICENSE -> OpenAL-Soft-fmt-MIT.txt
+  gsl/LICENSE -> OpenAL-Soft-GSL-MIT.txt
+  docs/hrtf.txt -> OpenAL-Soft-HRTF.txt
+
+This release embeds the MIT KEMAR-derived default HRTF described in docs/hrtf.txt.
+The Apache-licensed SADIE dataset documented on upstream main is not in this pin.
+
+The dependency is built as a DLL and copied alongside the development executable.
+Before distributing it with Prism, provide the applicable notices and license
+texts and the exact corresponding library source, including build scripts and
+any future patches. Preserve users' ability to replace/relink the library and
+debug their modifications, under the chosen LGPL version. These development
+build settings alone are not a distribution package.

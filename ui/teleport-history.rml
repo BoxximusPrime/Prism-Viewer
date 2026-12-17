@@ -1,0 +1,15 @@
+<template name="teleport-history"><head></head><body>
+<prism-window id="teleport-history" title="Teleport History" class="hidden window-animated">
+    <div class="th-search"><img src="location-search.png" /><input id="th-search" type="text" maxlength="64" placeholder="Search" /></div>
+    <div id="th-list"></div>
+    <div id="th-empty" class="gone"></div>
+    <div id="th-status"></div>
+    <div id="th-menu" class="inventory-item-menu gone">
+        <button id="th-menu-teleport" class="flat">Teleport</button>
+        <button id="th-menu-view" class="flat">View</button>
+        <button id="th-menu-map" class="flat">Show on Map</button>
+        <button id="th-menu-copy" class="flat">Copy SLurl</button>
+        <button id="th-menu-remove" class="flat">Remove from History</button>
+    </div>
+</prism-window>
+</body></template>

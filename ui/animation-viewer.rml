@@ -1,0 +1,21 @@
+<template name="animation-viewer">
+<head></head>
+<body>
+<prism-window id="animation-viewer" class="hidden" title="Animation">
+    <div id="animation-viewer-name"></div>
+    <div class="animation-viewer-buttons">
+        <button id="animation-play-local">Play Local</button>
+        <button id="animation-play-world">Play World</button>
+    </div>
+    <div id="animation-scrub" class="idle">
+        <button id="animation-pause">Pause</button>
+        <button id="animation-nudge-back" class="animation-nudge" title="Previous frame">&#x2039;</button>
+        <input id="animation-progress" type="range" min="0" max="1" step="0.0001" value="0" />
+        <button id="animation-nudge-forward" class="animation-nudge" title="Next frame">&#x203a;</button>
+        <span id="animation-time">0.00</span>
+    </div>
+    <label class="animation-viewer-option"><input id="animation-pause-ao" type="checkbox" checked="checked" /><span>Pause AO while playing in world</span></label>
+    <div id="animation-viewer-status"></div>
+</prism-window>
+</body>
+</template>

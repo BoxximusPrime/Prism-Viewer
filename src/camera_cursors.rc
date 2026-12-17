@@ -1,0 +1,5 @@
+TOOLZOOMIN CURSOR "../ui/cursors/lltoolzoomin.cur"
+TOOLCAMERA CURSOR "../ui/cursors/lltoolcamera.cur"
+TOOLPAN CURSOR "../ui/cursors/lltoolpan.cur"
+TOOLBUY CURSOR "../ui/cursors/toolbuy.cur"
+TOOLCREATE CURSOR "../ui/cursors/lltoolcreate.cur"

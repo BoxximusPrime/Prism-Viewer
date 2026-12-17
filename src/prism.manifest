@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Merged into the manifest the linker embeds. heapType selects the segment heap for the process
+     (Windows 10 2004 and later; ignored before). The default NT heap keeps freed blocks between
+     16 KB and 508 KB on one sorted list that it walks under the heap's single lock, and with tens
+     of gigabytes loaded and every pipeline thread allocating, the render thread spent a third of
+     its time in that heap (doc/performance/2026-11-10-rendering-review.md, 2026-11-14).
+     activeCodePage makes the program's narrow strings UTF-8 (Windows 10 1903 and later), so std::filesystem::path::string(),
+     fopen and the narrow file streams keep a user or folder name in any script instead of throwing. -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <heapType xmlns="http://schemas.microsoft.com/SMI/2020/WindowsSettings">SegmentHeap</heapType>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>

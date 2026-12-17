@@ -1,0 +1,23 @@
+<template name="notecard-editor"><head></head><body>
+<prism-window id="notecard-editor" title="Notecard" class="notecard-window hidden window-animated">
+<div class="notecard-layout">
+    <div class="notecard-toolbar">
+        <button id="notecard-save" class="button-accent" title="Save the notecard (Ctrl+S)">Save</button>
+        <button id="notecard-undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="notecard-redo" title="Redo (Ctrl+Y)">Redo</button>
+        <button id="notecard-find-toggle" title="Find text (Ctrl+F)">Find</button>
+        <div class="notecard-spacer"></div>
+        <div class="notecard-check"><input id="notecard-wrap" type="checkbox" checked="checked" /><label for="notecard-wrap" title="Break long lines at the window's edge">Wrap text</label></div>
+        <span id="notecard-items" class="notecard-items"></span>
+    </div>
+    <div id="notecard-find" class="notecard-find gone">
+        <input id="notecard-find-text" type="text" maxlength="200" placeholder="Find" />
+        <div class="notecard-check"><input id="notecard-find-case" type="checkbox" /><label for="notecard-find-case">Match case</label></div>
+        <button id="notecard-find-next" title="Find the next match (Enter)">Next</button>
+        <button id="notecard-find-close" title="Close (Escape)">Close</button>
+    </div>
+    <prism-code-editor id="notecard-code" class="notecard-code" />
+    <div class="notecard-status"><span id="notecard-message"></span><div class="notecard-spacer"></div><span id="notecard-position"></span></div>
+</div>
+</prism-window>
+</body></template>

@@ -1,0 +1,24 @@
+/* Teleport History (src/ui_teleport_history.cpp). */
+#teleport-history { left: 12vw; top: 12vh; width: 380dp; height: 520dp; min-width: 280dp; min-height: 260dp; max-width: 94vw; max-height: 90vh; }
+#teleport-history .window-content { display: flex; flex-direction: column; overflow: hidden; gap: 8dp; padding: 10dp; }
+.th-search { display: flex; align-items: center; gap: 6dp; flex-shrink: 0; padding: 0 8dp; background-color: #1a1a1a; border: 1dp var(--edge); border-radius: var(--control-radius); }
+.th-search img { width: 14dp; height: 14dp; flex-shrink: 0; opacity: 0.7; }
+#th-search { flex: 1 1 0; min-width: 0; border-width: 0; background-color: transparent; padding-left: 0; }
+#th-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4dp; background-color: #131313; border: 1dp #3a3a3a; border-radius: 6dp; }
+.th-section { margin-bottom: 4dp; }
+.th-group { display: flex; align-items: center; gap: 6dp; width: 100%; box-sizing: border-box; height: 26dp; padding: 0 6dp; text-align: left; color: #b4b4b4; font-size: 12dp; font-weight: bold; text-transform: uppercase; border-radius: 4dp; }
+.th-group img { width: 12dp; height: 12dp; flex-shrink: 0; pointer-events: none; }
+.th-group span { pointer-events: none; }
+.th-rows { padding: 2dp 0 4dp; }
+.th-row { display: flex; align-items: center; gap: 8dp; height: 28dp; padding: 0 6dp 0 22dp; border-radius: 4dp; color: #dcdcdc; }
+.th-row:hover { background-color: #262626; }
+.th-row.selected { background-color: #315d3e; color: #ffffff; }
+.th-row img { width: 16dp; height: 16dp; flex-shrink: 0; pointer-events: none; }
+.th-title { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.th-time { flex-shrink: 0; color: #8a8a8a; font-size: 11dp; pointer-events: none; }
+.th-info { flex-shrink: 0; width: 20dp; height: 20dp; padding: 0; border-radius: 10dp; font-size: 12dp; font-weight: bold; text-align: center; visibility: hidden; }
+.th-row:hover .th-info, .th-row.selected .th-info { visibility: visible; }
+#th-empty { flex-shrink: 0; color: var(--muted); padding: 2dp 4dp; }
+#th-empty.gone { display: none; }
+#th-status { flex-shrink: 0; min-height: 16dp; color: #e6ad69; font-size: 12dp; }
+#th-menu { width: 180dp; z-index: 10; }

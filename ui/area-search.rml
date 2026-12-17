@@ -1,0 +1,31 @@
+<template name="area-search"><head></head><body>
+<prism-window id="area-search" title="Area Search" class="hidden window-animated">
+    <div class="as-line">
+        <div class="as-search"><img src="inventory-icons/search.png" /><input id="as-query" type="text" maxlength="1024" placeholder="Search" /></div>
+        <label class="as-check"><input id="as-fuzzy" type="checkbox" /><span>Fuzzy</span></label>
+    </div>
+    <div class="as-line">
+        <span class="as-label">Within</span><input id="as-radius" type="text" maxlength="4" value="96" /><span class="as-unit">m</span>
+        <label class="as-check"><input id="as-payable" type="checkbox" /><span>Payable</span></label>
+        <label class="as-check"><input id="as-scripted" type="checkbox" /><span>Scripted</span></label>
+        <label class="as-check"><input id="as-for-sale" type="checkbox" /><span>For sale</span></label>
+        <label class="as-check"><input id="as-mine" type="checkbox" /><span>Owned by me</span></label>
+    </div>
+    <div class="as-line">
+        <span class="as-label">Owner</span><span id="as-owner-name">Anyone</span>
+        <button id="as-owner-choose">Choose...</button><button id="as-owner-clear" disabled="">Clear</button>
+    </div>
+    <div id="as-owner-picker" class="gone">
+        <input id="as-owner-input" type="text" maxlength="63" placeholder="Resident name" />
+        <div id="as-owner-results"></div>
+    </div>
+    <div id="as-header">
+        <button class="as-sort as-metres flat selected" data-column="0">Metres</button>
+        <button class="as-sort as-name flat" data-column="1">Object</button>
+        <button class="as-sort as-desc flat" data-column="2">Description</button>
+        <button class="as-sort as-flags flat" data-column="3">Flags</button>
+    </div>
+    <div id="as-list"><div id="as-list-top"></div><div id="as-list-rows"></div><div id="as-list-bottom"></div></div>
+    <div class="as-footer"><div id="as-status"></div><button id="as-refresh">Refresh</button></div>
+</prism-window>
+</body></template>

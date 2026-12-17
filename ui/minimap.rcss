@@ -1,0 +1,22 @@
+/* Minimap (src/ui_minimap.cpp). Tiles use the World Map's .map-tile styles. No title bar: the map fills the window and
+   drags it (it has no panning) unless locked, and the close button floats over its top right corner while hovered.
+   Tiles and dots sit in #minimap-world, which follows the camera by transform; the cone and your dot are moved the same way. */
+#minimap { left: auto; right: 20dp; top: auto; bottom: 20dp; width: 230dp; height: 230dp; min-width: 120dp; min-height: 120dp; max-width: 90vw; max-height: 90vh; padding: 0; }
+#minimap .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+#minimap .window-titlebar, #minimap .window-titlebar:hover, #minimap.window-focused .window-titlebar { position: absolute; top: 5dp; right: 5dp; z-index: 1; height: auto;
+    margin: 0; padding: 0; background-color: transparent; border: 0; opacity: 0; transition: opacity 0.15s cubic-out; }
+#minimap:hover .window-titlebar { opacity: 1; }
+#minimap .window-move, #minimap .window-extra, #minimap .window-focus-edge { display: none; }
+#minimap .window-close { margin: 0; width: 24dp; height: 22dp; font-size: 18dp; line-height: 18dp; background-color: #000000a0; border-radius: 5dp; }
+#minimap .window-close:hover { background-color: #C42B3B; }
+#minimap-canvas { display: block; position: relative; drag: drag; flex: 1 1 0; min-height: 0; overflow: hidden; clip: always; background-color: #1d3b56; border-radius: 7dp; }
+#minimap-world { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.minimap-avatar { pointer-events: auto; position: absolute; width: 7dp; height: 7dp; margin: -4dp 0 0 -4dp; border-radius: 4dp; background-color: #22e04a; border: 1dp #0b2e12; }
+.minimap-avatar.friend { background-color: #ffe23a; border-color: #4a3d00; }
+#minimap-self { position: absolute; left: 50%; top: 50%; width: 10dp; height: 10dp; margin: -5dp 0 0 -5dp; border-radius: 5dp; background-color: #ffffff; border: 2dp var(--accent); pointer-events: none; }
+/* A triangle with its apex on you, turned about the apex toward where the camera looks. */
+#minimap-cone { position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -60dp 0 0 -60dp; border-left: 60dp transparent; border-right: 60dp transparent; border-top: 60dp #ffffff26;
+    transform-origin: 50% 100%; pointer-events: none; }
+#minimap-menu { position: absolute; z-index: 1000; min-width: 150dp; padding: 4dp; background-color: #222222; border: 1dp #575757; border-radius: 6dp; pointer-events: auto; }
+#minimap-menu.gone { display: none; }
+#minimap-menu button { display: block; white-space: nowrap; width: 100%; height: 30dp; padding: 5dp 9dp; text-align: left; }

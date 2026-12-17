@@ -1,0 +1,165 @@
+{
+ "title": "Lighting",
+ "order": 2,
+ "events": "lighting.events",
+ "size": 256,
+ "water": null,
+ "views": [
+  {
+   "name": "overview",
+   "label": "Overview",
+   "position": [
+    100,
+    8,
+    40
+   ],
+   "look_at": [
+    110,
+    70,
+    20
+   ],
+   "note": "every exhibit from the south"
+  },
+  {
+   "name": "cornell",
+   "label": "Cornell box",
+   "position": [
+    141.0,
+    96.0,
+    23.5
+   ],
+   "look_at": [
+    126.0,
+    96.0,
+    22.2
+   ],
+   "note": "red and green bounce onto the white floor and blocks"
+  },
+  {
+   "name": "gaps",
+   "label": "Gaps",
+   "position": [
+    50.0,
+    31.0,
+    22.5
+   ],
+   "look_at": [
+    50.0,
+    40.0,
+    20.8
+   ],
+   "note": "occlusion deepens as the gaps narrow (2 cm to 80 cm)"
+  },
+  {
+   "name": "corners",
+   "label": "Corners and steps",
+   "position": [
+    78,
+    30.0,
+    23
+   ],
+   "look_at": [
+    80,
+    40.0,
+    21
+   ],
+   "note": "creases in corners and under each step"
+  },
+  {
+   "name": "balls-and-posts",
+   "label": "Balls and posts",
+   "position": [
+    106,
+    31.0,
+    22.5
+   ],
+   "look_at": [
+    106,
+    40.0,
+    21
+   ],
+   "note": "contact under balls; posts 2 cm to 1 m from a wall"
+  },
+  {
+   "name": "tables",
+   "label": "Tables",
+   "position": [
+    129,
+    32.0,
+    22
+   ],
+   "look_at": [
+    129,
+    40.0,
+    20.3
+   ],
+   "note": "shade under table tops 10 cm to 1 m up"
+  },
+  {
+   "name": "halo",
+   "label": "Halo",
+   "position": [
+    147.0,
+    28.0,
+    22
+   ],
+   "look_at": [
+    147.0,
+    44.0,
+    22
+   ],
+   "note": "no dark halo on the far wall around the near shapes"
+  },
+  {
+   "name": "bounce",
+   "label": "Bounce",
+   "position": [
+    72,
+    56.0,
+    24
+   ],
+   "look_at": [
+    74,
+    70.0,
+    21
+   ],
+   "note": "red, blue, yellow and green spilling onto white"
+  },
+  {
+   "name": "lamp-room",
+   "label": "Lamp room",
+   "position": [
+    104.0,
+    63.0,
+    21.8
+   ],
+   "look_at": [
+    104.0,
+    72.0,
+    21.2
+   ],
+   "note": "a glowing panel and a lamp in a dark room"
+  },
+  {
+   "name": "mirrors",
+   "label": "Mirrors",
+   "position": [
+    140.0,
+    63.0,
+    22
+   ],
+   "look_at": [
+    140.0,
+    70.0,
+    20.8
+   ],
+   "note": "the balls and cylinder mirror the stripes smoothly, without facets"
+  }
+ ],
+ "day_position": 0.5,
+ "sun": [
+  100,
+  35
+ ],
+ "prims": 131
+}

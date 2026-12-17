@@ -1,0 +1,15 @@
+/* Inventory keywords window (src/ui_inventory_keywords.cpp) and the words it colours in the inventory lists. */
+#inventory-keywords { left: 34vw; top: 18vh; width: 440dp; height: 430dp; min-width: 340dp; min-height: 360dp; padding: 14dp; }
+#inventory-keywords .window-content { display: flex; flex-direction: column; overflow-y: auto; }
+.ik-title { flex-shrink: 0; margin-top: 8dp; font-weight: bold; font-size: 15dp; }
+.ik-help { flex-shrink: 0; margin: 4dp 0 8dp; color: var(--muted); font-size: 12dp; line-height: 17dp; }
+#inventory-keywords input[type=text] { flex-shrink: 0; width: 100%; box-sizing: border-box; }
+.ik-color { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 8dp; }
+.ik-color-label { width: 90dp; flex-shrink: 0; }
+.ik-swatch-button { display: flex; flex-direction: row; align-items: center; padding: 4dp 10dp 4dp 4dp; cursor: pointer; }
+.ik-swatch { display: inline-block; width: 22dp; height: 22dp; margin-right: 8dp; border: 1dp #6b7480; border-radius: 4dp; pointer-events: none; }
+.ik-hex { font-size: 12dp; color: var(--muted); pointer-events: none; }
+.ik-footer { display: flex; flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; margin-top: 16dp; color: var(--muted); font-size: 12dp; }
+#inventory-keywords input.invalid { border-color: #c44; }
+.inventory-keyword { display: inline; }
+.inventory-keyword.folder { border-radius: 3dp; padding: 0 3dp; }

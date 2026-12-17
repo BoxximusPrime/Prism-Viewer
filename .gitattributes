@@ -1,0 +1,9 @@
+# Preserve checksummed upstream data, fixtures, and archived evidence.
+data/avatar/** -text
+doc/**/artifacts/** -text
+doc/ui-artifacts/** -text
+doc/ui-concepts/** -text
+fixtures/** -text
+third_party/sl/upstream/** -text
+fixtures/*.layer binary
+fixtures/*.reference.txt -text

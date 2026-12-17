@@ -1,0 +1,1596 @@
+# LSL words for the script editor. Made by tools/lsl_keywords.py; do not edit by hand.
+control	do	-	
+control	else	-	
+control	event	d	
+control	for	-	
+control	if	-	
+control	jump	-	
+control	print	-	
+control	return	-	
+control	state	-	
+control	while	-	
+type	float	-	
+type	integer	-	
+type	key	-	
+type	list	-	
+type	quaternion	-	
+type	rotation	-	
+type	string	-	
+type	vector	-	
+constant	ACTIVE	-	integer = 0x2
+constant	AGENT	-	integer = 0x1
+constant	AGENT_ALWAYS_RUN	-	integer = 0x1000
+constant	AGENT_ATTACHMENTS	-	integer = 0x2
+constant	AGENT_AUTOMATED	-	integer = 0x4000
+constant	AGENT_AUTOPILOT	-	integer = 0x2000
+constant	AGENT_AWAY	-	integer = 0x40
+constant	AGENT_BUSY	-	integer = 0x800
+constant	AGENT_BY_LEGACY_NAME	-	integer = 0x1
+constant	AGENT_BY_USERNAME	-	integer = 0x10
+constant	AGENT_CROUCHING	-	integer = 0x400
+constant	AGENT_FLOATING_VIA_SCRIPTED_ATTACHMENT	-	integer = 0x8000
+constant	AGENT_FLYING	-	integer = 0x1
+constant	AGENT_IN_AIR	-	integer = 0x100
+constant	AGENT_LIST_PARCEL	-	integer = 1
+constant	AGENT_LIST_PARCEL_OWNER	-	integer = 2
+constant	AGENT_LIST_REGION	-	integer = 4
+constant	AGENT_MOUSELOOK	-	integer = 0x8
+constant	AGENT_ON_OBJECT	-	integer = 0x20
+constant	AGENT_SCRIPTED	-	integer = 0x4
+constant	AGENT_SITTING	-	integer = 0x10
+constant	AGENT_TYPING	-	integer = 0x200
+constant	AGENT_WALKING	-	integer = 0x80
+constant	ALL_SIDES	-	integer = -1
+constant	ANIM_ON	-	integer = 0x1
+constant	ATTACH_ANY_HUD	-	integer = -1
+constant	ATTACH_AVATAR_CENTER	-	integer = 40
+constant	ATTACH_BACK	-	integer = 9
+constant	ATTACH_BELLY	-	integer = 28
+constant	ATTACH_CHEST	-	integer = 1
+constant	ATTACH_CHIN	-	integer = 12
+constant	ATTACH_FACE_JAW	-	integer = 47
+constant	ATTACH_FACE_LEAR	-	integer = 48
+constant	ATTACH_FACE_LEYE	-	integer = 50
+constant	ATTACH_FACE_REAR	-	integer = 49
+constant	ATTACH_FACE_REYE	-	integer = 51
+constant	ATTACH_FACE_TONGUE	-	integer = 52
+constant	ATTACH_GROIN	-	integer = 53
+constant	ATTACH_HEAD	-	integer = 2
+constant	ATTACH_HIND_LFOOT	-	integer = 54
+constant	ATTACH_HIND_RFOOT	-	integer = 55
+constant	ATTACH_HUD_BOTTOM	-	integer = 37
+constant	ATTACH_HUD_BOTTOM_LEFT	-	integer = 36
+constant	ATTACH_HUD_BOTTOM_RIGHT	-	integer = 38
+constant	ATTACH_HUD_CENTER_1	-	integer = 35
+constant	ATTACH_HUD_CENTER_2	-	integer = 31
+constant	ATTACH_HUD_TOP_CENTER	-	integer = 33
+constant	ATTACH_HUD_TOP_LEFT	-	integer = 34
+constant	ATTACH_HUD_TOP_RIGHT	-	integer = 32
+constant	ATTACH_LEAR	-	integer = 13
+constant	ATTACH_LEFT_PEC	-	integer = 29
+constant	ATTACH_LEYE	-	integer = 15
+constant	ATTACH_LFOOT	-	integer = 7
+constant	ATTACH_LHAND	-	integer = 5
+constant	ATTACH_LHAND_RING1	-	integer = 41
+constant	ATTACH_LHIP	-	integer = 25
+constant	ATTACH_LLARM	-	integer = 21
+constant	ATTACH_LLLEG	-	integer = 27
+constant	ATTACH_LPEC	d	integer = 30
+constant	ATTACH_LSHOULDER	-	integer = 3
+constant	ATTACH_LUARM	-	integer = 20
+constant	ATTACH_LULEG	-	integer = 26
+constant	ATTACH_LWING	-	integer = 45
+constant	ATTACH_MOUTH	-	integer = 11
+constant	ATTACH_NECK	-	integer = 39
+constant	ATTACH_NOSE	-	integer = 17
+constant	ATTACH_PELVIS	-	integer = 10
+constant	ATTACH_REAR	-	integer = 14
+constant	ATTACH_REYE	-	integer = 16
+constant	ATTACH_RFOOT	-	integer = 8
+constant	ATTACH_RHAND	-	integer = 6
+constant	ATTACH_RHAND_RING1	-	integer = 42
+constant	ATTACH_RHIP	-	integer = 22
+constant	ATTACH_RIGHT_PEC	-	integer = 30
+constant	ATTACH_RLARM	-	integer = 19
+constant	ATTACH_RLLEG	-	integer = 24
+constant	ATTACH_RPEC	d	integer = 29
+constant	ATTACH_RSHOULDER	-	integer = 4
+constant	ATTACH_RUARM	-	integer = 18
+constant	ATTACH_RULEG	-	integer = 23
+constant	ATTACH_RWING	-	integer = 46
+constant	ATTACH_TAIL_BASE	-	integer = 43
+constant	ATTACH_TAIL_TIP	-	integer = 44
+constant	AVOID_CHARACTERS	-	integer = 1
+constant	AVOID_DYNAMIC_OBSTACLES	-	integer = 2
+constant	AVOID_NONE	-	integer = 0
+constant	BEACON_MAP	-	integer = 1
+constant	CAMERA_ACTIVE	-	integer = 12
+constant	CAMERA_BEHINDNESS_ANGLE	-	integer = 8
+constant	CAMERA_BEHINDNESS_LAG	-	integer = 9
+constant	CAMERA_DISTANCE	-	integer = 7
+constant	CAMERA_FOCUS	-	integer = 17
+constant	CAMERA_FOCUS_LAG	-	integer = 6
+constant	CAMERA_FOCUS_LOCKED	-	integer = 22
+constant	CAMERA_FOCUS_OFFSET	-	integer = 1
+constant	CAMERA_FOCUS_THRESHOLD	-	integer = 11
+constant	CAMERA_PITCH	-	integer = 0
+constant	CAMERA_POSITION	-	integer = 13
+constant	CAMERA_POSITION_LAG	-	integer = 5
+constant	CAMERA_POSITION_LOCKED	-	integer = 21
+constant	CAMERA_POSITION_THRESHOLD	-	integer = 10
+constant	CHANGED_ALLOWED_DROP	-	integer = 0x40
+constant	CHANGED_COLOR	-	integer = 0x2
+constant	CHANGED_INVENTORY	-	integer = 0x1
+constant	CHANGED_LINK	-	integer = 0x20
+constant	CHANGED_MEDIA	-	integer = 0x800
+constant	CHANGED_OWNER	-	integer = 0x80
+constant	CHANGED_REGION	-	integer = 0x100
+constant	CHANGED_REGION_START	-	integer = 0x400
+constant	CHANGED_RENDER_MATERIAL	-	integer = 0x1000
+constant	CHANGED_SCALE	-	integer = 0x8
+constant	CHANGED_SHAPE	-	integer = 0x4
+constant	CHANGED_TELEPORT	-	integer = 0x200
+constant	CHANGED_TEXTURE	-	integer = 0x10
+constant	CHARACTER_ACCOUNT_FOR_SKIPPED_FRAMES	-	integer = 14
+constant	CHARACTER_AVOIDANCE_MODE	-	integer = 5
+constant	CHARACTER_CMD_JUMP	-	integer = 0x01
+constant	CHARACTER_CMD_SMOOTH_STOP	-	integer = 2
+constant	CHARACTER_CMD_STOP	-	integer = 0x00
+constant	CHARACTER_DESIRED_SPEED	-	integer = 1
+constant	CHARACTER_DESIRED_TURN_SPEED	-	integer = 12
+constant	CHARACTER_LENGTH	-	integer = 3
+constant	CHARACTER_MAX_ACCEL	-	integer = 8
+constant	CHARACTER_MAX_DECEL	-	integer = 9
+constant	CHARACTER_MAX_SPEED	-	integer = 13
+constant	CHARACTER_MAX_TURN_RADIUS	-	integer = 10
+constant	CHARACTER_ORIENTATION	-	integer = 4
+constant	CHARACTER_RADIUS	-	integer = 2
+constant	CHARACTER_STAY_WITHIN_PARCEL	-	integer = 15
+constant	CHARACTER_TYPE	-	integer = 6
+constant	CHARACTER_TYPE_A	-	integer = 0
+constant	CHARACTER_TYPE_B	-	integer = 1
+constant	CHARACTER_TYPE_C	-	integer = 2
+constant	CHARACTER_TYPE_D	-	integer = 3
+constant	CHARACTER_TYPE_NONE	-	integer = 4
+constant	CLICK_ACTION_BUY	-	integer = 2
+constant	CLICK_ACTION_DISABLED	-	integer = 8
+constant	CLICK_ACTION_IGNORE	-	integer = 9
+constant	CLICK_ACTION_NONE	-	integer = 0
+constant	CLICK_ACTION_OPEN	-	integer = 4
+constant	CLICK_ACTION_OPEN_MEDIA	-	integer = 6
+constant	CLICK_ACTION_PAY	-	integer = 3
+constant	CLICK_ACTION_PLAY	-	integer = 5
+constant	CLICK_ACTION_SIT	-	integer = 1
+constant	CLICK_ACTION_TOUCH	-	integer = 0
+constant	CLICK_ACTION_ZOOM	-	integer = 7
+constant	COMBAT_CHANNEL	-	integer = 2147483646
+constant	COMBAT_LOG_ID	-	string = 45e0fcfa-2268-4490-a51c-3e51bdfe80d1
+constant	CONTENT_TYPE_ATOM	-	integer = 4
+constant	CONTENT_TYPE_FORM	-	integer = 7
+constant	CONTENT_TYPE_HTML	-	integer = 1
+constant	CONTENT_TYPE_JSON	-	integer = 5
+constant	CONTENT_TYPE_LLSD	-	integer = 6
+constant	CONTENT_TYPE_RSS	-	integer = 8
+constant	CONTENT_TYPE_TEXT	-	integer = 0
+constant	CONTENT_TYPE_XHTML	-	integer = 3
+constant	CONTENT_TYPE_XML	-	integer = 2
+constant	CONTROL_BACK	-	integer = 0x2
+constant	CONTROL_DOWN	-	integer = 0x20
+constant	CONTROL_FWD	-	integer = 0x1
+constant	CONTROL_LBUTTON	-	integer = 0x10000000
+constant	CONTROL_LEFT	-	integer = 0x4
+constant	CONTROL_ML_LBUTTON	-	integer = 0x40000000
+constant	CONTROL_RIGHT	-	integer = 0x8
+constant	CONTROL_ROT_LEFT	-	integer = 0x100
+constant	CONTROL_ROT_RIGHT	-	integer = 0x200
+constant	CONTROL_UP	-	integer = 0x10
+constant	DAMAGEABLE	-	integer = 0x20
+constant	DAMAGE_TYPE_ACID	-	integer = 1
+constant	DAMAGE_TYPE_BLUDGEONING	-	integer = 2
+constant	DAMAGE_TYPE_COLD	-	integer = 3
+constant	DAMAGE_TYPE_ELECTRIC	-	integer = 4
+constant	DAMAGE_TYPE_EMOTIONAL	-	integer = 14
+constant	DAMAGE_TYPE_FIRE	-	integer = 5
+constant	DAMAGE_TYPE_FORCE	-	integer = 6
+constant	DAMAGE_TYPE_GENERIC	-	integer = 0
+constant	DAMAGE_TYPE_IMPACT	-	integer = -1
+constant	DAMAGE_TYPE_NECROTIC	-	integer = 7
+constant	DAMAGE_TYPE_PIERCING	-	integer = 8
+constant	DAMAGE_TYPE_POISON	-	integer = 9
+constant	DAMAGE_TYPE_PSYCHIC	-	integer = 10
+constant	DAMAGE_TYPE_RADIANT	-	integer = 11
+constant	DAMAGE_TYPE_SLASHING	-	integer = 12
+constant	DAMAGE_TYPE_SONIC	-	integer = 13
+constant	DATA_BORN	-	integer = 3
+constant	DATA_NAME	-	integer = 2
+constant	DATA_ONLINE	-	integer = 1
+constant	DATA_PAYINFO	-	integer = 8
+constant	DATA_RATING	-	integer = 4
+constant	DATA_RESERVED_0	-	integer = 9
+constant	DATA_SIM_POS	-	integer = 5
+constant	DATA_SIM_RATING	-	integer = 7
+constant	DATA_SIM_STATUS	-	integer = 6
+constant	DEBUG_CHANNEL	-	integer = 2147483647
+constant	DEG_TO_RAD	-	float = 0.017453293
+constant	DENSITY	-	integer = 1
+constant	DEREZ_DIE	-	integer = 0
+constant	DEREZ_MAKE_TEMP	-	integer = 1
+constant	DEREZ_TO_INVENTORY	-	integer = 2
+constant	ENVIRONMENT_DAYINFO	-	integer = 200
+constant	ENV_INVALID_AGENT	-	integer = -4
+constant	ENV_INVALID_RULE	-	integer = -5
+constant	ENV_NOT_EXPERIENCE	-	integer = -1
+constant	ENV_NO_ENVIRONMENT	-	integer = -3
+constant	ENV_NO_EXPERIENCE_LAND	-	integer = -7
+constant	ENV_NO_EXPERIENCE_PERMISSION	-	integer = -2
+constant	ENV_NO_PERMISSIONS	-	integer = -9
+constant	ENV_OK	-	integer = 1
+constant	ENV_THROTTLE	-	integer = -8
+constant	ENV_VALIDATION_FAIL	-	integer = -6
+constant	EOF	-	string = \\n\\n\\n
+constant	ERR_GENERIC	-	integer = -1
+constant	ERR_MALFORMED_PARAMS	-	integer = -3
+constant	ERR_PARCEL_PERMISSIONS	-	integer = -2
+constant	ERR_RUNTIME_PERMISSIONS	-	integer = -4
+constant	ERR_THROTTLED	-	integer = -5
+constant	ESTATE_ACCESS_ALLOWED_AGENT_ADD	-	integer = 4
+constant	ESTATE_ACCESS_ALLOWED_AGENT_REMOVE	-	integer = 8
+constant	ESTATE_ACCESS_ALLOWED_GROUP_ADD	-	integer = 16
+constant	ESTATE_ACCESS_ALLOWED_GROUP_REMOVE	-	integer = 32
+constant	ESTATE_ACCESS_BANNED_AGENT_ADD	-	integer = 64
+constant	ESTATE_ACCESS_BANNED_AGENT_REMOVE	-	integer = 128
+constant	FALSE	-	integer = 0
+constant	FILTER_FLAGS	-	integer = 2
+constant	FILTER_FLAG_HUDS	-	integer = 0x0001
+constant	FILTER_INCLUDE	-	integer = 1
+constant	FORCE_DIRECT_PATH	-	integer = 1
+constant	FRICTION	-	integer = 2
+constant	GAME_CONTROL_AXIS_LEFTX	-	integer = 0
+constant	GAME_CONTROL_AXIS_LEFTY	-	integer = 1
+constant	GAME_CONTROL_AXIS_RIGHTX	-	integer = 2
+constant	GAME_CONTROL_AXIS_RIGHTY	-	integer = 3
+constant	GAME_CONTROL_AXIS_TRIGGERLEFT	-	integer = 4
+constant	GAME_CONTROL_AXIS_TRIGGERRIGHT	-	integer = 5
+constant	GAME_CONTROL_BUTTON_A	-	integer = 0x1
+constant	GAME_CONTROL_BUTTON_B	-	integer = 0x2
+constant	GAME_CONTROL_BUTTON_BACK	-	integer = 0x10
+constant	GAME_CONTROL_BUTTON_DPAD_DOWN	-	integer = 0x1000
+constant	GAME_CONTROL_BUTTON_DPAD_LEFT	-	integer = 0x2000
+constant	GAME_CONTROL_BUTTON_DPAD_RIGHT	-	integer = 0x4000
+constant	GAME_CONTROL_BUTTON_DPAD_UP	-	integer = 0x800
+constant	GAME_CONTROL_BUTTON_GUIDE	-	integer = 0x20
+constant	GAME_CONTROL_BUTTON_LEFTSHOULDER	-	integer = 0x200
+constant	GAME_CONTROL_BUTTON_LEFTSTICK	-	integer = 0x80
+constant	GAME_CONTROL_BUTTON_MISC1	-	integer = 0x8000
+constant	GAME_CONTROL_BUTTON_PADDLE1	-	integer = 0x10000
+constant	GAME_CONTROL_BUTTON_PADDLE2	-	integer = 0x20000
+constant	GAME_CONTROL_BUTTON_PADDLE3	-	integer = 0x40000
+constant	GAME_CONTROL_BUTTON_PADDLE4	-	integer = 0x80000
+constant	GAME_CONTROL_BUTTON_RIGHTSHOULDER	-	integer = 0x400
+constant	GAME_CONTROL_BUTTON_RIGHTSTICK	-	integer = 0x100
+constant	GAME_CONTROL_BUTTON_START	-	integer = 0x40
+constant	GAME_CONTROL_BUTTON_TOUCHPAD	-	integer = 0x100000
+constant	GAME_CONTROL_BUTTON_X	-	integer = 0x4
+constant	GAME_CONTROL_BUTTON_Y	-	integer = 0x8
+constant	GCNP_RADIUS	-	integer = 0
+constant	GCNP_STATIC	-	integer = 1
+constant	GRAVITY_MULTIPLIER	-	integer = 8
+constant	HORIZONTAL	-	integer = 1
+constant	HTTP_ACCEPT	-	integer = 8
+constant	HTTP_BODY_MAXLENGTH	-	integer = 2
+constant	HTTP_BODY_TRUNCATED	-	integer = 0
+constant	HTTP_CUSTOM_HEADER	-	integer = 5
+constant	HTTP_EXTENDED_ERROR	-	integer = 9
+constant	HTTP_METHOD	-	integer = 0
+constant	HTTP_MIMETYPE	-	integer = 1
+constant	HTTP_PRAGMA_NO_CACHE	-	integer = 6
+constant	HTTP_USER_AGENT	-	integer = 7
+constant	HTTP_VERBOSE_THROTTLE	-	integer = 4
+constant	HTTP_VERIFY_CERT	-	integer = 3
+constant	IMG_USE_BAKED_AUX1	-	string = 9742065b-19b5-297c-858a-29711d539043
+constant	IMG_USE_BAKED_AUX2	-	string = 03642e83-2bd1-4eb9-34b4-4c47ed586d2d
+constant	IMG_USE_BAKED_AUX3	-	string = edd51b77-fc10-ce7a-4b3d-011dfc349e4f
+constant	IMG_USE_BAKED_EYES	-	string = 52cc6bb6-2ee5-e632-d3ad-50197b1dcb8a
+constant	IMG_USE_BAKED_HAIR	-	string = 09aac1fb-6bce-0bee-7d44-caac6dbb6c63
+constant	IMG_USE_BAKED_HEAD	-	string = 5a9f4a74-30f2-821c-b88d-70499d3e7183
+constant	IMG_USE_BAKED_LEFTARM	-	string = ff62763f-d60a-9855-890b-0c96f8f8cd98
+constant	IMG_USE_BAKED_LEFTLEG	-	string = 8e915e25-31d1-cc95-ae08-d58a47488251
+constant	IMG_USE_BAKED_LOWER	-	string = 24daea5f-0539-cfcf-047f-fbc40b2786ba
+constant	IMG_USE_BAKED_SKIRT	-	string = 43529ce8-7faa-ad92-165a-bc4078371687
+constant	IMG_USE_BAKED_UPPER	-	string = ae2de45c-d252-50b8-5c6e-19f39ce79317
+constant	INVENTORY_ALL	-	integer = -1
+constant	INVENTORY_ANIMATION	-	integer = 20
+constant	INVENTORY_BODYPART	-	integer = 13
+constant	INVENTORY_CLOTHING	-	integer = 5
+constant	INVENTORY_GESTURE	-	integer = 21
+constant	INVENTORY_LANDMARK	-	integer = 3
+constant	INVENTORY_MATERIAL	-	integer = 57
+constant	INVENTORY_NONE	-	integer = -1
+constant	INVENTORY_NOTECARD	-	integer = 7
+constant	INVENTORY_OBJECT	-	integer = 6
+constant	INVENTORY_SCRIPT	-	integer = 10
+constant	INVENTORY_SETTING	-	integer = 56
+constant	INVENTORY_SOUND	-	integer = 1
+constant	INVENTORY_TEXTURE	-	integer = 0
+constant	JSON_APPEND	-	integer = -1
+constant	JSON_ARRAY	-	string = \\ufdd2
+constant	JSON_DELETE	-	string = \\ufdd8
+constant	JSON_FALSE	-	string = \\ufdd7
+constant	JSON_INVALID	-	string = \\ufdd0
+constant	JSON_NULL	-	string = \\ufdd5
+constant	JSON_NUMBER	-	string = \\ufdd3
+constant	JSON_OBJECT	-	string = \\ufdd1
+constant	JSON_STRING	-	string = \\ufdd4
+constant	JSON_TRUE	-	string = \\ufdd6
+constant	KFM_CMD_PAUSE	-	integer = 2
+constant	KFM_CMD_PLAY	-	integer = 0
+constant	KFM_CMD_STOP	-	integer = 1
+constant	KFM_COMMAND	-	integer = 0
+constant	KFM_DATA	-	integer = 2
+constant	KFM_FORWARD	-	integer = 0
+constant	KFM_LOOP	-	integer = 1
+constant	KFM_MODE	-	integer = 1
+constant	KFM_PING_PONG	-	integer = 2
+constant	KFM_REVERSE	-	integer = 3
+constant	KFM_ROTATION	-	integer = 1
+constant	KFM_TRANSLATION	-	integer = 2
+constant	LAND_BRUSH_LARGE	-	integer = 2
+constant	LAND_BRUSH_MEDIUM	-	integer = 1
+constant	LAND_BRUSH_SMALL	-	integer = 0
+constant	LAND_LARGE_BRUSH	d	integer = 3
+constant	LAND_LEVEL	-	integer = 0
+constant	LAND_LOWER	-	integer = 2
+constant	LAND_MEDIUM_BRUSH	d	integer = 2
+constant	LAND_NOISE	-	integer = 4
+constant	LAND_RAISE	-	integer = 1
+constant	LAND_REVERT	-	integer = 5
+constant	LAND_SMALL_BRUSH	d	integer = 1
+constant	LAND_SMOOTH	-	integer = 3
+constant	LINKSETDATA_DELETE	-	integer = 2
+constant	LINKSETDATA_EMEMORY	-	integer = 1
+constant	LINKSETDATA_ENOKEY	-	integer = 2
+constant	LINKSETDATA_EPROTECTED	-	integer = 3
+constant	LINKSETDATA_MULTIDELETE	-	integer = 3
+constant	LINKSETDATA_NOTFOUND	-	integer = 4
+constant	LINKSETDATA_NOUPDATE	-	integer = 5
+constant	LINKSETDATA_OK	-	integer = 0
+constant	LINKSETDATA_RESET	-	integer = 0
+constant	LINKSETDATA_UPDATE	-	integer = 1
+constant	LINK_ALL_CHILDREN	-	integer = -3
+constant	LINK_ALL_OTHERS	-	integer = -2
+constant	LINK_ROOT	-	integer = 1
+constant	LINK_SET	-	integer = -1
+constant	LINK_THIS	-	integer = -4
+constant	LIST_STAT_GEOMETRIC_MEAN	-	integer = 9
+constant	LIST_STAT_MAX	-	integer = 2
+constant	LIST_STAT_MEAN	-	integer = 3
+constant	LIST_STAT_MEDIAN	-	integer = 4
+constant	LIST_STAT_MIN	-	integer = 1
+constant	LIST_STAT_NUM_COUNT	-	integer = 8
+constant	LIST_STAT_RANGE	-	integer = 0
+constant	LIST_STAT_STD_DEV	-	integer = 5
+constant	LIST_STAT_SUM	-	integer = 6
+constant	LIST_STAT_SUM_SQUARES	-	integer = 7
+constant	LOOP	-	integer = 0x2
+constant	MASK_BASE	-	integer = 0
+constant	MASK_COMBINED	-	integer = 0x10
+constant	MASK_EVERYONE	-	integer = 3
+constant	MASK_GROUP	-	integer = 2
+constant	MASK_NEXT	-	integer = 4
+constant	MASK_OWNER	-	integer = 1
+constant	NAK	-	string = \\n\\x15\\n
+constant	NULL_KEY	-	string = 00000000-0000-0000-0000-000000000000
+constant	OBJECT_ACCOUNT_LEVEL	-	integer = 41
+constant	OBJECT_ANIMATED_COUNT	-	integer = 39
+constant	OBJECT_ANIMATED_SLOTS_AVAILABLE	-	integer = 40
+constant	OBJECT_ATTACHED_POINT	-	integer = 19
+constant	OBJECT_ATTACHED_SLOTS_AVAILABLE	-	integer = 35
+constant	OBJECT_BODY_SHAPE_TYPE	-	integer = 26
+constant	OBJECT_CHARACTER_TIME	-	integer = 17
+constant	OBJECT_CLICK_ACTION	-	integer = 28
+constant	OBJECT_CREATION_TIME	-	integer = 36
+constant	OBJECT_CREATOR	-	integer = 8
+constant	OBJECT_DAMAGE	-	integer = 51
+constant	OBJECT_DAMAGE_TYPE	-	integer = 52
+constant	OBJECT_DESC	-	integer = 2
+constant	OBJECT_GROUP	-	integer = 7
+constant	OBJECT_GROUP_TAG	-	integer = 33
+constant	OBJECT_HEALTH	-	integer = 50
+constant	OBJECT_HOVER_HEIGHT	-	integer = 25
+constant	OBJECT_LAST_OWNER_ID	-	integer = 27
+constant	OBJECT_LINK_NUMBER	-	integer = 46
+constant	OBJECT_LOCKED	-	integer = 55
+constant	OBJECT_MASS	-	integer = 43
+constant	OBJECT_MATERIAL	-	integer = 42
+constant	OBJECT_NAME	-	integer = 1
+constant	OBJECT_OMEGA	-	integer = 29
+constant	OBJECT_OWNER	-	integer = 6
+constant	OBJECT_PATHFINDING_TYPE	-	integer = 20
+constant	OBJECT_PERMS	-	integer = 53
+constant	OBJECT_PERMS_COMBINED	-	integer = 54
+constant	OBJECT_PHANTOM	-	integer = 22
+constant	OBJECT_PHYSICS	-	integer = 21
+constant	OBJECT_PHYSICS_COST	-	integer = 16
+constant	OBJECT_POS	-	integer = 3
+constant	OBJECT_PRIM_COUNT	-	integer = 30
+constant	OBJECT_PRIM_EQUIVALENCE	-	integer = 13
+constant	OBJECT_RENDER_WEIGHT	-	integer = 24
+constant	OBJECT_RETURN_PARCEL	-	integer = 1
+constant	OBJECT_RETURN_PARCEL_OWNER	-	integer = 2
+constant	OBJECT_RETURN_REGION	-	integer = 4
+constant	OBJECT_REZZER_KEY	-	integer = 32
+constant	OBJECT_REZ_TIME	-	integer = 45
+constant	OBJECT_ROOT	-	integer = 18
+constant	OBJECT_ROT	-	integer = 4
+constant	OBJECT_RUNNING_SCRIPT_COUNT	-	integer = 9
+constant	OBJECT_SCALE	-	integer = 47
+constant	OBJECT_SCRIPT_MEMORY	-	integer = 11
+constant	OBJECT_SCRIPT_TIME	-	integer = 12
+constant	OBJECT_SELECT_COUNT	-	integer = 37
+constant	OBJECT_SERVER_COST	-	integer = 14
+constant	OBJECT_SIT_COUNT	-	integer = 38
+constant	OBJECT_STREAMING_COST	-	integer = 15
+constant	OBJECT_TEMP_ATTACHED	-	integer = 34
+constant	OBJECT_TEMP_ON_REZ	-	integer = 23
+constant	OBJECT_TEXT	-	integer = 44
+constant	OBJECT_TEXT_ALPHA	-	integer = 49
+constant	OBJECT_TEXT_COLOR	-	integer = 48
+constant	OBJECT_TOTAL_INVENTORY_COUNT	-	integer = 31
+constant	OBJECT_TOTAL_SCRIPT_COUNT	-	integer = 10
+constant	OBJECT_UNKNOWN_DETAIL	-	integer = -1
+constant	OBJECT_VELOCITY	-	integer = 5
+constant	OBJECT_VOLUME_DETECT	-	integer = 56
+constant	OPT_AVATAR	-	integer = 1
+constant	OPT_CHARACTER	-	integer = 2
+constant	OPT_EXCLUSION_VOLUME	-	integer = 6
+constant	OPT_LEGACY_LINKSET	-	integer = 0
+constant	OPT_MATERIAL_VOLUME	-	integer = 5
+constant	OPT_OTHER	-	integer = -1
+constant	OPT_STATIC_OBSTACLE	-	integer = 4
+constant	OPT_WALKABLE	-	integer = 3
+constant	OVERRIDE_GLTF_BASE_ALPHA	-	integer = 2
+constant	OVERRIDE_GLTF_BASE_ALPHA_MASK	-	integer = 4
+constant	OVERRIDE_GLTF_BASE_ALPHA_MODE	-	integer = 3
+constant	OVERRIDE_GLTF_BASE_COLOR_FACTOR	-	integer = 1
+constant	OVERRIDE_GLTF_BASE_DOUBLE_SIDED	-	integer = 5
+constant	OVERRIDE_GLTF_EMISSIVE_FACTOR	-	integer = 8
+constant	OVERRIDE_GLTF_METALLIC_FACTOR	-	integer = 6
+constant	OVERRIDE_GLTF_ROUGHNESS_FACTOR	-	integer = 7
+constant	PARCEL_COUNT_GROUP	-	integer = 2
+constant	PARCEL_COUNT_OTHER	-	integer = 3
+constant	PARCEL_COUNT_OWNER	-	integer = 1
+constant	PARCEL_COUNT_SELECTED	-	integer = 4
+constant	PARCEL_COUNT_TEMP	-	integer = 5
+constant	PARCEL_COUNT_TOTAL	-	integer = 0
+constant	PARCEL_DETAILS_AREA	-	integer = 4
+constant	PARCEL_DETAILS_DESC	-	integer = 1
+constant	PARCEL_DETAILS_FLAGS	-	integer = 12
+constant	PARCEL_DETAILS_GROUP	-	integer = 3
+constant	PARCEL_DETAILS_ID	-	integer = 5
+constant	PARCEL_DETAILS_LANDING_LOOKAT	-	integer = 10
+constant	PARCEL_DETAILS_LANDING_POINT	-	integer = 9
+constant	PARCEL_DETAILS_NAME	-	integer = 0
+constant	PARCEL_DETAILS_OWNER	-	integer = 2
+constant	PARCEL_DETAILS_PRIM_CAPACITY	-	integer = 7
+constant	PARCEL_DETAILS_PRIM_USED	-	integer = 8
+constant	PARCEL_DETAILS_SCRIPT_DANGER	-	integer = 13
+constant	PARCEL_DETAILS_SEE_AVATARS	-	integer = 6
+constant	PARCEL_DETAILS_TP_ROUTING	-	integer = 11
+constant	PARCEL_FLAG_ALLOW_ALL_OBJECT_ENTRY	-	integer = 0x08000000
+constant	PARCEL_FLAG_ALLOW_CREATE_GROUP_OBJECTS	-	integer = 0x4000000
+constant	PARCEL_FLAG_ALLOW_CREATE_OBJECTS	-	integer = 0x40
+constant	PARCEL_FLAG_ALLOW_DAMAGE	-	integer = 0x20
+constant	PARCEL_FLAG_ALLOW_FLY	-	integer = 0x1
+constant	PARCEL_FLAG_ALLOW_GROUP_OBJECT_ENTRY	-	integer = 0x10000000
+constant	PARCEL_FLAG_ALLOW_GROUP_SCRIPTS	-	integer = 0x2000000
+constant	PARCEL_FLAG_ALLOW_LANDMARK	-	integer = 0x8
+constant	PARCEL_FLAG_ALLOW_SCRIPTS	-	integer = 0x2
+constant	PARCEL_FLAG_ALLOW_TERRAFORM	-	integer = 0x10
+constant	PARCEL_FLAG_LOCAL_SOUND_ONLY	-	integer = 0x8000
+constant	PARCEL_FLAG_RESTRICT_PUSHOBJECT	-	integer = 0x200000
+constant	PARCEL_FLAG_USE_ACCESS_GROUP	-	integer = 0x100
+constant	PARCEL_FLAG_USE_ACCESS_LIST	-	integer = 0x200
+constant	PARCEL_FLAG_USE_BAN_LIST	-	integer = 0x400
+constant	PARCEL_FLAG_USE_LAND_PASS_LIST	-	integer = 0x800
+constant	PARCEL_MEDIA_COMMAND_AGENT	-	integer = 7
+constant	PARCEL_MEDIA_COMMAND_AUTO_ALIGN	-	integer = 9
+constant	PARCEL_MEDIA_COMMAND_DESC	-	integer = 12
+constant	PARCEL_MEDIA_COMMAND_LOOP	-	integer = 3
+constant	PARCEL_MEDIA_COMMAND_LOOP_SET	-	integer = 13
+constant	PARCEL_MEDIA_COMMAND_PAUSE	-	integer = 1
+constant	PARCEL_MEDIA_COMMAND_PLAY	-	integer = 2
+constant	PARCEL_MEDIA_COMMAND_SIZE	-	integer = 11
+constant	PARCEL_MEDIA_COMMAND_STOP	-	integer = 0
+constant	PARCEL_MEDIA_COMMAND_TEXTURE	-	integer = 4
+constant	PARCEL_MEDIA_COMMAND_TIME	-	integer = 6
+constant	PARCEL_MEDIA_COMMAND_TYPE	-	integer = 10
+constant	PARCEL_MEDIA_COMMAND_UNLOAD	-	integer = 8
+constant	PARCEL_MEDIA_COMMAND_URL	-	integer = 5
+constant	PARCEL_SALE_AGENT	-	integer = 2
+constant	PARCEL_SALE_ERROR_BAD_PARAMS	-	integer = 5
+constant	PARCEL_SALE_ERROR_INVALID_PRICE	-	integer = 4
+constant	PARCEL_SALE_ERROR_IN_ESCROW	-	integer = 3
+constant	PARCEL_SALE_ERROR_NO_PARCEL	-	integer = 1
+constant	PARCEL_SALE_ERROR_NO_PERMISSIONS	-	integer = 2
+constant	PARCEL_SALE_OBJECTS	-	integer = 3
+constant	PARCEL_SALE_OK	-	integer = 0
+constant	PARCEL_SALE_PRICE	-	integer = 1
+constant	PASSIVE	-	integer = 0x4
+constant	PASS_ALWAYS	-	integer = 1
+constant	PASS_IF_NOT_HANDLED	-	integer = 0
+constant	PASS_NEVER	-	integer = 2
+constant	PATROL_PAUSE_AT_WAYPOINTS	-	integer = 0
+constant	PAYMENT_INFO_ON_FILE	-	integer = 1
+constant	PAYMENT_INFO_USED	-	integer = 2
+constant	PAY_DEFAULT	-	integer = -2
+constant	PAY_HIDE	-	integer = -1
+constant	PERMISSION_ATTACH	-	integer = 0x00020
+constant	PERMISSION_CHANGE_JOINTS	d	integer = 0x00100
+constant	PERMISSION_CHANGE_LINKS	-	integer = 0x00080
+constant	PERMISSION_CHANGE_PERMISSIONS	d	integer = 0x00200
+constant	PERMISSION_CONTROL_CAMERA	-	integer = 0x00800
+constant	PERMISSION_DEBIT	-	integer = 0x00002
+constant	PERMISSION_OVERRIDE_ANIMATIONS	-	integer = 0x08000
+constant	PERMISSION_PRIVILEGED_LAND_ACCESS	-	integer = 0x80000
+constant	PERMISSION_RELEASE_OWNERSHIP	d	integer = 0x00040
+constant	PERMISSION_REMAP_CONTROLS	d	integer = 0x00008
+constant	PERMISSION_RETURN_OBJECTS	-	integer = 0x10000
+constant	PERMISSION_SILENT_ESTATE_MANAGEMENT	-	integer = 0x04000
+constant	PERMISSION_TAKE_CONTROLS	-	integer = 0x00004
+constant	PERMISSION_TELEPORT	-	integer = 0x01000
+constant	PERMISSION_TRACK_CAMERA	-	integer = 0x00400
+constant	PERMISSION_TRIGGER_ANIMATION	-	integer = 0x00010
+constant	PERM_ALL	-	integer = 0x7FFFFFFF
+constant	PERM_COPY	-	integer = 0x8000
+constant	PERM_MODIFY	-	integer = 0x4000
+constant	PERM_MOVE	-	integer = 0x80000
+constant	PERM_TRANSFER	-	integer = 0x2000
+constant	PI	-	float = 3.14159265
+constant	PING_PONG	-	integer = 0x8
+constant	PI_BY_TWO	-	float = 1.57079633
+constant	PRIM_ALLOW_UNSIT	-	integer = 39
+constant	PRIM_ALPHA_MODE	-	integer = 38
+constant	PRIM_ALPHA_MODE_BLEND	-	integer = 1
+constant	PRIM_ALPHA_MODE_EMISSIVE	-	integer = 3
+constant	PRIM_ALPHA_MODE_MASK	-	integer = 2
+constant	PRIM_ALPHA_MODE_NONE	-	integer = 0
+constant	PRIM_BUMP_BARK	-	integer = 4
+constant	PRIM_BUMP_BLOBS	-	integer = 12
+constant	PRIM_BUMP_BRICKS	-	integer = 5
+constant	PRIM_BUMP_BRIGHT	-	integer = 1
+constant	PRIM_BUMP_CHECKER	-	integer = 6
+constant	PRIM_BUMP_CONCRETE	-	integer = 7
+constant	PRIM_BUMP_DARK	-	integer = 2
+constant	PRIM_BUMP_DISKS	-	integer = 10
+constant	PRIM_BUMP_GRAVEL	-	integer = 11
+constant	PRIM_BUMP_LARGETILE	-	integer = 14
+constant	PRIM_BUMP_NONE	-	integer = 0
+constant	PRIM_BUMP_SHINY	-	integer = 19
+constant	PRIM_BUMP_SIDING	-	integer = 13
+constant	PRIM_BUMP_STONE	-	integer = 9
+constant	PRIM_BUMP_STUCCO	-	integer = 15
+constant	PRIM_BUMP_SUCTION	-	integer = 16
+constant	PRIM_BUMP_TILE	-	integer = 8
+constant	PRIM_BUMP_WEAVE	-	integer = 17
+constant	PRIM_BUMP_WOOD	-	integer = 3
+constant	PRIM_CAST_SHADOWS	d	integer = 24
+constant	PRIM_CLICK_ACTION	-	integer = 43
+constant	PRIM_COLLISION_SOUND	-	integer = 53
+constant	PRIM_COLOR	-	integer = 18
+constant	PRIM_DAMAGE	-	integer = 51
+constant	PRIM_DESC	-	integer = 28
+constant	PRIM_FLEXIBLE	-	integer = 21
+constant	PRIM_FULLBRIGHT	-	integer = 20
+constant	PRIM_GLOW	-	integer = 25
+constant	PRIM_GLTF_ALPHA_MODE_BLEND	-	integer = 1
+constant	PRIM_GLTF_ALPHA_MODE_MASK	-	integer = 2
+constant	PRIM_GLTF_ALPHA_MODE_OPAQUE	-	integer = 0
+constant	PRIM_GLTF_BASE_COLOR	-	integer = 48
+constant	PRIM_GLTF_EMISSIVE	-	integer = 46
+constant	PRIM_GLTF_METALLIC_ROUGHNESS	-	integer = 47
+constant	PRIM_GLTF_NORMAL	-	integer = 45
+constant	PRIM_HEALTH	-	integer = 52
+constant	PRIM_HOLE_CIRCLE	-	integer = 0x10
+constant	PRIM_HOLE_DEFAULT	-	integer = 0x00
+constant	PRIM_HOLE_SQUARE	-	integer = 0x20
+constant	PRIM_HOLE_TRIANGLE	-	integer = 0x30
+constant	PRIM_LINK_TARGET	-	integer = 34
+constant	PRIM_MATERIAL	-	integer = 2
+constant	PRIM_MATERIAL_FLESH	-	integer = 4
+constant	PRIM_MATERIAL_GLASS	-	integer = 2
+constant	PRIM_MATERIAL_LIGHT	d	integer = 7
+constant	PRIM_MATERIAL_METAL	-	integer = 1
+constant	PRIM_MATERIAL_PLASTIC	-	integer = 5
+constant	PRIM_MATERIAL_RUBBER	-	integer = 6
+constant	PRIM_MATERIAL_STONE	-	integer = 0
+constant	PRIM_MATERIAL_WOOD	-	integer = 3
+constant	PRIM_MEDIA_ALT_IMAGE_ENABLE	-	integer = 0
+constant	PRIM_MEDIA_AUTO_LOOP	-	integer = 4
+constant	PRIM_MEDIA_AUTO_PLAY	-	integer = 5
+constant	PRIM_MEDIA_AUTO_SCALE	-	integer = 6
+constant	PRIM_MEDIA_AUTO_ZOOM	-	integer = 7
+constant	PRIM_MEDIA_CONTROLS	-	integer = 1
+constant	PRIM_MEDIA_CONTROLS_MINI	-	integer = 1
+constant	PRIM_MEDIA_CONTROLS_STANDARD	-	integer = 0
+constant	PRIM_MEDIA_CURRENT_URL	-	integer = 2
+constant	PRIM_MEDIA_FIRST_CLICK_INTERACT	-	integer = 8
+constant	PRIM_MEDIA_HEIGHT_PIXELS	-	integer = 10
+constant	PRIM_MEDIA_HOME_URL	-	integer = 3
+constant	PRIM_MEDIA_MAX_HEIGHT_PIXELS	-	integer = 2048
+constant	PRIM_MEDIA_MAX_URL_LENGTH	-	integer = 1024
+constant	PRIM_MEDIA_MAX_WHITELIST_COUNT	-	integer = 64
+constant	PRIM_MEDIA_MAX_WHITELIST_SIZE	-	integer = 1024
+constant	PRIM_MEDIA_MAX_WIDTH_PIXELS	-	integer = 2048
+constant	PRIM_MEDIA_PARAM_MAX	-	integer = 14
+constant	PRIM_MEDIA_PERMS_CONTROL	-	integer = 14
+constant	PRIM_MEDIA_PERMS_INTERACT	-	integer = 13
+constant	PRIM_MEDIA_PERM_ANYONE	-	integer = 4
+constant	PRIM_MEDIA_PERM_GROUP	-	integer = 2
+constant	PRIM_MEDIA_PERM_NONE	-	integer = 0
+constant	PRIM_MEDIA_PERM_OWNER	-	integer = 1
+constant	PRIM_MEDIA_WHITELIST	-	integer = 12
+constant	PRIM_MEDIA_WHITELIST_ENABLE	-	integer = 11
+constant	PRIM_MEDIA_WIDTH_PIXELS	-	integer = 9
+constant	PRIM_NAME	-	integer = 27
+constant	PRIM_NORMAL	-	integer = 37
+constant	PRIM_OMEGA	-	integer = 32
+constant	PRIM_PHANTOM	-	integer = 5
+constant	PRIM_PHYSICS	-	integer = 3
+constant	PRIM_PHYSICS_SHAPE_CONVEX	-	integer = 2
+constant	PRIM_PHYSICS_SHAPE_NONE	-	integer = 1
+constant	PRIM_PHYSICS_SHAPE_PRIM	-	integer = 0
+constant	PRIM_PHYSICS_SHAPE_TYPE	-	integer = 30
+constant	PRIM_POINT_LIGHT	-	integer = 23
+constant	PRIM_POSITION	-	integer = 6
+constant	PRIM_POS_LOCAL	-	integer = 33
+constant	PRIM_PROJECTOR	-	integer = 42
+constant	PRIM_REFLECTION_PROBE	-	integer = 44
+constant	PRIM_REFLECTION_PROBE_BOX	-	integer = 1
+constant	PRIM_REFLECTION_PROBE_DYNAMIC	-	integer = 2
+constant	PRIM_REFLECTION_PROBE_MIRROR	-	integer = 4
+constant	PRIM_RENDER_MATERIAL	-	integer = 49
+constant	PRIM_ROTATION	-	integer = 8
+constant	PRIM_ROT_LOCAL	-	integer = 29
+constant	PRIM_SCRIPTED_SIT_ONLY	-	integer = 40
+constant	PRIM_SCULPT_FLAG_ANIMESH	-	integer = 32
+constant	PRIM_SCULPT_FLAG_INVERT	-	integer = 64
+constant	PRIM_SCULPT_FLAG_MIRROR	-	integer = 128
+constant	PRIM_SCULPT_TYPE_CYLINDER	-	integer = 4
+constant	PRIM_SCULPT_TYPE_MASK	-	integer = 7
+constant	PRIM_SCULPT_TYPE_MESH	-	integer = 5
+constant	PRIM_SCULPT_TYPE_PLANE	-	integer = 3
+constant	PRIM_SCULPT_TYPE_SPHERE	-	integer = 1
+constant	PRIM_SCULPT_TYPE_TORUS	-	integer = 2
+constant	PRIM_SHINY_HIGH	-	integer = 3
+constant	PRIM_SHINY_LOW	-	integer = 1
+constant	PRIM_SHINY_MEDIUM	-	integer = 2
+constant	PRIM_SHINY_NONE	-	integer = 0
+constant	PRIM_SIT_FLAGS	-	integer = 50
+constant	PRIM_SIT_TARGET	-	integer = 41
+constant	PRIM_SIZE	-	integer = 7
+constant	PRIM_SLICE	-	integer = 35
+constant	PRIM_SPECULAR	-	integer = 36
+constant	PRIM_TEMP_ON_REZ	-	integer = 4
+constant	PRIM_TEXGEN	-	integer = 22
+constant	PRIM_TEXGEN_DEFAULT	-	integer = 0
+constant	PRIM_TEXGEN_PLANAR	-	integer = 1
+constant	PRIM_TEXT	-	integer = 26
+constant	PRIM_TEXTURE	-	integer = 17
+constant	PRIM_TYPE	-	integer = 9
+constant	PRIM_TYPE_BOX	-	integer = 0
+constant	PRIM_TYPE_CYLINDER	-	integer = 1
+constant	PRIM_TYPE_PRISM	-	integer = 2
+constant	PRIM_TYPE_RING	-	integer = 6
+constant	PRIM_TYPE_SCULPT	-	integer = 7
+constant	PRIM_TYPE_SPHERE	-	integer = 3
+constant	PRIM_TYPE_TORUS	-	integer = 4
+constant	PRIM_TYPE_TUBE	-	integer = 5
+constant	PROFILE_NONE	-	integer = 0
+constant	PROFILE_SCRIPT_MEMORY	-	integer = 1
+constant	PSYS_PART_BF_DEST_COLOR	-	integer = 2
+constant	PSYS_PART_BF_ONE	-	integer = 0
+constant	PSYS_PART_BF_ONE_MINUS_DEST_COLOR	-	integer = 4
+constant	PSYS_PART_BF_ONE_MINUS_SOURCE_ALPHA	-	integer = 9
+constant	PSYS_PART_BF_ONE_MINUS_SOURCE_COLOR	-	integer = 5
+constant	PSYS_PART_BF_SOURCE_ALPHA	-	integer = 7
+constant	PSYS_PART_BF_SOURCE_COLOR	-	integer = 3
+constant	PSYS_PART_BF_ZERO	-	integer = 1
+constant	PSYS_PART_BLEND_FUNC_DEST	-	integer = 25
+constant	PSYS_PART_BLEND_FUNC_SOURCE	-	integer = 24
+constant	PSYS_PART_BOUNCE_MASK	-	integer = 0x4
+constant	PSYS_PART_EMISSIVE_MASK	-	integer = 0x100
+constant	PSYS_PART_END_ALPHA	-	integer = 4
+constant	PSYS_PART_END_COLOR	-	integer = 3
+constant	PSYS_PART_END_GLOW	-	integer = 27
+constant	PSYS_PART_END_SCALE	-	integer = 6
+constant	PSYS_PART_FLAGS	-	integer = 0
+constant	PSYS_PART_FOLLOW_SRC_MASK	-	integer = 0x10
+constant	PSYS_PART_FOLLOW_VELOCITY_MASK	-	integer = 0x20
+constant	PSYS_PART_INTERP_COLOR_MASK	-	integer = 0x1
+constant	PSYS_PART_INTERP_SCALE_MASK	-	integer = 0x2
+constant	PSYS_PART_MAX_AGE	-	integer = 7
+constant	PSYS_PART_RIBBON_MASK	-	integer = 0x400
+constant	PSYS_PART_START_ALPHA	-	integer = 2
+constant	PSYS_PART_START_COLOR	-	integer = 1
+constant	PSYS_PART_START_GLOW	-	integer = 26
+constant	PSYS_PART_START_SCALE	-	integer = 5
+constant	PSYS_PART_TARGET_LINEAR_MASK	-	integer = 0x80
+constant	PSYS_PART_TARGET_POS_MASK	-	integer = 0x40
+constant	PSYS_PART_WIND_MASK	-	integer = 0x8
+constant	PSYS_SRC_ACCEL	-	integer = 8
+constant	PSYS_SRC_ANGLE_BEGIN	-	integer = 22
+constant	PSYS_SRC_ANGLE_END	-	integer = 23
+constant	PSYS_SRC_BURST_PART_COUNT	-	integer = 15
+constant	PSYS_SRC_BURST_RADIUS	-	integer = 16
+constant	PSYS_SRC_BURST_RATE	-	integer = 13
+constant	PSYS_SRC_BURST_SPEED_MAX	-	integer = 18
+constant	PSYS_SRC_BURST_SPEED_MIN	-	integer = 17
+constant	PSYS_SRC_INNERANGLE	-	integer = 10
+constant	PSYS_SRC_MAX_AGE	-	integer = 19
+constant	PSYS_SRC_OMEGA	-	integer = 21
+constant	PSYS_SRC_OUTERANGLE	-	integer = 11
+constant	PSYS_SRC_PATTERN	-	integer = 9
+constant	PSYS_SRC_PATTERN_ANGLE	-	integer = 0x04
+constant	PSYS_SRC_PATTERN_ANGLE_CONE	-	integer = 0x08
+constant	PSYS_SRC_PATTERN_ANGLE_CONE_EMPTY	-	integer = 0x10
+constant	PSYS_SRC_PATTERN_DROP	-	integer = 0x01
+constant	PSYS_SRC_PATTERN_EXPLODE	-	integer = 0x02
+constant	PSYS_SRC_TARGET_KEY	-	integer = 20
+constant	PSYS_SRC_TEXTURE	-	integer = 12
+constant	PUBLIC_CHANNEL	-	integer = 0
+constant	PURSUIT_FUZZ_FACTOR	-	integer = 3
+constant	PURSUIT_GOAL_TOLERANCE	-	integer = 5
+constant	PURSUIT_INTERCEPT	-	integer = 4
+constant	PURSUIT_OFFSET	-	integer = 1
+constant	PU_EVADE_HIDDEN	-	integer = 0x07
+constant	PU_EVADE_SPOTTED	-	integer = 0x08
+constant	PU_FAILURE_DYNAMIC_PATHFINDING_DISABLED	-	integer = 10
+constant	PU_FAILURE_INVALID_GOAL	-	integer = 0x03
+constant	PU_FAILURE_INVALID_START	-	integer = 0x02
+constant	PU_FAILURE_NO_NAVMESH	-	integer = 0x09
+constant	PU_FAILURE_NO_VALID_DESTINATION	-	integer = 0x06
+constant	PU_FAILURE_OTHER	-	integer = 1000000
+constant	PU_FAILURE_PARCEL_UNREACHABLE	-	integer = 11
+constant	PU_FAILURE_TARGET_GONE	-	integer = 0x05
+constant	PU_FAILURE_UNREACHABLE	-	integer = 0x04
+constant	PU_GOAL_REACHED	-	integer = 0x01
+constant	PU_SLOWDOWN_DISTANCE_REACHED	-	integer = 0x00
+constant	RAD_TO_DEG	-	float = 57.2957795
+constant	RCERR_CAST_TIME_EXCEEDED	-	integer = -3
+constant	RCERR_SIM_PERF_LOW	-	integer = -2
+constant	RCERR_UNKNOWN	-	integer = -1
+constant	RC_DATA_FLAGS	-	integer = 2
+constant	RC_DETECT_PHANTOM	-	integer = 1
+constant	RC_GET_LINK_NUM	-	integer = 4
+constant	RC_GET_NORMAL	-	integer = 1
+constant	RC_GET_ROOT_KEY	-	integer = 2
+constant	RC_MAX_HITS	-	integer = 3
+constant	RC_REJECT_AGENTS	-	integer = 1
+constant	RC_REJECT_LAND	-	integer = 8
+constant	RC_REJECT_NONPHYSICAL	-	integer = 4
+constant	RC_REJECT_PHYSICAL	-	integer = 2
+constant	RC_REJECT_TYPES	-	integer = 0
+constant	REGION_FLAG_ALLOW_DAMAGE	-	integer = 0x1
+constant	REGION_FLAG_ALLOW_DIRECT_TELEPORT	-	integer = 0x100000
+constant	REGION_FLAG_BLOCK_FLY	-	integer = 0x80000
+constant	REGION_FLAG_BLOCK_FLYOVER	-	integer = 0x8000000
+constant	REGION_FLAG_BLOCK_TERRAFORM	-	integer = 0x40
+constant	REGION_FLAG_DISABLE_COLLISIONS	-	integer = 0x1000
+constant	REGION_FLAG_DISABLE_PHYSICS	-	integer = 0x4000
+constant	REGION_FLAG_FIXED_SUN	-	integer = 0x10
+constant	REGION_FLAG_RESTRICT_PUSHOBJECT	-	integer = 0x400000
+constant	REGION_FLAG_SANDBOX	-	integer = 0x100
+constant	REMOTE_DATA_CHANNEL	d	integer = 1
+constant	REMOTE_DATA_REPLY	d	integer = 3
+constant	REMOTE_DATA_REQUEST	d	integer = 2
+constant	REQUIRE_LINE_OF_SIGHT	-	integer = 2
+constant	RESTITUTION	-	integer = 4
+constant	REVERSE	-	integer = 0x4
+constant	REZ_ACCEL	-	integer = 5
+constant	REZ_DAMAGE	-	integer = 8
+constant	REZ_DAMAGE_TYPE	-	integer = 12
+constant	REZ_FLAGS	-	integer = 1
+constant	REZ_FLAG_BLOCK_GRAB_OBJECT	-	integer = 0x0080
+constant	REZ_FLAG_DIE_ON_COLLIDE	-	integer = 0x0008
+constant	REZ_FLAG_DIE_ON_NOENTRY	-	integer = 0x0010
+constant	REZ_FLAG_NO_COLLIDE_FAMILY	-	integer = 0x0040
+constant	REZ_FLAG_NO_COLLIDE_OWNER	-	integer = 0x0020
+constant	REZ_FLAG_PHANTOM	-	integer = 0x0004
+constant	REZ_FLAG_PHYSICAL	-	integer = 0x0002
+constant	REZ_FLAG_TEMP	-	integer = 0x0001
+constant	REZ_LOCK_AXES	-	integer = 11
+constant	REZ_OMEGA	-	integer = 7
+constant	REZ_PARAM	-	integer = 0
+constant	REZ_PARAM_STRING	-	integer = 13
+constant	REZ_POS	-	integer = 2
+constant	REZ_ROT	-	integer = 3
+constant	REZ_SOUND	-	integer = 9
+constant	REZ_SOUND_COLLIDE	-	integer = 10
+constant	REZ_VEL	-	integer = 4
+constant	ROTATE	-	integer = 0x20
+constant	SCALE	-	integer = 0x40
+constant	SCRIPTED	-	integer = 0x8
+constant	SIM_STAT_ACTIVE_SCRIPT_COUNT	-	integer = 12
+constant	SIM_STAT_AGENT_COUNT	-	integer = 10
+constant	SIM_STAT_AGENT_MS	-	integer = 7
+constant	SIM_STAT_AGENT_UPDATES	-	integer = 2
+constant	SIM_STAT_AI_MS	-	integer = 26
+constant	SIM_STAT_ASSET_DOWNLOADS	-	integer = 15
+constant	SIM_STAT_ASSET_UPLOADS	-	integer = 16
+constant	SIM_STAT_CHILD_AGENT_COUNT	-	integer = 11
+constant	SIM_STAT_FRAME_MS	-	integer = 3
+constant	SIM_STAT_IMAGE_MS	-	integer = 8
+constant	SIM_STAT_IO_PUMP_MS	-	integer = 24
+constant	SIM_STAT_NET_MS	-	integer = 4
+constant	SIM_STAT_OTHER_MS	-	integer = 5
+constant	SIM_STAT_PACKETS_IN	-	integer = 13
+constant	SIM_STAT_PACKETS_OUT	-	integer = 14
+constant	SIM_STAT_PCT_CHARS_STEPPED	-	integer = 0
+constant	SIM_STAT_PHYSICS_FPS	-	integer = 1
+constant	SIM_STAT_PHYSICS_MS	-	integer = 6
+constant	SIM_STAT_PHYSICS_OTHER_MS	-	integer = 20
+constant	SIM_STAT_PHYSICS_SHAPE_MS	-	integer = 19
+constant	SIM_STAT_PHYSICS_STEP_MS	-	integer = 18
+constant	SIM_STAT_SCRIPT_EPS	-	integer = 21
+constant	SIM_STAT_SCRIPT_MS	-	integer = 9
+constant	SIM_STAT_SCRIPT_RUN_PCT	-	integer = 25
+constant	SIM_STAT_SLEEP_MS	-	integer = 23
+constant	SIM_STAT_SPARE_MS	-	integer = 22
+constant	SIM_STAT_UNACKED_BYTES	-	integer = 17
+constant	SIT_FLAG_ALLOW_UNSIT	-	integer = 0x0002
+constant	SIT_FLAG_NO_COLLIDE	-	integer = 0x0010
+constant	SIT_FLAG_NO_DAMAGE	-	integer = 0x0020
+constant	SIT_FLAG_SCRIPTED_ONLY	-	integer = 0x0004
+constant	SIT_FLAG_SIT_TARGET	-	integer = 0x0001
+constant	SIT_INVALID_AGENT	-	integer = -4
+constant	SIT_INVALID_LINK	-	integer = -5
+constant	SIT_INVALID_OBJECT	-	integer = -7
+constant	SIT_NOT_EXPERIENCE	-	integer = -1
+constant	SIT_NO_ACCESS	-	integer = -6
+constant	SIT_NO_EXPERIENCE_PERMISSION	-	integer = -2
+constant	SIT_NO_SIT_TARGET	-	integer = -3
+constant	SIT_OK	-	integer = 1
+constant	SKY_AMBIENT	-	integer = 0
+constant	SKY_BLUE	-	integer = 22
+constant	SKY_CLOUDS	-	integer = 2
+constant	SKY_CLOUD_TEXTURE	-	integer = 19
+constant	SKY_DOME	-	integer = 4
+constant	SKY_GAMMA	-	integer = 5
+constant	SKY_GLOW	-	integer = 6
+constant	SKY_HAZE	-	integer = 23
+constant	SKY_LIGHT	-	integer = 8
+constant	SKY_MOON	-	integer = 9
+constant	SKY_MOON_TEXTURE	-	integer = 20
+constant	SKY_PLANET	-	integer = 10
+constant	SKY_REFLECTION_PROBE_AMBIANCE	-	integer = 24
+constant	SKY_REFRACTION	-	integer = 11
+constant	SKY_STAR_BRIGHTNESS	-	integer = 13
+constant	SKY_SUN	-	integer = 14
+constant	SKY_SUN_TEXTURE	-	integer = 21
+constant	SKY_TEXTURE_DEFAULTS	-	integer = 1
+constant	SKY_TRACKS	-	integer = 15
+constant	SMOOTH	-	integer = 0x10
+constant	SOUND_LOOP	-	integer = 0x01
+constant	SOUND_PLAY	-	integer = 0x00
+constant	SOUND_SYNC	-	integer = 0x04
+constant	SOUND_TRIGGER	-	integer = 0x02
+constant	SQRT2	-	float = 1.41421356
+constant	STATUS_BLOCK_GRAB	-	integer = 0x40
+constant	STATUS_BLOCK_GRAB_OBJECT	-	integer = 0x400
+constant	STATUS_BOUNDS_ERROR	-	integer = 1002
+constant	STATUS_CAST_SHADOWS	d	integer = 0x200
+constant	STATUS_DIE_AT_EDGE	-	integer = 0x80
+constant	STATUS_DIE_AT_NO_ENTRY	-	integer = 0x800
+constant	STATUS_INTERNAL_ERROR	-	integer = 1999
+constant	STATUS_MALFORMED_PARAMS	-	integer = 1000
+constant	STATUS_NOT_FOUND	-	integer = 1003
+constant	STATUS_NOT_SUPPORTED	-	integer = 1004
+constant	STATUS_OK	-	integer = 0
+constant	STATUS_PHANTOM	-	integer = 0x10
+constant	STATUS_PHYSICS	-	integer = 0x1
+constant	STATUS_RETURN_AT_EDGE	-	integer = 0x100
+constant	STATUS_ROTATE_X	-	integer = 0x2
+constant	STATUS_ROTATE_Y	-	integer = 0x4
+constant	STATUS_ROTATE_Z	-	integer = 0x8
+constant	STATUS_SANDBOX	-	integer = 0x20
+constant	STATUS_TYPE_MISMATCH	-	integer = 1001
+constant	STATUS_WHITELIST_FAILED	-	integer = 2001
+constant	STRING_TRIM	-	integer = 0x03
+constant	STRING_TRIM_HEAD	-	integer = 0x01
+constant	STRING_TRIM_TAIL	-	integer = 0x02
+constant	TARGETED_EMAIL_OBJECT_OWNER	-	integer = 0x02
+constant	TARGETED_EMAIL_ROOT_CREATOR	-	integer = 0x01
+constant	TERRAIN_DETAIL_1	-	integer = 0
+constant	TERRAIN_DETAIL_2	-	integer = 1
+constant	TERRAIN_DETAIL_3	-	integer = 2
+constant	TERRAIN_DETAIL_4	-	integer = 3
+constant	TERRAIN_HEIGHT_RANGE_NE	-	integer = 7
+constant	TERRAIN_HEIGHT_RANGE_NW	-	integer = 6
+constant	TERRAIN_HEIGHT_RANGE_SE	-	integer = 5
+constant	TERRAIN_HEIGHT_RANGE_SW	-	integer = 4
+constant	TERRAIN_PBR_OFFSET_1	-	integer = 16
+constant	TERRAIN_PBR_OFFSET_2	-	integer = 17
+constant	TERRAIN_PBR_OFFSET_3	-	integer = 18
+constant	TERRAIN_PBR_OFFSET_4	-	integer = 19
+constant	TERRAIN_PBR_ROTATION_1	-	integer = 12
+constant	TERRAIN_PBR_ROTATION_2	-	integer = 13
+constant	TERRAIN_PBR_ROTATION_3	-	integer = 14
+constant	TERRAIN_PBR_ROTATION_4	-	integer = 15
+constant	TERRAIN_PBR_SCALE_1	-	integer = 8
+constant	TERRAIN_PBR_SCALE_2	-	integer = 9
+constant	TERRAIN_PBR_SCALE_3	-	integer = 10
+constant	TERRAIN_PBR_SCALE_4	-	integer = 11
+constant	TEXTURE_BLANK	-	string = 5748decc-f629-461c-9a36-a35a221fe21f
+constant	TEXTURE_DEFAULT	-	string = 89556747-24cb-43ed-920b-47caed15465f
+constant	TEXTURE_MEDIA	-	string = 8b5fec65-8d8d-9dc5-cda8-8fdf2716e361
+constant	TEXTURE_PLYWOOD	-	string = 89556747-24cb-43ed-920b-47caed15465f
+constant	TEXTURE_TRANSPARENT	-	string = 8dcd4a48-2d37-4909-9f78-f7a9eb4ef903
+constant	TOUCH_INVALID_FACE	-	integer = -1
+constant	TOUCH_INVALID_TEXCOORD	-	vector = <-1.0, -1.0, 0.0>
+constant	TOUCH_INVALID_VECTOR	-	vector = <0.0, 0.0, 0.0>
+constant	TP_ROUTING_BLOCKED	-	integer = 0
+constant	TP_ROUTING_FREE	-	integer = 2
+constant	TP_ROUTING_LANDINGP	-	integer = 1
+constant	TRANSFER_BAD_OPTS	-	integer = -1
+constant	TRANSFER_BAD_ROOT	-	integer = -5
+constant	TRANSFER_DEST	-	integer = 0
+constant	TRANSFER_FLAGS	-	integer = 1
+constant	TRANSFER_FLAG_COPY	-	integer = 0x0004
+constant	TRANSFER_FLAG_RESERVED	-	integer = 0x0001
+constant	TRANSFER_FLAG_TAKE	-	integer = 0x0002
+constant	TRANSFER_NO_ATTACHMENT	-	integer = -7
+constant	TRANSFER_NO_ITEMS	-	integer = -4
+constant	TRANSFER_NO_PERMS	-	integer = -6
+constant	TRANSFER_NO_TARGET	-	integer = -2
+constant	TRANSFER_OK	-	integer = 0
+constant	TRANSFER_THROTTLE	-	integer = -3
+constant	TRAVERSAL_TYPE	-	integer = 7
+constant	TRAVERSAL_TYPE_FAST	-	integer = 1
+constant	TRAVERSAL_TYPE_NONE	-	integer = 2
+constant	TRAVERSAL_TYPE_SLOW	-	integer = 0
+constant	TRUE	-	integer = 1
+constant	TWO_PI	-	float = 6.28318530
+constant	TYPE_FLOAT	-	integer = 2
+constant	TYPE_INTEGER	-	integer = 1
+constant	TYPE_INVALID	-	integer = 0
+constant	TYPE_KEY	-	integer = 4
+constant	TYPE_ROTATION	-	integer = 6
+constant	TYPE_STRING	-	integer = 3
+constant	TYPE_VECTOR	-	integer = 5
+constant	URL_REQUEST_DENIED	-	string = URL_REQUEST_DENIED
+constant	URL_REQUEST_GRANTED	-	string = URL_REQUEST_GRANTED
+constant	VEHICLE_ANGULAR_DEFLECTION_EFFICIENCY	-	integer = 32
+constant	VEHICLE_ANGULAR_DEFLECTION_TIMESCALE	-	integer = 33
+constant	VEHICLE_ANGULAR_FRICTION_TIMESCALE	-	integer = 17
+constant	VEHICLE_ANGULAR_MOTOR_DECAY_TIMESCALE	-	integer = 35
+constant	VEHICLE_ANGULAR_MOTOR_DIRECTION	-	integer = 19
+constant	VEHICLE_ANGULAR_MOTOR_TIMESCALE	-	integer = 34
+constant	VEHICLE_BANKING_EFFICIENCY	-	integer = 38
+constant	VEHICLE_BANKING_MIX	-	integer = 39
+constant	VEHICLE_BANKING_TIMESCALE	-	integer = 40
+constant	VEHICLE_BUOYANCY	-	integer = 27
+constant	VEHICLE_FLAG_BLOCK_INTERFERENCE	-	integer = 0x400
+constant	VEHICLE_FLAG_CAMERA_DECOUPLED	-	integer = 0x200
+constant	VEHICLE_FLAG_HOVER_GLOBAL_HEIGHT	-	integer = 0x10
+constant	VEHICLE_FLAG_HOVER_TERRAIN_ONLY	-	integer = 0x8
+constant	VEHICLE_FLAG_HOVER_UP_ONLY	-	integer = 0x20
+constant	VEHICLE_FLAG_HOVER_WATER_ONLY	-	integer = 0x4
+constant	VEHICLE_FLAG_LIMIT_MOTOR_UP	-	integer = 0x40
+constant	VEHICLE_FLAG_LIMIT_ROLL_ONLY	-	integer = 0x2
+constant	VEHICLE_FLAG_MOUSELOOK_BANK	-	integer = 0x100
+constant	VEHICLE_FLAG_MOUSELOOK_STEER	-	integer = 0x80
+constant	VEHICLE_FLAG_NO_DEFLECTION_UP	-	integer = 0x1
+constant	VEHICLE_FLAG_NO_FLY_UP	d	integer = 0x1
+constant	VEHICLE_HOVER_EFFICIENCY	-	integer = 25
+constant	VEHICLE_HOVER_HEIGHT	-	integer = 24
+constant	VEHICLE_HOVER_TIMESCALE	-	integer = 26
+constant	VEHICLE_LINEAR_DEFLECTION_EFFICIENCY	-	integer = 28
+constant	VEHICLE_LINEAR_DEFLECTION_TIMESCALE	-	integer = 29
+constant	VEHICLE_LINEAR_FRICTION_TIMESCALE	-	integer = 16
+constant	VEHICLE_LINEAR_MOTOR_DECAY_TIMESCALE	-	integer = 31
+constant	VEHICLE_LINEAR_MOTOR_DIRECTION	-	integer = 18
+constant	VEHICLE_LINEAR_MOTOR_OFFSET	-	integer = 20
+constant	VEHICLE_LINEAR_MOTOR_TIMESCALE	-	integer = 30
+constant	VEHICLE_REFERENCE_FRAME	-	integer = 44
+constant	VEHICLE_TYPE_AIRPLANE	-	integer = 4
+constant	VEHICLE_TYPE_BALLOON	-	integer = 5
+constant	VEHICLE_TYPE_BOAT	-	integer = 3
+constant	VEHICLE_TYPE_CAR	-	integer = 2
+constant	VEHICLE_TYPE_NONE	-	integer = 0
+constant	VEHICLE_TYPE_SLED	-	integer = 1
+constant	VEHICLE_VERTICAL_ATTRACTION_EFFICIENCY	-	integer = 36
+constant	VEHICLE_VERTICAL_ATTRACTION_TIMESCALE	-	integer = 37
+constant	VERTICAL	-	integer = 0
+constant	WANDER_PAUSE_AT_WAYPOINTS	-	integer = 0
+constant	WATER_BLUR_MULTIPLIER	-	integer = 100
+constant	WATER_FOG	-	integer = 101
+constant	WATER_FRESNEL	-	integer = 102
+constant	WATER_NORMAL_SCALE	-	integer = 104
+constant	WATER_NORMAL_TEXTURE	-	integer = 107
+constant	WATER_REFRACTION	-	integer = 105
+constant	WATER_TEXTURE_DEFAULTS	-	integer = 103
+constant	WATER_WAVE_DIRECTION	-	integer = 106
+constant	XP_ERROR_EXPERIENCES_DISABLED	-	integer = 2
+constant	XP_ERROR_EXPERIENCE_DISABLED	-	integer = 8
+constant	XP_ERROR_EXPERIENCE_SUSPENDED	-	integer = 9
+constant	XP_ERROR_INVALID_EXPERIENCE	-	integer = 7
+constant	XP_ERROR_INVALID_PARAMETERS	-	integer = 3
+constant	XP_ERROR_KEY_NOT_FOUND	-	integer = 14
+constant	XP_ERROR_MATURITY_EXCEEDED	-	integer = 16
+constant	XP_ERROR_NONE	-	integer = 0
+constant	XP_ERROR_NOT_FOUND	-	integer = 6
+constant	XP_ERROR_NOT_PERMITTED	-	integer = 4
+constant	XP_ERROR_NOT_PERMITTED_LAND	-	integer = 17
+constant	XP_ERROR_NO_EXPERIENCE	-	integer = 5
+constant	XP_ERROR_QUOTA_EXCEEDED	-	integer = 11
+constant	XP_ERROR_REQUEST_PERM_TIMEOUT	-	integer = 18
+constant	XP_ERROR_RETRY_UPDATE	-	integer = 15
+constant	XP_ERROR_STORAGE_EXCEPTION	-	integer = 13
+constant	XP_ERROR_STORE_DISABLED	-	integer = 12
+constant	XP_ERROR_THROTTLED	-	integer = 1
+constant	XP_ERROR_UNKNOWN_ERROR	-	integer = 10
+constant	ZERO_ROTATION	-	rotation = <0.0, 0.0, 0.0, 1.0>
+constant	ZERO_VECTOR	-	vector = <0.0, 0.0, 0.0>
+constant	default	-	 = 
+event	at_rot_target	-	(integer handle, rotation targetrot, rotation ourrot)
+event	at_target	-	(integer tnum, vector targetpos, vector ourpos)
+event	attach	-	(key avatar)
+event	changed	-	(integer changes)
+event	collision	-	(integer num_detected)
+event	collision_end	-	(integer num_detected)
+event	collision_start	-	(integer num_detected)
+event	control	-	(key id, integer level, integer edge)
+event	dataserver	-	(key queryid, string data)
+event	email	-	(string time, string address, string subject, string msg, integer num_left)
+event	experience_permissions	-	(key agent_id)
+event	experience_permissions_denied	-	(key agent_id, integer reason)
+event	final_damage	-	(integer num_detected)
+event	game_control	-	(key id, integer button_levels, list axes)
+event	http_request	-	(key request_id, string method, string body)
+event	http_response	-	(key request_id, integer status, list metadata, string body)
+event	land_collision	-	(vector pos)
+event	land_collision_end	-	(vector pos)
+event	land_collision_start	-	(vector pos)
+event	link_message	-	(integer sender_num, integer num, string str, key id)
+event	linkset_data	-	(integer action, string name, string value)
+event	listen	-	(integer channel, string name, key id, string msg)
+event	money	-	(key id, integer amount)
+event	moving_end	-	()
+event	moving_start	-	()
+event	no_sensor	-	()
+event	not_at_rot_target	-	()
+event	not_at_target	-	()
+event	object_rez	-	(key id)
+event	on_damage	-	(integer num_detected)
+event	on_death	-	()
+event	on_rez	-	(integer start_param)
+event	path_update	-	(integer type, list reserved)
+event	remote_data	d	(integer event_type, key channel, key message_id, string sender, integer idata, string sdata)
+event	run_time_permissions	-	(integer perm)
+event	sensor	-	(integer num_detected)
+event	state_entry	-	()
+event	state_exit	-	()
+event	timer	-	()
+event	touch	-	(integer num_detected)
+event	touch_end	-	(integer num_detected)
+event	touch_start	-	(integer num_detected)
+event	transaction_result	-	(key id, integer success, string data)
+function	llAbs	-	integer(integer val)
+function	llAcos	-	float(float val)
+function	llAddToLandBanList	-	void(key avatar, float hours)
+function	llAddToLandPassList	-	void(key avatar, float hours)
+function	llAdjustDamage	-	void(integer number, float new_damage)
+function	llAdjustSoundVolume	-	void(float volume)
+function	llAgentInExperience	-	integer(key agent)
+function	llAllowInventoryDrop	-	void(integer add)
+function	llAngleBetween	-	float(rotation a, rotation b)
+function	llApplyImpulse	-	void(vector momentum, integer is_local)
+function	llApplyRotationalImpulse	-	void(vector force, integer is_local)
+function	llAsin	-	float(float val)
+function	llAtan2	-	float(float y, float x)
+function	llAttachToAvatar	-	void(integer attach_point)
+function	llAttachToAvatarTemp	-	void(integer attach_point)
+function	llAvatarOnLinkSitTarget	-	key(integer link)
+function	llAvatarOnSitTarget	-	key()
+function	llAxes2Rot	-	rotation(vector fwd, vector left, vector up)
+function	llAxisAngle2Rot	-	rotation(vector axis, float angle)
+function	llBase64ToInteger	-	integer(string str)
+function	llBase64ToString	-	string(string str)
+function	llBreakAllLinks	-	void()
+function	llBreakLink	-	void(integer link)
+function	llCSV2List	-	list(string src)
+function	llCastRay	-	list(vector start_pos, vector end_pos, list options)
+function	llCeil	-	integer(float val)
+function	llChar	-	string(integer val)
+function	llClearCameraParams	-	void()
+function	llClearLinkMedia	-	integer(integer link, integer face)
+function	llClearPrimMedia	-	integer(integer face)
+function	llCloseRemoteDataChannel	d	void(key channel)
+function	llCloud	d	float(vector offset)
+function	llCollisionFilter	-	void(string name, key id, integer accept)
+function	llCollisionSound	-	void(string impact_sound, float impact_volume)
+function	llCollisionSprite	d	void(string impact_sprite)
+function	llComputeHash	-	string(string message, string algorithm)
+function	llCos	-	float(float theta)
+function	llCreateCharacter	-	void(list options)
+function	llCreateKeyValue	-	key(string k, string v)
+function	llCreateLink	-	void(key target, integer parent)
+function	llDamage	-	void(key target, float damage, integer damage_type)
+function	llDataSizeKeyValue	-	key()
+function	llDeleteCharacter	-	void()
+function	llDeleteKeyValue	-	key(string k)
+function	llDeleteSubList	-	list(list src, integer start_index, integer end_index)
+function	llDeleteSubString	-	string(string src, integer start_index, integer end_index)
+function	llDerezObject	-	integer(key id, integer flags)
+function	llDetachFromAvatar	-	void()
+function	llDetectedDamage	-	list(integer number)
+function	llDetectedGrab	-	vector(integer number)
+function	llDetectedGroup	-	integer(integer number)
+function	llDetectedKey	-	key(integer number)
+function	llDetectedLinkNumber	-	integer(integer number)
+function	llDetectedName	-	string(integer item)
+function	llDetectedOwner	-	key(integer number)
+function	llDetectedPos	-	vector(integer number)
+function	llDetectedRezzer	-	key(integer number)
+function	llDetectedRot	-	rotation(integer number)
+function	llDetectedTouchBinormal	-	vector(integer index)
+function	llDetectedTouchFace	-	integer(integer index)
+function	llDetectedTouchNormal	-	vector(integer index)
+function	llDetectedTouchPos	-	vector(integer index)
+function	llDetectedTouchST	-	vector(integer index)
+function	llDetectedTouchUV	-	vector(integer index)
+function	llDetectedType	-	integer(integer number)
+function	llDetectedVel	-	vector(integer number)
+function	llDialog	-	void(key agent, string msg, list buttons, integer channel)
+function	llDie	-	void()
+function	llDumpList2String	-	string(list src, string separator)
+function	llEdgeOfWorld	-	integer(vector pos, vector dir)
+function	llEjectFromLand	-	void(key avatar)
+function	llEmail	-	void(string address, string subject, string msg)
+function	llEscapeURL	-	string(string url)
+function	llEuler2Rot	-	rotation(vector v)
+function	llEvade	-	void(key target, list options)
+function	llExecCharacterCmd	-	void(integer command, list options)
+function	llFabs	-	float(float val)
+function	llFindNotecardTextCount	-	key(string notecardname, string pattern, list options)
+function	llFindNotecardTextSync	-	list(string name, string pattern, integer start, integer count, list options)
+function	llFleeFrom	-	void(vector position, float distance, list options)
+function	llFloor	-	integer(float val)
+function	llForceMouselook	-	void(integer mouselook)
+function	llFrand	-	float(float mag)
+function	llGenerateKey	-	key()
+function	llGetAccel	-	vector()
+function	llGetAgentInfo	-	integer(key id)
+function	llGetAgentLanguage	-	string(key avatar)
+function	llGetAgentList	-	list(integer scope, list options)
+function	llGetAgentSize	-	vector(key avatar)
+function	llGetAlpha	-	float(integer face)
+function	llGetAndResetTime	-	float()
+function	llGetAnimation	-	string(key avatar)
+function	llGetAnimationList	-	list(key avatar)
+function	llGetAnimationOverride	-	string(string anim_state)
+function	llGetAttached	-	integer()
+function	llGetAttachedList	-	list(key avatar)
+function	llGetAttachedListFiltered	-	list(key avatar, list options)
+function	llGetBoundingBox	-	list(key object)
+function	llGetCameraAspect	-	float()
+function	llGetCameraFOV	-	float()
+function	llGetCameraPos	-	vector()
+function	llGetCameraRot	-	rotation()
+function	llGetCenterOfMass	-	vector()
+function	llGetClosestNavPoint	-	list(vector point, list options)
+function	llGetColor	-	vector(integer face)
+function	llGetCreator	-	key()
+function	llGetDate	-	string()
+function	llGetDayLength	-	integer()
+function	llGetDayOffset	-	integer()
+function	llGetDisplayName	-	string(key id)
+function	llGetEnergy	-	float()
+function	llGetEnv	-	string(string name)
+function	llGetEnvironment	-	list(vector pos, list params)
+function	llGetExperienceDetails	-	list(key experience_id)
+function	llGetExperienceErrorMessage	-	string(integer error)
+function	llGetForce	-	vector()
+function	llGetFreeMemory	-	integer()
+function	llGetFreeURLs	-	integer()
+function	llGetGMTclock	-	float()
+function	llGetGeometricCenter	-	vector()
+function	llGetHTTPHeader	-	string(key request_id, string header)
+function	llGetHealth	-	float(key id)
+function	llGetInventoryAcquireTime	-	string(string item)
+function	llGetInventoryCreator	-	key(string item)
+function	llGetInventoryDesc	-	string(string item)
+function	llGetInventoryKey	-	key(string item)
+function	llGetInventoryName	-	string(integer type, integer index)
+function	llGetInventoryNumber	-	integer(integer type)
+function	llGetInventoryPermMask	-	integer(string item, integer group)
+function	llGetInventoryType	-	integer(string item)
+function	llGetKey	-	key()
+function	llGetLandOwnerAt	-	key(vector pos)
+function	llGetLinkKey	-	key(integer link)
+function	llGetLinkMedia	-	list(integer link, integer face, list params)
+function	llGetLinkName	-	string(integer link)
+function	llGetLinkNumber	-	integer()
+function	llGetLinkNumberOfSides	-	integer(integer link)
+function	llGetLinkPrimitiveParams	-	list(integer link, list params)
+function	llGetLinkSitFlags	-	integer(integer link)
+function	llGetListEntryType	-	integer(list src, integer index)
+function	llGetListLength	-	integer(list src)
+function	llGetLocalPos	-	vector()
+function	llGetLocalRot	-	rotation()
+function	llGetMass	-	float()
+function	llGetMassMKS	-	float()
+function	llGetMaxScaleFactor	-	float()
+function	llGetMemoryLimit	-	integer()
+function	llGetMinScaleFactor	-	float()
+function	llGetMoonDirection	-	vector()
+function	llGetMoonRotation	-	rotation()
+function	llGetNextEmail	-	void(string address, string subject)
+function	llGetNotecardLine	-	key(string name, integer line)
+function	llGetNotecardLineSync	-	string(string name, integer line)
+function	llGetNumberOfNotecardLines	-	key(string name)
+function	llGetNumberOfPrims	-	integer()
+function	llGetNumberOfSides	-	integer()
+function	llGetObjectAnimationNames	-	list()
+function	llGetObjectDesc	-	string()
+function	llGetObjectDetails	-	list(key id, list params)
+function	llGetObjectLinkKey	-	key(key object_id, integer link)
+function	llGetObjectMass	-	float(key id)
+function	llGetObjectName	-	string()
+function	llGetObjectPermMask	-	integer(integer group)
+function	llGetObjectPrimCount	-	integer(key prim)
+function	llGetOmega	-	vector()
+function	llGetOwner	-	key()
+function	llGetOwnerKey	-	key(key id)
+function	llGetParcelDetails	-	list(vector pos, list params)
+function	llGetParcelFlags	-	integer(vector pos)
+function	llGetParcelMaxPrims	-	integer(vector pos, integer sim_wide)
+function	llGetParcelMusicURL	-	string()
+function	llGetParcelPrimCount	-	integer(vector pos, integer category, integer sim_wide)
+function	llGetParcelPrimOwners	-	list(vector pos)
+function	llGetPermissions	-	integer()
+function	llGetPermissionsKey	-	key()
+function	llGetPhysicsMaterial	-	list()
+function	llGetPos	-	vector()
+function	llGetPrimMediaParams	-	list(integer face, list params)
+function	llGetPrimitiveParams	-	list(list params)
+function	llGetRegionAgentCount	-	integer()
+function	llGetRegionCorner	-	vector()
+function	llGetRegionDayLength	-	integer()
+function	llGetRegionDayOffset	-	integer()
+function	llGetRegionFPS	-	float()
+function	llGetRegionFlags	-	integer()
+function	llGetRegionMoonDirection	-	vector()
+function	llGetRegionMoonRotation	-	rotation()
+function	llGetRegionName	-	string()
+function	llGetRegionSunDirection	-	vector()
+function	llGetRegionSunRotation	-	rotation()
+function	llGetRegionTimeDilation	-	float()
+function	llGetRegionTimeOfDay	-	float()
+function	llGetRenderMaterial	-	string(integer face)
+function	llGetRootPosition	-	vector()
+function	llGetRootRotation	-	rotation()
+function	llGetRot	-	rotation()
+function	llGetSPMaxMemory	-	integer()
+function	llGetScale	-	vector()
+function	llGetScriptName	-	string()
+function	llGetScriptState	-	integer(string script)
+function	llGetSimStats	-	float(integer stat_type)
+function	llGetSimulatorHostname	-	string()
+function	llGetStartParameter	-	integer()
+function	llGetStartString	-	string()
+function	llGetStaticPath	-	list(vector start_pos, vector end_pos, float radius, list params)
+function	llGetStatus	-	integer(integer status)
+function	llGetSubString	-	string(string src, integer start_index, integer end_index)
+function	llGetSunDirection	-	vector()
+function	llGetSunRotation	-	rotation()
+function	llGetTexture	-	string(integer face)
+function	llGetTextureOffset	-	vector(integer face)
+function	llGetTextureRot	-	float(integer face)
+function	llGetTextureScale	-	vector(integer face)
+function	llGetTime	-	float()
+function	llGetTimeOfDay	-	float()
+function	llGetTimestamp	-	string()
+function	llGetTorque	-	vector()
+function	llGetUnixTime	-	integer()
+function	llGetUsedMemory	-	integer()
+function	llGetUsername	-	string(key id)
+function	llGetVel	-	vector()
+function	llGetVisualParams	-	list(key agentid, list params)
+function	llGetWallclock	-	float()
+function	llGiveAgentInventory	-	integer(key agent, string folder, list items, list options)
+function	llGiveInventory	-	void(key target, string item)
+function	llGiveInventoryList	-	void(key target, string folder, list items)
+function	llGiveMoney	-	integer(key destination, integer amount)
+function	llGodLikeRezObject	g	void(key id, vector pos)
+function	llGround	-	float(vector offset)
+function	llGroundContour	-	vector(vector offset)
+function	llGroundNormal	-	vector(vector offset)
+function	llGroundRepel	-	void(float height, integer water, float tau)
+function	llGroundSlope	-	vector(vector offset)
+function	llHMAC	-	string(string private_key, string msg, string algorithm)
+function	llHTTPRequest	-	key(string url, list parameters, string body)
+function	llHTTPResponse	-	void(key request_id, integer status, string body)
+function	llHash	-	integer(string val)
+function	llInsertString	-	string(string dst, integer index, string src)
+function	llInstantMessage	-	void(key agent, string msg)
+function	llIntegerToBase64	-	string(integer number)
+function	llIsFriend	-	integer(key agent_id)
+function	llIsLinkGLTFMaterial	-	integer(integer link, integer face)
+function	llJson2List	-	list(string src)
+function	llJsonGetValue	-	string(string json, list specifiers)
+function	llJsonSetValue	-	string(string json, list specifiers, string value)
+function	llJsonValueType	-	string(string json, list specifiers)
+function	llKey2Name	-	string(key id)
+function	llKeyCountKeyValue	-	key()
+function	llKeysKeyValue	-	key(integer first, integer count)
+function	llLinear2sRGB	-	vector(vector color)
+function	llLinkAdjustSoundVolume	-	void(integer link, float volume)
+function	llLinkParticleSystem	-	void(integer link, list rules)
+function	llLinkPlaySound	-	void(integer link, string sound, float volume, integer flags)
+function	llLinkSetSoundQueueing	-	void(integer link, integer queue)
+function	llLinkSetSoundRadius	-	void(integer link, float radius)
+function	llLinkSitTarget	-	void(integer link, vector offset, rotation rot)
+function	llLinkStopSound	-	void(integer link)
+function	llLinksetDataAvailable	-	integer()
+function	llLinksetDataCountFound	-	integer(string pattern)
+function	llLinksetDataCountKeys	-	integer()
+function	llLinksetDataDelete	-	integer(string name)
+function	llLinksetDataDeleteFound	-	list(string pattern, string pass)
+function	llLinksetDataDeleteProtected	-	integer(string name, string pass)
+function	llLinksetDataFindKeys	-	list(string pattern, integer start, integer count)
+function	llLinksetDataListKeys	-	list(integer start, integer count)
+function	llLinksetDataRead	-	string(string name)
+function	llLinksetDataReadProtected	-	string(string name, string pass)
+function	llLinksetDataReset	-	void()
+function	llLinksetDataWrite	-	integer(string name, string value)
+function	llLinksetDataWriteProtected	-	integer(string name, string value, string pass)
+function	llList2CSV	-	string(list src)
+function	llList2Float	-	float(list src, integer index)
+function	llList2Integer	-	integer(list src, integer index)
+function	llList2Json	-	string(string type, list values)
+function	llList2Key	-	key(list src, integer index)
+function	llList2List	-	list(list src, integer start_index, integer end_index)
+function	llList2ListSlice	-	list(list src, integer start_index, integer end_index, integer stride, integer slice_index)
+function	llList2ListStrided	-	list(list src, integer start_index, integer end_index, integer stride)
+function	llList2Rot	-	rotation(list src, integer index)
+function	llList2String	-	string(list src, integer index)
+function	llList2Vector	-	vector(list src, integer index)
+function	llListFindList	-	integer(list src, list test)
+function	llListFindListNext	-	integer(list src, list test, integer instance)
+function	llListFindStrided	-	integer(list src, list test, integer start_index, integer end_index, integer stride)
+function	llListInsertList	-	list(list dest, list src, integer start)
+function	llListRandomize	-	list(list src, integer stride)
+function	llListReplaceList	-	list(list dest, list src, integer start_index, integer end_index)
+function	llListSort	-	list(list src, integer stride, integer ascending)
+function	llListSortStrided	-	list(list src, integer stride, integer stride_index, integer ascending)
+function	llListStatistics	-	float(integer operation, list src)
+function	llListen	-	integer(integer channel, string name, key id, string msg)
+function	llListenControl	-	void(integer handle, integer active)
+function	llListenRemove	-	void(integer handle)
+function	llLoadURL	-	void(key avatar, string message, string url)
+function	llLog	-	float(float val)
+function	llLog10	-	float(float val)
+function	llLookAt	-	void(vector target, float strength, float damping)
+function	llLoopSound	-	void(string sound, float volume)
+function	llLoopSoundMaster	-	void(string sound, float volume)
+function	llLoopSoundSlave	-	void(string sound, float volume)
+function	llMD5String	-	string(string src, integer nonce)
+function	llMakeExplosion	d	void(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
+function	llMakeFire	d	void(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
+function	llMakeFountain	d	void(integer particles, float scale, float vel, float lifetime, float arc, integer bounce, string texture, vector offset, float bounce_offset)
+function	llMakeSmoke	d	void(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
+function	llManageEstateAccess	-	integer(integer action, key avatar)
+function	llMapBeacon	-	void(string region_name, vector pos, list options)
+function	llMapDestination	-	void(string simname, vector pos, vector look_at)
+function	llMessageLinked	-	void(integer link, integer num, string str, key id)
+function	llMinEventDelay	-	void(float delay)
+function	llModPow	-	integer(integer a, integer b, integer c)
+function	llModifyLand	-	void(integer action, integer brush)
+function	llMoveToTarget	-	void(vector target, float tau)
+function	llName2Key	-	key(string name)
+function	llNavigateTo	-	void(vector pos, list options)
+function	llOffsetTexture	-	void(float u, float v, integer face)
+function	llOpenFloater	-	integer(string floater_name, string url, list params)
+function	llOpenRemoteDataChannel	d	void()
+function	llOrd	-	integer(string val, integer index)
+function	llOverMyLand	-	integer(key id)
+function	llOwnerSay	-	void(string msg)
+function	llParcelMediaCommandList	-	void(list commandList)
+function	llParcelMediaQuery	-	list(list query)
+function	llParseString2List	-	list(string src, list separators, list spacers)
+function	llParseStringKeepNulls	-	list(string src, list separators, list spacers)
+function	llParticleSystem	-	void(list rules)
+function	llPassCollisions	-	void(integer pass)
+function	llPassTouches	-	void(integer pass)
+function	llPatrolPoints	-	void(list patrolPoints, list options)
+function	llPlaySound	-	void(string sound, float volume)
+function	llPlaySoundSlave	-	void(string sound, float volume)
+function	llPow	-	float(float base, float exponent)
+function	llPreloadSound	-	void(string sound)
+function	llPursue	-	void(key target, list options)
+function	llPushObject	-	void(key target, vector impulse, vector ang_impulse, integer is_local)
+function	llReadKeyValue	-	key(string k)
+function	llRefreshPrimURL	d	void()
+function	llRegionSay	-	void(integer channel, string msg)
+function	llRegionSayTo	-	void(key target, integer channel, string msg)
+function	llReleaseCamera	d	void(key avatar)
+function	llReleaseControls	-	void()
+function	llReleaseURL	-	void(string url)
+function	llRemoteDataReply	d	void(key channel, key message_id, string sdata, integer idata)
+function	llRemoteDataSetRegion	d	void()
+function	llRemoteLoadScriptPin	-	void(key target, string script, integer pin, integer running, integer start_param)
+function	llRemoveFromLandBanList	-	void(key avatar)
+function	llRemoveFromLandPassList	-	void(key avatar)
+function	llRemoveInventory	-	void(string item)
+function	llRemoveVehicleFlags	-	void(integer flags)
+function	llReplaceAgentEnvironment	-	integer(key agent_id, float transition, string environment)
+function	llReplaceEnvironment	-	integer(vector position, string environment, integer track_no, integer day_length, integer day_offset)
+function	llReplaceSubString	-	string(string src, string pattern, string replacement_pattern, integer count)
+function	llRequestAgentData	-	key(key id, integer data)
+function	llRequestDisplayName	-	key(key id)
+function	llRequestExperiencePermissions	-	void(key agent, string name)
+function	llRequestInventoryData	-	key(string item)
+function	llRequestPermissions	-	void(key agent, integer permissions)
+function	llRequestSecureURL	-	key()
+function	llRequestSimulatorData	-	key(string region, integer data)
+function	llRequestURL	-	key()
+function	llRequestUserKey	-	key(string username)
+function	llRequestUsername	-	key(key id)
+function	llResetAnimationOverride	-	void(string anim_state)
+function	llResetLandBanList	-	void()
+function	llResetLandPassList	-	void()
+function	llResetOtherScript	-	void(string script)
+function	llResetScript	-	void()
+function	llResetTime	-	void()
+function	llReturnObjectsByID	-	integer(list objects)
+function	llReturnObjectsByOwner	-	integer(key owner, integer scope)
+function	llRezAtRoot	-	void(string item, vector pos, vector vel, rotation rot, integer start_param)
+function	llRezObject	-	void(string item, vector pos, vector vel, rotation rot, integer start_param)
+function	llRezObjectWithParams	-	key(string item, list options)
+function	llRot2Angle	-	float(rotation rot)
+function	llRot2Axis	-	vector(rotation rot)
+function	llRot2Euler	-	vector(rotation quat)
+function	llRot2Fwd	-	vector(rotation q)
+function	llRot2Left	-	vector(rotation q)
+function	llRot2Up	-	vector(rotation q)
+function	llRotBetween	-	rotation(vector start_vec, vector end_vec)
+function	llRotLookAt	-	void(rotation target_direction, float strength, float damping)
+function	llRotTarget	-	integer(rotation rot, float error)
+function	llRotTargetRemove	-	void(integer handle)
+function	llRotateTexture	-	void(float angle, integer face)
+function	llRound	-	integer(float val)
+function	llSHA1String	-	string(string src)
+function	llSHA256String	-	string(string src)
+function	llSameGroup	-	integer(key uuid)
+function	llSay	-	void(integer channel, string msg)
+function	llScaleByFactor	-	integer(float scaling_factor)
+function	llScaleTexture	-	void(float u, float v, integer face)
+function	llScriptDanger	-	integer(vector pos)
+function	llScriptProfiler	-	void(integer flags)
+function	llSendRemoteData	d	key(key channel, string dest, integer idata, string sdata)
+function	llSensor	-	void(string name, key id, integer type, float radius, float arc)
+function	llSensorRemove	-	void()
+function	llSensorRepeat	-	void(string name, key id, integer type, float radius, float arc, float rate)
+function	llSetAgentEnvironment	-	integer(key agent_id, float transition, list params)
+function	llSetAgentRot	-	void(rotation rot, integer flags)
+function	llSetAlpha	-	void(float alpha, integer face)
+function	llSetAngularVelocity	-	void(vector initial_omega, integer is_local)
+function	llSetAnimationOverride	-	void(string anim_state, string anim)
+function	llSetBuoyancy	-	void(float buoyancy)
+function	llSetCameraAtOffset	-	void(vector offset)
+function	llSetCameraEyeOffset	-	void(vector offset)
+function	llSetCameraParams	-	void(list rules)
+function	llSetClickAction	-	void(integer action)
+function	llSetColor	-	void(vector color, integer face)
+function	llSetContentType	-	void(key request_id, integer content_type)
+function	llSetDamage	-	void(float damage)
+function	llSetEnvironment	-	integer(vector position, list params)
+function	llSetForce	-	void(vector force, integer is_local)
+function	llSetForceAndTorque	-	void(vector force, vector torque, integer is_local)
+function	llSetGroundTexture	-	integer(list changes)
+function	llSetHoverHeight	-	void(float height, integer water, float tau)
+function	llSetInventoryPermMask	g	void(string item, integer group, integer flags)
+function	llSetKeyframedMotion	-	void(list keyframes, list options)
+function	llSetLinkAlpha	-	void(integer link, float alpha, integer face)
+function	llSetLinkCamera	-	void(integer link, vector eye, vector at)
+function	llSetLinkColor	-	void(integer link, vector color, integer face)
+function	llSetLinkGLTFOverrides	-	void(integer link, integer face, list params)
+function	llSetLinkMedia	-	integer(integer link, integer face, list params)
+function	llSetLinkPrimitiveParams	d	void(integer link, list rules)
+function	llSetLinkPrimitiveParamsFast	-	void(integer link, list rules)
+function	llSetLinkRenderMaterial	-	void(integer link, string material, integer face)
+function	llSetLinkSitFlags	-	void(integer link, integer flags)
+function	llSetLinkTexture	-	void(integer link, string texture, integer face)
+function	llSetLinkTextureAnim	-	void(integer link, integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
+function	llSetLocalRot	-	void(rotation rot)
+function	llSetMemoryLimit	-	integer(integer limit)
+function	llSetObjectDesc	-	void(string description)
+function	llSetObjectName	-	void(string name)
+function	llSetObjectPermMask	g	void(integer group, integer flags)
+function	llSetParcelForSale	-	integer(integer ForSale, list Options)
+function	llSetParcelMusicURL	-	void(string url)
+function	llSetPayPrice	-	void(integer price, list quick_pay_buttons)
+function	llSetPhysicsMaterial	-	void(integer mask, float gravity_multiplier, float restitution, float friction, float density)
+function	llSetPos	-	void(vector pos)
+function	llSetPrimMediaParams	-	integer(integer face, list params)
+function	llSetPrimURL	d	void(string url)
+function	llSetPrimitiveParams	d	void(list rules)
+function	llSetRegionPos	-	integer(vector position)
+function	llSetRemoteScriptAccessPin	-	void(integer pin)
+function	llSetRenderMaterial	-	void(string material, integer face)
+function	llSetRot	-	void(rotation rot)
+function	llSetScale	-	void(vector size)
+function	llSetScriptState	-	void(string script, integer running)
+function	llSetSitText	-	void(string text)
+function	llSetSoundQueueing	-	void(integer queue)
+function	llSetSoundRadius	-	void(float radius)
+function	llSetStatus	-	void(integer status, integer value)
+function	llSetText	-	void(string text, vector color, float alpha)
+function	llSetTexture	-	void(string texture, integer face)
+function	llSetTextureAnim	-	void(integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
+function	llSetTimerEvent	-	void(float sec)
+function	llSetTorque	-	void(vector torque, integer is_local)
+function	llSetTouchText	-	void(string text)
+function	llSetVehicleFlags	-	void(integer flags)
+function	llSetVehicleFloatParam	-	void(integer param, float value)
+function	llSetVehicleRotationParam	-	void(integer param, rotation rot)
+function	llSetVehicleType	-	void(integer type)
+function	llSetVehicleVectorParam	-	void(integer param, vector vec)
+function	llSetVelocity	-	void(vector velocity, integer is_local)
+function	llShout	-	void(integer channel, string msg)
+function	llSignRSA	-	string(string private_key, string msg, string algorithm)
+function	llSin	-	float(float theta)
+function	llSitOnLink	-	integer(key agent_id, integer link)
+function	llSitTarget	-	void(vector offset, rotation rot)
+function	llSleep	-	void(float sec)
+function	llSound	d	void(string sound, float volume, integer queue, integer loop)
+function	llSoundPreload	d	void(string sound)
+function	llSqrt	-	float(float val)
+function	llStartAnimation	-	void(string anim)
+function	llStartObjectAnimation	-	void(string anim)
+function	llStopAnimation	-	void(string anim)
+function	llStopHover	-	void()
+function	llStopLookAt	-	void()
+function	llStopMoveToTarget	-	void()
+function	llStopObjectAnimation	-	void(string anim)
+function	llStopSound	-	void()
+function	llStringLength	-	integer(string str)
+function	llStringToBase64	-	string(string str)
+function	llStringTrim	-	string(string src, integer type)
+function	llSubStringIndex	-	integer(string source, string pattern)
+function	llTakeCamera	d	void(key avatar)
+function	llTakeControls	-	void(integer controls, integer accept, integer pass_on)
+function	llTan	-	float(float theta)
+function	llTarget	-	integer(vector position, float range)
+function	llTargetOmega	-	void(vector axis, float spinrate, float gain)
+function	llTargetRemove	-	void(integer handle)
+function	llTargetedEmail	-	void(integer target, string subject, string msg)
+function	llTeleportAgent	-	void(key agent, string landmark, vector position, vector look_at)
+function	llTeleportAgentGlobalCoords	-	void(key agent, vector global_coordinates, vector region_coordinates, vector look_at)
+function	llTeleportAgentHome	-	void(key avatar)
+function	llTextBox	-	void(key agent, string msg, integer channel)
+function	llToLower	-	string(string src)
+function	llToUpper	-	string(string src)
+function	llTransferLindenDollars	-	key(key destination, integer amount)
+function	llTransferOwnership	-	integer(key agent, integer flags, list options)
+function	llTriggerSound	-	void(string sound, float volume)
+function	llTriggerSoundLimited	-	void(string sound, float volume, vector top_north_east, vector bottom_south_west)
+function	llUnSit	-	void(key id)
+function	llUnescapeURL	-	string(string url)
+function	llUpdateCharacter	-	void(list options)
+function	llUpdateKeyValue	-	key(string k, string v, integer checked, string original_value)
+function	llVecDist	-	float(vector vec_a, vector vec_b)
+function	llVecMag	-	float(vector vec)
+function	llVecNorm	-	vector(vector vec)
+function	llVerifyRSA	-	integer(string public_key, string msg, string signature, string algorithm)
+function	llVolumeDetect	-	void(integer detect)
+function	llWanderWithin	-	void(vector origin, vector dist, list options)
+function	llWater	-	float(vector offset)
+function	llWhisper	-	void(integer channel, string msg)
+function	llWind	-	vector(vector offset)
+function	llWorldPosToHUD	-	vector(vector world_pos)
+function	llXorBase64	-	string(string str1, string str2)
+function	llXorBase64Strings	d	string(string str1, string str2)
+function	llXorBase64StringsCorrect	d	string(string str1, string str2)
+function	llsRGB2Linear	-	vector(vector srgb)

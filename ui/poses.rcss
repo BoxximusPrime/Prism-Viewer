@@ -1,0 +1,9 @@
+#poses { left: 96dp; top: 140dp; width: 380dp; height: 118dp; min-width: 300dp; min-height: 100dp; padding: 10dp; }
+#poses .window-content { overflow: hidden; display: flex; flex-direction: column; gap: 9dp; }
+.poses-row { display: flex; align-items: center; gap: 6dp; flex-shrink: 0; }
+.poses-row button { width: 29dp; height: 29dp; padding: 0; }
+#poses-list { flex: 1 1 0; min-width: 80dp; height: 29dp; background-color: #1b1b1b; border: 1dp #4d4d4d; border-radius: 5dp; padding: 4dp 6dp; }
+#poses-list selectbox { background-color: #1f1f1f; border: 1dp #4d4d4d; }
+#poses-list option { padding: 5dp 8dp; }
+.poses-note { color: #afafaf; font-size: 12dp; line-height: 1.35; }
+.dock-item-poses .dock-label { width: 110dp; }

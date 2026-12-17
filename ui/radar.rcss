@@ -1,0 +1,57 @@
+.radar-window { left: auto; right: 22dp; top: 72dp; width: 360dp; height: 500dp; min-width: 280dp; min-height: 240dp; padding: 12dp; }
+.radar-window .window-content { display: flex; flex-direction: column; overflow: hidden; }
+.radar-search-row { display: flex; flex-shrink: 0; }
+.radar-search { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; height: 34dp; padding-left: 8dp; border: 1dp #494949; border-radius: 6dp; background-color: #1b1b1b; }
+.radar-search img { width: 18dp; height: 18dp; pointer-events: none; }
+#radar-search { flex: 1 1 auto; min-width: 0; background-color: transparent; border: 0dp transparent; }
+.radar-summary { flex-shrink: 0; margin: 8dp 0; font-size: 12dp; color: var(--muted); }
+.radar-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; background-color: rgba(17,17,17,238); border-radius: 6dp; padding: 4dp; }
+.radar-heading { display: flex; padding: 8dp 6dp 4dp; color: #dedede; border-bottom: 1dp #3a3a3a; }
+.radar-heading span.count { margin-left: auto; color: var(--muted); }
+.radar-heading.vip { color: #7be09a; }
+.radar-heading.friends { color: #8cc7ee; }
+.radar-heading.near { color: #e6ad69; }
+.radar-row { display: flex; align-items: center; width: 100%; min-height: 30dp; padding: 3dp 6dp; border-radius: 5dp; }
+.radar-row:hover { background-color: #2f2f2f; }
+.radar-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.radar-distance { flex-shrink: 0; margin: 0 8dp; color: var(--muted); font-size: 12dp; pointer-events: none; }
+.radar-star { flex-shrink: 0; width: 24dp; height: 24dp; padding: 3dp; }
+.radar-star img { width: 16dp; height: 16dp; pointer-events: none; }
+.radar-empty { padding: 12dp 6dp; color: #b4b4b4; }
+.radar-footer { display: flex; align-items: center; flex-shrink: 0; margin-top: 9dp; }
+.radar-option { display: flex; align-items: center; flex: 1 1 auto; }
+.radar-option span { margin-left: 6dp; }
+.radar-vip-toggle { height: 28dp; padding: 0 10dp; }
+.radar-vip-toggle.selected { background-color: #315d3e; color: #f8f8f8; }
+.radar-vip-editor { flex-shrink: 0; margin-top: 8dp; padding: 8dp; border: 1dp #474747; border-radius: 6dp; }
+.radar-note { color: #afafaf; font-size: 12dp; line-height: 1.35; }
+.radar-vip-add { display: flex; margin: 8dp 0; }
+#radar-vip-input { flex: 1 1 auto; min-width: 0; height: 29dp; background-color: #1b1b1b; border: 1dp #4d4d4d; border-radius: 5dp; padding: 4dp 6dp; }
+#radar-vip-add { margin-left: 6dp; height: 29dp; padding: 0 12dp; }
+.radar-vip-list { max-height: 120dp; overflow-y: auto; }
+.radar-vip-row { display: flex; align-items: center; min-height: 26dp; padding: 0 4dp; }
+.radar-vip-row span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.radar-vip-row button { width: 24dp; height: 24dp; padding: 3dp; }
+.radar-vip-row button img { width: 14dp; height: 14dp; pointer-events: none; }
+/* Mini radar: names over the world, anchored by its bottom-left corner (placed from ui_radar.cpp). */
+.radar-mini { position: absolute; top: auto; display: flex; align-items: flex-end; min-height: 16dp; padding: 2dp 4dp; pointer-events: none;
+    font-size: 12dp; color: #f2f2f2; font-effect: shadow(1dp 1dp #000000); }
+.radar-mini-column { display: flex; flex-direction: column; width: 170dp; }
+.radar-mini-column + .radar-mini-column { margin-left: 14dp; }
+.radar-mini-row { display: flex; line-height: 15dp; white-space: nowrap; pointer-events: none; }
+.radar-mini-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.radar-mini-distance { flex-shrink: 0; margin-left: 5dp; color: #cfcfcf; }
+.radar-mini-row.vip .radar-mini-name { color: #7be09a; }
+.radar-mini-row.friends .radar-mini-name { color: #8cc7ee; }
+.radar-mini-more { color: #bdbdbd; }
+/* The grip: the only part that takes the pointer. Locked, it fades until the pointer finds it. */
+#radar-mini-grip { display: flex; flex-wrap: wrap; align-content: space-between; justify-content: space-between; flex-shrink: 0; width: 8dp; height: 14dp; padding: 3dp;
+    margin-right: 6dp; border-radius: 4dp; background-color: #00000080; pointer-events: auto; drag: drag; cursor: move; }
+#radar-mini-grip span { width: 3dp; height: 3dp; border-radius: 1.5dp; background-color: #e6e6e6; pointer-events: none; }
+#radar-mini-grip:hover { background-color: #000000b0; }
+.radar-mini.locked #radar-mini-grip { opacity: 0; drag: none; cursor: default; }
+.radar-mini.locked #radar-mini-grip:hover { opacity: 0.6; }
+#radar-mini-menu { position: absolute; z-index: 1000; min-width: 150dp; padding: 4dp; background-color: #222222; border: 1dp #575757; border-radius: 6dp; pointer-events: auto; }
+#radar-mini-menu.gone { display: none; }
+#radar-mini-menu button { display: block; white-space: nowrap; width: 100%; height: 30dp; padding: 5dp 9dp; text-align: left; }
+.dock-item-radar .dock-label { width: 110dp; }

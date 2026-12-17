@@ -1,0 +1,63 @@
+<rml>
+<head>
+    <title>Prism</title>
+    <link type="text/rcss" href="theme.rcss" />
+    <link type="text/rcss" href="login.rcss" />
+    <link type="text/rcss" href="hud.rcss" />
+    <link type="text/rcss" href="nameplates.rcss" />
+    <link type="text/rcss" href="hover-text.rcss" />
+    <link type="text/rcss" href="settings.rcss" />
+    <link type="text/rcss" href="streaming.rcss" />
+    <link type="text/rcss" href="resource-monitor.rcss" />
+    <link type="text/rcss" href="inventory.rcss" />
+    <link type="text/rcss" href="outfits.rcss" />
+    <link type="text/rcss" href="direct-message.rcss" />
+    <link type="text/rcss" href="friends.rcss" />
+    <link type="text/rcss" href="groups.rcss" />
+    <link type="text/rcss" href="profile.rcss" />
+    <link type="text/rcss" href="texture-viewer.rcss" />
+    <link type="text/rcss" href="hover-height.rcss" />
+    <link type="text/rcss" href="shape-editor.rcss" />
+    <link type="text/rcss" href="wearable-editor.rcss" />
+    <link type="text/rcss" href="object-contents.rcss" />
+    <link type="text/rcss" href="teleport-history.rcss" />
+    <link type="text/rcss" href="test-scenes.rcss" />
+    <link type="text/rcss" href="about.rcss" />
+    <link type="text/rcss" href="licenses.rcss" />
+    <link type="text/rcss" href="search.rcss" />
+    <link type="text/rcss" href="area-search.rcss" />
+    <link type="text/rcss" href="parcel-info.rcss" />
+    <link type="text/rcss" href="world-map.rcss" />
+    <link type="text/rcss" href="physics-editor.rcss" />
+    <link type="text/rcss" href="translate.rcss" />
+    <link type="text/rcss" href="poses.rcss" />
+    <link type="text/rcss" href="pose-studio.rcss" />
+    <link type="text/rcss" href="radar.rcss" />
+    <link type="text/rcss" href="minimap.rcss" />
+    <link type="text/rcss" href="time-of-day.rcss" />
+    <link type="text/rcss" href="camera-controls.rcss" />
+    <link type="text/rcss" href="build.rcss" />
+    <link type="text/rcss" href="script-editor.rcss" />
+    <link type="text/rcss" href="profile-edit.rcss" />
+    <link type="text/rcss" href="texture-upload.rcss" />
+    <link type="text/rcss" href="compare-items.rcss" />
+    <link type="text/rcss" href="inventory-keywords.rcss" />
+    <link type="text/rcss" href="share-picker.rcss" />
+    <link type="text/rcss" href="item-properties.rcss" />
+    <link type="text/rcss" href="worn-attachments.rcss" />
+    <link type="text/rcss" href="notecard-editor.rcss" />
+    <link type="text/rcss" href="texture-picker.rcss" />
+    <link type="text/rcss" href="ao.rcss" />
+    <link type="text/rcss" href="color-picker.rcss" />
+    <link type="text/template" href="login.rml" />
+    <link type="text/template" href="hud.rml" />
+    <link type="text/template" href="streaming.rml" />
+    <link type="text/template" href="resource-monitor.rml" />
+</head>
+<body>
+    <template src="login" />
+    <template src="hud" />
+    <template src="streaming" />
+    <template src="resource-monitor" />
+</body>
+</rml>

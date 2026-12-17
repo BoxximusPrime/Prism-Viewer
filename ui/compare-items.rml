@@ -1,0 +1,8 @@
+<template name="compare-items"><head></head><body>
+<prism-window id="compare-items" title="Compare items" class="hidden">
+    <div id="compare-status"></div>
+    <div id="compare-list"></div>
+    <div class="compare-nav"><button id="compare-prev">Previous</button><span id="compare-position"></span><button id="compare-next">Next</button></div>
+    <div class="compare-actions"><button id="compare-cancel" title="Put your original items back">Cancel</button><button id="compare-bake" title="Wear what is shown, so everyone sees it">Bake avatar</button><button id="compare-keep" class="button-accent" title="Keep what is on your avatar">Keep &amp; Close</button></div>
+</prism-window>
+</body></template>

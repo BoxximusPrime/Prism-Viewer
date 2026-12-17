@@ -1,0 +1,118 @@
+/* Build window. Every rule is scoped to #build; switching is driven by data-group/data-page (see ui_build.cpp). */
+#build { left: auto; right: 22dp; top: 64dp; width: 440dp; height: 660dp; min-width: 400dp; min-height: 320dp; max-height: 90vh; padding: 12dp; font-size: 13dp; }
+#build .window-content { display: flex; flex-direction: column; overflow: hidden; }
+#build .gone { display: none; }
+.build-layout { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.build-spacer { flex: 1 1 0; }
+
+/* Segmented choices: tools, tool modes, texture maps. */
+.build-seg { display: flex; gap: 4dp; flex-shrink: 0; }
+.build-seg button { flex: 1 1 0; min-width: 0; padding: 5dp 4dp; white-space: nowrap; }
+#build button.build-switch { transition: none; }
+#build button.build-switch.selected { color: #f5f5f5; background-color: #2b603b; border-color: #4eac69; }
+.build-tools button { padding: 7dp 4dp; font-size: 14dp; }
+.build-tool-options { flex-shrink: 0; margin-top: 8dp; padding: 8dp; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+.build-hint { margin-top: 6dp; color: var(--muted); font-size: 12dp; }
+.build-shapes { display: flex; flex-wrap: wrap; gap: 4dp; }
+.build-shapes button { width: 19%; flex-grow: 1; min-width: 0; padding: 5dp 2dp; font-size: 12dp; white-space: nowrap; }
+.build-land-modes button { width: 23%; }
+.build-inset { margin-top: 6dp; padding: 2dp 8dp 6dp; border-left: 2dp #2b603b; }
+
+/* Rows: a fixed label column, then controls. */
+.build-row { display: flex; align-items: center; gap: 6dp; min-height: 28dp; margin-top: 4dp; }
+.build-row-top { align-items: flex-start; }
+.build-row label, .build-check label { margin: 0; }
+.build-row > label { width: 92dp; flex-shrink: 0; color: var(--muted); white-space: nowrap; }
+.build-row > label.build-label-inline, .build-row > .build-label-inline { width: auto; margin-left: 10dp; }
+.build-unit { color: var(--muted); font-size: 12dp; }
+.build-axis { width: 11dp; flex-shrink: 0; text-align: right; color: var(--muted); font-size: 12dp; }
+.build-x { color: #e58a84; }
+.build-y { color: #86cf96; }
+.build-z { color: #86b4e8; }
+.build-value { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.build-value.build-link { color: var(--accent); cursor: pointer; }
+.build-value.build-link:hover { color: #9aefba; text-decoration: underline; }
+.build-mono { font-size: 12dp; }
+.build-note { flex: 1 1 0; min-width: 0; text-align: right; color: var(--muted); font-size: 12dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.build-stack { flex: 1 1 0; min-width: 0; }
+.build-stack > .build-row:first-child, .build-stack > .build-check:first-child { margin-top: 0; }
+.build-stack > .build-check { min-height: 28dp; }
+.build-checks { display: flex; flex-wrap: wrap; margin-top: 6dp; }
+.build-checks .build-check { width: 50%; min-height: 26dp; }
+.build-checks-4 { margin-top: 0; }
+.build-checks-4 .build-check { width: 25%; }
+.build-check { display: flex; align-items: center; gap: 6dp; }
+.build-check input { flex-shrink: 0; }
+.build-row > .build-check { margin-right: 8dp; }
+
+/* Controls. */
+#build input[type=text] { height: 26dp; padding: 3dp 6dp; flex: 1 1 0; min-width: 0; }
+#build input.build-num { flex: 0 0 auto; width: 70dp; text-align: right; }
+#build input.build-num-s { flex: 0 0 auto; width: 52dp; text-align: right; }
+#build button { padding: 4dp 10dp; }
+#build .window-close { padding: 0; }
+#build .build-tools button { padding: 7dp 4dp; }
+#build .build-seg button, #build .build-shapes button { padding: 5dp 2dp; }
+#build button.build-action { padding: 2dp 7dp; font-size: 12dp; color: var(--muted); }
+#build button.build-action:hover { color: var(--text); }
+#build button.build-step { width: 22dp; height: 22dp; padding: 0; }
+#build select { box-sizing: border-box; width: 112dp; height: 26dp; flex-shrink: 0; padding: 3dp 7dp; background-color: #1A1A1E; border: 1dp var(--edge); border-radius: var(--control-radius); }
+#build select.build-wide { flex: 1 1 0; width: auto; min-width: 0; }
+#build select.build-select-m { width: 140dp; }
+#build select.build-select-l { width: 190dp; }
+#build select:hover { border-color: #acacac; }
+#build select:focus { border-color: var(--accent); }
+#build select:disabled:hover { border-color: var(--edge); }
+#build selectvalue { margin-right: 16dp; white-space: nowrap; overflow: hidden; }
+#build selectarrow { width: 16dp; height: 16dp; decorator: image(inventory-icons/chevron-down.png); }
+#build selectbox { max-height: 190dp; overflow-y: auto; background-color: #1f1f1f; border: 1dp var(--edge); border-radius: var(--control-radius); }
+#build option { padding: 4dp 7dp; }
+#build option:hover, #build option:checked { background-color: #2b603b; }
+#build input[type=range] { flex: 1 1 0; min-width: 0; }
+#build button.build-swatch { width: 46dp; height: 26dp; padding: 3dp; flex-shrink: 0; }
+.build-swatch-fill { width: 100%; height: 100%; background-color: #ffffff; border-radius: 3dp; pointer-events: none; }
+#build button.build-texture { display: flex; align-items: center; justify-content: center; width: 84dp; height: 84dp; padding: 0; flex-shrink: 0; color: var(--muted); font-size: 12dp; background-color: #15181a; border: 1dp var(--edge); border-radius: var(--control-radius); }
+#build button.build-texture:hover { border-color: #acacac; }
+#build button.build-texture-small { width: 46dp; height: 26dp; }
+#build button.build-texture img { width: 82dp; height: 82dp; }
+
+/* The Texture tab: controls that are off for the faces shown read as off, and a note says why. */
+#build .build-off { opacity: 0.45; }
+.build-texture-note { margin-top: 8dp; padding: 6dp 8dp; color: #e0a96a; font-size: 12dp; background-color: #2a241c; border-radius: var(--control-radius); }
+.build-layers { margin-top: 8dp; }
+.build-stack .build-row > label { width: 80dp; }
+
+/* Selection line, tabs and pages. */
+.build-body { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; margin-top: 8dp; }
+.build-selection { display: flex; align-items: center; gap: 4dp; flex-shrink: 0; height: 24dp; padding: 0 2dp; }
+#build-selection-status { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#build-selection-status.build-refused { color: #e0a96a; }
+#build-part { color: var(--muted); font-size: 12dp; }
+.build-tabs { display: flex; flex-shrink: 0; margin-top: 4dp; border-bottom: 1dp #3e3e3e; }
+#build .build-tabs button { flex: 1 1 0; min-width: 0; height: 30dp; padding: 4dp 2dp; border-radius: 0; border: 0dp transparent; border-bottom: 2dp transparent; background-color: transparent; color: var(--muted); }
+#build .build-tabs button:hover { color: var(--text); background-color: #2d2d2d; }
+#build .build-tabs button.selected { color: #f5f5f5; background-color: transparent; border-bottom: 2dp var(--accent); }
+.build-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4dp; }
+.build-scroll scrollbarvertical { width: 8dp; margin-left: 4dp; }
+.build-scroll slidertrack { background-color: #1D1D1D; border-radius: 4dp; }
+.build-scroll scrollbarvertical sliderbar { width: 8dp; min-height: 20dp; background-color: var(--edge); border-radius: 4dp; }
+.build-scroll sliderarrowdec, .build-scroll sliderarrowinc { display: none; }
+.build-section { padding: 8dp 0 10dp; border-bottom: 1dp #303030; }
+.build-section:last-child { border-bottom: 0dp transparent; }
+.build-section-head { display: flex; align-items: center; gap: 4dp; min-height: 22dp; }
+.build-section-title { flex: 1 1 0; font-size: 12dp; font-weight: bold; color: #cfcfcf; }
+.build-section-head .build-check { flex: 1 1 0; }
+#build label.build-section-title { color: #cfcfcf; }
+.build-map { display: flex; align-items: flex-start; gap: 10dp; margin-top: 8dp; }
+.build-content { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; padding-top: 4dp; }
+#build #build-content-filter { flex: 0 0 auto; width: 100%; margin-top: 8dp; }
+.build-list { flex: 1 1 0; min-height: 60dp; margin-top: 8dp; overflow-y: auto; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+.build-empty { padding: 18dp 10dp; text-align: center; color: var(--muted); }
+.build-content-row { display: flex; flex-direction: row; align-items: center; gap: 6dp; padding: 3dp 6dp; }
+.build-content-row:hover { background-color: rgba(255, 255, 255, 10); }
+.build-content-icon { width: 16dp; height: 16dp; flex: 0 0 auto; }
+.build-content-name { white-space: nowrap; overflow: hidden; }
+.build-content-note { color: var(--muted); white-space: nowrap; }
+#build .build-content-row button { padding: 2dp 8dp; flex: 0 0 auto; }
+.build-content-notice { padding: 4dp 8dp; color: var(--muted); }
+.build-list.build-drop-target { border-color: #4eac69; background-color: #1e1e1e; }

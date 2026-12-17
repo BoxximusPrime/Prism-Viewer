@@ -1,0 +1,397 @@
+<template name="build"><head></head><body>
+<prism-window id="build" title="Build" class="build-window hidden window-animated">
+<div class="build-layout">
+    <div class="build-seg build-tools">
+        <button class="build-switch" data-group="tool" data-page="focus">Focus</button>
+        <button class="build-switch" data-group="tool" data-page="move">Move</button>
+        <button id="build-tool-edit" class="build-switch selected" data-group="tool" data-page="edit">Edit</button>
+        <button id="build-tool-create" class="build-switch" data-group="tool" data-page="create">Create</button>
+        <button class="build-switch" data-group="tool" data-page="land" disabled="disabled">Land</button>
+    </div>
+
+    <div class="build-tool-options">
+        <div class="build-page gone" data-group="tool" data-page="focus">
+            <div class="build-seg">
+                <button class="build-switch selected" data-group="focus-mode" data-page="zoom">Zoom</button>
+                <button class="build-switch" data-group="focus-mode" data-page="orbit" title="Ctrl">Orbit</button>
+                <button class="build-switch" data-group="focus-mode" data-page="pan" title="Ctrl+Shift">Pan</button>
+            </div>
+            <div class="build-row"><label for="build-focus-zoom">Zoom</label><input id="build-focus-zoom" type="range" min="0" max="0.5" step="0.01" value="0.125" /></div>
+            <div class="build-hint">Click and drag to move the camera.</div>
+        </div>
+        <div class="build-page gone" data-group="tool" data-page="move">
+            <div class="build-seg">
+                <button class="build-switch selected" data-group="move-mode" data-page="move">Move</button>
+                <button class="build-switch" data-group="move-mode" data-page="lift" title="Ctrl">Lift</button>
+                <button class="build-switch" data-group="move-mode" data-page="spin" title="Ctrl+Shift">Spin</button>
+            </div>
+            <div class="build-hint">Drag to move, Ctrl to lift, Ctrl+Shift to spin.</div>
+        </div>
+        <div class="build-page" data-group="tool" data-page="edit">
+            <div class="build-seg">
+                <button class="build-switch selected" data-group="edit-mode" data-page="move">Move</button>
+                <button class="build-switch" data-group="edit-mode" data-page="rotate" title="Ctrl">Rotate</button>
+                <button class="build-switch" data-group="edit-mode" data-page="stretch" title="Ctrl+Shift">Stretch</button>
+                <button class="build-switch" data-group="edit-mode" data-page="face">Select face</button>
+            </div>
+            <div class="build-checks">
+                <div class="build-check"><input id="build-edit-linked" type="checkbox" /><label for="build-edit-linked">Edit linked parts</label></div>
+                <div class="build-check"><input id="build-stretch-both" type="checkbox" /><label for="build-stretch-both">Stretch both sides</label></div>
+                <div class="build-check"><input id="build-snap" type="checkbox" checked /><label for="build-snap">Snap to grid</label></div>
+                <div class="build-check"><input id="build-stretch-textures" type="checkbox" checked /><label for="build-stretch-textures">Stretch textures</label></div>
+            </div>
+            <div class="build-row">
+                <label for="build-grid-mode">Grid</label>
+                <select id="build-grid-mode"><option value="world" selected="selected">World</option><option value="local">Local</option><option value="reference">Reference</option></select>
+                <button id="build-grid-options" class="build-toggle" data-target="build-grid-panel">Options</button>
+                <div class="build-spacer"></div>
+                <button id="build-link">Link</button><button id="build-unlink">Unlink</button>
+            </div>
+            <div id="build-grid-panel" class="build-inset gone">
+                <div class="build-row">
+                    <label for="build-grid-units">Units</label><input id="build-grid-units" data-step="0.1" data-min="0.01" class="build-num" type="text" value="1.000" /><span class="build-unit">m</span>
+                    <label class="build-label-inline" for="build-grid-extents">Extents</label><input id="build-grid-extents" data-step="1" data-min="1" class="build-num" type="text" value="5.0" /><span class="build-unit">m</span>
+                </div>
+                <div class="build-row"><label for="build-grid-opacity">Opacity</label><input id="build-grid-opacity" type="range" min="0" max="1" step="0.05" value="0.7" /></div>
+                <div class="build-check"><input id="build-grid-subunits" type="checkbox" /><label for="build-grid-subunits">Snap to sub-units</label></div>
+            </div>
+        </div>
+        <div id="build-create-page" class="build-page gone" data-group="tool" data-page="create">
+            <div class="build-shapes">
+                <button class="build-switch selected" data-group="create-shape" data-page="cube">Cube</button>
+                <button class="build-switch" data-group="create-shape" data-page="prism">Prism</button>
+                <button class="build-switch" data-group="create-shape" data-page="pyramid">Pyramid</button>
+                <button class="build-switch" data-group="create-shape" data-page="tetrahedron">Tetrahedron</button>
+                <button class="build-switch" data-group="create-shape" data-page="cylinder">Cylinder</button>
+                <button class="build-switch" data-group="create-shape" data-page="hemicylinder">Half cylinder</button>
+                <button class="build-switch" data-group="create-shape" data-page="cone">Cone</button>
+                <button class="build-switch" data-group="create-shape" data-page="hemicone">Half cone</button>
+                <button class="build-switch" data-group="create-shape" data-page="sphere">Sphere</button>
+                <button class="build-switch" data-group="create-shape" data-page="hemisphere">Half sphere</button>
+                <button class="build-switch" data-group="create-shape" data-page="torus">Torus</button>
+                <button class="build-switch" data-group="create-shape" data-page="tube">Tube</button>
+                <button class="build-switch" data-group="create-shape" data-page="ring">Ring</button>
+                <button class="build-switch" data-group="create-shape" data-page="tree">Tree</button>
+                <button class="build-switch" data-group="create-shape" data-page="grass">Grass</button>
+            </div>
+            <div class="build-checks">
+                <div class="build-check"><input id="build-create-keep" type="checkbox" /><label for="build-create-keep">Keep tool selected</label></div>
+                <div class="build-check"><input id="build-create-copy" type="checkbox" /><label for="build-create-copy">Copy selection</label></div>
+                <div class="build-check"><input id="build-create-center" type="checkbox" checked disabled="disabled" /><label for="build-create-center">Center copy</label></div>
+                <div class="build-check"><input id="build-create-rotate" type="checkbox" disabled="disabled" /><label for="build-create-rotate">Rotate copy</label></div>
+            </div>
+            <div class="build-hint">Click in the world to build.</div>
+        </div>
+        <div class="build-page gone" data-group="tool" data-page="land">
+            <div class="build-shapes build-land-modes">
+                <button class="build-switch selected" data-group="land-mode" data-page="select">Select</button>
+                <button class="build-switch" data-group="land-mode" data-page="flatten">Flatten</button>
+                <button class="build-switch" data-group="land-mode" data-page="raise">Raise</button>
+                <button class="build-switch" data-group="land-mode" data-page="lower">Lower</button>
+                <button class="build-switch" data-group="land-mode" data-page="smooth">Smooth</button>
+                <button class="build-switch" data-group="land-mode" data-page="roughen">Roughen</button>
+                <button class="build-switch" data-group="land-mode" data-page="revert">Revert</button>
+            </div>
+            <div class="build-row"><label for="build-land-size">Brush size</label><input id="build-land-size" type="range" min="1" max="11" step="1" value="2" /></div>
+            <div class="build-row"><label for="build-land-strength">Strength</label><input id="build-land-strength" type="range" min="-1" max="2" step="0.05" value="0" /><button id="build-land-apply" title="Modify the selected land">Apply</button></div>
+            <div class="build-hint">Click and drag to select land; click and hold to modify it.</div>
+        </div>
+    </div>
+
+    <div class="build-page build-body" data-group="tool" data-page="focus move edit create">
+        <div class="build-selection">
+            <div id="build-selection-status">Nothing selected</div>
+            <div class="build-spacer"></div>
+            <button id="build-part-previous" class="flat build-step gone" title="Previous linked part" disabled="disabled">&lt;</button>
+            <div id="build-part" class="gone" title="Link number for scripts">Part 0</div>
+            <button id="build-part-next" class="flat build-step gone" title="Next linked part" disabled="disabled">&gt;</button>
+        </div>
+        <div class="build-tabs">
+            <button class="build-switch flat selected" data-group="tab" data-page="general">General</button>
+            <button id="build-tab-object" class="build-switch flat" data-group="tab" data-page="object">Object</button>
+            <button id="build-tab-features" class="build-switch flat" data-group="tab" data-page="features">Features</button>
+            <button id="build-tab-texture" class="build-switch flat" data-group="tab" data-page="texture">Texture</button>
+            <button id="build-tab-content" class="build-switch flat" data-group="tab" data-page="content">Content</button>
+        </div>
+
+        <div class="build-page build-scroll" data-group="tab" data-page="general">
+            <div class="build-section">
+                <div class="build-row"><label for="build-name">Name</label><input id="build-name" type="text" maxlength="63" /></div>
+                <div class="build-row"><label for="build-description">Description</label><input id="build-description" type="text" maxlength="127" /></div>
+                <div class="build-row"><label>UUID</label><div id="build-uuid" class="build-value build-mono">&#8212;</div><button id="build-uuid-copy">Copy</button></div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Ownership</div></div>
+                <div class="build-row"><label>Creator</label><div id="build-creator" class="build-value">&#8212;</div></div>
+                <div class="build-row"><label>Owner</label><div id="build-owner" class="build-value">&#8212;</div></div>
+                <div class="build-row"><label>Group</label><div id="build-group" class="build-value">&#8212;</div><button id="build-group-set" class="build-toggle" data-target="build-group-panel">Set</button><button id="build-group-deed">Deed</button></div>
+                <div id="build-group-panel" class="build-inset gone">
+                    <div class="build-row"><label for="build-group-choice">Set to</label><select id="build-group-choice" class="build-wide"><option value="" selected="selected">None</option></select></div>
+                </div>
+                <div class="build-row"><label></label><div class="build-check"><input id="build-group-share" type="checkbox" /><label for="build-group-share">Share with group</label></div></div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Permissions</div><div id="build-permission-status" class="build-note">Select an object to see its permissions</div></div>
+                <div class="build-row"><label>Anyone</label>
+                    <div class="build-check"><input id="build-everyone-move" type="checkbox" /><label for="build-everyone-move">Move</label></div>
+                    <div class="build-check"><input id="build-everyone-copy" type="checkbox" /><label for="build-everyone-copy">Copy</label></div>
+                </div>
+                <div class="build-row"><label>Next owner</label>
+                    <div class="build-check"><input id="build-next-modify" type="checkbox" /><label for="build-next-modify">Modify</label></div>
+                    <div class="build-check"><input id="build-next-copy" type="checkbox" /><label for="build-next-copy">Copy</label></div>
+                    <div class="build-check"><input id="build-next-transfer" type="checkbox" /><label for="build-next-transfer">Transfer</label></div>
+                </div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Interaction</div></div>
+                <div class="build-row"><label for="build-click-action">Click to</label>
+                    <select id="build-click-action" class="build-wide"><option value="touch" selected="selected">Touch</option><option value="sit">Sit on object</option><option value="buy">Buy object</option><option value="pay">Pay object</option><option value="open">Open</option><option value="zoom">Zoom</option><option value="ignore">Ignore object</option><option value="none">None</option></select>
+                </div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-check"><input id="build-for-sale" type="checkbox" /><label class="build-section-title" for="build-for-sale">For sale</label></div></div>
+                <div class="build-row"><label for="build-sale-price">Price</label><span class="build-unit">L$</span><input id="build-sale-price" data-step="1" data-min="0" class="build-num" type="text" value="0" maxlength="9" />
+                    <label class="build-label-inline" for="build-sale-type">Sells</label>
+                    <select id="build-sale-type"><option value="copy" selected="selected">Copy</option><option value="contents">Contents</option><option value="original">Original</option></select>
+                </div>
+                <div class="build-row"><label></label><div class="build-check"><input id="build-search" type="checkbox" /><label for="build-search">Show in search</label></div></div>
+            </div>
+        </div>
+
+        <div class="build-page build-scroll gone" data-group="tab" data-page="object">
+            <div class="build-section">
+                <div class="build-checks build-checks-4">
+                    <div class="build-check"><input id="build-locked" type="checkbox" /><label for="build-locked">Locked</label></div>
+                    <div class="build-check"><input id="build-physical" type="checkbox" /><label for="build-physical">Physical</label></div>
+                    <div class="build-check"><input id="build-temporary" type="checkbox" /><label for="build-temporary">Temporary</label></div>
+                    <div class="build-check"><input id="build-phantom" type="checkbox" /><label for="build-phantom">Phantom</label></div>
+                </div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Transform</div><button id="build-transform-copy" class="flat build-action" disabled="disabled">Copy</button><button id="build-transform-paste" class="flat build-action" disabled="disabled">Paste</button></div>
+                <div id="build-transform-paste-panel" class="build-inset gone">
+                    <div class="build-row"><label></label><button id="build-paste-position">Position</button><button id="build-paste-size">Size</button><button id="build-paste-rotation">Rotation</button><button id="build-paste-all">All</button></div>
+                </div>
+                <div class="build-row"><label>Position <span class="build-unit">m</span></label>
+                    <span class="build-axis build-x">X</span><input id="build-position-x" data-step="0.1" class="build-num" type="text" value="0.000" />
+                    <span class="build-axis build-y">Y</span><input id="build-position-y" data-step="0.1" class="build-num" type="text" value="0.000" />
+                    <span class="build-axis build-z">Z</span><input id="build-position-z" data-step="0.1" class="build-num" type="text" value="0.000" />
+                </div>
+                <div class="build-row"><label>Size <span class="build-unit">m</span></label>
+                    <span class="build-axis build-x">X</span><input id="build-size-x" data-step="0.01" data-min="0.01" data-max="64" class="build-num" type="text" value="0.500" />
+                    <span class="build-axis build-y">Y</span><input id="build-size-y" data-step="0.01" data-min="0.01" data-max="64" class="build-num" type="text" value="0.500" />
+                    <span class="build-axis build-z">Z</span><input id="build-size-z" data-step="0.01" data-min="0.01" data-max="64" class="build-num" type="text" value="0.500" />
+                </div>
+                <div class="build-row"><label>Rotation <span class="build-unit">&#176;</span></label>
+                    <span class="build-axis build-x">X</span><input id="build-rotation-x" data-step="1" class="build-num" type="text" value="0.00" />
+                    <span class="build-axis build-y">Y</span><input id="build-rotation-y" data-step="1" class="build-num" type="text" value="0.00" />
+                    <span class="build-axis build-z">Z</span><input id="build-rotation-z" data-step="1" class="build-num" type="text" value="0.00" />
+                </div>
+                <div class="build-row"><label></label><button id="build-size-one" title="Set every dimension to 1 m">Size to 1 m</button><button id="build-rotation-zero">Zero rotation</button></div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Shape</div><button id="build-shape-copy" class="flat build-action" disabled="disabled">Copy</button><button id="build-shape-paste" class="flat build-action" disabled="disabled">Paste</button></div>
+                <div class="build-row"><label for="build-shape">Type</label>
+                    <select id="build-shape" class="build-choice build-wide" data-group="shape"><option value="box" selected="selected">Box</option><option value="cylinder">Cylinder</option><option value="prism">Prism</option><option value="sphere">Sphere</option><option value="torus">Torus</option><option value="tube">Tube</option><option value="ring">Ring</option><option value="sculpted">Sculpted</option><option value="mesh">Mesh</option></select>
+                </div>
+                <div class="build-page" data-group="shape" data-page="box cylinder prism sphere torus tube ring">
+                    <div class="build-row"><label>Path cut</label><span class="build-axis">B</span><input id="build-cut-begin" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="0.000" /><span class="build-axis">E</span><input id="build-cut-end" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="1.000" /></div>
+                    <div class="build-row"><label for="build-hollow">Hollow</label><span class="build-axis">%</span><input id="build-hollow" data-step="1" data-min="0" data-max="95" class="build-num" type="text" value="0.0" />
+                        <select id="build-hollow-shape" title="Hollow shape"><option value="default" selected="selected">Default</option><option value="circle">Circle</option><option value="square">Square</option><option value="triangle">Triangle</option></select>
+                    </div>
+                    <div class="build-row"><label>Twist <span class="build-unit">&#176;</span></label><span class="build-axis">B</span><input id="build-twist-begin" data-step="5" data-min="-360" data-max="360" class="build-num" type="text" value="0" /><span class="build-axis">E</span><input id="build-twist-end" data-step="5" data-min="-360" data-max="360" class="build-num" type="text" value="0" /></div>
+                </div>
+                <div class="build-page gone" data-group="shape" data-page="torus tube ring">
+                    <div class="build-row"><label>Hole size</label><span class="build-axis build-x">X</span><input id="build-hole-x" data-step="0.05" data-min="0" data-max="1" class="build-num" type="text" value="1.00" /><span class="build-axis build-y">Y</span><input id="build-hole-y" data-step="0.05" data-min="0" data-max="1" class="build-num" type="text" value="0.25" /></div>
+                </div>
+                <div class="build-page" data-group="shape" data-page="box cylinder prism torus tube ring">
+                    <div class="build-row"><label>Taper</label><span class="build-axis build-x">X</span><input id="build-taper-x" data-step="0.05" data-min="-1" data-max="1" class="build-num" type="text" value="0.00" /><span class="build-axis build-y">Y</span><input id="build-taper-y" data-step="0.05" data-min="-1" data-max="1" class="build-num" type="text" value="0.00" /></div>
+                    <div class="build-row"><label>Top shear</label><span class="build-axis build-x">X</span><input id="build-shear-x" data-step="0.05" data-min="-0.5" data-max="0.5" class="build-num" type="text" value="0.00" /><span class="build-axis build-y">Y</span><input id="build-shear-y" data-step="0.05" data-min="-0.5" data-max="0.5" class="build-num" type="text" value="0.00" /></div>
+                </div>
+                <div class="build-page" data-group="shape" data-page="box cylinder prism">
+                    <div class="build-row"><label>Slice</label><span class="build-axis">B</span><input id="build-slice-begin" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="0.000" /><span class="build-axis">E</span><input id="build-slice-end" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="1.000" /></div>
+                </div>
+                <div class="build-page gone" data-group="shape" data-page="sphere">
+                    <div class="build-row"><label>Dimple</label><span class="build-axis">B</span><input id="build-dimple-begin" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="0.000" /><span class="build-axis">E</span><input id="build-dimple-end" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="1.000" /></div>
+                </div>
+                <div class="build-page gone" data-group="shape" data-page="torus tube ring">
+                    <div class="build-row"><label>Profile cut</label><span class="build-axis">B</span><input id="build-profile-begin" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="0.000" /><span class="build-axis">E</span><input id="build-profile-end" data-step="0.025" data-min="0" data-max="1" class="build-num" type="text" value="1.000" /></div>
+                    <div class="build-row"><label for="build-skew">Skew</label><span class="build-axis"></span><input id="build-skew" data-step="0.05" data-min="-0.95" data-max="0.95" class="build-num" type="text" value="0.00" /></div>
+                    <div class="build-row"><label for="build-radius-offset">Radius offset</label><span class="build-axis"></span><input id="build-radius-offset" data-step="0.05" data-min="-1" data-max="1" class="build-num" type="text" value="0.00" /></div>
+                    <div class="build-row"><label for="build-revolutions">Revolutions</label><span class="build-axis"></span><input id="build-revolutions" data-step="0.1" data-min="1" data-max="4" class="build-num" type="text" value="1.00" /></div>
+                </div>
+                <div class="build-page gone" data-group="shape" data-page="sculpted">
+                    <div class="build-row build-row-top"><label>Sculpt map</label><button id="build-sculpt-texture" class="build-texture" disabled="disabled" title="Choose the sculpt map">None</button>
+                        <div class="build-stack">
+                            <div class="build-check"><input id="build-sculpt-mirror" type="checkbox" /><label for="build-sculpt-mirror">Mirror</label></div>
+                            <div class="build-check"><input id="build-sculpt-invert" type="checkbox" /><label for="build-sculpt-invert">Inside-out</label></div>
+                        </div>
+                    </div>
+                    <div class="build-row"><label for="build-sculpt-stitch">Stitching</label>
+                        <select id="build-sculpt-stitch" class="build-wide"><option value="sphere" selected="selected">Sphere</option><option value="torus">Torus</option><option value="plane">Plane</option><option value="cylinder">Cylinder</option></select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="build-page build-scroll gone" data-group="tab" data-page="features">
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Physics</div><button id="build-features-copy" class="flat build-action" disabled="disabled">Copy</button><button id="build-features-paste" class="flat build-action" disabled="disabled">Paste</button></div>
+                <div class="build-row"><label for="build-physics-shape">Shape type</label>
+                    <select id="build-physics-shape" class="build-wide"><option value="prim" selected="selected">Prim</option><option value="hull">Convex hull</option><option value="none">None</option></select>
+                </div>
+                <div class="build-row"><label for="build-material">Material</label>
+                    <select id="build-material" class="build-wide"><option value="stone">Stone</option><option value="metal">Metal</option><option value="glass">Glass</option><option value="wood" selected="selected">Wood</option><option value="flesh">Flesh</option><option value="plastic">Plastic</option><option value="rubber">Rubber</option><option value="light">Light (fullbright)</option></select>
+                </div>
+                <div class="build-row"><label for="build-physics-gravity">Gravity</label><input id="build-physics-gravity" data-step="0.1" data-min="-1" data-max="28" class="build-num" type="text" value="1.000" />
+                    <label class="build-label-inline" for="build-physics-friction">Friction</label><input id="build-physics-friction" data-step="0.1" data-min="0" data-max="255" class="build-num" type="text" value="0.600" /></div>
+                <div class="build-row"><label for="build-physics-density" title="In 100 kg/m&#179;">Density</label><input id="build-physics-density" data-step="10" data-min="1" data-max="22587" class="build-num" type="text" value="1000.0" />
+                    <label class="build-label-inline" for="build-physics-restitution">Restitution</label><input id="build-physics-restitution" data-step="0.05" data-min="0" data-max="1" class="build-num" type="text" value="0.500" /></div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-check"><input id="build-flexible" type="checkbox" /><label class="build-section-title" for="build-flexible">Flexible path</label></div></div>
+                <div class="build-row"><label for="build-flex-softness">Softness</label><input id="build-flex-softness" data-step="1" data-min="0" data-max="3" class="build-num" type="text" value="2" />
+                    <label class="build-label-inline" for="build-flex-gravity">Gravity</label><input id="build-flex-gravity" data-step="0.1" data-min="-10" data-max="10" class="build-num" type="text" value="0.3" /></div>
+                <div class="build-row"><label for="build-flex-drag">Drag</label><input id="build-flex-drag" data-step="0.1" data-min="0" data-max="10" class="build-num" type="text" value="2.0" />
+                    <label class="build-label-inline" for="build-flex-wind">Wind</label><input id="build-flex-wind" data-step="0.1" data-min="0" data-max="10" class="build-num" type="text" value="0.0" /></div>
+                <div class="build-row"><label for="build-flex-tension">Tension</label><input id="build-flex-tension" data-step="0.1" data-min="0" data-max="10" class="build-num" type="text" value="1.0" /></div>
+                <div class="build-row"><label>Force</label>
+                    <span class="build-axis build-x">X</span><input id="build-flex-force-x" data-step="0.1" data-min="-10" data-max="10" class="build-num" type="text" value="0.000" />
+                    <span class="build-axis build-y">Y</span><input id="build-flex-force-y" data-step="0.1" data-min="-10" data-max="10" class="build-num" type="text" value="0.000" />
+                    <span class="build-axis build-z">Z</span><input id="build-flex-force-z" data-step="0.1" data-min="-10" data-max="10" class="build-num" type="text" value="0.000" />
+                </div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-check"><input id="build-light" type="checkbox" /><label class="build-section-title" for="build-light">Light</label></div><button id="build-light-copy" class="flat build-action" disabled="disabled">Copy</button><button id="build-light-paste" class="flat build-action" disabled="disabled">Paste</button></div>
+                <div class="build-row"><label>Color</label><button id="build-light-color" class="build-swatch" disabled="disabled" title="Light color"><div class="build-swatch-fill"></div></button><input id="build-light-hex" class="build-num gone" type="text" maxlength="7" value="#ffffff" />
+                    <label class="build-label-inline">Projector</label><button id="build-light-texture" class="build-texture build-texture-small" disabled="disabled" title="Choose the projector image">None</button></div>
+                <div class="build-row"><label for="build-light-intensity">Intensity</label><input id="build-light-intensity" data-step="0.05" data-min="0" data-max="1" class="build-num" type="text" value="0.500" />
+                    <label class="build-label-inline" for="build-light-radius">Radius</label><input id="build-light-radius" data-step="0.1" data-min="0" data-max="20" class="build-num" type="text" value="5.000" /></div>
+                <div class="build-row"><label for="build-light-falloff">Falloff</label><input id="build-light-falloff" data-step="0.05" data-min="0" data-max="2" class="build-num" type="text" value="1.000" />
+                    <label class="build-label-inline" for="build-light-fov">FOV</label><input id="build-light-fov" data-step="0.05" data-min="0" data-max="3" class="build-num" type="text" value="0.000" /></div>
+                <div class="build-row"><label for="build-light-focus">Focus</label><input id="build-light-focus" data-step="0.1" data-min="-20" data-max="20" class="build-num" type="text" value="0.000" />
+                    <label class="build-label-inline" for="build-light-ambiance">Ambiance</label><input id="build-light-ambiance" data-step="0.05" data-min="0" data-max="1" class="build-num" type="text" value="0.000" /></div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-check"><input id="build-probe" type="checkbox" /><label class="build-section-title" for="build-probe">Reflection probe</label></div></div>
+                <div class="build-row"><label for="build-probe-volume">Volume</label>
+                    <select id="build-probe-volume" class="build-wide"><option value="sphere" selected="selected">Sphere</option><option value="box">Box</option></select></div>
+                <div class="build-row"><label for="build-probe-update">Update</label>
+                    <select id="build-probe-update" class="build-wide"><option value="static" selected="selected">Static</option><option value="dynamic">Dynamic</option><option value="mirror-environment">Mirror (environment)</option><option value="mirror-everything">Mirror (everything)</option></select></div>
+                <div class="build-row"><label for="build-probe-ambiance">Ambiance</label><input id="build-probe-ambiance" data-step="0.05" data-min="0" class="build-num" type="text" value="0.000" />
+                    <label class="build-label-inline" for="build-probe-clip">Near clip</label><input id="build-probe-clip" data-step="0.1" data-min="0" class="build-num" type="text" value="0.000" /></div>
+            </div>
+            <div class="build-section">
+                <div class="build-check"><input id="build-animesh" type="checkbox" /><label for="build-animesh">Animated mesh</label></div>
+            </div>
+        </div>
+
+        <div id="build-texture-page" class="build-page build-scroll gone" data-group="tab" data-page="texture">
+            <div id="build-texture-note" class="build-texture-note gone"></div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Surface</div><button id="build-surface-copy" class="flat build-action">Copy</button><button id="build-surface-paste" class="flat build-action">Paste</button></div>
+                <div class="build-row"><label>Color</label><button id="build-color" class="build-swatch" disabled="disabled"><div class="build-swatch-fill"></div></button></div>
+                <div class="build-row"><label for="build-transparency">Transparency</label><input id="build-transparency" data-step="1" data-min="0" data-max="100" class="build-num-s" type="text" value="0" disabled="disabled" /><span class="build-unit">%</span></div>
+                <div class="build-row"><label for="build-glow">Glow</label><input id="build-glow" data-step="0.01" data-min="0" data-max="1" class="build-num-s" type="text" value="0.00" /></div>
+                <div class="build-row"><label></label><div class="build-check"><input id="build-fullbright" type="checkbox" /><label for="build-fullbright">Full bright</label></div>
+                    <div class="build-check"><input id="build-hide-water" type="checkbox" /><label for="build-hide-water">Hide water</label></div></div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Material</div><button id="build-material-copy" class="flat build-action">Copy</button><button id="build-material-paste" class="flat build-action">Paste</button></div>
+                <div class="build-row"><label for="build-material-kind">Type</label>
+                    <select id="build-material-kind" class="build-choice build-select-l" data-group="material"><option value="textures" selected="selected">Textures</option><option value="pbr">PBR metallic roughness</option><option value="media">Media</option></select></div>
+                <div class="build-page" data-group="material" data-page="textures">
+                    <div class="build-seg build-layers">
+                        <button class="build-switch selected" data-group="map" data-page="diffuse">Diffuse</button>
+                        <button id="build-map-normal" class="build-switch" data-group="map" data-page="normal">Normal</button>
+                        <button id="build-map-specular" class="build-switch" data-group="map" data-page="specular">Specular</button>
+                    </div>
+                    <div class="build-page build-map" data-group="map" data-page="diffuse">
+                        <button id="build-diffuse-texture" class="build-texture" disabled="disabled">None</button>
+                        <div class="build-stack">
+                            <div class="build-row"><label for="build-alpha-mode">Alpha mode</label>
+                                <select id="build-alpha-mode" class="build-choice build-select-m" data-group="alpha"><option value="none">None</option><option value="blend" selected="selected">Alpha blending</option><option value="mask">Alpha masking</option><option value="emissive">Emissive mask</option></select></div>
+                            <div class="build-page gone" data-group="alpha" data-page="mask">
+                                <div class="build-row"><label for="build-alpha-cutoff">Mask cutoff</label><input id="build-alpha-cutoff" data-step="1" data-min="0" data-max="255" class="build-num-s" type="text" value="0" /></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="build-page build-map gone" data-group="map" data-page="normal">
+                        <button id="build-normal-texture" class="build-texture" disabled="disabled">None</button>
+                        <div class="build-stack">
+                            <div class="build-row"><label for="build-bumpiness">Bumpiness</label>
+                                <select id="build-bumpiness" class="build-select-m"><option value="none" selected="selected">None</option><option value="brightness">Brightness</option><option value="darkness">Darkness</option><option value="woodgrain">Woodgrain</option><option value="bark">Bark</option><option value="bricks">Bricks</option><option value="checker">Checker</option><option value="concrete">Concrete</option><option value="crustytile">Crusty tile</option><option value="cutstone">Cut stone</option><option value="discs">Discs</option><option value="gravel">Gravel</option><option value="petridish">Petri dish</option><option value="siding">Siding</option><option value="stonetile">Stone tile</option><option value="stucco">Stucco</option><option value="suction">Suction</option><option value="weave">Weave</option><option value="texture">Use texture</option></select></div>
+                        </div>
+                    </div>
+                    <div class="build-page build-map gone" data-group="map" data-page="specular">
+                        <button id="build-specular-texture" class="build-texture" disabled="disabled">None</button>
+                        <div class="build-stack">
+                            <div class="build-row"><label for="build-shininess">Shininess</label>
+                                <select id="build-shininess" class="build-select-m"><option value="none" selected="selected">None</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="texture">Use texture</option></select></div>
+                            <div class="build-row"><label for="build-glossiness">Glossiness</label><input id="build-glossiness" data-step="1" data-min="0" data-max="255" class="build-num-s" type="text" value="51" /></div>
+                            <div class="build-row"><label for="build-environment">Environment</label><input id="build-environment" data-step="1" data-min="0" data-max="255" class="build-num-s" type="text" value="0" /></div>
+                            <div class="build-row"><label>Color</label><button id="build-specular-color" class="build-swatch" disabled="disabled"><div class="build-swatch-fill"></div></button></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="build-page gone" data-group="material" data-page="pbr">
+                    <div class="build-map">
+                        <button id="build-pbr-material" class="build-texture" disabled="disabled"><img id="build-pbr-ball" class="gone" /><span id="build-pbr-name">None</span></button>
+                        <div class="build-stack">
+                            <div class="build-row"><button id="build-pbr-choose" disabled="disabled">Choose from inventory</button></div>
+                            <div class="build-row"><button id="build-pbr-edit" disabled="disabled">Edit</button><button id="build-pbr-save" disabled="disabled">Save to inventory</button></div>
+                            <div class="build-row"><label for="build-pbr-channel">Channel</label>
+                                <select id="build-pbr-channel" class="build-select-m" disabled="disabled"><option value="all" selected="selected">Complete material</option><option value="base">Base color</option><option value="metallic">Metallic / roughness</option><option value="emissive">Emissive</option><option value="normal">Normal</option></select></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="build-page gone" data-group="material" data-page="media">
+                    <div class="build-row"><label for="build-media-url">Home URL</label><input id="build-media-url" type="text" maxlength="1024" disabled="disabled" /></div>
+                    <div class="build-row"><label></label><div class="build-check"><input id="build-media-autoplay" type="checkbox" disabled="disabled" /><label for="build-media-autoplay">Auto play</label></div></div>
+                    <div class="build-row"><label></label><button id="build-media-choose" disabled="disabled">Set</button><button id="build-media-remove" disabled="disabled">Remove</button><button id="build-media-align" disabled="disabled">Align</button></div>
+                </div>
+            </div>
+            <div class="build-section">
+                <div class="build-section-head"><div class="build-section-title">Mapping</div><button id="build-mapping-copy" class="flat build-action">Copy</button><button id="build-mapping-paste" class="flat build-action">Paste</button></div>
+                <div class="build-row"><label for="build-mapping">Mapping</label>
+                    <select id="build-mapping" class="build-choice" data-group="mapping"><option value="default" selected="selected">Default</option><option value="planar">Planar</option></select></div>
+                <div class="build-page gone" data-group="mapping" data-page="planar">
+                    <div class="build-row"><label></label><div class="build-check"><input id="build-align-planar" type="checkbox" disabled="disabled" /><label for="build-align-planar">Align planar faces</label></div><button id="build-align-faces" disabled="disabled">Align</button></div>
+                </div>
+                <div class="build-row"><label>Scale</label><span class="build-axis">U</span><input id="build-scale-u" data-step="0.1" data-min="-10000" data-max="10000" class="build-num" type="text" value="1.00000" /><span class="build-axis">V</span><input id="build-scale-v" data-step="0.1" data-min="-10000" data-max="10000" class="build-num" type="text" value="1.00000" /></div>
+                <div class="build-row"><label>Offset</label><span class="build-axis">U</span><input id="build-offset-u" data-step="0.01" data-min="-1" data-max="1" class="build-num" type="text" value="0.00000" /><span class="build-axis">V</span><input id="build-offset-v" data-step="0.01" data-min="-1" data-max="1" class="build-num" type="text" value="0.00000" /></div>
+                <div class="build-row"><label for="build-texture-rotation">Rotation</label><span class="build-axis"></span><input id="build-texture-rotation" data-step="1" data-min="-360" data-max="360" class="build-num" type="text" value="0.00" /><span class="build-unit">&#176;</span></div>
+                <div class="build-row"><label for="build-repeats">Repeats / m</label><span class="build-axis"></span><input id="build-repeats" data-step="0.1" data-min="-100" data-max="100" class="build-num" type="text" value="2.0" /></div>
+                <div class="build-row"><label></label><div class="build-check"><input id="build-lock-repeat" type="checkbox" /><label for="build-lock-repeat">Lock layers</label></div><button id="build-texture-align">Align layers</button></div>
+            </div>
+        </div>
+
+        <div class="build-page build-content gone" data-group="tab" data-page="content">
+            <div class="build-row">
+                <button id="build-content-script" disabled="disabled" title="Add a new script to this object">New script</button><button id="build-content-notecard" disabled="disabled">New notecard</button>
+                <div class="build-spacer"></div><button id="build-content-permissions" disabled="disabled">Permissions</button>
+            </div>
+            <input id="build-content-filter" type="text" maxlength="300" placeholder="Filter contents" />
+            <div id="build-content-list" class="build-list"><div class="build-empty">Select an object to see its contents</div></div>
+        </div>
+    </div>
+
+    <div class="build-page build-body build-scroll gone" data-group="tool" data-page="land">
+        <div class="build-section">
+            <div class="build-section-head"><div class="build-section-title">Parcel</div><button id="build-land-about">About land</button></div>
+            <div class="build-row"><label>Area</label><div id="build-land-area" class="build-value">&#8212;</div></div>
+            <div class="build-row"><label>Price</label><div id="build-land-price" class="build-value">&#8212;</div></div>
+            <div class="build-row"><label></label><div class="build-check"><input id="build-land-owners" type="checkbox" /><label for="build-land-owners" title="Colors land by who owns it">Show owners</label></div></div>
+        </div>
+        <div class="build-section">
+            <div class="build-section-head"><div class="build-section-title">Modify parcel</div></div>
+            <div class="build-row"><button id="build-land-subdivide">Subdivide</button><button id="build-land-join">Join</button></div>
+        </div>
+        <div class="build-section">
+            <div class="build-section-head"><div class="build-section-title">Transactions</div></div>
+            <div class="build-row"><button id="build-land-buy">Buy land</button><button id="build-land-abandon">Abandon land</button></div>
+        </div>
+    </div>
+</div>
+</prism-window>
+</body></template>

@@ -1,0 +1,51 @@
+/* Pose studio: posing and handle switches, the bones by body part, the selected bone's turn and offset, the pose's files. */
+#pose-studio { left: 64dp; top: 10vh; width: 400dp; height: 80vh; min-width: 340dp; min-height: 460dp; padding: 10dp; }
+#pose-studio .window-content { overflow: hidden; display: flex; flex-direction: column; gap: 8dp; }
+.pose-top { display: flex; align-items: center; gap: 8dp; flex-shrink: 0; }
+#pose-start { flex: 1 1 auto; min-width: 0; height: 30dp; }
+.pose-chips { display: flex; flex-shrink: 0; gap: 2dp; padding: 2dp; border: 1dp #343434; border-radius: 7dp; background-color: #161616; }
+button.pose-chip { height: 24dp; padding: 0 10dp; line-height: 22dp; color: #9a9a9a; background-color: transparent; border: 1dp transparent; border-radius: 5dp; }
+button.pose-chip:hover { color: #f0f0f0; background-color: #2a2a2a; border-color: transparent; }
+button.pose-chip.on { color: #ffffff; background-color: #2f4a37; border-color: #4e8a60; }
+.pose-search { display: flex; flex-shrink: 0; align-items: center; height: 32dp; padding-left: 8dp; border: 1dp #3a3a3a; border-radius: 6dp; background-color: var(--content-pane); }
+.pose-search img { width: 16dp; height: 16dp; image-color: #8a8a8a; pointer-events: none; }
+#pose-search { flex: 1 1 auto; min-width: 0; background-color: transparent; border: 0dp transparent; }
+/* The bones, by body part; a bone's three turns line up under the sliders' axes. */
+#pose-bones { flex: 1 1 0; min-height: 80dp; overflow-y: auto; padding-bottom: 4dp; border: 1dp var(--content-pane-border); border-radius: 6dp; background-color: var(--content-pane); }
+.pose-group { display: flex; align-items: center; height: 26dp; margin-top: 4dp; padding: 0 10dp; color: var(--muted); font-weight: bold; font-size: 11dp; text-transform: uppercase; border-bottom: 1dp #22262b; }
+.pose-bone { display: flex; align-items: center; height: 24dp; margin: 0 4dp; padding-right: 6dp; color: #c8c8c8; font-size: 12dp; border-left: 3dp transparent; border-radius: 4dp; }
+.pose-bone:hover { background-color: #1d2126; }
+.pose-bone.edited { color: #f0c36a; }
+.pose-bone.selected { color: #ffffff; background-color: #233a2b; border-left-color: #4eac69; }
+.pose-bone-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; pointer-events: none; }
+.pose-v { width: 44dp; text-align: right; pointer-events: none; color: #50555b; }
+.pose-bone.edited .pose-v { color: #d9ae5c; }
+.pose-bone.selected .pose-v { color: #d8e6dc; }
+.pose-empty { padding: 12dp; color: var(--muted); }
+/* The selected bone: its name and Reset, its turn above the rule and its offset below. */
+.pose-card { display: flex; flex-direction: column; flex-shrink: 0; gap: 6dp; padding: 8dp 10dp 10dp 10dp; border: 1dp var(--content-pane-border); border-radius: 6dp; background-color: #15181c; }
+.pose-card-head { display: flex; align-items: center; height: 24dp; }
+#pose-bone-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: bold; color: #f0f0f0; }
+button.pose-small { flex-shrink: 0; height: 24dp; padding: 0 10dp; line-height: 22dp; font-size: 12dp; color: var(--muted); }
+button.pose-small:hover { color: #ffffff; }
+.pose-sliders { display: flex; flex-direction: column; gap: 2dp; }
+.pose-rule { height: 1dp; margin: 2dp 0; background-color: #262a30; }
+.pose-slider { display: flex; align-items: center; gap: 8dp; }
+.pose-axis { width: 12dp; font-weight: bold; text-align: center; }
+.pose-axis.x { color: #e5534b; }
+.pose-axis.y { color: #57c46e; }
+.pose-axis.z { color: #4a8ff0; }
+.pose-slider input[type=range] { flex: 1 1 0; min-width: 0; }
+.pose-slider input[type=text] { width: 76dp; text-align: right; }
+.pose-buttons { display: flex; align-items: center; gap: 4dp; flex-shrink: 0; }
+.pose-buttons button { height: 28dp; padding: 0 12dp; }
+.pose-spacer { flex: 1 1 auto; }
+#pose-reset-all { color: var(--muted); }
+#pose-reset-all.armed { color: #ffffff; background-color: #6b2b26; border-color: #b8524a; }
+/* Photo mode hides the rest of the interface (hud.rcss); this window stays usable over the picture. */
+body.photo-mode #hud-page { visibility: visible; }
+body.photo-mode #pose-studio, body.photo-mode #pose-studio .window-titlebar, body.photo-mode #pose-studio .window-titlebar *,
+body.photo-mode #pose-studio .window-content, body.photo-mode #pose-studio .window-content *, body.photo-mode #pose-studio .window-resize { visibility: visible; pointer-events: auto; }
+body.photo-mode #pose-studio .window-title, body.photo-mode #pose-studio .window-title-icon, body.photo-mode #pose-studio .window-extra-icon,
+body.photo-mode #pose-studio .pose-group, body.photo-mode #pose-studio .pose-bone-name, body.photo-mode #pose-studio .pose-v,
+body.photo-mode #pose-studio .pose-search img { pointer-events: none; }

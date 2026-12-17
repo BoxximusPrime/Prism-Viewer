@@ -1,0 +1,6 @@
+<template name="minimap"><head></head><body>
+<prism-window id="minimap" title="Mini-Map" class="hidden window-animated">
+    <div id="minimap-canvas"><div id="minimap-world"></div><div id="minimap-cone"></div><div id="minimap-self"></div></div>
+</prism-window>
+<div id="minimap-menu" class="gone"><button id="minimap-lock" class="flat">Lock Position</button></div>
+</body></template>

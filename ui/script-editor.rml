@@ -1,0 +1,26 @@
+<template name="script-editor"><head></head><body>
+<prism-window id="script-editor" title="Script" class="script-window hidden window-animated">
+<div class="script-layout">
+    <div class="script-toolbar">
+        <button id="script-save" class="button-accent" title="Save the script and compile it (Ctrl+S)">Save</button>
+        <button id="script-undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="script-redo" title="Redo (Ctrl+Y)">Redo</button>
+        <button id="script-find-toggle" title="Find text (Ctrl+F)">Find</button>
+        <button id="script-vscode" title="Edit in VS Code; saving there saves and compiles here">VS Code</button>
+        <div class="script-spacer"></div>
+        <div class="script-check"><input id="script-running" type="checkbox" /><label for="script-running" title="Whether the script runs in the object">Running</label></div>
+        <select id="script-target" title="What the script is compiled for when it is saved"><option value="mono" selected="selected">Mono</option><option value="lsl2">LSL2</option><option value="lsl-luau" title="LSL run by the Luau compiler, where the region has it">LSL (Luau)</option><option value="luau" title="Luau source, where the region has it">Luau</option></select>
+        <button id="script-reset" title="Restart the script from the beginning">Reset</button>
+    </div>
+    <div id="script-find" class="script-find gone">
+        <input id="script-find-text" type="text" maxlength="200" placeholder="Find" />
+        <div class="script-check"><input id="script-find-case" type="checkbox" /><label for="script-find-case">Match case</label></div>
+        <button id="script-find-next" title="Find the next match (Enter)">Next</button>
+        <button id="script-find-close" title="Close (Escape)">Close</button>
+    </div>
+    <prism-code-editor id="script-code" class="script-code" />
+    <div id="script-errors" class="script-errors gone"></div>
+    <div class="script-status"><span id="script-message"></span><div class="script-spacer"></div><span id="script-position">Line 1, column 1</span></div>
+</div>
+</prism-window>
+</body></template>

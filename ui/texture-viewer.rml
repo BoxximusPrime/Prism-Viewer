@@ -1,0 +1,29 @@
+<template name="texture-viewer">
+<head></head>
+<body>
+<prism-window id="texture-viewer" class="hidden" title="Texture Viewer">
+    <div class="texture-viewer-toolbar">
+        <div id="texture-viewer-name"></div>
+        <div id="texture-viewer-date" class="gone"></div>
+        <select id="texture-viewer-ratio" title="Aspect ratio" aria-label="Aspect ratio">
+            <option value="0" selected="selected">Unconstrained</option>
+            <option value="1">1:1</option>
+            <option value="1.3333333">4:3</option>
+            <option value="1.4285714">10:7</option>
+            <option value="1.5">3:2</option>
+            <option value="1.6">16:10</option>
+            <option value="1.7777778">16:9</option>
+            <option value="2">2:1</option>
+            <option value="0.75">3:4</option>
+            <option value="0.6666667">2:3</option>
+            <option value="0.5625">9:16</option>
+            <option value="0.5">1:2</option>
+        </select>
+    </div>
+    <div id="texture-viewer-stage">
+        <div id="texture-viewer-status"></div>
+        <img id="texture-viewer-image" class="gone" />
+    </div>
+</prism-window>
+</body>
+</template>

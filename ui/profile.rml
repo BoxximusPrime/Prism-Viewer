@@ -1,0 +1,32 @@
+<template name="profile"><head></head><body>
+<prism-window id="avatar-profile" title="Profile" icon="dm/person.png" class="profile-window hidden window-animated">
+  <div class="profile-layout">
+    <div class="profile-sidebar">
+      <button id="profile-open-image" class="flat profile-photo" disabled="disabled" aria-label="Open profile photo"><img id="profile-image" src="dm/avatar-fallback.png" /></button>
+      <div id="profile-name"></div><div id="profile-username"></div>
+      <button id="profile-message">Message</button>
+      <button id="profile-add-friend">Add Friend</button>
+      <button id="profile-offer" class="button-accent">Offer Teleport</button>
+      <button id="profile-block">Block</button>
+      <button id="profile-edit-open" class="gone">Edit Profile</button>
+    </div>
+    <div class="profile-main">
+      <div class="profile-tabs"><button id="profile-tab-main" class="flat selected">Profile</button><button id="profile-tab-picks" class="flat">Picks</button><button id="profile-tab-life" class="flat">First Life</button></div>
+      <div id="profile-page-main" class="profile-page">
+        <div id="profile-member"></div>
+        <div class="profile-heading">About</div><div id="profile-about" class="profile-scroll profile-prose"></div>
+        <button id="profile-groups-toggle" class="flat profile-groups-toggle"><img id="profile-groups-chevron" src="inventory-icons/chevron-right.png" /><span>Groups</span><span id="profile-groups-count"></span></button><div id="profile-groups" class="profile-scroll gone"></div>
+      </div>
+      <div id="profile-page-picks" class="profile-page gone">
+        <div id="profile-picks-list" class="profile-scroll"></div>
+        <div class="profile-pick-detail"><button id="profile-open-pick-image" class="flat profile-photo gone" disabled="disabled" aria-label="Open pick photo"><img id="profile-pick-image" src="dm/avatar-fallback.png" /></button><div id="profile-pick-name" class="profile-heading"></div>
+          <div id="profile-pick-description" class="profile-scroll profile-prose"></div>
+          <div class="profile-pick-footer"><div id="profile-pick-location"></div><button id="profile-pick-teleport" class="button-accent" disabled="disabled">Teleport</button></div>
+        </div>
+      </div>
+      <div id="profile-page-life" class="profile-page gone"><button id="profile-open-life-image" class="flat profile-photo gone" disabled="disabled" aria-label="Open First Life photo"><img id="profile-life-image" src="dm/avatar-fallback.png" /></button><div id="profile-life" class="profile-scroll profile-prose"></div></div>
+      <div class="profile-status-row"><div id="profile-status"></div><button id="profile-retry" class="gone">Retry</button></div>
+    </div>
+  </div>
+</prism-window>
+</body></template>

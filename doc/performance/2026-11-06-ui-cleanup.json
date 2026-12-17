@@ -1,0 +1,130 @@
+{
+  "date": "2026-11-06",
+  "scope": [
+    "Preserve inventory folder/item elements by ID across refreshes; update changed content in place",
+    "Recompute the virtualized row count after viewport or panel size changes",
+    "Remove closed prism-window elements from layout while preserving reopen/reload state",
+    "Use zero flex bases in inventory containers to avoid repeated intrinsic measurement",
+    "Measure five nested UI update phases during capture only"
+  ],
+  "trigger": {
+    "capture": "build/performance/20261106-054705-959-32852-0",
+    "audit": "doc/performance/2026-11-06-live-round3-audit.json",
+    "frames": 640,
+    "ui_update_spikes": 26,
+    "ui_spike_range_ms": [
+      8.1266,
+      9.677
+    ],
+    "observation": "Every UI update spike coincided with extra UI geometry reuse; inventory was closed. The old capture cannot attribute UI time to individual subphases."
+  },
+  "layout_experiment": {
+    "fixture": "Local synthetic inventory: 200 folders, nested child, 32 virtual folder rows and 24 item rows; no login or network",
+    "method": "32 alternating performance-status text changes, timing RmlUi Context::Update only; report the upper middle sorted sample",
+    "participating_case": "Closed opacity-zero inventory with an inline display:flex override; this forces the same layout participation as an open window but does not measure GPU rendering",
+    "pre_flex_change_ms": [
+      {
+        "renderer": "direct",
+        "closed": 0.1739,
+        "participating_in_layout": 19.8475
+      },
+      {
+        "renderer": "indirect",
+        "closed": 0.3155,
+        "participating_in_layout": 18.1988
+      }
+    ],
+    "pre_flex_note": "Recorded earlier in this task after stable-row and display:none fixes, before four inventory flex-basis changes; final same-fixture values are in verification.release.ui_layout_ms",
+    "inventory_screenshot_pixel_equal": true,
+    "screenshot_dimensions": [
+      1280,
+      720
+    ]
+  },
+  "regression_coverage": [
+    "20 background view revisions between mouse-down and mouse-up retain row identity, hover, active state and focus, then select the intended folder",
+    "Expander clicks survive a refresh and keep the parent row; scrolling retains overlapping virtual rows",
+    "Closed inventory leaves layout and reopens at the same scroll and placement",
+    "Existing settings, keyboard, drag, resize, DPI, hot reload, text input, blur, and UI geometry tests",
+    "Direct and indexed-indirect renderer images and metrics",
+    "Capture UI phases are nonzero, disjoint and nested in ui_update_ms; absent UI exports empty cells",
+    "Detailed UI phase metrics stay zero outside capture, including with aggregate --metrics enabled",
+    "Diagnostics off/on/off/restart, in-flight query drainage and identical scene pixels"
+  ],
+  "verification": {
+    "release": {
+      "passed": 14,
+      "failed": 0,
+      "log": "build/ui-audit-release-tests.log",
+      "ui_layout_ms": [
+        {
+          "renderer": "direct",
+          "closed": 0.5694,
+          "participating_in_layout": 1.9108
+        },
+        {
+          "renderer": "indirect",
+          "closed": 0.2899,
+          "participating_in_layout": 1.9252
+        }
+      ],
+      "final_ui_retest": {
+        "passed": 2,
+        "failed": 0,
+        "log": "build/ui-audit-release-latest-ui-tests.log"
+      }
+    },
+    "validation": {
+      "passed": 14,
+      "failed": 0,
+      "log": "build/ui-audit-validation-tests.log",
+      "ui_layout_ms": [
+        {
+          "renderer": "direct",
+          "closed": 0.3124,
+          "participating_in_layout": 1.8653
+        },
+        {
+          "renderer": "indirect",
+          "closed": 0.2852,
+          "participating_in_layout": 1.8381
+        }
+      ],
+      "final_ui_retest": {
+        "passed": 2,
+        "failed": 0,
+        "log": "build/ui-audit-validation-latest-ui-tests.log"
+      }
+    }
+  },
+  "working_tree_note": "Concurrent shoulder-camera work was preserved. A camera-toggle regression was added to ui.cpp after the full suites; both UI tests were rerun in each final build. No camera/character performance claim is made here.",
+  "source_sha256": {
+    "src/ui.cpp": "79f21ab8f1fceede30fcc61cb1711308e643fddf7d6e766081934e7972fc9633",
+    "src/ui.h": "06e3244fcdecd4c59b79d3aeb5d31790e67c8f43990609b88a7593313cce1400",
+    "src/ui_elements.cpp": "ec62a448153d94f01283f15d3105416222e182075fecef2fd07fded575802947",
+    "src/frame_metrics.h": "1d3c5dbb6df580783ce1fc69910b661b75478bc97fef4fbeb6cb6a605413e4ce",
+    "src/main.cpp": "f66b5bc692c1fe698857c725c1b1b2e29fca1e698cbbde95f1e2ecdece5af04a",
+    "src/renderer.cpp": "eca172bc57834a9952d6928fbbe1fa6399d2b1770c8008f75ff58cf341ad4868",
+    "src/performance_capture.cpp": "62dcb9ad362b8e95f90d486b81fc13861c8229dce9cc39b8143bd9b4d7d21ded",
+    "ui/theme.rcss": "a32fb31880b02411333ec31245ea3a504db4100267222393a7e03487831429cf",
+    "ui/inventory.rcss": "a537d0b3220e646dc02dc0a1ae1690a087218eadd6d6d8f7c25e7a93cb8dd17d",
+    "tests/renderer_diagnostics_smoke.cpp": "39139da246a35b9a112c2e00eaad30ba1d12386eac9c98fa8c196d6d25611c5a",
+    "tests/performance_capture_tests.py": "57d15b74ce077a3787c921b82a4244969a60c11621edd72206854ba0a1583904"
+  },
+  "full_suite_executable_sha256": {
+    "release": "e08b0519f7d2f7d2b6c89b483870b7a83a3cb0bd74726e99a3d4ea00904b1082",
+    "validation": "96db1aa23c39363ead59165da151b4749a59fc880fe6ff38d22e26d2386d7713"
+  },
+  "executable_sha256": {
+    "release": "766180e60c56e5c405d27976524d105201e5dbfe508eb5106a9f6b9a6ce0cd5d",
+    "validation": "42397821adea2ee24a883aca210272edb09132de4b5db0e72187b09e100a7ed7"
+  },
+  "baseline_executable_sha256": "09b4e406946990972b8ceb9728f88d0d7e8a8f93d615bea5662aec1c428d9a96",
+  "limitations": [
+    "Synthetic UI timing is not a before/after live-world FPS measurement; rerun live with inventory closed, open, and loading",
+    "Validation timings are correctness-run observations, not performance baselines",
+    "Pixel equality covers the loaded synthetic inventory screenshot at the tested dimensions",
+    "Inventory network/search worker CPU is separate from the main-thread ui_inventory_ms scope",
+    "No shadow passes or populated avatar crowd were measured"
+  ]
+}

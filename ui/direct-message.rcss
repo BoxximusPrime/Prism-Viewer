@@ -1,0 +1,96 @@
+/* Window handles use the parent's scroll area to bound dragging and resizing. */
+#dm-live-windows { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Conversation chrome is shared with the viewer's other floaters. */
+.dm-window { left: 24dp; right: auto; top: 100dp; width: 510dp; height: 550dp; min-width: 300dp; min-height: 260dp; padding: 12dp; }
+.dm-window .window-titlebar { height: auto; min-height: 42dp; margin-bottom: 4dp; padding-top: 0dp; padding-bottom: 0dp; padding-left: 6dp; }
+.dm-window .window-move { height: auto; min-height: 60dp; margin-top: -12dp; margin-left: -12dp; padding-top: 18dp; padding-bottom: 6dp; padding-left: 12dp; white-space: normal; overflow: visible; clip: auto; }
+.dm-window .window-title { white-space: normal; overflow: visible; line-height: 1.2; }
+.dm-window .window-title-icon { width: 36dp; height: 36dp; border-radius: 6dp; margin-right: 10dp; }
+.dm-window .window-content { display: flex; flex-direction: column; overflow: hidden; }
+.dm-window button.window-extra { width: 32dp; height: 30dp; padding: 6dp 7dp; margin: 0dp 12dp 0dp -4dp; }
+/* Both title buttons centred on the bar; the theme drops the close button 6dp. */
+.dm-window .window-close { margin-top: 0dp; }
+.dm-window button.window-extra.flat:hover { background-color: #D08A22; border-color: #D08A22; }
+.dm-window button.window-extra.flat:active { background-color: #A66E1A; border-color: #A66E1A; }
+.dm-actions { display: flex; align-items: center; flex-shrink: 0; padding: 4dp 0 9dp; position: relative; }
+.dm-more-menu { position: absolute; left: 234dp; top: 38dp; width: 140dp; padding: 4dp; background-color: #222222; border: 1dp #575757; border-radius: 7dp; z-index: 20; }
+.dm-more-menu.gone { display: none; }
+.dm-more-menu button { display: block; width: 100%; height: 26dp; padding: 3dp 8dp; text-align: left; }
+.dm-more-menu button.gone { display: none; }
+.dm-window.dm-drop-target .dm-history { border-color: var(--accent); }
+.dm-action { width: 36dp; height: 32dp; margin-right: 3dp; padding: 7dp; }
+.dm-action img { width: 18dp; height: 18dp; pointer-events: none; }
+.dm-action.gone { display: none; }
+.dm-history { drag: drag; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 12dp 10dp; margin: 8dp 0; overflow-y: auto; background-color: var(--content-pane); border-radius: 7dp; border:1dp var(--content-pane-border); font-size:15dp; }
+.dm-thread { display: flex; flex-direction: column; }
+.dm-thread.gone { display: none; }
+.dm-row { display: flex; width: 100%; flex-shrink: 0; margin-bottom: 8dp; justify-content: flex-start; }
+.dm-row.outgoing { justify-content: flex-end; }
+.dm-row.notice { justify-content: center; }
+/* When a message came, beside its bubble while the pointer is over the row. */
+.dm-time { flex-shrink: 0; align-self: flex-end; margin: 0 7dp 3dp; font-size: 11dp; color: #8a8a8a; white-space: nowrap; visibility: hidden; pointer-events: none; }
+.dm-row:hover .dm-time { visibility: visible; }
+/* A real width: as a flex item with only a max-width it shrank to one letter per line. */
+.dm-notice { flex: 0 1 90%; box-sizing: border-box; padding: 2dp 10dp; font-size: 13dp; color: #969696; text-align: center; white-space: pre-wrap; word-break: break-word; }
+.dm-message { display: block; box-sizing: border-box; max-width: 78%; flex-shrink: 0; padding: 9dp 12dp; border-radius: 11dp; line-height: 1.35; white-space: pre-wrap; word-break: break-word; color: #BFC3CA; text-align: left;
+    --glass-shadow-opacity: 0.4;
+    --glass-shadow-softness: 1dp;
+    --glass-shadow-x: 3dp;
+    --glass-shadow-y: 3dp;
+    decorator: prism-glass(var(--dm-bubble-tint) transparent var(--glass-shadow-opacity) var(--glass-shadow-softness) var(--glass-shadow-x) var(--glass-shadow-y)) border-box;
+}
+.dm-message { position: relative; cursor: text; }
+.dm-selection { position: absolute; background-color: rgba(70, 130, 220, 120); border-radius: 2dp; pointer-events: none; }
+.dm-message.incoming { --dm-bubble-tint: #30303B; }
+.dm-message.outgoing { --dm-bubble-tint: #242425; }
+/* Earlier conversations, from the saved history: quieter, and a rule where this session's messages begin. */
+.dm-row.past .dm-message { color: #84878d; --glass-shadow-opacity: 0.15; }
+.dm-row.past .dm-message.incoming { --dm-bubble-tint: #26262d; }
+.dm-row.past .dm-message.outgoing { --dm-bubble-tint: #1c1c1d; }
+.dm-history-rule { flex-shrink: 0; height: 1dp; margin: 4dp 8dp 12dp; background-color: #4a4a55; }
+/* Link previews (ui_link_previews.cpp): thumbnails under a message, each opening its link. Sizes here are in
+   ui_link_previews.cpp's card_gap and row_margin. */
+.dm-previews { display: flex; flex-direction: column; align-items: flex-start; width: 100%; flex-shrink: 0; margin: -4dp 0 8dp; }
+.dm-previews.outgoing { align-items: flex-end; }
+.dm-previews.gone, .dm-no-previews .dm-previews { display: none; }
+a.dm-preview { display: block; position: relative; flex-shrink: 0; box-sizing: content-box; margin-bottom: 4dp; border: 1dp #3c3c46; border-radius: 9dp; text-decoration: none; }
+a.dm-preview img { display: block; pointer-events: none; }
+a.dm-preview:hover, a.dm-preview:focus { border-color: var(--accent); }
+.dm-preview-play { position: absolute; left: 50%; top: 50%; width: 44dp; height: 44dp; margin: -22dp 0 0 -22dp; border-radius: 22dp; background-color: #000000b0; pointer-events: none; }
+.dm-preview-play span { position: absolute; left: 17dp; top: 13dp; width: 0; height: 0; border-top: 9dp transparent; border-bottom: 9dp transparent; border-left: 15dp #ffffff; }
+/* Rows far above the view, out of layout (Ui::fold_direct_history). */
+.dm-history .dm-folded { display: none; }
+.dm-compose { display: flex; align-items: flex-end; flex-shrink: 0; }
+.dm-compose input { flex: 1 1 auto; min-width: 0; }
+.dm-compose input:placeholder-shown { color: #8f8f8f; }
+.dm-compose input.gone { display: none; }
+/* The message: one line that grows with Shift+Enter and pasted lines (Ui::fit_direct_draft, which assumes this height,
+   line-height, padding and border), styled as the text inputs. */
+.dm-compose textarea { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30dp; padding: 5dp 8dp; line-height: 18dp; color: var(--text); background-color: #1A1A1E;
+    border: 1dp var(--edge); border-radius: var(--control-radius); caret-color: var(--accent); white-space: pre-wrap; word-break: break-word; overflow-y: auto; pointer-events: auto; }
+.dm-compose textarea:focus { border-color: var(--accent); }
+.dm-compose textarea:placeholder-shown { color: #8f8f8f; }
+.dm-send { margin-left: 6dp; }
+#dm-chiclets, #dm-live-chiclets { position: absolute; left: 472dp; bottom: 16dp; display: flex; align-items: flex-end; pointer-events: auto; }
+#dm-live-chiclets { max-width: 55vw; padding-top: 7dp; overflow-x: auto; }
+#dm-chiclets.gone { display: none; }
+.dm-chiclet { position: relative; padding: 3dp; margin-right: 7dp; }
+.dm-chiclet, #notifications-toggle { flex-shrink: 0; width: 48dp; height: 48dp; border: 1dp #4e4e4e; border-radius: 9dp; background-color: rgba(24,24,24,235); }
+.dm-chiclet-portrait { display: block; width: 40dp; height: 40dp; border-radius: 6dp; overflow: hidden; clip: always; pointer-events: none; }
+.dm-chiclet img { width: 40dp; height: 40dp; pointer-events: none; }
+.dm-chiclet.active, #notifications-toggle.active { border-color: #949494; border-bottom: 3dp #41d477; }
+.dm-unread { position: absolute; right: -5dp; top: -7dp; min-width: 18dp; height: 18dp; padding: 0 2dp; box-sizing: border-box; border-radius: 10dp; background-color: #35c66a; color: #ffffff; text-align: center; font-size: 12dp; line-height: 18dp; pointer-events: none; }
+.dm-unread.gone { display: none; }
+@media (max-width: 700dp) { #dm-chiclets, #dm-live-chiclets { left: 22dp; bottom: 72dp; } .dm-window { right: 4vw; width: 92vw; } }
+
+.dm-invitation { display: flex; align-items: center; flex-shrink: 0; padding: 6dp; margin-bottom: 8dp; background-color: #253c2c; border-radius: 5dp; gap: 6dp; }
+.dm-invitation.gone { display: none; }
+.dm-invitation > span { flex: 1 1 0; }
+
+.dm-typing { flex-shrink: 0; height: 18dp; color: var(--muted); font-size: 12dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-typing { visibility: hidden; }
+.dm-typing.visible { visibility: visible; }
+.dm-typing-dots { display: inline-block; width: 16dp; }
+.dm-typing.visible .dm-typing-dots { animation: 1.2s linear infinite dm-typing-pulse; }
+.reduced-motion .dm-typing.visible .dm-typing-dots { animation: none; }
+@keyframes dm-typing-pulse { 0% { opacity: 0.35; } 50% { opacity: 1; } 100% { opacity: 0.35; } }

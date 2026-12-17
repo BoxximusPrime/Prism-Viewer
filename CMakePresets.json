@@ -1,0 +1,21 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "release",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/release"
+    },
+    {
+      "name": "validation",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/validation",
+      "cacheVariables": { "PRISM_GRAPHICS_VALIDATION": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release", "configurePreset": "release", "configuration": "Release" },
+    { "name": "validation", "configurePreset": "validation", "configuration": "Release" }
+  ]
+}

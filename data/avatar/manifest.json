@@ -1,0 +1,687 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/secondlife/viewer",
+  "commit": "bb143726c780303e8302bfd7699d3d2d95935c39",
+  "license": "LGPL-2.1-only; see LICENSE-source.txt and LICENSE",
+  "files": [
+    {
+      "file": "avatar_skeleton.xml",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_skeleton.xml",
+      "bytes": 43221,
+      "sha256": "adf352f0f4a65f19cbfd4665fc71c0450bc0a23a489ac6eb52987e343f221e19",
+      "modified": false
+    },
+    {
+      "file": "avatar_lad.xml",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_lad.xml",
+      "bytes": 354436,
+      "sha256": "ace7a7aebac5bee593d2ec2f5a487404cf53859e54537d00e53173c8fa1ee2cd",
+      "modified": false
+    },
+    {
+      "file": "avatar_eye.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_eye.llm",
+      "bytes": 16011,
+      "sha256": "58b30161e822a245bad3fd9089b231da150b073f041b79b3e9d079e8ccbe2618",
+      "modified": false
+    },
+    {
+      "file": "avatar_eye_1.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_eye_1.llm",
+      "bytes": 5591,
+      "sha256": "7623274dc8870390ca1e205f9e1db2bc9cff479586c2a81522e0216feb166dce",
+      "modified": false
+    },
+    {
+      "file": "avatar_eyelashes.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_eyelashes.llm",
+      "bytes": 65637,
+      "sha256": "74ffea80b75254eeffc997517b6d683656692d08aa71e32a77b15e840bf2143b",
+      "modified": false
+    },
+    {
+      "file": "avatar_hair.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_hair.llm",
+      "bytes": 690581,
+      "sha256": "656f945bd2a53beecefe6123db2ce68f0e8cabadd39c9f4d9d8a98a163334c3d",
+      "modified": false
+    },
+    {
+      "file": "avatar_hair_1.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_hair_1.llm",
+      "bytes": 5031,
+      "sha256": "dd2d764f2e1ba0217530e3ae2c5bb5e48ca891e0439463b8bc919dfbd2c3924b",
+      "modified": false
+    },
+    {
+      "file": "avatar_hair_2.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_hair_2.llm",
+      "bytes": 3261,
+      "sha256": "963a6cf56b4095ab0e26fce2a7af62deb1e2df42d4007f2b0b52c562f36ea036",
+      "modified": false
+    },
+    {
+      "file": "avatar_hair_3.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_hair_3.llm",
+      "bytes": 1845,
+      "sha256": "8e8414703f8800129215e01c90b3ab1827b682c8dcc2b29349df5ebc0e231bcf",
+      "modified": false
+    },
+    {
+      "file": "avatar_hair_4.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_hair_4.llm",
+      "bytes": 927,
+      "sha256": "d71b466e7e111429db3912a9d15889b5af869fb156a69bc067893da65e2e9b9e",
+      "modified": false
+    },
+    {
+      "file": "avatar_hair_5.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_hair_5.llm",
+      "bytes": 927,
+      "sha256": "d71b466e7e111429db3912a9d15889b5af869fb156a69bc067893da65e2e9b9e",
+      "modified": false
+    },
+    {
+      "file": "avatar_head.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_head.llm",
+      "bytes": 1665493,
+      "sha256": "2cee010a3b15cff6e6489d34bed7fe6127167ce82fe98dadce49f6936231939e",
+      "modified": false
+    },
+    {
+      "file": "avatar_head_1.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_head_1.llm",
+      "bytes": 7875,
+      "sha256": "2dd607f388b4b39698c8dfb7e2c269cbfadd059075ca81ac1547f5d3d5f92955",
+      "modified": false
+    },
+    {
+      "file": "avatar_head_2.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_head_2.llm",
+      "bytes": 3675,
+      "sha256": "9994e6b26a71deeefb59c808b8f5591faaef66c3d06b4d8c1444ba233074a281",
+      "modified": false
+    },
+    {
+      "file": "avatar_head_3.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_head_3.llm",
+      "bytes": 1797,
+      "sha256": "877049a7ddaabce74e5bed4414aa13085c71c06b13502374bb90e520be72d1cd",
+      "modified": false
+    },
+    {
+      "file": "avatar_head_4.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_head_4.llm",
+      "bytes": 1239,
+      "sha256": "685b1b003fca61aadc61adda0b9cbafc1c633639079282a5414b58fb959e2547",
+      "modified": false
+    },
+    {
+      "file": "avatar_lower_body.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_lower_body.llm",
+      "bytes": 337125,
+      "sha256": "836a2c65c5b3516f7323a27abfde26f2e7e55162fe12caeb72d8d83bf724dd72",
+      "modified": false
+    },
+    {
+      "file": "avatar_lower_body_1.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_lower_body_1.llm",
+      "bytes": 7083,
+      "sha256": "e2387b3f7d62f91c93ea882e9305e49f30aac1faf86bf8a8db296ac030bff7e6",
+      "modified": false
+    },
+    {
+      "file": "avatar_lower_body_2.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_lower_body_2.llm",
+      "bytes": 4107,
+      "sha256": "da9491afa47610692b8201daec15752dfb4ca2a6b0eec191ab819e699a393a77",
+      "modified": false
+    },
+    {
+      "file": "avatar_lower_body_3.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_lower_body_3.llm",
+      "bytes": 2115,
+      "sha256": "d4283f20871fdea044d0602089e7717d7a481187885c23c5cc6d4eee24852eba",
+      "modified": false
+    },
+    {
+      "file": "avatar_lower_body_4.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_lower_body_4.llm",
+      "bytes": 1629,
+      "sha256": "bc0684fe72d39c85124dfbfb1d011c588e0de046789015a5986500fa99b288c4",
+      "modified": false
+    },
+    {
+      "file": "avatar_skirt.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_skirt.llm",
+      "bytes": 72497,
+      "sha256": "55ed21d4e45500ba1d350693492b95f824c578dbab90bbef16d8932bffc0b01b",
+      "modified": false
+    },
+    {
+      "file": "avatar_skirt_1.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_skirt_1.llm",
+      "bytes": 1899,
+      "sha256": "65750cfb86580d7ef52e1dc24fd546b55da211f4ddb658c98c50330f9fdf3f90",
+      "modified": false
+    },
+    {
+      "file": "avatar_skirt_2.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_skirt_2.llm",
+      "bytes": 1551,
+      "sha256": "31b543a5ce7d5697717fdb73b742cd02d07ffeb0ade83d6541f0335168d8118e",
+      "modified": false
+    },
+    {
+      "file": "avatar_skirt_3.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_skirt_3.llm",
+      "bytes": 1191,
+      "sha256": "232f11049767ecc3191a0d43075b2d514562669ab724dc8b62355adf544b0069",
+      "modified": false
+    },
+    {
+      "file": "avatar_skirt_4.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_skirt_4.llm",
+      "bytes": 843,
+      "sha256": "c623a58aa771850b1c0488340c33da3f1ecf8c2fbfc8a8626105876cf7b3c7b8",
+      "modified": false
+    },
+    {
+      "file": "avatar_upper_body.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_upper_body.llm",
+      "bytes": 929297,
+      "sha256": "6a6e6598783e08cd68b34418fd8b9c9c24cab7d8e2383524ac3445f6df1e0df4",
+      "modified": false
+    },
+    {
+      "file": "avatar_upper_body_1.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_upper_body_1.llm",
+      "bytes": 15627,
+      "sha256": "66ae869e8365c9e546905a5b30853ffad153f3531d3e6b9f320889f6ffd5f496",
+      "modified": false
+    },
+    {
+      "file": "avatar_upper_body_2.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_upper_body_2.llm",
+      "bytes": 8991,
+      "sha256": "594a186a8806232ce04f1aba2aefdbd597e02182110d3d923623d6f0d6fde5a2",
+      "modified": false
+    },
+    {
+      "file": "avatar_upper_body_3.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_upper_body_3.llm",
+      "bytes": 4557,
+      "sha256": "e50e97d1a03928f1e5ebabd2737d25d030885296a48e7aa0fea6055f21ada680",
+      "modified": false
+    },
+    {
+      "file": "avatar_upper_body_4.llm",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/avatar_upper_body_4.llm",
+      "bytes": 3453,
+      "sha256": "269f2f10e3377e6129b8605301df7a517b535c75d1bbe52c41e6ad0f80545923",
+      "modified": false
+    },
+    {
+      "file": "LICENSE",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/LICENSE",
+      "bytes": 26530,
+      "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+      "modified": false
+    },
+    {
+      "file": "LICENSE-source.txt",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/doc/LICENSE-source.txt",
+      "bytes": 1392,
+      "sha256": "7ea8ddcd1314fc57e680e5f310a18643df7e98eeb2845afc379aeaf63383876d",
+      "modified": false
+    },
+    {
+      "file": "aux_base.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/aux_base.tga",
+      "bytes": 10284,
+      "sha256": "2fc3cc8a65c332ba03abba73e747501f2d4cd1127539e7ad3a36820a6b1c9932",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "blush_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/blush_alpha.tga",
+      "bytes": 17352,
+      "sha256": "167f13ae91a6f48b07df261469f670f70fef9116d7e6f024ebb35c1ce07649bf",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "body_skingrain.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/body_skingrain.tga",
+      "bytes": 262188,
+      "sha256": "272efb5be2f339ea34d510dbf454e8d7c3397c67eec5fd26fc4a38a5ce03c70e",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "bodyfreckles_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/bodyfreckles_alpha.tga",
+      "bytes": 257249,
+      "sha256": "da5c28bcebd359e03d27dbd8532efc3dcdfef2606d3490f30f15231be9abaefc",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "bump_face_wrinkles.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/bump_face_wrinkles.tga",
+      "bytes": 25243,
+      "sha256": "6ec85b56861e85320533bede582ff66edb62370333bfa627d52a361e4b8b1eed",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "bump_head_base.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/bump_head_base.tga",
+      "bytes": 105525,
+      "sha256": "7081ba6dc675c7c80cf5140aa12ca108b6fd33290e83958e9e8cfaa2c6c353ad",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "bump_lowerbody_base.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/bump_lowerbody_base.tga",
+      "bytes": 112782,
+      "sha256": "c93f907dc57841095965e4626b1a62709d5e9805c685ab3747731d9847f8079e",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "bump_pants_wrinkles.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/bump_pants_wrinkles.tga",
+      "bytes": 83183,
+      "sha256": "41e0e2b9687f4181651ef498a7cffd77cd97e166113dcd98b04dfb3af18d8e5d",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "bump_shirt_wrinkles.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/bump_shirt_wrinkles.tga",
+      "bytes": 81501,
+      "sha256": "3265c2bf5446d171a31f30222e016e026d171e65c74dae09eb136bc271d16f44",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "bump_upperbody_base.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/bump_upperbody_base.tga",
+      "bytes": 147581,
+      "sha256": "4733155e00b7c7f915e457328f9ad4e9c4ad927e59ea01a01ef5e3a167b2f54e",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "eyebrows_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/eyebrows_alpha.tga",
+      "bytes": 9469,
+      "sha256": "24754e92c79df93ec8340203d83053a979adf4fa50d5cb5462422bae68f170a7",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "eyeliner_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/eyeliner_alpha.tga",
+      "bytes": 4720,
+      "sha256": "415d8211facb46604d671ac81ffccd562bda045d32038cad8e7710af4a7b248c",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "eyeshadow_inner_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/eyeshadow_inner_alpha.tga",
+      "bytes": 5466,
+      "sha256": "c93f47bafa17d611a2a324a67476f928647bd95d5f0bd4a3c8a16a0c73ad4233",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "eyeshadow_outer_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/eyeshadow_outer_alpha.tga",
+      "bytes": 7382,
+      "sha256": "ba8172b57b8634c72a022f6ee8421f5c61bb2e89079640fbb5a9876db8e2aec9",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "eyewhite.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/eyewhite.tga",
+      "bytes": 42353,
+      "sha256": "868162aca011392fcdbf58edf3dd9bd0d4a2c35f48f7d5e5473403b493f6e1e9",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "facehair_chincurtains_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/facehair_chincurtains_alpha.tga",
+      "bytes": 34610,
+      "sha256": "a855d69630f404ea71a95c8df9a9c32a64e226514973296928a782a33c596b54",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "facehair_moustache_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/facehair_moustache_alpha.tga",
+      "bytes": 14017,
+      "sha256": "b373c83536c7f2bbb3456b615a9ce5c8826e3ee11af0cc2dccd094070bc6be24",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "facehair_sideburns_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/facehair_sideburns_alpha.tga",
+      "bytes": 27328,
+      "sha256": "2c530eeae1dd16ea512080fb2245409dfdc6fab037ad73253256350e66ef681d",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "facehair_soulpatch_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/facehair_soulpatch_alpha.tga",
+      "bytes": 11277,
+      "sha256": "edbdd8ceedb7edba67e4fe542e949536737e29786dddbc84ffa8506fa678e79d",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "freckles_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/freckles_alpha.tga",
+      "bytes": 140558,
+      "sha256": "8d00e3786f9ad9e4be969182fa0d5983128049536dc69a553d69b93549628da8",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "glove_length_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/glove_length_alpha.tga",
+      "bytes": 49745,
+      "sha256": "d3ca442c95377459455de9f8cf36d36d2120e4ff5a6212fc2331ad5cf9228e7b",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "gloves_fingers_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/gloves_fingers_alpha.tga",
+      "bytes": 39616,
+      "sha256": "8ac5b237a0647a7373c0bd0e0fcd967dc510ba49f0201d7f88a24774a5968711",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "head_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/head_alpha.tga",
+      "bytes": 6066,
+      "sha256": "6b8b7d9bc4dd54f6b2a1d977875f02d00e687608749089fa7a504531718cf877",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "head_color.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/head_color.tga",
+      "bytes": 70715,
+      "sha256": "6cd54f034a8c7fe3a1faf2aa66a489ea7e2db06d112a7c3e4fbd185046f8ac62",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "head_hair.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/head_hair.tga",
+      "bytes": 75600,
+      "sha256": "e0c0136059337b115d3d533d9b55244ab035f3ac42765dc72419e870ee5472d2",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "head_highlights_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/head_highlights_alpha.tga",
+      "bytes": 20503,
+      "sha256": "f28fd1ddeb1ee7e4280536dfedf76698867ba2b13aababab14a74d06fdf69253",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "head_shading_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/head_shading_alpha.tga",
+      "bytes": 35304,
+      "sha256": "06aff93404b5a164d2c0631c8e0140094b723aafca985362a7ef2c672923e0de",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "head_skingrain.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/head_skingrain.tga",
+      "bytes": 262376,
+      "sha256": "59d8ec4188cf8a66996804829beb7f807a9fa8d99f94c3bd2f4763ff995de029",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "jacket_length_lower_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/jacket_length_lower_alpha.tga",
+      "bytes": 9768,
+      "sha256": "e6f7c87f356258c317d49a4e9b28f6a64893c136cb10fd39fbb18999c7282a66",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "jacket_length_upper_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/jacket_length_upper_alpha.tga",
+      "bytes": 14617,
+      "sha256": "2d40a4c818a05c3112c8185c9ac5fe96a6cc1675722ec73ee310e1a3d5d55801",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "jacket_open_lower_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/jacket_open_lower_alpha.tga",
+      "bytes": 19732,
+      "sha256": "5ac2b754b48859e0706519798205198ba59912d5319b7a185e725ce45f6b3415",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "jacket_open_upper_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/jacket_open_upper_alpha.tga",
+      "bytes": 41606,
+      "sha256": "efb61d9d080a0221f0677d513b98d608814548b95283f4b6fab37cfbe52e6604",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "lipgloss_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/lipgloss_alpha.tga",
+      "bytes": 4738,
+      "sha256": "3ea04c5662aa36927051f728530ee8b9e8d6d74473ed63b3e00f5573665bf540",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "lips_mask.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/lips_mask.tga",
+      "bytes": 6110,
+      "sha256": "e8540a42e40d10e92be1598194707148bf15a55f6553f9b293cc3004881ca883",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "lipstick_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/lipstick_alpha.tga",
+      "bytes": 7966,
+      "sha256": "afd140146466bf0f95d39e2b50be267de047b7666925a2d054e9a86cc2e98f96",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "lowerbody_color.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/lowerbody_color.tga",
+      "bytes": 135395,
+      "sha256": "cdf46efc0284dd74d8a26e9adb0fa769a2b2130bd712c4f2b566f3cc89c4d5f6",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "lowerbody_highlights_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/lowerbody_highlights_alpha.tga",
+      "bytes": 8695,
+      "sha256": "64d2cd0e3ce6e506e0a805121a4b047b375f3359a74eb6c77582f3f45dadef99",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "lowerbody_shading_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/lowerbody_shading_alpha.tga",
+      "bytes": 41766,
+      "sha256": "b6608d4ff3dac02aadcabb8d6565a54a245d4705f604078c9b3786bac3bd3d10",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "nailpolish_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/nailpolish_alpha.tga",
+      "bytes": 4656,
+      "sha256": "cb88a2bcf379abe8f524eca960bad4ca7f2668af3357dc012407ad98202cbc19",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "pants_length_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/pants_length_alpha.tga",
+      "bytes": 26843,
+      "sha256": "dcbdfd9be0fe0ee3948f18681ec3076b060dac9be4ab90ee24ba29cdb06fd23b",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "pants_waist_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/pants_waist_alpha.tga",
+      "bytes": 10487,
+      "sha256": "416a348b0b1cd7883f093e00d14c402e82ebf883c713cea0fa5c1614c388ddb7",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "rosyface_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/rosyface_alpha.tga",
+      "bytes": 44382,
+      "sha256": "c54fd26df68e6f13f9e312f925c785e911b54f00ba4f2e1039a97f0c1478171b",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "shirt_bottom_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/shirt_bottom_alpha.tga",
+      "bytes": 32242,
+      "sha256": "d4e2e56c1b75eb1f173e004e2ec889a49f36d830975607a53308dba5da12ba0a",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "shirt_collar_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/shirt_collar_alpha.tga",
+      "bytes": 14417,
+      "sha256": "07dcfb155b833bb6ed12cb975437ae9929ef000f1c911fe846c24e322817a9fb",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "shirt_collar_back_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/shirt_collar_back_alpha.tga",
+      "bytes": 12789,
+      "sha256": "ff012cade37e65581f4e0f753541b945e0731baa80d5a6bd1a40ec9baf0b4981",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "shirt_sleeve_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/shirt_sleeve_alpha.tga",
+      "bytes": 72196,
+      "sha256": "363654ffdd35d80f42c13e13c834d349e925210b940a2abfe97c2d9f833eb359",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "shoe_height_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/shoe_height_alpha.tga",
+      "bytes": 24461,
+      "sha256": "7fa78cb7925f13a3115c552fcca7d033ed7eb7897ae2853e2b6706aabf38ca25",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "skirt_length_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/skirt_length_alpha.tga",
+      "bytes": 4114,
+      "sha256": "35e63c27f666b3b99b6214104635c4748ecc1968e9c12a182a6eb3933b839846",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "skirt_slit_back_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/skirt_slit_back_alpha.tga",
+      "bytes": 90350,
+      "sha256": "d1a16ec74e572a6d7cc2e7abfb1d9562a3af07e71bd24783c045f49099c3bcc2",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "skirt_slit_front_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/skirt_slit_front_alpha.tga",
+      "bytes": 90350,
+      "sha256": "f5d88fc2e2d2e003cdc8340a493b62e939544f11caa0d5e657dd3cda70bf2f6e",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "skirt_slit_left_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/skirt_slit_left_alpha.tga",
+      "bytes": 82006,
+      "sha256": "f1edee562c09b787e89efcf4f5977d0d3c281caa48fce4c49c3d6339d0d4c4e3",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "skirt_slit_right_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/skirt_slit_right_alpha.tga",
+      "bytes": 91410,
+      "sha256": "727aaffc9a8aba1ac47a9259a8af1a641d1453f3ca6528188cd96e83ce56d2a4",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "upperbody_color.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/upperbody_color.tga",
+      "bytes": 23348,
+      "sha256": "50571c9aee7289162eb10d7b5ddfea2c1feb9bf7941f255b828e5c7d88f5543f",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "upperbody_highlights_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/upperbody_highlights_alpha.tga",
+      "bytes": 6509,
+      "sha256": "b98e34fea0659604cf713263028641cadedc0c694f683c6c997089e951c48d72",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "upperbody_shading_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/upperbody_shading_alpha.tga",
+      "bytes": 25297,
+      "sha256": "1f91154b45efdfabae9433b0e65bb2bf88721ca561c8762db1d932dcba666415",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    },
+    {
+      "file": "upperbodyfreckles_alpha.tga",
+      "source": "https://github.com/secondlife/viewer/blob/bb143726c780303e8302bfd7699d3d2d95935c39/indra/newview/character/upperbodyfreckles_alpha.tga",
+      "bytes": 180104,
+      "sha256": "ddf4c3aa27990bdd7d33c8762a87f50e87e32f0b5cb5660e108df00c8a68cf93",
+      "modified": false,
+      "note": "copied from a local checkout of a viewer fork, not compared with the upstream commit"
+    }
+  ]
+}

@@ -1,0 +1,487 @@
+<template name="hud">
+
+    <head>
+        <link type="text/template" href="ao.rml" />
+        <link type="text/template" href="friends.rml" />
+        <link type="text/template" href="groups.rml" />
+        <link type="text/template" href="profile.rml" />
+        <link type="text/template" href="texture-viewer.rml" />
+        <link type="text/template" href="animation-viewer.rml" />
+        <link type="text/template" href="hover-height.rml" />
+        <link type="text/template" href="shape-editor.rml" />
+        <link type="text/template" href="wearable-editor.rml" />
+        <link type="text/template" href="object-contents.rml" />
+        <link type="text/template" href="teleport-history.rml" />
+        <link type="text/template" href="test-scenes.rml" />
+        <link type="text/template" href="about.rml" />
+        <link type="text/template" href="licenses.rml" />
+        <link type="text/template" href="search.rml" />
+        <link type="text/template" href="area-search.rml" />
+        <link type="text/template" href="parcel-info.rml" />
+        <link type="text/template" href="parcel-scripts.rml" />
+        <link type="text/template" href="world-map.rml" />
+        <link type="text/template" href="physics-editor.rml" />
+        <link type="text/template" href="translate.rml" />
+        <link type="text/template" href="poses.rml" />
+        <link type="text/template" href="pose-studio.rml" />
+        <link type="text/template" href="radar.rml" />
+        <link type="text/template" href="minimap.rml" />
+        <link type="text/template" href="time-of-day.rml" />
+        <link type="text/template" href="camera-controls.rml" />
+        <link type="text/template" href="color-picker.rml" />
+        <link type="text/template" href="build.rml" />
+        <link type="text/template" href="script-editor.rml" />
+        <link type="text/template" href="profile-edit.rml" />
+        <link type="text/template" href="texture-upload.rml" />
+        <link type="text/template" href="compare-items.rml" />
+        <link type="text/template" href="inventory-keywords.rml" />
+        <link type="text/template" href="share-picker.rml" />
+        <link type="text/template" href="item-properties.rml" />
+        <link type="text/template" href="worn-attachments.rml" />
+        <link type="text/template" href="notecard-editor.rml" />
+        <link type="text/template" href="texture-picker.rml" />
+        <link type="text/template" href="settings.rml" />
+        <link type="text/template" href="inventory.rml" />
+        <link type="text/template" href="outfits.rml" />
+        <link type="text/template" href="direct-message.rml" />
+    </head>
+
+    <body>
+        <div id="crosshair"></div>
+        <div id="hud-page">
+            <!-- Floating text over prims: faded out between data-fade-start and data-fade-end metres, none past data-max-distance. -->
+            <div id="hover-texts" data-fade-start="8" data-fade-end="12" data-max-distance="64"></div>
+            <div id="nameplates" data-fade-start="20" data-fade-end="64"></div>
+            <div id="spell-menu" class="gone"></div>
+            <div id="avatar-menu" class="gone">
+                <div id="avatar-menu-name"></div>
+                <button id="avatar-view-profile" class="flat">View Profile</button>
+                <button id="avatar-zoom" class="flat">Zoom In</button>
+                <button id="avatar-send-message" class="flat">Send Message</button>
+                <button id="avatar-add-friend" class="flat">Add Friend</button>
+                <button id="avatar-favorite" class="flat gone">Add to Favorites</button>
+                <button id="avatar-block" class="flat">Block</button>
+                <button id="avatar-worn-attachments" class="flat">Worn Attachments</button>
+                <button id="avatar-hover-height" class="flat gone">Hover Height</button>
+                <button id="avatar-edit-shape" class="flat gone">Edit Shape</button>
+                <button id="avatar-edit-profile" class="flat gone">Edit Profile</button>
+                <button id="avatar-stop-animations" class="flat gone">Stop Animations</button>
+                <button id="avatar-reset-skeleton" class="flat">Reset Skeleton</button>
+            </div>
+            <div id="object-menu" class="gone">
+                <button id="object-menu-sit" class="flat gone">Sit</button>
+                <button id="object-menu-zoom" class="flat gone">Zoom In</button>
+                <button id="object-menu-edit" class="flat">Edit</button>
+                <button id="object-menu-open" class="flat gone">Open</button>
+                <button id="object-menu-take" class="flat gone">Take</button>
+                <button id="object-menu-take-copy" class="flat gone">Take Copy</button>
+                <button id="object-menu-pay" class="flat gone">Pay</button>
+                <button id="object-menu-buy" class="flat gone">Buy</button>
+                <button id="object-menu-delete" class="flat gone">Delete</button>
+                <button id="object-menu-detach" class="flat gone">Detach</button>
+                <button id="object-menu-show-inventory" class="flat gone">Show in Inventory</button>
+            </div>
+            <div id="land-menu" class="gone">
+                <button id="land-menu-about" class="flat">About Land</button>
+                <button id="land-menu-go" class="flat">Go Here</button>
+                <button id="land-menu-sit" class="flat" disabled="disabled">Sit Here</button>
+                <div class="land-menu-rule"></div>
+                <button id="land-menu-buy" class="flat" disabled="disabled">Buy This Land</button>
+                <button id="land-menu-pass" class="flat" disabled="disabled">Buy Pass</button>
+                <div class="land-menu-rule"></div>
+                <button id="land-menu-build" class="flat">Build</button>
+                <button id="land-menu-terrain" class="flat" disabled="disabled">Edit Terrain</button>
+                <button id="land-menu-particles" class="flat" disabled="disabled">Block Particle Owner</button>
+            </div>
+            <prism-window id="region-restart" title="Region restarting" class="hidden fixed-size">
+                <div id="region-restart-glow"></div>
+                <div id="region-restart-message"></div>
+                <div id="region-restart-label">Time until restart</div>
+                <div id="region-restart-time"></div>
+            </prism-window>
+            <prism-window id="script-dialog" title="Object" class="hidden">
+                <div id="script-dialog-from"></div>
+                <div id="script-dialog-body"></div>
+                <div id="script-dialog-actions"></div>
+                <div id="script-dialog-status"></div>
+                <div class="script-dialog-footer"><span id="script-dialog-queue"></span><button
+                        id="script-dialog-block">Block</button><button id="script-dialog-ignore"
+                        title="Close without answering">Ignore</button></div>
+            </prism-window>
+            <prism-window id="object-delete" title="Delete object" class="hidden fixed-size">
+                <div id="object-delete-message"></div>
+                <div class="object-delete-buttons">
+                    <button id="object-delete-cancel">Cancel</button>
+                    <button id="object-delete-confirm" class="primary">Delete</button>
+                </div>
+            </prism-window>
+            <prism-window id="object-commerce" title="Pay" class="hidden fixed-size">
+                <div id="object-commerce-owner"></div>
+                <div id="object-commerce-name"></div>
+                <div id="object-commerce-sale" class="gone"></div>
+                <div id="object-commerce-amount-row" class="gone">
+                    <label for="object-commerce-amount">L$</label>
+                    <input id="object-commerce-amount" type="text" maxlength="10"
+                        aria-label="Amount in Linden dollars" />
+                </div>
+                <div id="object-commerce-presets" class="gone">
+                    <button id="object-commerce-preset-0" class="gone"></button>
+                    <button id="object-commerce-preset-1" class="gone"></button>
+                    <button id="object-commerce-preset-2" class="gone"></button>
+                    <button id="object-commerce-preset-3" class="gone"></button>
+                </div>
+                <div id="object-commerce-status"></div>
+                <div class="object-commerce-buttons">
+                    <button id="object-commerce-cancel">Cancel</button>
+                    <button id="object-commerce-confirm" class="primary" disabled="disabled">Pay</button>
+                </div>
+            </prism-window>
+            <prism-look-targets id="look-targets" />
+            <button id="login-toggle" class="glass">Login</button>
+            <div id="top-bar" class="glass glass-bottom-edge">
+                <div id="top-menus">
+                    <div class="top-menu"><button id="menu-self" class="flat" title="Me"><span id="self-portrait"><img src="dm/avatar-fallback.png" /></span></button>
+                        <div id="menu-self-popup" class="top-menu-popup surface gone">
+                            <button class="flat" data-forward="avatar-view-profile"><span class="menu-label">View Profile</span></button>
+                            <button class="flat" data-forward="avatar-edit-profile"><span class="menu-label">Edit Profile</span></button>
+                            <button class="flat" data-forward="avatar-worn-attachments"><span class="menu-label">Worn Attachments</span></button>
+                            <div class="menu-rule"></div>
+                            <button class="flat" data-forward="avatar-hover-height"><span class="menu-label">Hover Height</span></button>
+                            <button class="flat" data-forward="avatar-edit-shape"><span class="menu-label">Edit Shape</span></button>
+                            <div class="menu-rule"></div>
+                            <button class="flat" data-forward="avatar-stop-animations"><span class="menu-label">Stop Animations</span></button>
+                            <button class="flat" data-forward="avatar-reset-skeleton"><span class="menu-label">Reset Skeleton</span></button>
+                        </div>
+                    </div>
+                    <div class="top-menu"><button id="menu-me" class="flat">Me</button>
+                        <div id="menu-me-popup" class="top-menu-popup surface gone">
+                            <button id="menu-home" class="flat"><span class="menu-label">Teleport Home</span><span
+                                    class="menu-shortcut" data-action="world.home">Ctrl+Shift+H</span></button>
+                            <button id="menu-pose-studio" class="flat"><span class="menu-label">Pose studio</span></button>
+                            <button id="settings-toggle" class="flat"><span class="menu-label">Settings</span><span
+                                    class="menu-shortcut" data-action="window.settings">Ctrl+P</span></button>
+                        </div>
+                    </div>
+                    <div class="top-menu"><button id="menu-world" class="flat">World</button>
+                        <div id="menu-world-popup" class="top-menu-popup surface gone">
+                            <button id="menu-landmark" class="flat"><span class="menu-label">Landmark this
+                                    place</span></button>
+                            <button id="menu-world-map" class="flat"><span class="menu-label">World Map</span><span
+                                    class="menu-shortcut" data-action="window.world_map">Ctrl+M</span></button>
+                            <button id="menu-minimap" class="flat"><span class="menu-label">Mini-Map</span><span
+                                    class="menu-shortcut" data-action="window.minimap">Ctrl+Shift+M</span></button>
+                            <button id="menu-teleport-history" class="flat"><span class="menu-label">Teleport
+                                    History</span></button>
+                            <button id="menu-search" class="flat"><span class="menu-label">Search</span></button>
+                            <button id="menu-area-search" class="flat"><span class="menu-label">Area
+                                    Search</span></button>
+                            <button id="menu-about-land" class="flat"><span class="menu-label">About
+                                    Land</span></button>
+                            <div class="menu-rule"></div>
+                            <button id="menu-property-lines" class="flat"><span class="menu-label">Property
+                                    Lines</span></button>
+                            <button id="menu-parcel-walls" class="flat"><span class="menu-label">Parcel
+                                    Walls</span></button>
+                            <div class="menu-rule"></div>
+                            <div class="menu-heading">Time of day</div>
+                            <button id="menu-region-environment" class="flat selected"><span
+                                    class="menu-label">Region</span><span class="menu-shortcut"
+                                    data-action="environment.region">Ctrl+Shift+X</span></button>
+                            <button id="menu-sunrise" class="flat"><span class="menu-label">Sunrise</span><span
+                                    class="menu-shortcut" data-action="environment.sunrise">Ctrl+Shift+O</span></button>
+                            <button id="menu-midday" class="flat"><span class="menu-label">Midday</span><span
+                                    class="menu-shortcut" data-action="environment.midday">Ctrl+Shift+Y</span></button>
+                            <button id="menu-sunset" class="flat"><span class="menu-label">Sunset</span><span
+                                    class="menu-shortcut" data-action="environment.sunset">Ctrl+Shift+N</span></button>
+                            <button id="menu-midnight" class="flat"><span class="menu-label">Midnight</span><span
+                                    class="menu-shortcut"
+                                    data-action="environment.midnight">Ctrl+Shift+Z</span></button>
+                            <div class="menu-rule"></div>
+                            <button id="menu-time-of-day" class="flat"><span class="menu-label">Time of
+                                    Day...</span></button>
+                            <button id="menu-photo-mode" class="flat"><span class="menu-label">Photo Mode</span><span
+                                    class="menu-shortcut" data-action="photo.mode">Ctrl+Shift+S</span></button>
+                            <button id="menu-camera-controls" class="flat"><span class="menu-label">Camera
+                                    Controls</span><span class="menu-shortcut"
+                                    data-action="camera.controls">Ctrl+Shift+C</span></button>
+                        </div>
+                    </div>
+                    <div class="top-menu"><button id="menu-build" class="flat">Build</button>
+                        <div id="menu-build-popup" class="top-menu-popup surface gone">
+                            <button id="menu-show-transparent" class="flat"><span class="menu-label">Show
+                                    Transparent</span><span class="menu-shortcut"
+                                    data-action="view.show_transparent">Ctrl+Alt+T</span></button>
+                        </div>
+                    </div>
+                    <div id="menu-dev-item" class="top-menu gone"><button id="menu-dev" class="flat">Dev</button>
+                        <div id="menu-dev-popup" class="top-menu-popup surface gone">
+                            <button id="menu-dev-agent" class="flat"><span class="menu-label">Agent
+                                    control</span></button>
+                            <button id="menu-dev-test-scenes" class="flat"><span class="menu-label">Test scenes</span></button>
+                            <div class="menu-rule"></div>
+                            <button id="menu-dev-toast-online" class="flat"><span class="menu-label">Test friend online
+                                    toast</span></button>
+                            <button id="menu-dev-toast-offline" class="flat"><span class="menu-label">Test friend
+                                    offline toast</span></button>
+                            <button id="menu-dev-toast-delivery" class="flat"><span class="menu-label">Test marketplace
+                                    delivery</span></button>
+                            <button id="menu-dev-notification-object" class="flat"><span class="menu-label">Test object
+                                    message</span></button>
+                            <div class="menu-rule"></div>
+                            <button id="menu-dev-rebuild-shaders" class="flat"><span class="menu-label">Rebuild
+                                    shaders</span></button>
+                            <div class="menu-rule"></div>
+                            <button id="menu-dev-vram-limit" class="flat"><span class="menu-label">VRAM limit</span><span
+                                    id="menu-dev-vram-value" class="menu-shortcut">Off</span></button>
+                            <button id="menu-dev-ram-limit" class="flat"><span class="menu-label">RAM limit</span><span
+                                    id="menu-dev-ram-value" class="menu-shortcut">Off</span></button>
+                        </div>
+                    </div>
+                    <div class="top-menu"><button id="menu-help" class="flat">Help</button>
+                        <div id="menu-help-popup" class="top-menu-popup surface gone">
+                            <button id="menu-licenses" class="flat"><span class="menu-label">Licenses</span></button>
+                            <button id="menu-about" class="flat"><span class="menu-label">About Prism</span></button>
+                        </div>
+                    </div>
+                    <div id="agent-pill" class="gone">Agent</div>
+                </div>
+                <div class="top-spacer"></div>
+                <div id="location-bar" class="surface">
+                    <button id="location-home" class="flat" title="Home"><img src="location-home.png" /></button>
+                    <input id="location-input" type="text" maxlength="2048" />
+                    <div id="location-parcel-flags">
+                        <img id="parcel-flag-voice" class="gone" src="parcel-icons/Parcel_VoiceNo_Light.png"
+                            title="Voice is off here" />
+                        <img id="parcel-flag-fly" class="gone" src="parcel-icons/Parcel_FlyNo_Light.png"
+                            title="No flying" />
+                        <img id="parcel-flag-push" class="gone" src="parcel-icons/Parcel_PushNo_Light.png"
+                            title="No pushing" />
+                        <img id="parcel-flag-build" class="gone" src="parcel-icons/Parcel_BuildNo_Light.png"
+                            title="No building" />
+                        <img id="parcel-flag-scripts" class="gone" src="parcel-icons/Parcel_ScriptsNo_Dark.png"
+                            title="No scripts" />
+                        <img id="parcel-flag-damage" class="gone" src="parcel-icons/Parcel_Health_Dark.png"
+                            title="Damage is on" />
+                        <img id="parcel-flag-see" class="gone" src="parcel-icons/Parcel_SeeAVsOff_Light.png"
+                            title="Avatars outside cannot see in" />
+                    </div>
+                    <button id="location-favorite" class="flat location-favorite" title="Add landmark to Favorites"><img
+                            src="location-star.png" /></button>
+                    <button id="location-info" class="flat location-favorite" title="About Land"><img
+                            src="location-info.png" /></button>
+                </div>
+                <div id="top-favorites"></div>
+                <div class="top-bar-divider" aria-hidden="true"></div>
+                <div id="sl-time" aria-label="Second Life time">
+                    <span id="sl-time-value">—</span>
+                    <div id="sl-time-popup" class="surface">
+                        <div class="sl-time-heading">Second Life time is US Pacific time</div>
+                        <div id="sl-time-zones"></div>
+                    </div>
+                </div>
+                <div id="sl-time-divider" class="top-bar-divider" aria-hidden="true"></div>
+                <div id="parcel-music-dock">
+                    <button id="parcel-music-toggle" class="flat" title="Play parcel music"
+                        aria-label="Play parcel music" disabled="disabled"><span
+                            class="parcel-music-icon"></span></button>
+                    <div id="parcel-music-controls">
+                        <button id="parcel-music-mixer" class="flat" title="Audio settings"><img
+                                src="audio/mixer.png" /></button>
+                        <input id="parcel-music-quick-volume" type="range" orientation="vertical" min="1" max="0"
+                            step="-0.01" value="0.50" aria-label="Music volume" />
+                        <button id="parcel-music-mute" class="flat speaker-mute" title="Mute parcel music"
+                            aria-label="Mute parcel music" aria-pressed="false">
+                            <span class="music-speaker"></span><span class="music-cone"></span><span
+                                class="music-wave"></span><span class="music-slash"></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="top-bar-divider" aria-hidden="true"></div>
+                <div id="money-balance" aria-label="Linden dollar balance">L$ —</div>
+                <div class="top-bar-divider" aria-hidden="true"></div>
+                <div id="top-fps" aria-label="Frames per second">—</div>
+                <div class="glass-bottom-rule"></div>
+            </div>
+            <div id="location-status" class="glass gone"></div>
+            <div id="teleport-status-bar">
+                <div id="teleport-status" class="glass"><span class="teleport-pulse"></span><span
+                        id="teleport-status-text"></span></div>
+            </div>
+            <prism-window id="landmark-create" title="Create Landmark" class="landmark-window hidden window-animated">
+                <label for="landmark-name">Name</label>
+                <input id="landmark-name" type="text" maxlength="254" />
+                <label>Location</label>
+                <div id="landmark-location" class="landmark-location"></div>
+                <label for="landmark-description">Notes</label>
+                <input id="landmark-description" type="text" maxlength="254" />
+                <div id="landmark-status"></div>
+                <div class="landmark-actions"><button id="landmark-cancel">Cancel</button><button id="landmark-save"
+                        class="button-accent">Save</button></div>
+            </prism-window>
+            <prism-window id="landmark-info" title="Landmark" class="landmark-info-window hidden window-animated">
+                <div class="landmark-info-picture"><img id="landmark-info-image" class="gone" /></div>
+                <div id="landmark-info-name"></div>
+                <div id="landmark-info-parcel" class="gone"></div>
+                <div id="landmark-info-place"></div>
+                <div id="landmark-info-description"></div>
+                <div id="landmark-info-status"></div>
+                <div class="landmark-actions"><button id="landmark-info-close">Close</button><button
+                        id="landmark-info-teleport" class="button-accent">Teleport</button></div>
+            </prism-window>
+            <div id="friend-toasts"></div>
+            <div id="delivery-toasts"></div>
+            <div id="viewer-dock" class="glass">
+                <button id="dock-logo" class="flat" title="Fold the dock"><img src="dock/logo.png" /></button>
+                <div id="dock-items">
+                    <div class="dock-divider"></div>
+                    <div class="dock-item">
+                        <div class="dock-label">People</div><button id="dock-friends" class="flat dock-button"
+                            title="People"><img src="dock/people.png" /><span id="dock-friends-count"
+                                class="dm-unread dock-count gone">0</span></button>
+                    </div>
+                    <div class="dock-item">
+                        <div class="dock-label">Groups</div><button id="dock-groups" class="flat dock-button"
+                            title="Groups"><img src="dock/groups.png" /></button>
+                    </div>
+                    <div class="dock-item dock-item-radar">
+                        <div class="dock-label">Radar</div><button id="dock-radar" class="flat dock-button"
+                            title="Radar"><img src="dock/radar.png" /></button>
+                    </div>
+                    <div class="dock-divider"></div>
+                    <div class="dock-item">
+                        <div class="dock-label">Outfits</div><button id="dock-outfits" class="flat dock-button"
+                            title="Outfits"><img src="inventory-icons/shirt.png" /></button>
+                    </div>
+                    <div class="dock-item">
+                        <div class="dock-label">Inventory</div><button id="dock-inventory" class="flat dock-button"
+                            title="Inventory"><img src="inventory-icons/box.png" /></button>
+                    </div>
+                    <div class="dock-item dock-item-ao">
+                        <div class="dock-label">Animation overrider</div><button id="dock-ao" class="flat dock-button"
+                            title="Animation overrider"><img src="inventory-icons/prism/Inv_Animation.png" /><input
+                                id="dock-ao-enabled" type="checkbox" title="Enable animation overrider" /></button>
+                    </div>
+                    <div class="dock-item dock-item-poses">
+                        <div class="dock-label">Poses</div><button id="dock-poses" class="flat dock-button"
+                            title="Poses"><img src="inventory-icons/accessibility.png" /></button>
+                    </div>
+                    <div class="dock-divider"></div>
+                    <div class="dock-item">
+                        <div class="dock-label">Map</div><button id="dock-map" class="flat dock-button" title="Map"><img
+                                src="dock/map.png" /></button>
+                    </div>
+                    <div class="dock-item">
+                        <div class="dock-label">Search</div><button id="dock-search" class="flat dock-button"
+                            title="Search"><img src="inventory-icons/search.png" /></button>
+                    </div>
+                    <div class="dock-item">
+                        <div class="dock-label">Photo mode</div><button id="dock-photo-mode" class="flat dock-button"
+                            title="Photo mode"><img src="inventory-icons/image.png" /></button>
+                    </div>
+                    <div class="dock-divider"></div>
+                    <div class="dock-item">
+                        <div class="dock-label">Build</div><button id="dock-build" class="flat dock-button"
+                            title="Build"><img src="dock/build.png" /></button>
+                    </div>
+                    <div class="dock-item dock-item-translate">
+                        <div class="dock-label">Translation</div><button id="dock-translate" class="flat dock-button"
+                            title="Translation"><img src="dock/translate.png" /></button>
+                    </div>
+                </div>
+            </div>
+            <template src="ao" />
+            <template src="friends" />
+            <template src="groups" />
+            <template src="profile" />
+            <template src="texture-viewer" />
+            <template src="animation-viewer" />
+            <template src="hover-height" />
+            <template src="shape-editor" />
+            <template src="wearable-editor" />
+            <template src="object-contents" />
+            <template src="teleport-history" />
+            <template src="test-scenes" />
+            <template src="about" />
+            <template src="licenses" />
+            <template src="search" />
+            <template src="area-search" />
+            <template src="parcel-info" />
+            <template src="parcel-scripts" />
+            <template src="world-map" />
+            <template src="physics-editor" />
+            <template src="translate" />
+            <template src="poses" />
+            <template src="pose-studio" />
+            <template src="radar" />
+            <template src="minimap" />
+            <template src="time-of-day" />
+            <template src="camera-controls" />
+            <template src="color-picker" />
+            <template src="build" />
+            <template src="script-editor" />
+            <template src="profile-edit" />
+            <template src="texture-upload" />
+            <template src="compare-items" />
+            <template src="inventory-keywords" />
+            <template src="share-picker" />
+            <template src="item-properties" />
+            <template src="worn-attachments" />
+            <template src="notecard-editor" />
+            <template src="texture-picker" />
+            <template src="settings" />
+            <template src="inventory" />
+            <template src="outfits" />
+            <prism-frame-graph id="fps-hud" class="glass gone" />
+            <div id="local-chat">
+                <div id="chat-history" class="floating-text"></div>
+                <div id="chat-status" class="floating-text"></div>
+                <button id="stand-up" class="gone">Stand</button>
+                <div id="gesture-suggestions" class="glass gone"></div>
+                <div id="chat-bar" class="glass toolbar">
+                    <button id="chat-history-toggle" title="Chat History" aria-label="Chat History"><img
+                            src="chat-bubble.png" /></button>
+                    <input id="chat-input" type="text" maxlength="1023" />
+                    <prism-spellcheck />
+                    <input id="chat-translate" class="gone" type="text" maxlength="40" placeholder="Speak in"
+                        title="Language your chat is translated into before it is sent. Leave empty to send as typed."
+                        aria-label="Translate local chat into" />
+                    <div id="chat-emoji" class="chat-emoji" data-input="chat-input">
+                        <button class="flat emoji-toggle" title="Emoji" aria-label="Emoji"
+                            aria-expanded="false">&#9786;</button>
+                        <div class="emoji-picker gone"></div>
+                    </div>
+                    <div id="chat-voice" class="gone" title="Mute your microphone"><img class="chat-microphone"
+                            src="chat-microphone.png" />
+                        <div class="voice-slash"></div><img class="voice-wave" src="voice-wave-right-1.png" /><img
+                            class="voice-wave" src="voice-wave-right-2.png" /><img class="voice-wave"
+                            src="voice-wave-right-3.png" />
+                    </div>
+                </div>
+            </div>
+            <prism-window id="chat-history-window" title="Chat History" class="hidden"></prism-window>
+            <button id="notifications-toggle" title="Notifications"><img src="chat-bubble.png" /><span
+                    id="notifications-count" class="dm-unread gone">0</span></button>
+            <prism-window id="notifications" title="Notifications" class="notifications-window hidden window-animated">
+                <div class="notification-tabs"><button id="notification-tab-0">System (0)</button><button
+                        id="notification-tab-1">Transactions (0)</button><button id="notification-tab-2">Invitations
+                        (0)</button><button id="notification-tab-3">Group (0)</button></div>
+                <div id="notification-list"></div>
+                <div id="notification-status"></div>
+                <div class="notification-actions"><button id="notification-collapse">Collapse all</button><button
+                        id="notification-delete">Delete all</button></div>
+                <div id="notification-object-menu" class="inventory-item-menu gone">
+                    <button id="notification-object-zoom" class="flat">Zoom In</button>
+                    <button id="notification-object-map" class="flat">Show on Map</button>
+                    <button id="notification-object-teleport" class="flat">Teleport There</button>
+                    <button id="notification-object-owner" class="flat">Owner's Profile</button>
+                    <button id="notification-object-copy" class="flat">Copy Object Key</button>
+                    <span class="notification-menu-divider"></span>
+                    <button id="notification-object-block" class="flat">Block</button>
+                </div>
+            </prism-window>
+            <div id="dm-live-chiclets"></div>
+            <div id="dm-live-windows"><template src="direct-message" /></div>
+            <div id="performance-notice" class="gone"></div>
+        </div>
+    </body>
+</template>

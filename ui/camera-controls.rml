@@ -1,0 +1,10 @@
+<template name="camera-controls"><head></head><body>
+<prism-window id="camera-controls" title="Camera Controls" class="camera-controls-window hidden window-animated fixed-size">
+<div class="camera-pads">
+<div id="camera-orbit" class="camera-pad" title="Orbit. Click the middle to put the camera back behind you."><div class="camera-ring"></div><div class="camera-knob"></div></div>
+<div id="camera-zoom" class="camera-zoom" title="Zoom"><div class="camera-knob"></div></div>
+<div id="camera-pan" class="camera-pad" title="Pan. Click the middle to centre on you again."><div class="camera-cross-h"></div><div class="camera-cross-v"></div><div class="camera-knob"></div></div>
+</div>
+<button id="camera-pivot" title="Then click anything in the world to orbit around it">Select pivot</button>
+</prism-window>
+</body></template>

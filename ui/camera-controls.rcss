@@ -1,0 +1,13 @@
+#camera-controls { left: 40vw; top: 58vh; width: 266dp; height: 214dp; padding: 10dp; }
+#camera-controls .window-content { overflow: hidden; }
+.camera-pads { display: flex; align-items: center; justify-content: space-between; height: 104dp; padding: 0 4dp; }
+#camera-pivot { display: block; width: 100%; margin-top: 8dp; }
+.camera-pad, .camera-zoom { position: relative; background-color: #1A1A1E; border: 1dp #505050; drag: drag; }
+.camera-pad { width: 96dp; height: 96dp; border-radius: 48dp; }
+.camera-zoom { width: 26dp; height: 96dp; border-radius: 13dp; }
+.camera-pad:hover, .camera-zoom:hover { border-color: #acacac; }
+.camera-ring { position: absolute; left: 15dp; top: 15dp; width: 62dp; height: 62dp; border: 2dp #3a3a3a; border-radius: 33dp; pointer-events: none; }
+.camera-cross-h { position: absolute; left: 15dp; top: 47dp; width: 66dp; height: 2dp; background-color: #3a3a3a; pointer-events: none; }
+.camera-cross-v { position: absolute; left: 47dp; top: 15dp; width: 2dp; height: 66dp; background-color: #3a3a3a; pointer-events: none; }
+.camera-knob { position: absolute; left: 50%; top: 50%; width: 22dp; height: 22dp; margin-left: -11dp; margin-top: -11dp; border-radius: 11dp; background-color: #6a6a6a; pointer-events: none; }
+.camera-pad.held .camera-knob, .camera-zoom.held .camera-knob { background-color: #3d8a55; }

@@ -1,0 +1,6 @@
+<template name="share-picker"><head></head><body>
+<prism-window id="share-picker" title="Share" class="share-picker-window hidden window-animated">
+<input id="share-search" type="text" maxlength="64" placeholder="Search people" />
+<div id="share-list" class="share-list"></div>
+</prism-window>
+</body></template>

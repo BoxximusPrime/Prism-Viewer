@@ -1,0 +1,222 @@
+{
+  "date": "2026-11-08",
+  "live_capture": "build\\performance\\20261108-074446-057-48352-0",
+  "live_medians": {
+    "frame_interval_ms": 54.653000000000006,
+    "cpu_pre_present_ms": 53.8962,
+    "gpu_renderer_ms": 12.082720175385475,
+    "avatar_begin_ms": 5.2052,
+    "avatar_finish_ms": 8.874,
+    "draw_prepare_ms": 11.9293,
+    "gpu_opaque_ms": 1.154592027887702,
+    "gpu_transparent_ms": 0.23180799325928092,
+    "gpu_shadow_depth_ms": 9.678368456661701,
+    "shadow_submission_prepare_ms": 5.7099
+  },
+  "live_counts": {
+    "avatars": 94.0,
+    "impostor_full": 1.0,
+    "impostor_cached": 84.0,
+    "impostor_fallbacks": 1.0
+  },
+  "changes": [
+    "Reuse cached avatar local poses for up to 200 ms, retaining per-frame root motion and immediate self/full-detail/appearance/rig/animation updates.",
+    "Use validated palette identity/revision instead of copying matrices for probe shadow reuse checks."
+  ],
+  "replay_captures": [
+    "build\\impostor-cpu-before\\20261108-074905-003-38092-0",
+    "build\\impostor-cpu-after\\20261108-075947-825-29632-0"
+  ],
+  "replay_common_frames": {
+    "first": 3200,
+    "last": 3859,
+    "count": 660
+  },
+  "replay_comparison": {
+    "frame_interval_ms": {
+      "before": {
+        "median": 7.073650000000001,
+        "p95": 11.449300000000001,
+        "mean": 7.585393333333333
+      },
+      "after": {
+        "median": 5.3436,
+        "p95": 8.1986,
+        "mean": 5.658735454545455
+      }
+    },
+    "cpu_pre_present_ms": {
+      "before": {
+        "median": 6.72275,
+        "p95": 10.7381,
+        "mean": 7.188267424242424
+      },
+      "after": {
+        "median": 5.0822,
+        "p95": 7.6196,
+        "mean": 5.336498787878788
+      }
+    },
+    "cpu_app_prepare_ms": {
+      "before": {
+        "median": 2.23815,
+        "p95": 3.334,
+        "mean": 2.3728583333333333
+      },
+      "after": {
+        "median": 1.4400499999999998,
+        "p95": 3.4548,
+        "mean": 1.6377919696969696
+      }
+    },
+    "cpu_renderer_pre_present_ms": {
+      "before": {
+        "median": 4.44245,
+        "p95": 7.6274,
+        "mean": 4.815409090909091
+      },
+      "after": {
+        "median": 3.6310000000000002,
+        "p95": 4.7274,
+        "mean": 3.6987068181818183
+      }
+    },
+    "draw_prepare_ms": {
+      "before": {
+        "median": 1.4266,
+        "p95": 2.8718,
+        "mean": 1.6278266666666668
+      },
+      "after": {
+        "median": 1.14595,
+        "p95": 1.5393,
+        "mean": 1.1880819696969698
+      }
+    },
+    "avatar_finish_ms": {
+      "before": {
+        "median": 1.7768,
+        "p95": 2.6822,
+        "mean": 1.8667562121212122
+      },
+      "after": {
+        "median": 1.0535,
+        "p95": 3.1002,
+        "mean": 1.2540874242424243
+      }
+    },
+    "avatar_gather_ms": {
+      "before": {
+        "median": 0.23195,
+        "p95": 0.4125,
+        "mean": 0.2571674242424242
+      },
+      "after": {
+        "median": 0.217,
+        "p95": 0.2494,
+        "mean": 0.22375772727272727
+      }
+    },
+    "avatar_join_ms": {
+      "before": {
+        "median": 1.38205,
+        "p95": 1.8507,
+        "mean": 1.409255303030303
+      },
+      "after": {
+        "median": 0.7133,
+        "p95": 2.7797,
+        "mean": 0.9196984848484848
+      }
+    },
+    "avatar_pose_palette_ms": {
+      "before": {
+        "median": 7.78665,
+        "p95": 10.343500000000002,
+        "mean": 7.992568939393939
+      },
+      "after": {
+        "median": 3.4593,
+        "p95": 5.5207,
+        "mean": 3.630968333333333
+      }
+    },
+    "avatar_pose_bounds_ms": {
+      "before": {
+        "median": 2.0808,
+        "p95": 2.7857000000000003,
+        "mean": 2.1429045454545457
+      },
+      "after": {
+        "median": 0.8717,
+        "p95": 1.4504000000000001,
+        "mean": 0.9480396969696969
+      }
+    },
+    "shadow_submission_prepare_ms": {
+      "before": {
+        "median": 0.0003,
+        "p95": 0.0007,
+        "mean": 0.00048499999999999997
+      },
+      "after": {
+        "median": 0.0003,
+        "p95": 0.0005,
+        "mean": 0.0002907575757575758
+      }
+    },
+    "gpu_renderer_ms": {
+      "before": {
+        "median": 4.541248083114624,
+        "p95": 7.831360213458538,
+        "mean": 5.203446444250982
+      },
+      "after": {
+        "median": 2.2088319528847933,
+        "p95": 2.740735886618495,
+        "mean": 2.2786442193936445
+      }
+    },
+    "impostor_cached": {
+      "before": {
+        "median": 20.0,
+        "p95": 20.0,
+        "mean": 20.0
+      },
+      "after": {
+        "median": 20.0,
+        "p95": 20.0,
+        "mean": 20.0
+      }
+    },
+    "impostor_fallbacks": {
+      "before": {
+        "median": 0.0,
+        "p95": 0.0,
+        "mean": 0.0
+      },
+      "after": {
+        "median": 0.0,
+        "p95": 0.0,
+        "mean": 0.0
+      }
+    },
+    "avatar_poses_reused": {
+      "before": null,
+      "after": {
+        "median": 20.0,
+        "p95": 20.0,
+        "mean": 18.406060606060606
+      }
+    }
+  },
+  "validation": [
+    "Release: avatar_frame, performance_capture, avatar_renderer, avatar_renderer_indirect",
+    "Graphics validation: avatar_frame, performance_capture, renderer, renderer_indirect, avatar_renderer, avatar_renderer_indirect"
+  ],
+  "limits": [
+    "Replay uses 32 copies of two captured outfits and the default limit of 12; this is not an FPS claim for the live 94-avatar region.",
+    "Full source geometry still casts shadows and participates in dynamic reflection captures.",
+    "Cached local animation poses, including shadows/reflections, refresh at up to 5 Hz; root motion remains per frame."
+  ]
+}

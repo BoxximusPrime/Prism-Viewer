@@ -1,0 +1,12 @@
+<template name="wearable-editor"><head></head><body>
+<prism-window id="wearable-editor" title="Edit" icon="inventory-icons/shirt.png" class="wearable-editor-window hidden window-animated">
+    <select id="we-item"></select>
+    <div id="we-panels"></div>
+    <div id="we-body"></div>
+    <div class="we-footer">
+        <div id="we-status"></div>
+        <button id="we-revert" disabled="disabled" title="Put everything back as the item is saved">Revert</button>
+        <button id="we-save" class="button-accent" disabled="disabled" title="Save these changes to the item you are wearing, for everyone to see">Save</button>
+    </div>
+</prism-window>
+</body></template>

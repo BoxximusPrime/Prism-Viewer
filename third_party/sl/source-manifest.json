@@ -1,0 +1,140 @@
+[
+  {
+    "source": "indra/viewer_components/login/lllogin.cpp",
+    "vendored": "lllogin.cpp",
+    "sha256": "939bb5198836e2e16e52fc31cabf83d1f40f1449211dfcd4eeb1b2605615d2f9",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/patch_code.h",
+    "vendored": "patch_code.h",
+    "sha256": "3d597ab4973ef62228472e4d9da6bac7fb0726c5acb72b9d1a18e840727ba569",
+    "dirty": false
+  },
+  {
+    "source": "indra/llcorehttp/CMakeLists.txt",
+    "vendored": "llcorehttp.CMakeLists.txt",
+    "sha256": "80c9aa260115f5b4755987496cc8badedd1cb1594536e1108d11076259b1c7e4",
+    "dirty": false
+  },
+  {
+    "source": "indra/llxml/CMakeLists.txt",
+    "vendored": "llxml.CMakeLists.txt",
+    "sha256": "afd818476eea780f2999bff6086eeff5d0f61f240d22ac5716a7eaab66b2a041",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/llzerocode.h",
+    "vendored": "llzerocode.h",
+    "sha256": "0110a97415d4c19a193766362387b773dfbbfdf544b89a08d07895f61b4a6af3",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/message.cpp",
+    "vendored": "message.cpp",
+    "sha256": "9a8653dd30872fa44c7971b3b98b3e1dbb1c524f65af978c95574422a4350771",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/CMakeLists.txt",
+    "vendored": "llmessage.CMakeLists.txt",
+    "sha256": "663690c04b3045d593ceeb48da8c560cef20cc1e96b76c162ce275cd446edd42",
+    "dirty": false
+  },
+  {
+    "source": "indra/llcommon/llbitpack.h",
+    "vendored": "llbitpack.h",
+    "sha256": "e17a9e89ae331f51cdf5f63e87d6c45aa777b60fd5eeb7315182d25cd269f5de",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/patch_idct.cpp",
+    "vendored": "patch_idct.cpp",
+    "sha256": "0c86c085aacacc4fbb0e0cbed643189bcde9e854f1c4c90ead4a25455a0872b0",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/message.h",
+    "vendored": "message.h",
+    "sha256": "137631a8f67241792bfff2275d046b0abba8862d7cf391753dd36730206569fd",
+    "dirty": false
+  },
+  {
+    "source": "indra/llcommon/CMakeLists.txt",
+    "vendored": "llcommon.CMakeLists.txt",
+    "sha256": "07bf27c9b044f969d5d1f95444e4eeba63fb6037f4f48d11e94439250f55d02d",
+    "dirty": false
+  },
+  {
+    "source": "indra/viewer_components/login/CMakeLists.txt",
+    "vendored": "login.CMakeLists.txt",
+    "sha256": "8bdcf1b406b69bc95e3215ec4717935b059a6e9e8852f0b375b665d44f683cc9",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/patch_dct.h",
+    "vendored": "patch_dct.h",
+    "sha256": "75430f94bea5acfbaa509ebaf2f65daf6ac2bfa810fb3e264ba923b69a0bb840",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/patch_code.cpp",
+    "vendored": "patch_code.cpp",
+    "sha256": "72d515b7ee48dcc4c561c7f38f271b4807eaf4c883311f19b0b93c5fcba0538b",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/patch_dct.cpp",
+    "vendored": "patch_dct.cpp",
+    "sha256": "53acefb788c2a0be0b4cdb31163e85139daafe998d92539183cdc754f7506031",
+    "dirty": false
+  },
+  {
+    "source": "indra/newview/llxmlrpctransaction.cpp",
+    "vendored": "llxmlrpctransaction.cpp",
+    "sha256": "4f6799862d1c4025c5cf093d6d65672e5bc9bca8a0f137d781fd9c019788724c",
+    "dirty": false
+  },
+  {
+    "source": "scripts/messages/message_template.msg",
+    "vendored": "message_template.msg",
+    "sha256": "613f11f28e9ae02a34643dd6c03c9f94b78da3bbea524d34aeb772f5cb4e614d",
+    "dirty": false
+  },
+  {
+    "source": "indra/newview/llsurface.cpp",
+    "vendored": "llsurface.cpp",
+    "sha256": "ffd2736b08596b23bd65ee0f6e021ee7e75556344ddb3a516b3e737f1f851015",
+    "dirty": false
+  },
+  {
+    "source": "indra/newview/llvlmanager.cpp",
+    "vendored": "llvlmanager.cpp",
+    "sha256": "a2ae2d0094889e06bd7ea83c9cb108aee211e3b4921b78707e35cd30a05cdc7a",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmessage/llcircuit.h",
+    "vendored": "llcircuit.h",
+    "sha256": "e15c059c3dda43e5a4b2f1448dd531357e9d17b44e240256438c49e02c69461b",
+    "dirty": false
+  },
+  {
+    "source": "indra/llmath/CMakeLists.txt",
+    "vendored": "llmath.CMakeLists.txt",
+    "sha256": "dc64ad044167c309aea76e6986804411df5e21bee1ac59c57d40e1bbf90358d8",
+    "dirty": false
+  },
+  {
+    "source": "indra/llfilesystem/CMakeLists.txt",
+    "vendored": "llfilesystem.CMakeLists.txt",
+    "sha256": "0e29ac456926e581fabbbbf9e3f829817f32a150ae11ec4f2a7031d1204610ac",
+    "dirty": false
+  },
+  {
+    "source": "indra/newview/llxmlrpclistener.cpp",
+    "vendored": "llxmlrpclistener.cpp",
+    "sha256": "aaf112d2de12e59cbe0ee7b45119d89c3b73c245a9177ad244f8317e8636621c",
+    "dirty": false
+  }
+]

@@ -1,0 +1,753 @@
+{
+  "date": "2026-11-06",
+  "kind": "Live capture audit; no production changes",
+  "captures": {
+    "before": {
+      "path": "build/performance/20261106-045213-067-37812-0",
+      "complete": true,
+      "frames": 965,
+      "seconds": 8.0367997,
+      "executable_sha256": "d4aa3dbbde36ee0d3f2031be757386ed7d7764193c5934555d84fd3242067b13",
+      "renderer": "direct",
+      "gpu": "NVIDIA GeForce RTX 5090",
+      "graphics_validation": false,
+      "viewport": [
+        3440,
+        1369
+      ],
+      "camera": [
+        109.00421142578125,
+        22.043914794921875,
+        -127.27657318115234,
+        0.33398836851119995,
+        7.171183824539185e-08
+      ],
+      "fps_from_mean_interval": 120.07555991270955,
+      "intervals_above_10_ms": 6,
+      "intervals_above_16_667_ms": 0,
+      "timings_ms": {
+        "frame_interval_ms": {
+          "max": 14.5481,
+          "median": 8.333400000000001,
+          "p95": 8.596400000000001,
+          "p99": 9.4046,
+          "samples": 964
+        },
+        "cpu_pre_present_ms": {
+          "max": 11.495,
+          "median": 4.814,
+          "p95": 5.6608,
+          "p99": 7.6142,
+          "samples": 965
+        },
+        "cpu_record_ms": {
+          "max": 8.2021,
+          "median": 3.2331,
+          "p95": 3.5786,
+          "p99": 4.2239,
+          "samples": 965
+        },
+        "gpu_renderer_ms": {
+          "max": 1.8917439738288522,
+          "median": 1.141887973062694,
+          "p95": 1.1659519514068961,
+          "p99": 1.6220479737967253,
+          "samples": 965
+        },
+        "cpu_present_ms": {
+          "max": 8.9298,
+          "median": 3.4426,
+          "p95": 3.811,
+          "p99": 3.9745,
+          "samples": 965
+        },
+        "capture_collect_ms": {
+          "max": 3.2141,
+          "median": 0.9183,
+          "p95": 1.1125,
+          "p99": 1.2519,
+          "samples": 965
+        },
+        "ui_update_ms": {
+          "max": 1.7989,
+          "median": 0.0853,
+          "p95": 0.225,
+          "p99": 1.5818,
+          "samples": 965
+        },
+        "ui_record_ms": {
+          "max": 5.1545,
+          "median": 0.2373,
+          "p95": 0.2815,
+          "p99": 1.1508,
+          "samples": 965
+        },
+        "ui_geometry_upload_ms": {
+          "max": 4.8277,
+          "median": 0.0083,
+          "p95": 0.0099,
+          "p99": 0.7938000000000001,
+          "samples": 965
+        },
+        "draw_prepare_ms": {
+          "max": 0.996,
+          "median": 0.6001,
+          "p95": 0.7179,
+          "p99": 0.7762,
+          "samples": 965
+        },
+        "cpu_record_opaque_ms": {
+          "max": 1.1655,
+          "median": 0.9356,
+          "p95": 1.0188,
+          "p99": 1.0855,
+          "samples": 965
+        },
+        "cpu_record_transparent_ms": {
+          "max": 1.4796,
+          "median": 1.1955,
+          "p95": 1.2623,
+          "p99": 1.3428,
+          "samples": 965
+        },
+        "world_update_ms": {
+          "max": 2.2462,
+          "median": 0.1181,
+          "p95": 0.3427,
+          "p99": 0.3729,
+          "samples": 965
+        },
+        "texture_visibility_ms": {
+          "max": 2.1101,
+          "median": 0.0272,
+          "p95": 0.2682,
+          "p99": 0.28,
+          "samples": 965
+        },
+        "avatar_begin_ms": {
+          "max": 0.2836,
+          "median": 0.0711,
+          "p95": 0.0848,
+          "p99": 0.1385,
+          "samples": 965
+        },
+        "avatar_finish_ms": {
+          "max": 0.0581,
+          "median": 0.0137,
+          "p95": 0.0166,
+          "p99": 0.0213,
+          "samples": 965
+        },
+        "frame_slot_wait_ms": {
+          "max": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "samples": 965
+        }
+      },
+      "counters": {
+        "instances": [
+          4606.0,
+          4606.0
+        ],
+        "main_visible_instances": [
+          1530.0,
+          1530.0
+        ],
+        "main_culled_instances": [
+          3076.0,
+          3076.0
+        ],
+        "main_direct_draws": [
+          4505.0,
+          4505.0
+        ],
+        "transparent_direct_draws": [
+          2586.0,
+          2586.0
+        ],
+        "ready_meshes": [
+          1200.0,
+          1200.0
+        ],
+        "ready_textures": [
+          2570.0,
+          2570.0
+        ],
+        "pending_resources": [
+          0.0,
+          0.0
+        ],
+        "failed_resources": [
+          5.0,
+          5.0
+        ],
+        "selected_lights": [
+          34.0,
+          34.0
+        ],
+        "ready_probes": [
+          1.0,
+          1.0
+        ],
+        "avatars": [
+          1.0,
+          1.0
+        ],
+        "ui_draws": [
+          170.0,
+          170.0
+        ]
+      },
+      "ui_allocated_buffers": 54,
+      "ui_frames_with_allocations": 19,
+      "probe_face_frames": 0,
+      "probe_filter_frames": 0,
+      "main_draw_recording_ms": {
+        "samples": 965,
+        "median": 2.1328,
+        "p99": 2.3754999999999997,
+        "max": 2.6039000000000003
+      }
+    },
+    "after": {
+      "path": "build/performance/20261106-054705-959-32852-0",
+      "complete": true,
+      "frames": 640,
+      "seconds": 5.3244231,
+      "executable_sha256": "0e4e3ee1eb117adf530e62ca64b6568f9cdadf9ca12e42d3e175b0f2e23570f7",
+      "renderer": "direct",
+      "gpu": "NVIDIA GeForce RTX 5090",
+      "graphics_validation": false,
+      "viewport": [
+        3440,
+        1369
+      ],
+      "camera": [
+        108.11871337890625,
+        22.427671432495117,
+        -125.2366943359375,
+        -0.2657354176044464,
+        -0.1240004226565361
+      ],
+      "fps_from_mean_interval": 120.22230402188761,
+      "intervals_above_10_ms": 27,
+      "intervals_above_16_667_ms": 0,
+      "timings_ms": {
+        "frame_interval_ms": {
+          "max": 15.1509,
+          "median": 8.3324,
+          "p95": 9.336799999999998,
+          "p99": 13.2843,
+          "samples": 639
+        },
+        "cpu_pre_present_ms": {
+          "max": 14.5328,
+          "median": 3.8272,
+          "p95": 5.2783,
+          "p99": 12.8639,
+          "samples": 640
+        },
+        "cpu_record_ms": {
+          "max": 4.3208,
+          "median": 3.0469999999999997,
+          "p95": 3.4295,
+          "p99": 3.632,
+          "samples": 640
+        },
+        "gpu_renderer_ms": {
+          "max": 2.7850880287587643,
+          "median": 1.1020639794878662,
+          "p95": 2.552960067987442,
+          "p99": 2.726336009800434,
+          "samples": 640
+        },
+        "cpu_present_ms": {
+          "max": 5.8147,
+          "median": 4.3745,
+          "p95": 4.8815,
+          "p99": 5.1011,
+          "samples": 640
+        },
+        "capture_collect_ms": {
+          "max": 0.2987,
+          "median": 0.09715,
+          "p95": 0.1256,
+          "p99": 0.1813,
+          "samples": 640
+        },
+        "ui_update_ms": {
+          "max": 9.677,
+          "median": 0.0529,
+          "p95": 0.1937,
+          "p99": 8.4499,
+          "samples": 640
+        },
+        "ui_record_ms": {
+          "max": 0.561,
+          "median": 0.2989,
+          "p95": 0.4335,
+          "p99": 0.5269,
+          "samples": 640
+        },
+        "ui_geometry_upload_ms": {
+          "max": 0.0382,
+          "median": 0.0096,
+          "p95": 0.012400000000000001,
+          "p99": 0.0183,
+          "samples": 640
+        },
+        "draw_prepare_ms": {
+          "max": 0.9476,
+          "median": 0.605,
+          "p95": 0.7544,
+          "p99": 0.87,
+          "samples": 640
+        },
+        "cpu_record_opaque_ms": {
+          "max": 1.2083,
+          "median": 0.8297,
+          "p95": 0.9251,
+          "p99": 1.0354,
+          "samples": 640
+        },
+        "cpu_record_transparent_ms": {
+          "max": 1.4256,
+          "median": 1.0443500000000001,
+          "p95": 1.1225,
+          "p99": 1.2665,
+          "samples": 640
+        },
+        "world_update_ms": {
+          "max": 0.432,
+          "median": 0.12115000000000001,
+          "p95": 0.3451,
+          "p99": 0.3742,
+          "samples": 640
+        },
+        "texture_visibility_ms": {
+          "max": 0.3531,
+          "median": 0.02935,
+          "p95": 0.2697,
+          "p99": 0.2818,
+          "samples": 640
+        },
+        "avatar_begin_ms": {
+          "max": 0.5333,
+          "median": 0.0733,
+          "p95": 0.089,
+          "p99": 0.1258,
+          "samples": 640
+        },
+        "avatar_finish_ms": {
+          "max": 0.0887,
+          "median": 0.0139,
+          "p95": 0.0173,
+          "p99": 0.0237,
+          "samples": 640
+        },
+        "frame_slot_wait_ms": {
+          "max": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "samples": 640
+        }
+      },
+      "counters": {
+        "instances": [
+          4525.0,
+          4525.0
+        ],
+        "main_visible_instances": [
+          1313.0,
+          1313.0
+        ],
+        "main_culled_instances": [
+          3212.0,
+          3212.0
+        ],
+        "main_direct_draws": [
+          3819.0,
+          3819.0
+        ],
+        "transparent_direct_draws": [
+          2157.0,
+          2157.0
+        ],
+        "ready_meshes": [
+          1159.0,
+          1159.0
+        ],
+        "ready_textures": [
+          2524.0,
+          2524.0
+        ],
+        "pending_resources": [
+          0.0,
+          0.0
+        ],
+        "failed_resources": [
+          5.0,
+          5.0
+        ],
+        "selected_lights": [
+          34.0,
+          34.0
+        ],
+        "ready_probes": [
+          1.0,
+          1.0
+        ],
+        "avatars": [
+          1.0,
+          1.0
+        ],
+        "ui_draws": [
+          232.0,
+          232.0
+        ]
+      },
+      "ui_allocated_buffers": 0,
+      "ui_frames_with_allocations": 0,
+      "probe_face_frames": 0,
+      "probe_filter_frames": 0,
+      "main_draw_recording_ms": {
+        "samples": 640,
+        "median": 1.8752,
+        "p99": 2.2166,
+        "max": 2.6338999999999997
+      }
+    }
+  },
+  "ui_update_spikes": [
+    {
+      "frame": 16216,
+      "relative_start_ms": 0,
+      "ui_update_ms": 8.6987,
+      "cpu_pre_present_ms": 13.6265,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0094,
+      "next_interval_ms": 13.8887
+    },
+    {
+      "frame": 16231,
+      "relative_start_ms": 115.1032,
+      "ui_update_ms": 8.7086,
+      "cpu_pre_present_ms": 13.9082,
+      "geometry_reuses": 5,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0172,
+      "next_interval_ms": 14.8847
+    },
+    {
+      "frame": 16264,
+      "relative_start_ms": 390.5668,
+      "ui_update_ms": 8.2398,
+      "cpu_pre_present_ms": 12.4122,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0107,
+      "next_interval_ms": 12.7826
+    },
+    {
+      "frame": 16292,
+      "relative_start_ms": 623.4619999999999,
+      "ui_update_ms": 8.4384,
+      "cpu_pre_present_ms": 12.7597,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0131,
+      "next_interval_ms": 13.053500000000001
+    },
+    {
+      "frame": 16323,
+      "relative_start_ms": 881.7242999999995,
+      "ui_update_ms": 8.2784,
+      "cpu_pre_present_ms": 12.8763,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0127,
+      "next_interval_ms": 13.096699999999998
+    },
+    {
+      "frame": 16338,
+      "relative_start_ms": 1006.7630999999994,
+      "ui_update_ms": 9.677,
+      "cpu_pre_present_ms": 14.5328,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0102,
+      "next_interval_ms": 14.7851
+    },
+    {
+      "frame": 16383,
+      "relative_start_ms": 1381.8676999999998,
+      "ui_update_ms": 8.2139,
+      "cpu_pre_present_ms": 12.2652,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.012400000000000001,
+      "next_interval_ms": 12.459299999999999
+    },
+    {
+      "frame": 16387,
+      "relative_start_ms": 1415.1128999999999,
+      "ui_update_ms": 8.5867,
+      "cpu_pre_present_ms": 12.7799,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0092,
+      "next_interval_ms": 12.991900000000001
+    },
+    {
+      "frame": 16414,
+      "relative_start_ms": 1640.0750999999996,
+      "ui_update_ms": 8.2989,
+      "cpu_pre_present_ms": 12.5449,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0134,
+      "next_interval_ms": 12.7494
+    },
+    {
+      "frame": 16458,
+      "relative_start_ms": 2006.7782999999993,
+      "ui_update_ms": 8.1603,
+      "cpu_pre_present_ms": 12.5952,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0106,
+      "next_interval_ms": 12.8023
+    },
+    {
+      "frame": 16474,
+      "relative_start_ms": 2140.1659999999993,
+      "ui_update_ms": 8.2594,
+      "cpu_pre_present_ms": 12.4834,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.012400000000000001,
+      "next_interval_ms": 13.1525
+    },
+    {
+      "frame": 16505,
+      "relative_start_ms": 2398.4300000000003,
+      "ui_update_ms": 8.2793,
+      "cpu_pre_present_ms": 12.9282,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0121,
+      "next_interval_ms": 13.125599999999999
+    },
+    {
+      "frame": 16508,
+      "relative_start_ms": 2423.4454,
+      "ui_update_ms": 8.1266,
+      "cpu_pre_present_ms": 12.3722,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0094,
+      "next_interval_ms": 12.9042
+    },
+    {
+      "frame": 16565,
+      "relative_start_ms": 2898.5095000000006,
+      "ui_update_ms": 8.182,
+      "cpu_pre_present_ms": 12.4998,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0125,
+      "next_interval_ms": 12.7294
+    },
+    {
+      "frame": 16578,
+      "relative_start_ms": 3006.8088000000016,
+      "ui_update_ms": 8.2365,
+      "cpu_pre_present_ms": 12.5953,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0101,
+      "next_interval_ms": 12.8092
+    },
+    {
+      "frame": 16626,
+      "relative_start_ms": 3406.772500000003,
+      "ui_update_ms": 8.545,
+      "cpu_pre_present_ms": 12.8639,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0125,
+      "next_interval_ms": 13.0614
+    },
+    {
+      "frame": 16634,
+      "relative_start_ms": 3473.511800000003,
+      "ui_update_ms": 8.4499,
+      "cpu_pre_present_ms": 12.7815,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0106,
+      "next_interval_ms": 12.9991
+    },
+    {
+      "frame": 16656,
+      "relative_start_ms": 3656.927100000002,
+      "ui_update_ms": 8.1944,
+      "cpu_pre_present_ms": 12.681,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0133,
+      "next_interval_ms": 14.3148
+    },
+    {
+      "frame": 16698,
+      "relative_start_ms": 4006.8455000000013,
+      "ui_update_ms": 8.1309,
+      "cpu_pre_present_ms": 12.6296,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0115,
+      "next_interval_ms": 12.8291
+    },
+    {
+      "frame": 16717,
+      "relative_start_ms": 4165.205100000001,
+      "ui_update_ms": 8.4325,
+      "cpu_pre_present_ms": 12.6033,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0138,
+      "next_interval_ms": 12.799299999999999
+    },
+    {
+      "frame": 16748,
+      "relative_start_ms": 4423.4712,
+      "ui_update_ms": 8.1571,
+      "cpu_pre_present_ms": 12.0653,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.012400000000000001,
+      "next_interval_ms": 12.2544
+    },
+    {
+      "frame": 16755,
+      "relative_start_ms": 4481.812499999999,
+      "ui_update_ms": 8.2594,
+      "cpu_pre_present_ms": 12.5031,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0106,
+      "next_interval_ms": 12.7062
+    },
+    {
+      "frame": 16778,
+      "relative_start_ms": 4673.515199999998,
+      "ui_update_ms": 8.166,
+      "cpu_pre_present_ms": 12.5373,
+      "geometry_reuses": 6,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0183,
+      "next_interval_ms": 15.1509
+    },
+    {
+      "frame": 16808,
+      "relative_start_ms": 4923.535099999998,
+      "ui_update_ms": 8.4454,
+      "cpu_pre_present_ms": 12.7068,
+      "geometry_reuses": 4,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0132,
+      "next_interval_ms": 14.668199999999999
+    },
+    {
+      "frame": 16818,
+      "relative_start_ms": 5006.919299999999,
+      "ui_update_ms": 8.6229,
+      "cpu_pre_present_ms": 13.0784,
+      "geometry_reuses": 3,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0098,
+      "next_interval_ms": 13.2843
+    },
+    {
+      "frame": 16839,
+      "relative_start_ms": 5181.833799999999,
+      "ui_update_ms": 8.4154,
+      "cpu_pre_present_ms": 12.6091,
+      "geometry_reuses": 5,
+      "geometry_allocations": 0,
+      "geometry_upload_ms": 0.0156,
+      "next_interval_ms": 12.8364
+    }
+  ],
+  "ui_update_without_text_geometry_changes_ms": {
+    "samples": 614,
+    "median": 0.05245,
+    "p99": 0.1937,
+    "max": 0.2187
+  },
+  "ui_update_with_text_geometry_changes_ms": {
+    "samples": 26,
+    "median": 8.278849999999998,
+    "p99": 9.677,
+    "max": 9.677
+  },
+  "findings": [
+    {
+      "priority": 1,
+      "title": "Closed inventory remains in layout; UI text changes correlate with 8\u201310 ms stalls",
+      "evidence": "26/640 UI updates exceeded 1 ms (8.1266\u20139.677 ms). These are exactly the 26 frames reusing more than the graph geometry alone. All have zero GPU buffer allocations. The capture status changes once a second; HUD text changes approximately every 250 ms.",
+      "code": "Ui::refresh_inventory returns before revision/view/DOM work when closed, after the session model-pointer check. UiWindow::SetOpen uses .hidden; theme.rcss sets opacity:0, leaving the window in layout. Text changes dirty the RmlUi document layout, and its formatter skips display:none, not opacity:0.",
+      "sources": [
+        "src/ui.cpp:593",
+        "src/ui_elements.cpp:92",
+        "ui/theme.rcss:218",
+        "src/ui_elements.cpp:239",
+        "src/ui.cpp:1788",
+        "build/release/_deps/rmlui-src/Source/Core/ElementText.cpp:109",
+        "build/release/_deps/rmlui-src/Source/Core/ElementDocument.cpp:476",
+        "build/release/_deps/rmlui-src/Source/Core/Layout/BlockFormattingContext.cpp:200"
+      ],
+      "confidence": "Opacity-only hiding and the per-frame correlation are verified. The exact share attributable to inventory layout requires phase timings or an isolated visibility A/B.",
+      "recommendation": "Remove fully closed windows from layout (preserving animation, geometry, scroll and focus on reopening); add UI subphase timings for session servicing, inventory, file watching and context layout/update."
+    },
+    {
+      "priority": 2,
+      "title": "Direct draw recording is the remaining sustained renderer cost",
+      "evidence": "3819 main-view draws, including 2157 transparent; opaque plus transparent recording costs about 1.87 ms, and preparation about 0.605 ms. Median graphics GPU time is 1.102 ms with no frame-slot waits.",
+      "recommendation": "Retain independently culled, depth-only shadow caster batches as the shadow design constraint. Compare the existing opaque indirect mode at the same camera before broader draw-path changes."
+    }
+  ],
+  "inventory_background": {
+    "closed_window": "Still checks Session::inventory under the session mutex each frame, but skips model view and DOM rebuilding.",
+    "worker": "Inventory preloads incomplete folders independently of window visibility; its fetch worker sleeps when the queue is empty, and its search worker waits for query changes.",
+    "limit": "Capture has no inventory queue, CPU, lock-wait or visibility counters, so its background cost cannot be measured or ruled out from these files.",
+    "sources": [
+      "src/ui.cpp:595",
+      "src/session.cpp:134",
+      "src/inventory.cpp:143",
+      "src/inventory.cpp:180",
+      "src/inventory.cpp:276"
+    ]
+  },
+  "limitations": [
+    "5.324-second stationary foreground live sample, compared with an 8.037-second earlier sample; not a controlled A/B.",
+    "Different camera and workload: 4525 versus 4606 instances, 3819 versus 4505 main draws, 1159 versus 1200 ready meshes and 2524 versus 2570 ready textures.",
+    "Inventory closed is user-reported; manifest does not include window visibility or individual UI phase timings.",
+    "UI watch scans still run every 500 ms, but the capture does not separately time file scanning, layout, text, session or inventory work.",
+    "GPU p99 increased from 1.622 to 2.726 ms while median stayed near 1.1 ms; this capture has no GPU clock or external workload information to explain the tail.",
+    "The first interval precedes the first measured frame and is excluded; attribute long intervals to the preceding row.",
+    "No production files changed, no open-inventory comparison, uncaptured baseline, CPU stack sampling or shadow workload was measured."
+  ],
+  "source_fingerprints": {
+    "src\\ui.cpp": "91d3bf16075beb2038ba2bb163124a7d6feaf6885ee292b50aef369a67923a8e",
+    "src\\ui_elements.cpp": "72fc50037757af2c2ac3ab4f94adee963094c6034febc6c56e6bc110287795a4",
+    "src\\inventory.cpp": "5eab60cfe1fc0f27768cbc78a593efdc8cba1d0713508159283821a57a0bf7fb",
+    "ui\\theme.rcss": "1fa579b213debe7b29d1e8539e08a97eaa5f708777791202ea727eb73e542120",
+    "ui\\inventory.rcss": "ad020b7e5a7a7e763c57fa177ed5a968ac8a5a3a0b511cce8376c0ee97632aec",
+    "ui\\settings.rml": "55b8f98a6446c47b8bcd38358e55dc9f6ddb8d7be4463c29122b914262fbf4b5"
+  }
+}

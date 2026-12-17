@@ -1,0 +1,13 @@
+<template name="parcel-scripts"><head></head><body>
+<prism-window id="parcel-scripts" title="Script Info" class="hidden window-animated">
+    <div class="pl-section">
+        <div class="pl-row"><label>Parcel</label><div id="ps-parcel" class="pl-value">&#8212;</div><button id="ps-refresh">Refresh</button></div>
+        <div class="pl-row"><label>Memory</label><div id="ps-memory" class="pl-value">&#8212;</div></div>
+        <div class="pl-row"><label>URLs</label><div id="ps-urls" class="pl-value">&#8212;</div></div>
+    </div>
+    <div class="pl-table content-pane">
+        <div class="pl-table-head"><span class="ps-col-size">KB</span><span class="ps-col-urls">URLs</span><span class="ps-col-name">Object</span><span class="ps-col-owner">Owner</span><span class="ps-col-at">Location</span></div>
+        <div id="ps-rows" class="pl-table-rows"></div>
+    </div>
+</prism-window>
+</body></template>

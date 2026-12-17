@@ -1,0 +1,226 @@
+<template name="parcel-info"><head></head><body>
+<prism-window id="parcel-info" title="About Land" class="hidden window-animated">
+<div class="pl-layout">
+    <div class="pl-tabs content-pane">
+        <button class="pl-tab flat selected" data-page="general">General</button>
+        <button class="pl-tab flat" data-page="covenant">Covenant</button>
+        <button class="pl-tab flat" data-page="objects">Objects</button>
+        <button class="pl-tab flat" data-page="options">Options</button>
+        <button class="pl-tab flat" data-page="media">Media</button>
+        <button class="pl-tab flat" data-page="sound">Sound</button>
+        <button class="pl-tab flat" data-page="access">Access</button>
+        <button class="pl-tab flat" data-page="experiences">Experiences</button>
+        <button class="pl-tab flat" data-page="environment">Environment</button>
+    </div>
+    <div id="pl-pages">
+
+    <div class="pl-page" data-page="general">
+        <div class="pl-section">
+            <div class="pl-row"><label for="pl-name">Name</label><input id="pl-name" type="text" maxlength="63" /></div>
+            <div class="pl-row pl-row-top"><label for="pl-description">Description</label><textarea id="pl-description" class="pl-text" maxlength="255"></textarea></div>
+            <div class="pl-row"><label>Type</label><div id="pl-land-type" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Rating</label><div id="pl-rating" class="pl-value">&#8212;</div></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Ownership</div>
+            <div class="pl-row"><label>Owner</label><div id="pl-owner" class="pl-value pl-link">&#8212;</div></div>
+            <div class="pl-row"><label>Group</label><div id="pl-group" class="pl-value pl-link">&#8212;</div><button id="pl-group-set">Set</button></div>
+            <div class="pl-row"><label></label><div class="pl-check"><input id="pl-deed-allow" type="checkbox" /><label for="pl-deed-allow">Allow deed to group</label></div><button id="pl-deed">Deed</button></div>
+            <div class="pl-row"><label></label><div class="pl-check"><input id="pl-deed-contribute" type="checkbox" /><label for="pl-deed-contribute">Owner makes contribution with deed</label></div></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Sale</div>
+            <div class="pl-row"><label>For sale</label><div id="pl-sale" class="pl-value">Not for sale</div><button id="pl-sell">Sell Land</button><button id="pl-sale-cancel" class="gone">Cancel Sale</button></div>
+            <div id="pl-sell-panel" class="pl-subpanel content-pane gone">
+                <div class="pl-row"><label for="pl-sell-price">Price</label><span class="pl-muted">L$</span><input id="pl-sell-price" class="pl-number" type="text" maxlength="9" value="0" /></div>
+                <div class="pl-row"><label>Sell to</label><div id="pl-sell-buyer" class="pl-value">Anyone</div><button id="pl-sell-buyer-set">Choose</button><button id="pl-sell-buyer-clear" class="gone">Anyone</button></div>
+                <div class="pl-row"><label></label><div class="pl-check"><input id="pl-sell-objects" type="checkbox" /><label for="pl-sell-objects">Include objects</label></div></div>
+                <div class="pl-row"><label></label><button id="pl-sell-confirm" class="primary">Put Up For Sale</button><button id="pl-sell-close">Cancel</button></div>
+            </div>
+            <div class="pl-row"><label>Claimed</label><div id="pl-claimed" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Area</label><div id="pl-area" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Traffic</label><div id="pl-traffic" class="pl-value">&#8212;</div></div>
+        </div>
+        <div class="pl-actions">
+            <button id="pl-buy" class="primary">Buy Land</button>
+            <button id="pl-buy-group">Buy For Group</button>
+            <button id="pl-buy-pass">Buy Pass</button>
+            <button id="pl-abandon">Abandon Land</button>
+            <button id="pl-reclaim">Reclaim Land</button>
+            <button id="pl-script-info" class="gone">Script Info</button>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="covenant">
+        <div class="pl-section">
+            <div class="pl-section-title">Estate</div>
+            <div class="pl-row"><label>Estate</label><div id="pl-estate" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Owner</label><div id="pl-estate-owner" class="pl-value pl-link">&#8212;</div></div>
+            <div id="pl-covenant" class="pl-covenant content-pane"></div>
+            <div id="pl-covenant-modified" class="pl-muted">&#8212;</div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Region</div>
+            <div class="pl-row"><label>Region</label><div id="pl-region" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Type</label><div id="pl-region-type" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Rating</label><div id="pl-region-rating" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Resale</label><div id="pl-resale" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Subdivide</label><div id="pl-subdivide" class="pl-value">&#8212;</div></div>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="objects">
+        <div class="pl-section">
+            <div class="pl-row"><label>Region capacity</label><div id="pl-region-capacity" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Parcel capacity</label><div id="pl-parcel-capacity" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Land impact</label><div id="pl-land-impact" class="pl-value">&#8212;</div></div>
+            <div id="pl-bonus-row" class="pl-row gone"><label>Bonus factor</label><div id="pl-bonus" class="pl-value">&#8212;</div></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Objects</div>
+            <div class="pl-row"><label>Parcel owner</label><div id="pl-objects-owner" class="pl-value">&#8212;</div><button id="pl-show-owner">Show</button><button id="pl-return-owner">Return</button></div>
+            <div class="pl-row"><label>Set to group</label><div id="pl-objects-group" class="pl-value">&#8212;</div><button id="pl-show-group">Show</button><button id="pl-return-group">Return</button></div>
+            <div class="pl-row"><label>Others</label><div id="pl-objects-other" class="pl-value">&#8212;</div><button id="pl-show-other">Show</button><button id="pl-return-other">Return</button></div>
+            <div class="pl-row"><label>Selected / sat on</label><div id="pl-objects-selected" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label for="pl-autoreturn">Auto return</label><input id="pl-autoreturn" class="pl-number" type="text" maxlength="6" value="0" /><span class="pl-muted">minutes</span></div>
+        </div>
+        <div class="pl-section pl-section-fill">
+            <div class="pl-section-head"><div id="pl-owners-title" class="pl-section-title">Object Owners</div><button id="pl-owners-refresh">Refresh</button><button id="pl-owners-return">Return Objects</button></div>
+            <div class="pl-table content-pane">
+                <div class="pl-table-head"><span class="pl-col-type">Type</span><span class="pl-col-name">Name</span><span class="pl-col-count">Count</span><span class="pl-col-date">Most Recent</span></div>
+                <div id="pl-owners" class="pl-table-rows"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="options">
+        <div class="pl-section">
+            <div class="pl-section-title">Allow other Residents to</div>
+            <div class="pl-grid">
+                <span class="pl-grid-label">Fly</span><div class="pl-check"><input id="pl-fly" type="checkbox" /><label for="pl-fly">Everyone</label></div><span></span>
+                <span class="pl-grid-label">Build</span><div class="pl-check"><input id="pl-build" type="checkbox" /><label for="pl-build">Everyone</label></div><div class="pl-check"><input id="pl-build-group" type="checkbox" /><label for="pl-build-group">Group</label></div>
+                <span class="pl-grid-label">Object entry</span><div class="pl-check"><input id="pl-entry" type="checkbox" /><label for="pl-entry">Everyone</label></div><div class="pl-check"><input id="pl-entry-group" type="checkbox" /><label for="pl-entry-group">Group</label></div>
+                <span class="pl-grid-label">Run scripts</span><div class="pl-check"><input id="pl-scripts" type="checkbox" /><label for="pl-scripts">Everyone</label></div><div class="pl-check"><input id="pl-scripts-group" type="checkbox" /><label for="pl-scripts-group">Group</label></div>
+            </div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Land</div>
+            <div class="pl-check pl-line"><input id="pl-safe" type="checkbox" /><label for="pl-safe">Safe (no damage)</label></div>
+            <div class="pl-check pl-line"><input id="pl-no-push" type="checkbox" /><label for="pl-no-push">No pushing</label></div>
+            <div class="pl-check pl-line"><input id="pl-see-avatars" type="checkbox" /><label for="pl-see-avatars">Avatars on other parcels can see and chat with avatars here</label></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Search</div>
+            <div class="pl-check pl-line"><input id="pl-show-search" type="checkbox" /><label for="pl-show-search">Show place in search (L$30/week)</label></div>
+            <div class="pl-row"><label for="pl-category">Category</label><select id="pl-category" class="pl-wide">
+                <option value="0" selected="selected">Any Category</option><option value="1">Linden Location</option><option value="3">Arts &amp; Culture</option>
+                <option value="4">Business</option><option value="5">Educational</option><option value="6">Gaming</option><option value="7">Hangout</option>
+                <option value="8">Newcomer Friendly</option><option value="9">Parks &amp; Nature</option><option value="10">Residential</option>
+                <option value="11">Shopping</option><option value="14">Rental</option><option value="13">Other</option></select></div>
+            <div class="pl-row"><label></label><div class="pl-check"><input id="pl-moderate" type="checkbox" /><label for="pl-moderate">Moderate content</label></div></div>
+            <div class="pl-row pl-row-top"><label>Snapshot</label><button id="pl-snapshot" class="pl-thumb" title="Choose a picture"><img id="pl-snapshot-image" class="gone" /></button></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Arrival</div>
+            <div class="pl-row"><label>Landing point</label><div id="pl-landing" class="pl-value">&#8212;</div><button id="pl-landing-set">Set</button><button id="pl-landing-clear">Clear</button></div>
+            <div class="pl-row"><label for="pl-routing">Teleport routing</label><select id="pl-routing" class="pl-wide">
+                <option value="0">Blocked</option><option value="1">Landing Point</option><option value="2" selected="selected">Anywhere</option></select></div>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="media">
+        <div class="pl-section">
+            <div class="pl-row"><label for="pl-media-type">Type</label><select id="pl-media-type" class="pl-wide">
+                <option value="none/none" selected="selected">None</option><option value="text/html">Web page</option><option value="video/vnd.secondlife.qt.legacy">Movie</option>
+                <option value="audio/*">Audio</option><option value="image/*">Image</option></select></div>
+            <div class="pl-row"><label for="pl-media-url">Home page</label><input id="pl-media-url" class="pl-grow" type="text" maxlength="1023" /><button id="pl-media-url-set">Set</button></div>
+            <div class="pl-row"><label for="pl-media-description">Description</label><input id="pl-media-description" class="pl-grow" type="text" maxlength="254" /></div>
+            <div class="pl-row pl-row-top"><label>Replace texture</label><button id="pl-media-texture" class="pl-thumb" title="Choose a texture"><img id="pl-media-texture-image" class="gone" /></button></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-row"><label>Size</label><input id="pl-media-width" class="pl-number" type="text" maxlength="5" value="0" /><span class="pl-muted">&#215;</span><input id="pl-media-height" class="pl-number" type="text" maxlength="5" value="0" /><span class="pl-muted">pixels</span></div>
+            <div class="pl-row"><label></label><div class="pl-check"><input id="pl-media-scale" type="checkbox" /><label for="pl-media-scale">Auto scale</label></div></div>
+            <div class="pl-row"><label></label><div class="pl-check"><input id="pl-media-loop" type="checkbox" /><label for="pl-media-loop">Loop</label></div></div>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="sound">
+        <div class="pl-section">
+            <div class="pl-row"><label for="pl-music-url">Music URL</label><input id="pl-music-url" class="pl-grow" type="text" maxlength="255" /></div>
+            <div class="pl-row"><label>Sounds</label><div class="pl-check"><input id="pl-sound-local" type="checkbox" /><label for="pl-sound-local">Restrict gesture and object sounds to this parcel</label></div></div>
+            <div class="pl-row"><label>Avatar sounds</label><div class="pl-check"><input id="pl-avatar-sounds" type="checkbox" /><label for="pl-avatar-sounds">Everyone</label></div><div class="pl-check"><input id="pl-avatar-sounds-group" type="checkbox" /><label for="pl-avatar-sounds-group">Group</label></div></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Voice</div>
+            <div class="pl-check pl-line"><input id="pl-voice" type="checkbox" /><label for="pl-voice">Enable voice</label></div>
+            <div class="pl-check pl-line"><input id="pl-voice-local" type="checkbox" /><label for="pl-voice-local">Restrict voice to this parcel</label></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Media</div>
+            <div class="pl-check pl-line"><input id="pl-moap-local" type="checkbox" /><label for="pl-moap-local">Restrict media on a prim to this parcel</label></div>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="access">
+        <div class="pl-section">
+            <div class="pl-check pl-line"><input id="pl-public" type="checkbox" /><label for="pl-public">Anyone can visit</label></div>
+            <div class="pl-check pl-line pl-indent"><input id="pl-age" type="checkbox" /><label for="pl-age">Must be 18+</label></div>
+            <div class="pl-check pl-line pl-indent"><input id="pl-payment" type="checkbox" /><label for="pl-payment">Must have payment info on file</label></div>
+            <div class="pl-check pl-line"><input id="pl-group-access" type="checkbox" /><label id="pl-group-access-label" for="pl-group-access">Allow parcel group with no restrictions</label></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-row"><label></label><div class="pl-check"><input id="pl-passes" type="checkbox" /><label for="pl-passes">Sell passes to</label></div>
+                <select id="pl-pass-to"><option value="0" selected="selected">Anyone</option><option value="1">Group</option></select></div>
+            <div class="pl-row"><label for="pl-pass-price">Price</label><span class="pl-muted">L$</span><input id="pl-pass-price" class="pl-number" type="text" maxlength="6" value="10" /></div>
+            <div class="pl-row"><label for="pl-pass-hours">Hours</label><input id="pl-pass-hours" class="pl-number" type="text" maxlength="5" value="1" /></div>
+        </div>
+        <div class="pl-columns">
+            <div class="pl-column">
+                <div class="pl-section-head"><div id="pl-allowed-title" class="pl-section-title">Always Allowed</div><button id="pl-allowed-add">Add</button><button id="pl-allowed-remove">Remove</button></div>
+                <div id="pl-allowed" class="pl-list content-pane"></div>
+            </div>
+            <div class="pl-column">
+                <div class="pl-section-head"><div id="pl-banned-title" class="pl-section-title">Banned</div><button id="pl-banned-add">Add</button><button id="pl-banned-remove">Remove</button></div>
+                <div id="pl-banned" class="pl-list content-pane"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="experiences">
+        <div class="pl-columns">
+            <div class="pl-column">
+                <div class="pl-section-head"><div id="pl-experiences-allowed-title" class="pl-section-title">Allowed</div><button id="pl-experience-allow-add">Add</button><button id="pl-experience-allow-remove">Remove</button></div>
+                <div id="pl-experiences-allowed" class="pl-list content-pane"></div>
+            </div>
+            <div class="pl-column">
+                <div class="pl-section-head"><div id="pl-experiences-blocked-title" class="pl-section-title">Blocked</div><button id="pl-experience-block-add">Add</button><button id="pl-experience-block-remove">Remove</button></div>
+                <div id="pl-experiences-blocked" class="pl-list content-pane"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="pl-page gone" data-page="environment">
+        <div class="pl-section">
+            <div class="pl-check pl-line"><input id="pl-env-region" type="checkbox" checked="checked" /><label for="pl-env-region">Use region environment</label></div>
+            <div class="pl-row"><label>Day cycle</label><div id="pl-env-day" class="pl-value">&#8212;</div><button id="pl-env-choose">Choose</button></div>
+            <div class="pl-row"><label for="pl-env-length">Day length</label><input id="pl-env-length" class="pl-grow" type="range" min="4" max="168" step="1" value="4" /><span id="pl-env-length-value" class="pl-readout">4 h</span></div>
+            <div class="pl-row"><label for="pl-env-offset">Day offset</label><input id="pl-env-offset" class="pl-grow" type="range" min="-11" max="12" step="1" value="0" /><span id="pl-env-offset-value" class="pl-readout">0 h</span></div>
+        </div>
+        <div class="pl-section">
+            <div class="pl-section-title">Sky altitudes</div>
+            <div class="pl-row"><label>Sky 1</label><div id="pl-env-sky1-value" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Sky 2</label><div id="pl-env-sky2-value" class="pl-value">&#8212;</div></div>
+            <div class="pl-row"><label>Sky 3</label><div id="pl-env-sky3-value" class="pl-value">&#8212;</div></div>
+        </div>
+        <div class="pl-actions"><button id="pl-env-apply" class="primary">Apply</button><button id="pl-env-reset">Reset</button></div>
+    </div>
+
+    <div id="pl-picker" class="pl-picker content-pane gone">
+        <input id="pl-picker-search" type="text" maxlength="63" placeholder="Name" />
+        <div id="pl-picker-results"></div>
+    </div>
+    </div>
+</div>
+<div id="pl-status" class="pl-status gone"></div>
+</prism-window>
+</body></template>

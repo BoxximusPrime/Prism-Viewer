@@ -1,0 +1,105 @@
+{
+  "date": "2026-11-08",
+  "reference": {
+    "repository": "https://github.com/secondlife/viewer",
+    "branch": "develop",
+    "revision": "bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4",
+    "commit_date": "2026-11-06T11:04:14Z"
+  },
+  "conclusion": "Prism preserves major per-frame CPU and shadow/reflection costs that the SL viewer suppresses for impostors. Asynchronous poses address only one portion of that work.",
+  "differences": [
+    {
+      "area": "Shadow and geometry admission",
+      "sl": "The avatar shadow draw path returns for impostors. Attachment bridges reject impostored avatars before octree traversal outside an impostor capture. Normal avatar passes also return after the impostor pass.",
+      "sources": [
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/lldrawpoolavatar.cpp#L350-L387",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/lldrawpoolavatar.cpp#L745-L790",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/lldrawable.cpp#L1505-L1598",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/pipeline.cpp#L2902-L2940"
+      ],
+      "prism": "Main-view suppression does not suppress original objects from shadow masks or dynamic probe visibility. prepare_impostors returns every original instance plus the quads.",
+      "local_sources": [
+        "src/renderer.cpp:1766",
+        "src/renderer.cpp:1777",
+        "src/renderer.cpp:1910",
+        "src/renderer_impostors.cpp:211"
+      ],
+      "opportunity": "Select representation before detailed object admission; only admit original geometry for selected refreshes or an explicit full-detail use.",
+      "tradeoff": "Matching SL shadow behavior removes detailed shadows cast by impostored avatars. Reflections need an explicit policy instead of retaining full geometry by default."
+    },
+    {
+      "area": "Animation and attachment work",
+      "sl": "Detailed updates use periods of 32, 48 or 64 frames, offset by avatar UUID. Frames without a detailed update use minimal animation bookkeeping; attachment position work is gated on the detailed-update result. Offscreen non-self avatars also use minimal motion updates.",
+      "sources": [
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L4349-L4401",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L4761-L4844",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L3030-L3121",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L4900-L4945",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/llcharacter/llmotioncontroller.cpp#L905-L935"
+      ],
+      "prism": "Cached local poses refresh after 200 ms. All valid actors still gather inputs, run an Actor job, rebuild per-part placement records and publish draws every frame. Non-cached actors continue foreground pose evaluation.",
+      "local_sources": [
+        "src/avatar_frame.cpp:474",
+        "src/avatar_frame.cpp:510",
+        "src/avatar_frame.cpp:781",
+        "src/avatar_frame.cpp:838",
+        "src/world_scene.cpp:459"
+      ],
+      "opportunity": "Keep protocol/timeline/root updates current while reusing outfit, attachment, bounds and publication records between scheduled captures. Background only the work needed for the next visual refresh."
+    },
+    {
+      "area": "Cached bounds and LOD",
+      "sl": "Spatial extents are recalculated when dirty and otherwise shifted with the avatar. Avatar LOD and attachment distance updates have impostor early returns.",
+      "sources": [
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L1364-L1406",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L10810-L10836",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/lldrawable.cpp#L1603-L1645"
+      ],
+      "prism": "prepare_impostors constructs new groups and content vectors, visits attachment sections/material textures, computes per-part bounds and projects eight corners every frame. This scan is outside the draw-preparation timer.",
+      "local_sources": [
+        "src/renderer_impostors.cpp:40",
+        "src/renderer_impostors.cpp:43",
+        "src/renderer.cpp:1468",
+        "src/renderer.cpp:1585"
+      ],
+      "opportunity": "Retain per-avatar membership, content/texture revisions and aggregate bounds. Invalidate on relevant changes; project the cached aggregate for ordinary frames. Add a dedicated timer to establish the cost."
+    },
+    {
+      "area": "Image refresh scheduling",
+      "sl": "Image generation is conditional on a dirty flag. Angle, distance, extents and other changes can set it; a four-second maximum age also forces it. The periodic detailed-update branch intentionally does not set the image dirty flag by itself.",
+      "sources": [
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L3125-L3178",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L4761-L4784",
+        "https://github.com/secondlife/viewer/blob/bc0a928cc4e9c3cf971b4a0f320e63fb014e92d4/indra/newview/llvoavatar.cpp#L10993-L11007"
+      ],
+      "prism": "Images request refresh after 100 or 200 ms and poses after 200 ms, while only two images can be captured each frame. Pose work can therefore run repeatedly for an avatar whose image is still waiting for its capture turn.",
+      "local_sources": [
+        "src/renderer_impostors.cpp:138",
+        "src/renderer_impostors.cpp:146",
+        "src/avatar_frame.cpp:478"
+      ],
+      "opportunity": "Coordinate pose and image refresh scheduling, stagger due times and scale cadence with visible size/load. Preserve timely camera/outfit changes; do not blindly copy SL frame-count constants."
+    }
+  ],
+  "capture_evidence": {
+    "capture": "build/performance/20261108-083412-543-42680-0",
+    "median_cpu_renderer_ms": 39.7903,
+    "median_gpu_renderer_ms": 12.6826,
+    "median_shadow_gpu_ms": 8.1551,
+    "median_prepared_instances": 21445,
+    "median_shadow_cascade0_skinned_draws": 8486,
+    "median_shadow_cascade1_skinned_draws": 8491,
+    "note": "These skinned-draw counters include all skinned casters; the capture does not isolate impostored avatars, so they are not an estimate of removable draws."
+  },
+  "recommended_order": [
+    "Retain avatar representation/group/bounds state and measure preparation separately.",
+    "Avoid admitting impostored original geometry into routine shadow/reflection and detailed preparation paths, with the visual tradeoff explicit.",
+    "Reuse avatar publication and couple detailed pose work to actual scheduled refreshes."
+  ],
+  "quality": "The work-skipping and scheduling mechanisms can be adapted while retaining Prism's current linear-HDR, premultiplied capture path. This review does not diagnose the reported SL blonde-hair-to-black defect.",
+  "limitations": [
+    "Source comparison only; no Prism runtime changes or performance claim for these proposed changes.",
+    "SL shadow omission and long update intervals have visible tradeoffs. Preserving full shadow geometry requires a different cost/quality policy.",
+    "The old SL wiki description is historical; the pinned current code is the basis for the scheduling findings."
+  ]
+}

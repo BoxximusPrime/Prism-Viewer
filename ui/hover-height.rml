@@ -1,0 +1,12 @@
+<template name="hover-height"><head></head><body>
+<prism-window id="hover-height" title="Hover Height" class="hover-height-window hidden window-animated">
+<div class="hover-height-row"><input id="hover-height-slider" type="range" min="-3" max="3" step="0.001" value="0" /><input id="hover-height-value" type="text" value="0.000" maxlength="16" title="Hover height in metres: -3.000 to 3.000" /></div>
+<div id="hover-height-status"></div>
+<label class="hover-height-option"><input id="hover-sit-zero" type="checkbox" checked="checked" /><span>Zero while sitting on objects</span></label>
+<div class="hover-shoes">
+<div class="hover-shoes-row"><select id="hover-shoes-list" title="The attachment to stand on. Likely footwear is listed first, in green."></select></div>
+<div class="hover-shoes-row"><span class="hover-shoes-label">Extra</span><input id="hover-shoes-extra" type="text" value="0.000" maxlength="8" title="Added to the calculated height, in metres: -0.050 to 0.050" /><button id="hover-shoes-apply" class="button-accent" title="Stand on a level surface. Your avatar is measured in an unseen T-pose and the lowest visible point of the attachment is set on the ground.">Set from shoes</button></div>
+<div id="hover-shoes-status"></div>
+</div>
+</prism-window>
+</body></template>

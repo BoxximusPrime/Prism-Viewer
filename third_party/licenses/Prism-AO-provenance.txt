@@ -1,0 +1,11 @@
+Animation overrider port
+
+src/ao_notecard.h and src/ao_notecard.cpp are adapted from
+E:/BoxxyViewer/indra/newview/llboxxyaonotecard.h and .cpp.
+src/animation_overrider.cpp and src/ao_inventory.cpp adapt behavior and the
+inventory format from llboxxyao.cpp and llboxxyaotransfer.cpp in the same viewer.
+Copyright (c) 2026 Boxxy Viewer contributors. LGPL-2.1-or-later.
+See SecondLife-LGPL-2.1.txt in this directory for the license text.
+
+The port uses Prism's session, inventory, asset streaming and RmlUi systems;
+it does not include the old viewer's UI or global application infrastructure.

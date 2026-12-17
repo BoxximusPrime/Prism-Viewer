@@ -1,0 +1,49 @@
+<template name="groups">
+<head>
+</head>
+<body>
+<prism-window id="groups" title="Groups" icon="dock/groups.png" class="groups-window hidden">
+        <div id="groups-list-view" class="groups-view">
+            <div class="friends-search-row"><div class="friends-search"><img src="inventory-icons/search.png" /><input id="groups-search" type="text" placeholder="Search" maxlength="256" /></div></div>
+            <div id="groups-list" class="groups-list"></div>
+            <div id="groups-count"></div>
+        </div>
+        <div id="groups-page" class="groups-view gone">
+            <button id="group-back" class="flat group-back" title="All groups"><img src="groups/back.png" /><span>Groups</span></button>
+            <div class="group-hero">
+                <div class="group-hero-insignia"><img id="group-page-insignia" src="groups/fallback.png" /></div>
+                <div class="group-hero-text"><div id="group-page-name"></div><div id="group-page-founder"></div><div id="group-page-members"></div></div>
+            </div>
+            <div id="group-tabs" class="profile-tabs group-tabs gone"><button id="group-tab-general" class="flat selected">General</button><button id="group-tab-members" class="flat">Members</button><button id="group-tab-roles" class="flat">Roles</button><button id="group-tab-notices" class="flat">Notices</button></div>
+            <div id="group-view-general" class="group-view">
+            <div id="group-page-charter" class="group-charter"></div>
+            <div class="group-fields"><div class="group-field"><span>Enrollment</span><span id="group-page-enrollment"></span></div><div class="group-field"><span>Content</span><span id="group-page-content"></span></div></div>
+            <div id="group-page-mine" class="group-mine gone">
+                <div class="group-field group-title-field"><span>Your title</span><select id="group-page-title" aria-label="Your title"></select></div>
+                <label class="group-option"><input id="group-page-notices" type="checkbox" /><span>Receive group notices</span></label>
+                <label class="group-option"><input id="group-page-listed" type="checkbox" /><span>Show in my profile</span></label>
+                <div class="group-actions"><button id="group-page-activate" class="button-accent">Activate</button><button id="group-page-leave">Leave group</button></div>
+            </div>
+            <div id="group-page-join" class="group-join gone"><div id="group-page-join-note"></div><button id="group-page-join-button" class="button-accent">Join</button></div>
+            <div id="group-page-confirm" class="group-confirm gone"><div id="group-confirm-text"></div><div class="group-confirm-actions"><button id="group-confirm-cancel">Cancel</button><button id="group-confirm-ok" class="primary">Join</button></div></div>
+            </div>
+            <div id="group-view-members" class="group-view gone">
+                <div class="friends-search"><img src="inventory-icons/search.png" /><input id="group-members-search" type="text" placeholder="Search" maxlength="256" /></div>
+                <div id="group-members-list" class="group-scroll"></div>
+                <div id="group-members-count"></div>
+            </div>
+            <div id="group-view-roles" class="group-view gone"><div id="group-roles-list" class="group-scroll"></div></div>
+            <div id="group-view-notices" class="group-view gone">
+                <button id="group-notices-new" class="button-accent group-notices-new">New notice</button>
+                <div id="group-notice-compose" class="group-compose gone">
+                    <input id="group-notice-subject" type="text" placeholder="Subject" maxlength="63" />
+                    <textarea id="group-notice-message" placeholder="Message" maxlength="511"></textarea>
+                    <div class="group-confirm-actions"><button id="group-notice-cancel">Cancel</button><button id="group-notice-send" class="primary">Send</button></div>
+                </div>
+                <div id="group-notices-list" class="group-scroll"></div>
+            </div>
+            <div id="group-page-status"></div>
+        </div>
+    </prism-window>
+</body>
+</template>

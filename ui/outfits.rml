@@ -1,0 +1,50 @@
+<template name="outfits">
+<head></head>
+<body>
+<prism-window id="outfits" title="Outfits" icon="inventory-icons/shirt.png" class="outfits-window panel hidden window-animated">
+    <div class="outfits-tabs"><button id="outfits-gallery" class="flat">Outfit Gallery</button><button id="outfits-list-tab" class="flat">My Outfits</button><button id="outfits-wearing" class="flat">Wearing</button><button id="outfits-collections" class="flat">Collections</button></div>
+    <div id="outfits-toolbar" class="collections-toolbar"><button id="outfits-new">New outfit</button><button id="outfits-save-as">Save as...</button><select id="outfits-manage"><option value="">Outfit actions</option><option value="rename">Rename</option><option value="duplicate">Duplicate</option><option value="delete">Move to Trash</option></select><button id="outfits-edit" class="gone">Edit</button><button id="outfits-inventory" class="gone">Inventory</button></div>
+    <div id="outfits-save-row" class="outfits-save-row gone"><input id="outfits-name" type="text" maxlength="254" placeholder="Outfit name" /><button id="outfits-save-confirm">Save</button><button id="outfits-save-cancel">Cancel</button></div>
+    <div id="collections-panel" class="collections-panel gone">
+        <div id="collections-category-actions" class="collections-toolbar collections-categories-bar"><select id="collections-categories"></select><button id="collections-new-category" title="New category">New</button><button id="collections-rename-category" title="Rename category">Rename</button><button id="collections-delete-category" title="Delete category">Delete</button><button id="collections-gallery" class="collections-view">Gallery</button></div>
+        <div id="collections-name-row" class="collections-toolbar gone"><input id="collections-name" type="text" maxlength="63" /><button id="collections-name-save">Save</button><button id="collections-name-cancel">Cancel</button></div>
+        <div id="collections-sets"></div>
+        <div id="collections-set-actions" class="collections-toolbar collections-set-bar"><button id="collections-new-set">New set</button><button id="collections-edit-set">Edit</button><button id="collections-photo">Photo</button><button id="collections-delete-set">Delete</button><span class="collections-spacer"></span><button id="collections-remove">Take Off</button><button id="collections-wear" class="button-accent">Wear</button></div>
+    </div>
+    <div id="outfits-body" class="outfits-body"></div>
+    <div id="outfits-status"></div>
+    <div id="outfit-item-menu" class="inventory-item-menu gone"><button id="outfit-item-find-original" class="flat">Show Original</button><button id="outfit-item-edit" class="flat">Edit</button><button id="outfit-items-add" class="flat">Attach</button><button id="outfit-items-remove" class="flat">Detach</button></div>
+    <div id="outfit-header-menu" class="inventory-item-menu gone">
+        <button class="flat outfit-header-action" data-action="outfits-wear">Wear Outfit</button>
+        <button class="flat outfit-header-action" data-action="outfits-add">Add Outfit</button>
+        <button class="flat outfit-header-action" data-action="outfits-remove">Take Off Outfit</button>
+        <button class="flat outfit-header-action" data-action="outfits-edit">Edit Outfit</button>
+        <button class="flat outfit-header-action" data-action="outfits-save-changes">Save Changes</button>
+        <button class="flat outfit-header-action" data-action="outfits-manage" data-manage="rename">Rename</button>
+        <button class="flat outfit-header-action" data-action="outfits-manage" data-manage="duplicate">Duplicate</button>
+        <button class="flat outfit-header-action" data-action="outfits-photo">Photo...</button>
+        <button class="flat outfit-header-action" data-action="outfits-clear-photo">Remove Photo</button>
+        <button class="flat outfit-header-action" data-action="outfits-inventory">Show in Inventory</button>
+        <button class="flat outfit-header-action" data-action="outfits-manage" data-manage="delete">Move to Trash</button>
+    </div>
+    <div id="collection-item-menu" class="inventory-item-menu gone">
+        <button id="ci-wear" class="flat">Wear</button>
+        <button id="ci-remove" class="flat">Remove</button>
+        <button id="ci-find" class="flat">Show Original</button>
+        <button id="ci-unset" class="flat">Remove from Set</button>
+    </div>
+    <div id="collection-set-menu" class="inventory-item-menu gone">
+        <button class="flat collection-set-action" data-target="collections-wear">Wear</button>
+        <button class="flat collection-set-action" data-target="collections-remove">Take Off</button>
+        <button class="flat collection-set-action" data-target="collections-edit-set">Edit Set</button>
+        <button class="flat collection-set-action" data-target="collections-photo">Photo...</button>
+        <button class="flat collection-set-action" data-target="collections-delete-set">Delete Set</button>
+    </div>
+</prism-window>
+<prism-window id="collections-editor" title="Edit set" icon="inventory-icons/shirt.png" class="panel hidden window-animated">
+    <input id="collections-set-name" type="text" maxlength="63" placeholder="Set name" />
+    <div id="collections-items"></div>
+    <div class="collections-toolbar collections-editor-actions"><button id="collections-add-item" title="Add the item selected in Inventory">Add selected</button><span class="collections-spacer"></span><button id="collections-cancel-set">Cancel</button><button id="collections-save-set" class="button-accent">Save set</button></div>
+</prism-window>
+</body>
+</template>

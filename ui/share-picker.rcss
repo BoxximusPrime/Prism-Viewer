@@ -1,0 +1,10 @@
+#share-picker { left: 40vw; top: 22vh; width: 300dp; height: 420dp; min-width: 240dp; min-height: 220dp; padding: 10dp; }
+#share-picker .window-content { display: flex; flex-direction: column; overflow: hidden; }
+#share-search { flex-shrink: 0; height: 30dp; margin-bottom: 6dp; }
+.share-list { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.share-heading { padding: 8dp 8dp 3dp 8dp; color: var(--muted); font-size: 11dp; }
+.share-person { display: flex; align-items: center; width: 100%; height: 28dp; padding: 0 8dp; box-sizing: border-box; text-align: left; white-space: nowrap; overflow: hidden; }
+.share-person span { overflow: hidden; clip: always; }
+.share-person .share-sub { margin-left: 6dp; color: var(--muted); font-size: 11dp; }
+.share-person.offline { opacity: 0.55; }
+.share-empty { padding: 8dp; color: var(--muted); }

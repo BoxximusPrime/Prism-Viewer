@@ -1,0 +1,9 @@
+/* Floating text over prims (llSetText). Live-reloaded with the rest of the HUD styles.
+   Everything is in vh, a fraction of the window's height, so the text covers the same part of the view at any
+   resolution or DPI. Sizes match the reference viewer at 1080 lines: Source Sans 3 at 10 pt (13.3 px), 18 px lines,
+   the bottom line's baseline 12 px above the anchor, and lines wrapped at 1000 px. The 1 px drop shadow is set
+   from code, scaled to the window (font effects take only whole pixels). */
+#hover-texts { z-index: 0; font-family: PrismContent; font-weight: normal; font-style: normal; }
+.hover-text { position: absolute; width: 92.6vh; box-sizing: border-box; padding-bottom: .62vh; text-align: center; font-size: 1.235vh; line-height: 1.667vh; pointer-events: none; }
+.hover-text span { display: block; white-space: pre-wrap; }
+.hover-text.hud { transform-origin: 50% 100%; }

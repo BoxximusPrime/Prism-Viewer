@@ -1,0 +1,44 @@
+/* Live-reloaded with the rest of the HUD styles. */
+.nameplate { position: absolute; max-width: 320dp; box-sizing: border-box; text-align: center; padding: 16dp 28dp; decorator: prism-fade(#000000); transform: translateX(-50%) translateZ(var(--world-depth)); pointer-events: auto; }
+.alt-passthrough .nameplate { pointer-events: none; }
+.nameplate.drop-hover { decorator: prism-fade(#3a6ea8); }
+.nameplate span { display: block; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.nameplate .nameplate-group { color: #d0d0d0; font-size: 12dp; margin-bottom: 2dp; }
+.nameplate .nameplate-display { color: #f5f5f5; font-size: 16dp; font-weight: bold; padding-bottom: 4dp; border-bottom: 1dp #95959590; }
+.nameplate.friend .nameplate-display { color: #99DE38; }
+.nameplate .nameplate-user { color: #c5c5c5; font-size: 11dp; margin-top: 3dp; }
+.nameplate.friend .nameplate-user { color: #99DE38; }
+.nameplate span.gone { display: none; }
+.nameplate.voice-only { decorator: none; padding: 0; pointer-events: none; }
+.nameplate.voice-only .nameplate-voice { margin-bottom: 0; }
+/* Voice: a dot above the name while someone is in voice; waves either side light with their level, red while they clip. */
+.nameplate .nameplate-voice { display: block; position: absolute; left: 50%; bottom: 100%; width: 108dp; height: 45dp; margin-left: -54dp; margin-bottom: -16dp; pointer-events: none; }
+.nameplate .nameplate-voice.gone { display: none; }
+.nameplate .nameplate-voice img { position: absolute; left: 0; top: 0; width: 108dp; height: 45dp; }
+.nameplate .nameplate-voice .voice-dot { image-color: #f5f5f5; }
+/* The waves 1.5 times the dot's box, about the same centre. */
+.nameplate .nameplate-voice img.voice-wave { left: -27dp; top: -11.25dp; width: 162dp; height: 67.5dp; opacity: 0; image-color: #62d65a; }
+.nameplate .nameplate-voice.clipping .voice-dot, .nameplate .nameplate-voice.clipping .voice-wave { image-color: #ee4a3f; }
+
+#avatar-menu, #object-menu { position: absolute; z-index: 1000; width: 160dp; padding: 4dp; background-color: #222222; border: 1dp #575757; border-radius: 6dp; pointer-events: auto; }
+#object-menu { width: 132dp; }
+#avatar-menu-name { padding: 5dp 9dp; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom:1dp #606060; }
+#land-menu { position: absolute; z-index: 1000; width: 180dp; padding: 4dp; background-color: #222222; border: 1dp #575757; border-radius: 6dp; pointer-events: auto; }
+#spell-menu { position: absolute; z-index: 1000; min-width: 160dp; padding: 4dp; background-color: #222222; border: 1dp #575757; border-radius: 6dp; pointer-events: auto; }
+.spell-suggestion { font-weight: bold; }
+prism-spellcheck { position: absolute; width: 0; height: 0; pointer-events: none; }
+#avatar-menu.gone, #object-menu.gone, #object-menu button.gone, #land-menu.gone, #spell-menu.gone { display: none; }
+#avatar-menu button, #object-menu button, #land-menu button, #spell-menu button { display: block; white-space: nowrap; width: 100%; height: 30dp; padding: 5dp 9dp; text-align: left; }
+.land-menu-rule { height: 1dp; margin: 4dp 6dp; background-color: #3b3b3b; }
+#object-commerce { left: 50%; top: 24vh; transform: translateX(-50%); width: 320dp; max-width: 94vw; height: auto; min-height: 0; max-height: 70vh; }
+#object-commerce .window-content, #object-delete .window-content { overflow: hidden; }
+#object-commerce-owner { font-weight: bold; word-break: break-word; }
+#object-commerce-name { margin-top: 2dp; word-break: break-word; }
+#object-commerce-sale, #object-commerce-status { margin-top: 7dp; }
+#object-commerce-amount-row, #object-commerce-presets, .object-commerce-buttons { display: flex; align-items: center; gap: 6dp; margin-top: 9dp; }
+#object-commerce-amount-row.gone, #object-commerce-presets.gone { display: none; }
+#object-commerce-amount { flex: 1 1 auto; min-width: 0; }
+.object-commerce-buttons { justify-content: flex-end; }
+#object-delete { left: 50%; top: 24vh; transform: translateX(-50%); width: 320dp; max-width: 94vw; height: auto; min-height: 0; max-height: 70vh; }
+#object-delete-message { word-break: break-word; }
+.object-delete-buttons { display: flex; align-items: center; justify-content: flex-end; gap: 6dp; margin-top: 14dp; }

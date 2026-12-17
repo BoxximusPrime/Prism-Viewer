@@ -1,0 +1,33 @@
+/* World Map (src/ui_world_map.cpp). */
+#world-map { left: 18vw; top: 10vh; width: 760dp; height: 600dp; min-width: 420dp; min-height: 340dp; max-width: 96vw; max-height: 92vh; }
+#world-map .window-content { display: flex; flex-direction: column; overflow: hidden; gap: 8dp; padding: 10dp; }
+.map-top, .map-bottom { display: flex; align-items: center; gap: 8dp; flex-shrink: 0; }
+.map-search { display: flex; align-items: center; gap: 6dp; flex: 1 1 0; min-width: 0; padding: 0 8dp; background-color: #1a1a1a; border: 1dp var(--edge); border-radius: var(--control-radius); }
+.map-search img { width: 14dp; height: 14dp; flex-shrink: 0; opacity: 0.7; }
+#map-search { flex: 1 1 0; min-width: 0; border-width: 0; background-color: transparent; padding-left: 0; }
+.map-people-toggle { display: flex; align-items: center; gap: 6dp; white-space: nowrap; }
+.map-body { display: flex; flex: 1 1 0; min-height: 0; gap: 8dp; }
+#map-side { display: flex; flex-direction: column; gap: 12dp; flex: 0 0 240dp; min-height: 0; overflow-y: auto; }
+#map-side.gone { display: none; }
+#map-place { display: flex; flex-direction: column; gap: 4dp; }
+#map-place-image { width: 100%; height: 135dp; border-radius: 6dp; margin-bottom: 4dp; }
+#map-place-name { font-size: 15dp; font-weight: bold; color: #ffffff; }
+.map-place-line { color: #b8b8b8; }
+#map-place-description { margin-top: 4dp; color: #dcdcdc; white-space: pre-wrap; word-break: break-word; }
+#map-friends h2 { font-size: 13dp; color: #b8b8b8; margin-bottom: 4dp; }
+.map-friend-row { display: flex; align-items: center; gap: 8dp; width: 100%; text-align: left; padding: 4dp 6dp; }
+.map-friend-row.tracked { color: #ffd24d; }
+.map-friend-dot { width: 8dp; height: 8dp; border-radius: 4dp; background-color: #ffd24d; flex-shrink: 0; }
+/* Water where no tile has come yet (or none exists). */
+#map-canvas { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; clip: always; drag: drag; cursor: move; background-color: #1d3b56; border: 1dp #2c3d4c; border-radius: 6dp; }
+.map-tile { position: absolute; overflow: hidden; clip: always; pointer-events: none; }
+.map-tile img { position: absolute; display: block; pointer-events: none; }
+.map-label { position: absolute; color: #ffffff; font-size: 12dp; font-effect: shadow(1dp 1dp #000000); white-space: nowrap; pointer-events: none; }
+.map-person { position: absolute; width: 8dp; height: 8dp; margin: -4dp 0 0 -4dp; border-radius: 4dp; background-color: #3ee06a; border: 1dp #0f3a1b; }
+.map-person.group { width: 12dp; height: 12dp; margin: -6dp 0 0 -6dp; border-radius: 6dp; }
+.map-self { position: absolute; width: 14dp; height: 14dp; margin: -7dp 0 0 -7dp; border-radius: 7dp; background-color: #ffffff; border: 3dp var(--accent); pointer-events: none; }
+.map-friend { position: absolute; width: 14dp; height: 14dp; margin: -7dp 0 0 -7dp; border-radius: 7dp; background-color: #ffd24d; border: 2dp #5a4300; pointer-events: none; }
+.map-friend-name { position: absolute; margin: -8dp 0 0 11dp; color: #ffd24d; font-size: 12dp; font-effect: shadow(1dp 1dp #000000); white-space: nowrap; pointer-events: none; }
+.map-destination { position: absolute; width: 16dp; height: 16dp; margin: -8dp 0 0 -8dp; border-radius: 8dp; border: 3dp #ff4d4d; background-color: #ff4d4d55; pointer-events: none; }
+#map-destination { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dcdcdc; }
+#map-zoom { flex: 0 0 140dp; }

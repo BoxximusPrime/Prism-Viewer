@@ -1,0 +1,22 @@
+/* Notecard window. It holds a <prism-code-editor> (styled in script-editor.rcss); behaviour is in src/ui_notecard_editor.cpp. */
+#notecard-editor {
+    left: 34vw; top: 14vh; width: 560dp; height: 520dp; min-width: 360dp; min-height: 260dp; max-height: 94vh; padding: 12dp; font-size: 13dp;
+    --code-background: #0e1114;
+    --code-text: #d7dde2;
+    --code-gutter: #6b7480;
+    --code-gutter-current: #c9d1d9;
+    --code-current-line: rgba(255, 255, 255, 8);
+    --code-selection: rgba(78, 140, 210, 110);
+    --code-caret: #f0f3f5;
+    --code-error: rgba(220, 60, 70, 46);
+}
+#notecard-editor .window-content { display: flex; flex-direction: column; overflow: hidden; }
+#notecard-editor .gone { display: none; }
+.notecard-layout { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; gap: 8dp; }
+.notecard-toolbar, .notecard-find, .notecard-status { display: flex; flex-direction: row; align-items: center; gap: 6dp; flex: 0 0 auto; }
+.notecard-spacer { flex: 1 1 0; }
+.notecard-check { display: flex; flex-direction: row; align-items: center; gap: 4dp; }
+#notecard-find-text { flex: 1 1 0; min-width: 0; }
+.notecard-items, .notecard-status { color: var(--muted); font-size: 12dp; }
+#notecard-message.notecard-good { color: #7fcf8f; }
+#notecard-message.notecard-bad { color: #f08a8a; }

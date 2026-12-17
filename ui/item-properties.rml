@@ -1,0 +1,26 @@
+<template name="item-properties"><head></head><body>
+<prism-window id="item-properties" title="Properties" class="hidden window-animated">
+    <div class="ip-head"><img id="ip-icon" /><input id="ip-name" type="text" maxlength="63" aria-label="Name" /></div>
+    <div class="ip-row ip-item"><label for="ip-description">Description</label><input id="ip-description" type="text" maxlength="127" /></div>
+    <div class="ip-row ip-item"><label>Creator</label><div id="ip-creator" class="ip-value ip-link"></div></div>
+    <div class="ip-row ip-item"><label>Owner</label><div id="ip-owner" class="ip-value ip-link"></div></div>
+    <div class="ip-row"><label>Created</label><div id="ip-created" class="ip-value"></div></div>
+    <div class="ip-row ip-folder"><label>Contains</label><div id="ip-contents" class="ip-value"></div></div>
+    <div class="ip-section ip-item">
+        <div class="ip-row"><label>You</label>
+            <label class="ip-check"><input id="ip-you-modify" type="checkbox" disabled="disabled" /><span>Modify</span></label>
+            <label class="ip-check"><input id="ip-you-copy" type="checkbox" disabled="disabled" /><span>Copy</span></label>
+            <label class="ip-check"><input id="ip-you-transfer" type="checkbox" disabled="disabled" /><span>Transfer</span></label></div>
+        <div class="ip-row"><label>Next owner</label>
+            <label class="ip-check"><input id="ip-next-modify" type="checkbox" /><span>Modify</span></label>
+            <label class="ip-check"><input id="ip-next-copy" type="checkbox" /><span>Copy</span></label>
+            <label class="ip-check"><input id="ip-next-transfer" type="checkbox" /><span>Transfer</span></label></div>
+        <div class="ip-row"><label>Group</label><label class="ip-check"><input id="ip-group-share" type="checkbox" /><span>Share</span></label></div>
+        <div class="ip-row"><label>Anyone</label><label class="ip-check"><input id="ip-everyone-copy" type="checkbox" /><span>Copy</span></label></div>
+        <div class="ip-row"><label>For sale</label><input id="ip-sale" type="checkbox" aria-label="For sale" />
+            <select id="ip-sale-type" aria-label="Sale type"><option value="orig">Original</option><option value="copy">Copy</option></select>
+            <span class="ip-currency">L$</span><input id="ip-sale-price" type="text" maxlength="6" aria-label="Price" /></div>
+    </div>
+    <div class="ip-actions"><span id="ip-status"></span><button id="ip-close">Close</button><button id="ip-save" class="button-accent">Save</button></div>
+</prism-window>
+</body></template>

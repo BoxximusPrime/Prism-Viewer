@@ -1,0 +1,409 @@
+{
+  "date": "2026-11-06",
+  "scope": [
+    "main-view culling and per-instance transform reuse",
+    "cached, incremental texture visibility",
+    "borrowed world instances"
+  ],
+  "method": {
+    "size": [
+      1720,
+      685
+    ],
+    "hidden": true,
+    "vsync": false,
+    "adaptive_streaming": true,
+    "fixed_tick": true,
+    "frames": 10000,
+    "warmup_frames": 6000,
+    "compared_frames": [
+      6001,
+      9998
+    ],
+    "ordering": [
+      "before-1",
+      "after-1",
+      "before-2",
+      "after-2",
+      "before-indirect",
+      "after-indirect"
+    ]
+  },
+  "runs": {
+    "before-1": {
+      "capture": "build/perf-cleanup-final-comparison/before-1/capture/20261106-035955-881-35744-0",
+      "executable_sha256": "bcb6c961bb1ce5814b8113a91f2bfcb7e756ea6f490c05e659cff4a3fbce9585",
+      "samples": 3998,
+      "timings_ms": {
+        "cpu_record_ms": {
+          "median": 1.1587,
+          "p95": 1.8036,
+          "p99": 2.1336,
+          "max": 4.5842
+        },
+        "cpu_pre_present_ms": {
+          "median": 1.5394,
+          "p95": 2.2557,
+          "p99": 2.6766,
+          "max": 5.1574
+        },
+        "instance_gather_ms": {
+          "median": 0.0535,
+          "p95": 0.0961,
+          "p99": 0.1599,
+          "max": 0.3743
+        },
+        "world_update_ms": {
+          "median": 0.0116,
+          "p95": 0.0195,
+          "p99": 0.0722,
+          "max": 0.7154
+        },
+        "gpu_renderer_ms": {
+          "median": 0.4106879932805896,
+          "p95": 0.455072004115209,
+          "p99": 0.6014719838276505,
+          "max": 1.4678080333396792
+        }
+      },
+      "main_direct_draws": 1050.0,
+      "texture_visibility_objects_max": 0
+    },
+    "after-1": {
+      "capture": "build/perf-cleanup-final-comparison/after-1/capture/20261106-040010-114-31708-0",
+      "executable_sha256": "0fb79b666eea18d0a03f5212ffc0937edb71e8e832f11a3e3ae49385af5343c3",
+      "samples": 3998,
+      "timings_ms": {
+        "cpu_record_ms": {
+          "median": 0.6089,
+          "p95": 1.0277,
+          "p99": 1.305,
+          "max": 2.2
+        },
+        "cpu_pre_present_ms": {
+          "median": 0.91035,
+          "p95": 1.4264,
+          "p99": 1.761,
+          "max": 2.7348
+        },
+        "instance_gather_ms": {
+          "median": 0.01,
+          "p95": 0.0157,
+          "p99": 0.0262,
+          "max": 0.1457
+        },
+        "world_update_ms": {
+          "median": 0.0132,
+          "p95": 0.0217,
+          "p99": 0.0503,
+          "max": 0.5215
+        },
+        "gpu_renderer_ms": {
+          "median": 0.341856008162722,
+          "p95": 0.3860800061374903,
+          "p99": 0.4703679878730327,
+          "max": 1.0789759689942002
+        },
+        "texture_visibility_ms": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.5102
+        }
+      },
+      "main_direct_draws": 395.0,
+      "texture_visibility_objects_max": 289,
+      "main_visible_instances": [
+        133
+      ],
+      "main_culled_instances": [
+        412
+      ],
+      "transparent_direct_draws": [
+        93
+      ]
+    },
+    "before-2": {
+      "capture": "build/perf-cleanup-final-comparison/before-2/capture/20261106-040024-649-40728-0",
+      "executable_sha256": "bcb6c961bb1ce5814b8113a91f2bfcb7e756ea6f490c05e659cff4a3fbce9585",
+      "samples": 3998,
+      "timings_ms": {
+        "cpu_record_ms": {
+          "median": 1.1750500000000001,
+          "p95": 1.8122,
+          "p99": 2.2097,
+          "max": 3.3719
+        },
+        "cpu_pre_present_ms": {
+          "median": 1.5606,
+          "p95": 2.2955,
+          "p99": 2.7664,
+          "max": 3.7574
+        },
+        "instance_gather_ms": {
+          "median": 0.0549,
+          "p95": 0.1017,
+          "p99": 0.1553,
+          "max": 0.4458
+        },
+        "world_update_ms": {
+          "median": 0.0117,
+          "p95": 0.0201,
+          "p99": 0.068,
+          "max": 0.885
+        },
+        "gpu_renderer_ms": {
+          "median": 0.4100960068171844,
+          "p95": 0.45196799328550696,
+          "p99": 0.5388159770518541,
+          "max": 1.1866879649460316
+        }
+      },
+      "main_direct_draws": 1050.0,
+      "texture_visibility_objects_max": 0
+    },
+    "after-2": {
+      "capture": "build/perf-cleanup-final-comparison/after-2/capture/20261106-040039-224-40072-0",
+      "executable_sha256": "0fb79b666eea18d0a03f5212ffc0937edb71e8e832f11a3e3ae49385af5343c3",
+      "samples": 3998,
+      "timings_ms": {
+        "cpu_record_ms": {
+          "median": 0.6174,
+          "p95": 1.0483,
+          "p99": 1.3569,
+          "max": 3.8997
+        },
+        "cpu_pre_present_ms": {
+          "median": 0.9223,
+          "p95": 1.4307,
+          "p99": 1.7961,
+          "max": 4.2873
+        },
+        "instance_gather_ms": {
+          "median": 0.0101,
+          "p95": 0.016,
+          "p99": 0.03,
+          "max": 0.1948
+        },
+        "world_update_ms": {
+          "median": 0.0132,
+          "p95": 0.0213,
+          "p99": 0.0575,
+          "max": 0.5588
+        },
+        "gpu_renderer_ms": {
+          "median": 0.34099200274795294,
+          "p95": 0.3828160115517676,
+          "p99": 0.4574719932861626,
+          "max": 1.140095992013812
+        },
+        "texture_visibility_ms": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.5509
+        }
+      },
+      "main_direct_draws": 395.0,
+      "texture_visibility_objects_max": 289,
+      "main_visible_instances": [
+        133
+      ],
+      "main_culled_instances": [
+        412
+      ],
+      "transparent_direct_draws": [
+        93
+      ]
+    },
+    "before-indirect": {
+      "capture": "build/perf-cleanup-final-comparison/before-indirect/capture/20261106-040052-984-10360-0",
+      "executable_sha256": "bcb6c961bb1ce5814b8113a91f2bfcb7e756ea6f490c05e659cff4a3fbce9585",
+      "samples": 3998,
+      "timings_ms": {
+        "cpu_record_ms": {
+          "median": 0.9211,
+          "p95": 1.5297,
+          "p99": 1.9365,
+          "max": 2.8928
+        },
+        "cpu_pre_present_ms": {
+          "median": 1.3035,
+          "p95": 2.0109,
+          "p99": 2.495,
+          "max": 3.5951
+        },
+        "instance_gather_ms": {
+          "median": 0.0523,
+          "p95": 0.0958,
+          "p99": 0.167,
+          "max": 0.4383
+        },
+        "world_update_ms": {
+          "median": 0.0113,
+          "p95": 0.0191,
+          "p99": 0.0579,
+          "max": 0.7837
+        },
+        "gpu_renderer_ms": {
+          "median": 0.4067840054631233,
+          "p95": 0.4656320088542998,
+          "p99": 0.62534399330616,
+          "max": 1.2641920475289226
+        }
+      },
+      "main_direct_draws": 228.0,
+      "texture_visibility_objects_max": 0
+    },
+    "after-indirect": {
+      "capture": "build/perf-cleanup-final-comparison/after-indirect/capture/20261106-040108-068-43580-0",
+      "executable_sha256": "0fb79b666eea18d0a03f5212ffc0937edb71e8e832f11a3e3ae49385af5343c3",
+      "samples": 3998,
+      "timings_ms": {
+        "cpu_record_ms": {
+          "median": 0.7959,
+          "p95": 1.3492,
+          "p99": 1.7159,
+          "max": 2.4533
+        },
+        "cpu_pre_present_ms": {
+          "median": 1.12725,
+          "p95": 1.7831,
+          "p99": 2.2546,
+          "max": 3.0887
+        },
+        "instance_gather_ms": {
+          "median": 0.0107,
+          "p95": 0.0175,
+          "p99": 0.0382,
+          "max": 0.2353
+        },
+        "world_update_ms": {
+          "median": 0.0136,
+          "p95": 0.0229,
+          "p99": 0.0852,
+          "max": 0.5118
+        },
+        "gpu_renderer_ms": {
+          "median": 0.40511999395675957,
+          "p95": 0.4597119987010956,
+          "p99": 0.5328960251063108,
+          "max": 1.139424042776227
+        },
+        "texture_visibility_ms": {
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.4962
+        }
+      },
+      "main_direct_draws": 93.0,
+      "texture_visibility_objects_max": 289,
+      "main_visible_instances": [
+        133
+      ],
+      "main_culled_instances": [
+        412
+      ],
+      "transparent_direct_draws": [
+        93
+      ]
+    }
+  },
+  "limitations": [
+    "Saved room has 545 instances, versus 4630 in the live capture; live-world improvement needs a new capture.",
+    "Hidden-window CPU/GPU timings do not establish visible-window frame pacing. Absolute CPU timings varied between benchmark series; comparisons here use alternating runs from the final series.",
+    "Adaptive texture hysteresis causes small resident-memory differences between runs; memory savings are not claimed.",
+    "Four missing-resource observations persist in this saved bundle in every run.",
+    "Frame 6000 is excluded from every run: after-1 had one pending refinement there. Final screenshot frame 9999 is excluded.",
+    "Texture object work is capped at 512 per frame with a 250 microsecond soft deadline checked every 32 objects; reset, projector and publication work is additional."
+  ],
+  "workload": {
+    "instances": 545,
+    "opaque_candidates": 822,
+    "transparent_candidates": 228,
+    "candidate_triangles": 2397969,
+    "ready_meshes": 451,
+    "ready_textures": 544,
+    "pending_resources": 0,
+    "failed_resources": 4
+  },
+  "direct_comparison": {
+    "cpu_record_ms": {
+      "before_median_ms": 1.166875,
+      "after_median_ms": 0.61315,
+      "change_percent": -47.45366898768077
+    },
+    "cpu_pre_present_ms": {
+      "before_median_ms": 1.55,
+      "after_median_ms": 0.9163250000000001,
+      "change_percent": -40.88225806451613
+    },
+    "instance_gather_ms": {
+      "before_median_ms": 0.0542,
+      "after_median_ms": 0.01005,
+      "change_percent": -81.45756457564576
+    },
+    "world_update_ms": {
+      "before_median_ms": 0.01165,
+      "after_median_ms": 0.0132,
+      "change_percent": 13.30472103004292
+    },
+    "gpu_renderer_ms": {
+      "before_median_ms": 0.410392000048887,
+      "after_median_ms": 0.34142400545533746,
+      "change_percent": -16.80539449729378
+    }
+  },
+  "images": {
+    "direct_pair_1": {
+      "mean_absolute_rgb_difference_0_255": 0.08331692412154133,
+      "note": "Visual differences are small; separate renderer tests check synthetic direct/indirect agreement within one channel level, skinned geometry, and off-camera reflections."
+    },
+    "direct_pair_2": {
+      "mean_absolute_rgb_difference_0_255": 0.041698636337916595,
+      "note": "Visual differences are small; separate renderer tests check synthetic direct/indirect agreement within one channel level, skinned geometry, and off-camera reflections."
+    }
+  },
+  "tests": {
+    "release": [
+      "avatar_renderer",
+      "avatar_renderer_indirect",
+      "camera",
+      "frame_metrics",
+      "index_page_metrics",
+      "index_pages",
+      "indirect_image",
+      "performance_capture",
+      "performance_capture_renderer",
+      "renderer",
+      "renderer_indirect",
+      "renderer_no_tearing",
+      "ui",
+      "ui_indirect",
+      "ui_indirect_metrics",
+      "world_hidden",
+      "world_logout",
+      "world_renderer",
+      "world_residency"
+    ],
+    "graphics_validation": [
+      "avatar_renderer",
+      "avatar_renderer_indirect",
+      "camera",
+      "performance_capture",
+      "performance_capture_renderer",
+      "renderer",
+      "renderer_indirect",
+      "world_hidden",
+      "world_renderer",
+      "world_residency"
+    ],
+    "regressions": [
+      "frustum side, near and far intersections; viewport aspect; independent probe frustum",
+      "off-camera reflected emitter; dynamic probe exclusions; borrowed/contiguous image equivalence",
+      "1025-object incremental scan; shared demand; removal between slices; camera turn; quality toggle; reset; live pose references",
+      "existing direct/indirect skinning, renderer materials, terrain, transparency, residency, UI and capture checks"
+    ]
+  }
+}

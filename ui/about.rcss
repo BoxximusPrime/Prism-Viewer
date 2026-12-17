@@ -1,0 +1,10 @@
+#about { left: 34vw; top: 18vh; width: 520dp; height: 560dp; min-width: 380dp; min-height: 260dp; padding: 12dp; }
+#about .window-content { display: flex; flex-direction: column; }
+#about-rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.about-section { margin-top: 12dp; padding-bottom: 4dp; color: var(--muted); font-size: 12dp; border-bottom: 1dp #303030; }
+.about-row { display: flex; padding: 3dp 0; }
+.about-label { flex-shrink: 0; width: 120dp; color: var(--muted); }
+.about-value { flex: 1 1 0; min-width: 0; word-break: break-word; }
+.about-actions { display: flex; justify-content: flex-end; gap: 8dp; padding-top: 10dp; flex-shrink: 0; }
+.about-actions button { min-width: 72dp; }
+.about-section:first-child { margin-top: 0; }

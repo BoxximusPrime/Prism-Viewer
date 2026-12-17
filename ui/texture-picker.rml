@@ -1,0 +1,50 @@
+<template name="texture-picker"><head></head><body>
+<prism-window id="texture-picker" class="hidden window-animated" title="Choose texture">
+<div class="picker-layout">
+    <div class="picker-heading"><div id="picker-target" class="picker-target"></div></div>
+    <div class="picker-main">
+        <div class="picker-rail">
+            <button id="picker-source-recent" class="picker-source" data-source="recent"><span>Recent</span><span id="picker-count-recent" class="picker-count"></span></button>
+            <button id="picker-source-inventory" class="picker-source selected" data-source="inventory"><span>Inventory</span><span id="picker-count-inventory" class="picker-count"></span></button>
+            <button id="picker-source-library" class="picker-source" data-source="library"><span>Library</span><span id="picker-count-library" class="picker-count"></span></button>
+            <button id="picker-source-local" class="picker-source" data-source="local"><span>Local files</span><span id="picker-count-local" class="picker-count"></span></button>
+            <button id="picker-source-scene" class="picker-source" data-source="scene"><span>In the scene</span><span id="picker-count-scene" class="picker-count"></span></button>
+            <div class="picker-rule"></div>
+            <div class="picker-rail-title">Quick picks</div>
+            <div id="picker-quick" class="picker-quick"></div>
+            <div class="picker-spacer"></div>
+            <button id="picker-pipette" title="Click a face in the world to use its texture, if it is yours">Pick from world</button>
+        </div>
+        <div class="picker-pane">
+            <div class="picker-toolbar">
+                <input id="picker-search" type="text" maxlength="200" placeholder="Search, or paste a UUID you own" />
+                <button id="picker-view-grid" class="picker-view selected" title="Thumbnails">Grid</button>
+                <button id="picker-view-list" class="picker-view" title="Names">List</button>
+            </div>
+            <div class="picker-context"><div id="picker-context"></div><button id="picker-add-files" class="gone">Add files</button></div>
+            <div id="picker-grid" class="picker-grid"></div>
+            <div id="picker-footnote" class="picker-footnote gone"></div>
+        </div>
+        <div class="picker-side">
+            <div id="picker-preview" class="picker-preview picker-checker"><img id="picker-preview-image" class="gone" /><div id="picker-preview-status"></div></div>
+            <div id="picker-name" class="picker-name"></div>
+            <div id="picker-meta" class="picker-meta"></div>
+            <div id="picker-note" class="picker-note gone"></div>
+            <div class="picker-spacer"></div>
+            <div class="picker-actions">
+                <button id="picker-copy-uuid" class="gone" title="Copy this texture's UUID">Copy UUID</button>
+                <button id="picker-remove-file" class="gone" title="Stop using this file">Remove</button>
+            </div>
+        </div>
+    </div>
+    <div class="picker-footer">
+        <div class="picker-check"><input id="picker-live" type="checkbox" checked="" /><label for="picker-live">Preview on object</label></div>
+        <div id="picker-was" class="picker-was"></div>
+        <div class="picker-spacer"></div>
+        <button id="picker-revert">Revert</button>
+        <button id="picker-cancel">Cancel</button>
+        <button id="picker-use" class="primary">Use</button>
+    </div>
+</div>
+</prism-window>
+</body></template>

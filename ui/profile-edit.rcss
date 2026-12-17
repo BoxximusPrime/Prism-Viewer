@@ -1,0 +1,22 @@
+/* Edit Profile window (src/ui_profile_edit.cpp); shares the profile window's tabs and layout. */
+#profile-edit { left: 20vw; top: 10vh; width: 640dp; height: 560dp; max-width: 96vw; max-height: 90vh; min-width: 520dp; min-height: 440dp; padding: 12dp; }
+#profile-edit .gone { display: none; }
+.pe-page { overflow-y: auto; }
+#profile-edit .pe-photo { flex-shrink: 0; width: 180dp; height: 180dp; padding: 0; margin-bottom: 10dp; border-radius: 5dp; overflow: hidden; cursor: pointer; }
+#profile-edit .pe-photo img { display: block; width: 100%; height: 100%; pointer-events: none; }
+#profile-edit .pe-photo:hover { border-color: var(--accent); }
+.pe-text { display: block; flex: 1 1 auto; min-height: 120dp; width: 100%; box-sizing: border-box; white-space: pre-wrap; }
+.pe-picks { display: flex; flex-direction: row; flex: 1 1 0; min-height: 0; }
+.pe-pick-column { display: flex; flex-direction: column; width: 190dp; flex-shrink: 0; margin-right: 12dp; }
+.pe-picks-list { flex: 1 1 0; }
+.pe-pick-buttons { display: flex; flex-direction: row; flex-shrink: 0; margin-top: 6dp; }
+.pe-pick-buttons button { flex: 1 1 0; margin-right: 4dp; }
+.pe-pick-row { display: block; width: 100%; text-align: left; padding: 7dp; margin-bottom: 4dp; white-space: normal; word-break: break-word; }
+.pe-pick-row.selected { background-color: #2c4f37; border-color: #568764; }
+.pe-pick-detail { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; }
+#pe-pick-name { flex-shrink: 0; width: 100%; margin-bottom: 8dp; box-sizing: border-box; }
+#profile-edit .pe-pick-photo { width: 100%; height: 150dp; }
+#pe-pick-location { flex-shrink: 0; margin-top: 6dp; color: var(--muted); font-size: 12dp; }
+.pe-footer { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; margin-top: 10dp; }
+#pe-status { flex: 1 1 0; color: var(--muted); font-size: 12dp; }
+.pe-footer button { margin-left: 8dp; }

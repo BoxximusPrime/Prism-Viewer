@@ -1,0 +1,120 @@
+.outfits-window { left: 100dp; top: 70dp; width: 500dp; height: 600dp; min-width: 340dp; min-height: 300dp; max-width: 94vw; max-height: 90vh; padding: 10dp; }
+.outfits-window .window-content { display: flex; flex-direction: column; overflow: hidden; }
+.outfits-tabs, .friends-tabs {
+    display: flex; flex-shrink: 0; gap: 4dp; padding: 2dp; margin-bottom: 10dp;
+    background-color: #151515; decorator: vertical-gradient(#111111 #232323) padding-box;
+    border: 1dp #2f2f2f; border-top-color: #0b0b0b; border-bottom-color: #444444; border-radius: 14dp;
+}
+.outfits-tabs button, .friends-tabs button {
+    flex: 1 1 auto; min-width: 0; height: 32dp; padding: 6dp 4dp; line-height: 18dp;
+    font-size: 12dp; white-space: nowrap; color: #b0b0b0;
+    background-color: transparent; border: 1dp transparent; border-radius: 11dp;
+}
+.outfits-tabs button:hover, .friends-tabs button:hover { background-color: #2f2f2f; color: #e9e9e9; }
+.outfits-tabs button.selected, .friends-tabs button.selected {
+    background-color: #31563e; decorator: vertical-gradient(#416e50 #2c4f39) padding-box;
+    border-color: #477557; border-top-color: #719a7c; border-bottom-color: #24432f; color: #f6f6f6;
+}
+.outfits-tabs button.selected:hover, .friends-tabs button.selected:hover { decorator: vertical-gradient(#4b7b5b #345b42) padding-box; }
+.outfits-tabs button:active, .friends-tabs button:active { background-color: #242424; }
+.outfits-tabs button.selected:active, .friends-tabs button.selected:active { decorator: vertical-gradient(#2c4f39 #365e43) padding-box; }
+.outfits-tabs button:focus, .friends-tabs button:focus { border-color: #a0d7af; }
+.outfits-body { flex: 1 1 0; min-height: 0; overflow-y: auto; background-color: #131313; border: 1dp #3a3a3a; border-radius: 6dp; padding: 5dp; }
+.outfits-body.gallery { display: flex; flex-wrap: wrap; align-content: flex-start; }
+.outfit-row { display: block; width: 100%; min-height: 30dp; padding: 5dp 8dp; text-align: left; }
+.outfit-row.selected, .outfit-card.selected { background-color: #315d3e; }
+.outfit-row:hover, .outfit-card:hover { background-color: #2f2f2f; }
+.outfit-card { width: 145dp; height: 170dp; margin: 3dp; padding: 5dp; text-align: center; }
+.outfit-card img { display: block; width: 110dp; height: 110dp; margin: 4dp auto 8dp; pointer-events: none; }
+.outfit-card span { display: block; overflow: hidden; white-space: nowrap; pointer-events: none; }
+.outfit-item { padding: 5dp 10dp 5dp 24dp; color: #c7c7c7; }
+/* Worn tab: one group per wearable type, clothing layers outermost first and draggable within their group. */
+.worn-group { margin-bottom: 8dp; }
+.worn-group-title { display: flex; align-items: center; padding: 4dp 6dp 3dp 6dp; border-bottom: 1dp #3a3a3a; color: #9fb3a5; font-size: 12dp; font-weight: bold; }
+.worn-group-name { flex: 1 1 0; min-width: 0; pointer-events: none; }
+.worn-group-hint { flex-shrink: 0; color: #787878; font-size: 11dp; font-weight: normal; pointer-events: none; }
+.worn-group-items { padding: 2dp 0dp 0dp 6dp; }
+.outfit-item.worn-item { display: flex; align-items: center; height: 24dp; padding: 0dp 6dp; border-radius: 3dp; color: #e8e8e8; font-size: 13dp; border-top: 2dp transparent; border-bottom: 2dp transparent; }
+.outfit-item.worn-item:hover { background-color: #292929; }
+.outfit-item.worn-item.movable { cursor: move; }
+.outfit-item.worn-item.selected { background-color: #2f4a37; }
+.outfit-item.worn-item, .outfit-contents .outfit-item { position: relative; }
+.outfit-item.worn-item .wear-pending { left: 6dp; top: 4dp; }
+.outfit-contents .outfit-item .wear-pending { left: 0dp; top: 4dp; }
+.worn-item-point { flex-shrink: 0; padding-left: 10dp; color: #868686; font-size: 12dp; white-space: nowrap; pointer-events: none; }
+.outfit-item.worn-item.dragging { background-color: #315d3e; color: #ffffff; }
+.outfit-item.worn-item.drop-before { border-top-color: #65c589; }
+.outfit-item.worn-item.drop-after { border-bottom-color: #65c589; }
+.outfit-section { margin-bottom: 3dp; border: 1dp #3b3b3b; border-radius: 7dp; background-color: #1a1a1a; }
+.outfit-section.selected { border-color: #707070; }
+.outfit-header {
+    display: flex; align-items: center; gap: 9dp; width: 100%; height: 28dp; padding: 9dp 10dp;
+    text-align: left; color: #dedede; background-color: #292929;
+    border: 1dp #3C3C3C;
+}
+.outfit-header:hover { decorator: vertical-gradient(#404040 #323232) padding-box; color: #f4f4f4; }
+.outfit-section.expanded .outfit-header { decorator: vertical-gradient(#454545 #363636) padding-box; color: #f4f4f4; border-radius: 6dp 6dp 0dp 0dp; }
+.outfit-section.expanded .outfit-header:hover { decorator: vertical-gradient(#505050 #404040) padding-box; }
+.outfit-header:active, .outfit-section.expanded .outfit-header:active { decorator: vertical-gradient(#252525 #333333) padding-box; }
+.outfit-header:focus { border-color: #c6c6c6; }
+.outfit-chevron { width: 12dp; height: 12dp; flex-shrink: 0; pointer-events: none; }
+.outfit-header-icon { width: 18dp; height: 18dp; flex-shrink: 0; pointer-events: none; }
+.outfit-header-name { flex: 1 1 0; min-width: 0; word-break: break-word; pointer-events: none; }
+.outfit-header.worn { border-left: 3dp #65c589; background-color:#395945; }
+.outfit-header.worn .outfit-header-name { color: #9ee7b8; font-weight: bold; }
+.outfit-header-date { flex-shrink: 0; color: #b8b8b8; font-size: 11dp; white-space: nowrap; pointer-events: none; }
+.outfit-contents { margin: 4dp 12dp 10dp 27dp; padding-left: 12dp; border-left: 1dp #484848; }
+.outfit-contents .outfit-item { display: flex; align-items: center; box-sizing: border-box; width: 100%; height: 24dp; min-width: 0; padding: 0; text-align: left; border-color: transparent; border-radius: 3dp; color: #c9c9c9; font-size: 13dp; }
+.outfit-item-icon { width: 16dp; height: 16dp; margin-right: 10dp; flex-shrink: 0; pointer-events: none; }
+.outfit-item-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; clip: always; pointer-events: none; }
+.outfit-contents .outfit-item:hover { background-color: #303030; }
+.outfit-contents .outfit-item.selected { background-color: #454545; color: #f4f4f4; }
+.outfit-item.attached, .outfit-contents .outfit-item.attached { color: #fff; font-weight: bold; }
+.outfit-contents .outfit-item:focus { border-color: #888888; }
+#outfit-item-menu { width: 170dp; z-index: 10; }
+#collection-set-menu, #collection-item-menu { width: 170dp; z-index: 10; }
+#collection-item-menu button.gone { display: none; }
+#outfit-header-menu { width: 190dp; max-height: 100%; box-sizing: border-box; overflow-y: auto; z-index: 10; }
+@media (max-width: 600dp) { .outfits-window { left: 3vw; top: 5vh; } }
+
+.outfits-save-row { display: flex; gap: 5dp; margin-bottom: 6dp; }
+.outfits-save-row input { flex: 1 1 0; min-width: 0; }
+#outfits-status { color: #cacaca; font-size: 12dp; }
+
+.collections-panel { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.collections-toolbar { display: flex; align-items: center; gap: 5dp; margin-bottom: 8dp; flex-shrink: 0; }
+.collections-toolbar button { flex: 0 0 auto; height: 28dp; box-sizing: border-box; padding: 4dp 10dp; font-size: 12dp; white-space: nowrap; }
+.collections-toolbar select, .collections-toolbar input { flex: 1 1 0; min-width: 0; height: 28dp; }
+.collections-categories-bar select { min-width: 120dp; }
+.collections-view { margin-left: 4dp; }
+.collections-set-bar { margin: 8dp 0 0; }
+.collections-spacer { flex: 1 1 0; }
+#collections-wear { padding-left: 16dp; padding-right: 16dp; }
+#collections-sets, #collections-items { flex: 1 1 0; min-height: 0; overflow-y: auto; background-color: #131313; border: 1dp #3a3a3a; border-radius: 6dp; padding: 5dp; }
+#collections-sets .outfit-section { margin-bottom: 3dp; }
+.outfit-contents .collection-entry { cursor: default; }
+/* The set (or outfit) item editor: its own window, rows dragged into order like the Wearing tab's layers. */
+#collections-editor { left: 620dp; top: 90dp; width: 380dp; height: 470dp; min-width: 300dp; min-height: 260dp; max-width: 94vw; max-height: 90vh; }
+#collections-editor .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 10dp; }
+#collections-set-name { flex-shrink: 0; margin-bottom: 8dp; }
+#collections-set-name.gone { display: none; }
+.collections-editor-actions { margin: 8dp 0 0; }
+.collection-item { display: flex; align-items: center; gap: 8dp; height: 28dp; padding: 0 8dp; border-radius: 4dp; border-top: 2dp transparent; border-bottom: 2dp transparent; cursor: move; color: #c9c9c9; }
+.collection-item:hover { background-color: #262626; }
+.collection-item.dragging { background-color: #315d3e; color: #ffffff; }
+.collection-item.drop-before { border-top-color: #65c589; }
+.collection-item.drop-after { border-bottom-color: #65c589; }
+.collection-item-icon { width: 16dp; height: 16dp; flex-shrink: 0; pointer-events: none; }
+.collection-item-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.collection-item.worn .collection-item-name { color: #ffffff; font-weight: bold; }
+.collection-item-worn { flex-shrink: 0; color: #7a7a7a; font-size: 12dp; pointer-events: none; }
+#collections-panel.gone, #collections-name-row.gone, #collections-sets.gone, #outfits-body.gone, #outfits-save-row.gone { display: none; }
+
+#collections-sets.gallery { display: flex; flex-wrap: wrap; align-content: flex-start; }
+#collections-sets.gallery.gone { display: none; }
+
+#collections-category-actions.gone, #collections-set-actions.gone { display: none; }
+#outfits-toolbar.gone, #outfits-toolbar .gone { display: none; }
+/* Dragging from the inventory: every place items can be dropped into a set shows it, the one under the pointer more so. */
+body.inventory-dragging .collection-drop, body.inventory-dragging #collections-items { border-color: #d23c3c; }
+.collection-drop.drop-hover, #collections-items.drop-hover { border-color: #ff5a5a; background-color: #2a1414; }

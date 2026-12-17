@@ -1,0 +1,6 @@
+<template name="about"><head></head><body>
+<prism-window id="about" title="About Prism" class="hidden window-animated">
+    <div id="about-rows"></div>
+    <div class="about-actions"><button id="about-logs">Open logs</button><button id="about-copy" class="primary">Copy</button></div>
+</prism-window>
+</body></template>

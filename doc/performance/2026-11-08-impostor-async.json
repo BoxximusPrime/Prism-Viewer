@@ -1,0 +1,332 @@
+{
+  "date": "2026-11-08",
+  "changes": [
+    "Refresh cached impostor poses asynchronously on up to two background workers, with immutable task state and no frame-thread join/assistance.",
+    "Retain current root movement; invalidate late poses after outfit, animation, parent, detail or world lifetime changes."
+  ],
+  "workload": {
+    "avatars": 32,
+    "full_detail": 12,
+    "impostors": 20,
+    "camera": [
+      45,
+      250,
+      1375,
+      -1,
+      0,
+      -0.35
+    ],
+    "replay": "build/avatars-20261105-035100-2040.events",
+    "asset_bundle": "build/avatars-20261105-035100-2040-assets",
+    "fixed_tick": true,
+    "indirect": true,
+    "avatar_workers": "auto",
+    "warmup_frames": 3200,
+    "capture_seconds": 5
+  },
+  "captures": [
+    "build\\impostor-async-before\\20261108-081846-706-17440-0",
+    "build\\impostor-async-after\\20261108-082429-504-20892-0"
+  ],
+  "common_frames": {
+    "first": 3201,
+    "last": 4104,
+    "count": 904
+  },
+  "comparison": {
+    "frame_interval_ms": {
+      "before": {
+        "median": 5.190799999999999,
+        "p95": 7.873399999999999,
+        "p99": 9.292399999999999,
+        "mean": 5.441387721238938
+      },
+      "after": {
+        "median": 5.4254999999999995,
+        "p95": 6.6667000000000005,
+        "p99": 7.8203000000000005,
+        "mean": 5.523989380530973
+      }
+    },
+    "cpu_pre_present_ms": {
+      "before": {
+        "median": 4.9172,
+        "p95": 7.6396,
+        "p99": 8.2999,
+        "mean": 5.121014491150443
+      },
+      "after": {
+        "median": 5.08555,
+        "p95": 6.1877,
+        "p99": 6.7345,
+        "mean": 5.179216703539823
+      }
+    },
+    "cpu_app_prepare_ms": {
+      "before": {
+        "median": 1.3665,
+        "p95": 3.4872,
+        "p99": 3.8309,
+        "mean": 1.5615825221238937
+      },
+      "after": {
+        "median": 1.3747,
+        "p95": 1.6886,
+        "p99": 1.9998,
+        "mean": 1.4043596238938054
+      }
+    },
+    "cpu_renderer_pre_present_ms": {
+      "before": {
+        "median": 3.503,
+        "p95": 4.474,
+        "p99": 4.8673,
+        "mean": 3.559431969026549
+      },
+      "after": {
+        "median": 3.6646,
+        "p95": 4.6842,
+        "p99": 5.1631,
+        "mean": 3.7748570796460177
+      }
+    },
+    "avatar_begin_ms": {
+      "before": {
+        "median": 0.2347,
+        "p95": 0.2594,
+        "p99": 0.3071,
+        "mean": 0.2382296460176991
+      },
+      "after": {
+        "median": 0.24015,
+        "p95": 0.2733,
+        "p99": 0.377,
+        "mean": 0.24602090707964602
+      }
+    },
+    "avatar_gather_ms": {
+      "before": {
+        "median": 0.21595,
+        "p95": 0.2357,
+        "p99": 0.2642,
+        "mean": 0.21886360619469025
+      },
+      "after": {
+        "median": 0.2215,
+        "p95": 0.2499,
+        "p99": 0.3392,
+        "mean": 0.22627024336283186
+      }
+    },
+    "avatar_finish_ms": {
+      "before": {
+        "median": 0.9863999999999999,
+        "p95": 3.1138,
+        "p99": 3.4355,
+        "mean": 1.1838103982300885
+      },
+      "after": {
+        "median": 0.9923,
+        "p95": 1.2656,
+        "p99": 1.5312,
+        "mean": 1.0095685840707964
+      }
+    },
+    "avatar_join_ms": {
+      "before": {
+        "median": 0.6804,
+        "p95": 2.7665,
+        "p99": 3.0555,
+        "mean": 0.8853494469026548
+      },
+      "after": {
+        "median": 0.6770499999999999,
+        "p95": 0.8767,
+        "p99": 1.1125,
+        "mean": 0.6861733407079647
+      }
+    },
+    "avatar_worker_ms": {
+      "before": {
+        "median": 4.29835,
+        "p95": 6.8812999999999995,
+        "p99": 7.8674,
+        "mean": 4.563247123893805
+      },
+      "after": {
+        "median": 4.3843,
+        "p95": 5.414000000000001,
+        "p99": 6.0235,
+        "mean": 4.478402765486726
+      }
+    },
+    "avatar_publication_ms": {
+      "before": {
+        "median": 0.05,
+        "p95": 0.0653,
+        "p99": 0.1223,
+        "mean": 0.05255973451327434
+      },
+      "after": {
+        "median": 0.0535,
+        "p95": 0.0655,
+        "p99": 0.1257,
+        "mean": 0.05576117256637168
+      }
+    },
+    "avatar_scene_ms": {
+      "before": {
+        "median": 0.23570000000000002,
+        "p95": 0.305,
+        "p99": 0.3831,
+        "mean": 0.2443480088495575
+      },
+      "after": {
+        "median": 0.2537,
+        "p95": 0.3466,
+        "p99": 0.5508,
+        "mean": 0.2660855088495575
+      }
+    },
+    "draw_prepare_ms": {
+      "before": {
+        "median": 1.09455,
+        "p95": 1.3653,
+        "p99": 1.4663,
+        "mean": 1.1195319690265486
+      },
+      "after": {
+        "median": 1.18975,
+        "p95": 1.4856,
+        "p99": 1.7087999999999999,
+        "mean": 1.2108071902654867
+      }
+    },
+    "gpu_renderer_ms": {
+      "before": {
+        "median": 2.20395193900913,
+        "p95": 2.234304090961814,
+        "p99": 2.27542407810688,
+        "mean": 2.1985136291869316
+      },
+      "after": {
+        "median": 2.223167917691171,
+        "p95": 2.9121600091457367,
+        "p99": 3.1350720673799515,
+        "mean": 2.3488183353875094
+      }
+    },
+    "avatars": {
+      "before": {
+        "median": 32.0,
+        "p95": 32.0,
+        "p99": 32.0,
+        "mean": 32.0
+      },
+      "after": {
+        "median": 32.0,
+        "p95": 32.0,
+        "p99": 32.0,
+        "mean": 32.0
+      }
+    },
+    "impostor_full": {
+      "before": {
+        "median": 12.0,
+        "p95": 12.0,
+        "p99": 12.0,
+        "mean": 12.0
+      },
+      "after": {
+        "median": 12.0,
+        "p95": 12.0,
+        "p99": 12.0,
+        "mean": 12.0
+      }
+    },
+    "impostor_cached": {
+      "before": {
+        "median": 20.0,
+        "p95": 20.0,
+        "p99": 20.0,
+        "mean": 20.0
+      },
+      "after": {
+        "median": 20.0,
+        "p95": 20.0,
+        "p99": 20.0,
+        "mean": 20.0
+      }
+    },
+    "avatar_poses_reused": {
+      "before": {
+        "median": 20.0,
+        "p95": 20.0,
+        "p99": 20.0,
+        "mean": 18.393805309734514
+      },
+      "after": {
+        "median": 20.0,
+        "p95": 20.0,
+        "p99": 20.0,
+        "mean": 18.393805309734514
+      }
+    }
+  },
+  "async_after": {
+    "avatar_async_jobs": {
+      "median": 0.0,
+      "p95": 12.0,
+      "p99": 12.0,
+      "mean": 1.6061946902654867
+    },
+    "avatar_async_pending": {
+      "median": 0.0,
+      "p95": 12.0,
+      "p99": 12.0,
+      "mean": 1.6061946902654867
+    },
+    "avatar_async_published": {
+      "median": 0.0,
+      "p95": 12.0,
+      "p99": 12.0,
+      "mean": 1.6061946902654867
+    },
+    "avatar_async_discarded": {
+      "median": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "mean": 0.0
+    },
+    "avatar_async_worker_ms": {
+      "median": 0.0,
+      "p95": 2.3514,
+      "p99": 2.5595999999999997,
+      "mean": 0.33702466814159293
+    }
+  },
+  "limits": "Single controlled replay pair; different workload from the populated live region. Frame intervals are compared on common replay frame numbers with the first shared interval excluded. Worker time overlaps frame work and is not added to frame duration.",
+  "validation": {
+    "builds": [
+      "release",
+      "validation"
+    ],
+    "tests": {
+      "release": [
+        "avatar_frame",
+        "avatar_pool",
+        "performance_capture"
+      ],
+      "validation": [
+        "avatar_frame",
+        "avatar_pool",
+        "performance_capture",
+        "avatar_renderer",
+        "avatar_renderer_indirect",
+        "performance_capture_renderer"
+      ]
+    },
+    "result": "All passed; no compiler warnings or errors."
+  },
+  "result": "The controlled replay reduced p95 avatar join time from 2.7665 to 0.8767 ms and p95 frame interval from 7.8734 to 6.6667 ms. Median frame interval increased from 5.1908 to 5.4255 ms; this establishes reduced refresh stalls, not an average-FPS improvement in the live region."
+}

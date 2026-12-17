@@ -1,0 +1,8 @@
+<template name="worn-attachments"><head></head><body>
+<prism-window id="worn-attachments" title="Worn attachments" class="hidden">
+    <input id="worn-filter" type="text" maxlength="128" placeholder="Search attachment names or points" />
+    <div class="worn-header"><span class="worn-point">Attachment point</span><span class="worn-name">Attachment</span><span class="worn-creator">Creator</span></div>
+    <div id="worn-list" title="Hover over an attachment to outline it on the avatar. Double-click to open its creator's profile."></div>
+    <div id="worn-status"></div>
+</prism-window>
+</body></template>

@@ -1,0 +1,38 @@
+# DLSS
+
+Added 2026-12-06, not yet looked at by a person. **Settings → Graphics → Antialiasing → Method → NVIDIA DLSS** (`graphics.dlss`, `--dlss`) has NVIDIA's DLSS super resolution take the place of temporal antialiasing's resolve. Without resolution scaling it is DLAA (the scene at the window's size); with it, the render scale picks the quality mode: 75% and 67% Quality, 58% Balanced, 50% Performance. Turning it on turns temporal antialiasing on underneath, as resolution scaling does, so the scene is jittered and its motion written. Picking it in the settings also ticks resolution scaling (as picking Temporal does, since 2026-12-06); untick that for DLAA. Where DLSS cannot run (not an NVIDIA RTX GPU, an old driver, `nvngx_dlss.dll` missing), the viewer's own resolve runs and the log says why (`DLSS: ...`).
+
+Wanted because the viewer's own temporal antialiasing leaves ghosting that shows on how Second Life content is made.
+
+## Where it comes from
+
+NVIDIA DLSS SDK v310.9.16 (github.com/NVIDIA/DLSS, `third_party/dlss`): the NGX headers, `nvsdk_ngx_d.lib` (NGX's loader, dynamic CRT), and `nvngx_dlss.dll`, signed by NVIDIA, which the build copies beside `prism.exe`. Licence: `third_party/dlss/LICENSE.txt` (NVIDIA RTX SDKs licence): free to ship with the application, with NVIDIA's attribution and naming rules. NGX is started with a project id of the viewer's own (`src/dlss.cpp`), as NVIDIA asks of custom engines, and writes its log under `%LOCALAPPDATA%\Prism`.
+
+## How it fits
+
+- **Where.** In the `taa_resolve` stage of `Renderer::draw`, in place of the resolve's dispatch. DLSS writes the resolved image into the texture the resolve would have (`TemporalAA::history[output]`), so the particle canvas, bloom, sharpening, tone mapping and frame generation read it as before. Its time is counted in `gpu_taa_resolve_ms`; the capture manifest says whether it ran (`dlss`).
+- **Inputs** (`shaders/dlss.hlsl`, one dispatch at the scene's size, from what the resolve reads): the HDR scene before exposure; depth (with exact transparency, the depth that holds blended faces opaque where drawn); motion in the scene's UV without the jitter, the sky's from the camera's turn, and where a blended layer at least half opaque moves apart from what it covers, that layer's (as the resolve follows it); a bias mask, how much of a pixel to take from this frame alone: all of it under water, which keeps no history, and the share of blended layers moving apart from what the pixel follows; the exposure as a 1 × 1 texture. Jitter, reset on the resolve's own history breaks, and the frame interval.
+- **Not with photo mode's cut-out or lens.** Those need the resolve's matte and spread cover, so photo mode keeps the viewer's resolve. Switching between the two drops the history once.
+- **The feature** is made on the first frame and let go of whenever the targets are (resize, render scale), in `Renderer::release_targets`. If NVIDIA's runtime refuses a frame, the viewer's resolve runs from then on and the log says so.
+- Preset: NVIDIA's default for the mode (the transformer model, K, for DLAA, Quality and Balanced).
+
+## Not done
+
+- Not looked at in the viewer, not measured. Compare against the resolve with alternating `capture_run`s, `graphics.dlss` on and off, at the same scale; and look at ghosting where it showed: hair and blended faces moving over others, particles, water.
+- Particles are drawn after the resolve, as before, so they are never in DLSS's input.
+- Texture animation and scrolling textures write no motion; DLSS sees only their colour change.
+- The texture mip bias stays the resolve's (−0.75 + log2 of the scale); NVIDIA suggests about −1 + log2 of the scale.
+- No FSR or XeSS upscaling for other GPUs: they keep the viewer's resolve.
+
+## Frame generation
+
+Added 2026-12-06, checked offline only. **Settings → Graphics → Resolution → Generator** (`graphics.frame_generator`, `--frame-generator 0|2|3|4|6`) picks who makes the frames that **Frame generation** adds: AMD FSR (0, the default, any GPU) or NVIDIA DLSS at 2×, 3×, 4× or 6× the drawn frames. DLSS falls back to FSR where it cannot run, and the log says why (`Frame generation: NVIDIA DLSS unavailable (...)`). It reads the same inputs as FSR (`FrameGenerationTargets`: the scene before the interface, motion and depth from `shaders/frame_generation.hlsl`), so the same frames go without it.
+
+- **Where it comes from.** NVIDIA Streamline 2.14.16 (github.com/NVIDIA-RTX/Streamline, `third_party/streamline`): headers, and the signed `sl.interposer`, `sl.common`, `sl.dlss_g`, `sl.reflex`, `sl.pcl` and `nvngx_dlssg.dll`, which the build copies beside `prism.exe`. `src/streamline.cpp` checks the interposer's signature, loads it by full path and takes its entry points; nothing links against it. Licences: Streamline MIT (`third_party/licenses/NVIDIA-Streamline-MIT.txt`), Reflex (`NVIDIA-Reflex.txt`), the DLSS-G runtime under the RTX SDKs licence above.
+- **Manual hooking.** The renderer keeps its own device and factory. On an NVIDIA GPU that can run DLSS-G (RTX 40 or 50, a recent driver, hardware GPU scheduling), Streamline is started before the queues and they are made through its proxy of the device, so it sees them; then everything uses the native queues under the proxies (DXGI faults presenting through a proxy queue on its own swap chain). Elsewhere Streamline is shut down again at once and nothing changes.
+- **Swap chain.** With DLSS chosen, DLSS-G is loaded and the window's swap chain is made through Streamline's factory (`Renderer::make_swapchain`), from the proxy queue; off or FSR, DLSS-G is unloaded and DXGI's or AMD's swap chain is made again, as NVIDIA asks, so DLSS-G costs nothing while off. A change of multiplier keeps the swap chain. Generation is set off before a resize.
+- **Each frame.** The frame loop starts a Streamline frame after pacing and before the window's messages (`Renderer::begin_latency_frame`: a frame token, Reflex's sleep, the simulation's start); the draw marks simulation end and render start, then render end and present start and end around Present. Before the command list closes the inputs are tagged (valid only now: Streamline copies them) and the constants set: the projection without jitter, this frame's clip to the last frame's (both eye-relative), the jitter, the camera, near and far, reset where the antialiasing drops its history. Reflex low latency is on while DLSS-G is, as it requires.
+- **Shutdown.** Streamline goes before DLSS's NGX: both run on NVIDIA's NGX, and shutting NGX down under a loaded DLSS-G faults inside it.
+- **HDR.** DLSS-G passes scRGB through without generating, so under HDR output the swap chain is HDR10 while it is chosen (doc/hdr.md, "Frame generation").
+- **Checked** (offline, RTX 5090, 1280×720, `--frames` runs, which are not paced): DLSS-G presents 2 frames per drawn at 2× and 4 at 4×, with HDR on (HDR10) and off. An unfocused viewer paced to 15 drawn a second showed 1 per drawn, not looked into; FSR, no generation, and switching FSR → DLSS 3× → 6× → FSR → DLSS 2× → off while running all work, and every case closes cleanly. Not looked at by a person, not measured; how many frames it presents at a full drawn rate is unseen.
+- **Not done.** No Reflex without frame generation (it would need Streamline's swap chain all the time). The interface is not tagged as its own buffer (`kBufferTypeUIColorAndAlpha`): DLSS-G finds it only by its difference from the hudless copy, as FSR does, so interface edges over moving scenery may smear. Captures count drawn frames only (`frame_generator` in the manifest).

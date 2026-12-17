@@ -1,0 +1,90 @@
+/* Texture picker. Every rule is scoped to #texture-picker; the window opens beside the build window. */
+#texture-picker { left: auto; right: 474dp; top: 64dp; width: 760dp; height: 540dp; min-width: 560dp; min-height: 380dp; max-width: 96vw; max-height: 90vh; padding: 12dp; font-size: 13dp; }
+#texture-picker .window-content { display: flex; flex-direction: column; overflow: hidden; }
+#texture-picker .gone { display: none; }
+.picker-layout { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.picker-heading { display: flex; align-items: center; flex-shrink: 0; height: 22dp; margin-bottom: 8dp; }
+.picker-target { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 12dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-main { display: flex; flex: 1 1 0; min-height: 0; }
+.picker-spacer { flex: 1 1 0; }
+#texture-picker button { padding: 4dp 10dp; }
+#texture-picker .window-close { padding: 0; }
+
+/* Sources and quick picks. */
+.picker-rail { display: flex; flex-direction: column; width: 136dp; flex-shrink: 0; margin-right: 10dp; }
+#texture-picker button.picker-source { display: flex; align-items: center; height: 28dp; margin-bottom: 2dp; padding: 0 8dp; text-align: left; background-color: transparent; border-color: transparent; border-radius: var(--control-radius); transition: none; }
+#texture-picker button.picker-source:hover { background-color: #2f2f2f; }
+#texture-picker button.picker-source.selected { color: #f5f5f5; background-color: #393939; border-color: #555555; border-left: 2dp var(--accent); }
+.picker-source span { pointer-events: none; }
+.picker-count { margin-left: auto; padding: 0 5dp; font-size: 11dp; color: #b8b8b8; background-color: #333333; border-radius: 7dp; }
+.picker-rule { height: 1dp; margin: 8dp 0; background-color: #3e3e3e; }
+.picker-rail-title { margin: 0 0 4dp 8dp; font-size: 11dp; color: var(--muted); }
+.picker-quick { display: flex; flex-wrap: wrap; }
+#texture-picker .picker-quick button { width: 48%; margin: 0 2% 4dp 0; padding: 3dp 2dp; font-size: 11dp; white-space: nowrap; }
+#texture-picker #picker-pipette { margin-top: 8dp; }
+#texture-picker #picker-pipette.selected { color: #f5f5f5; background-color: #2b603b; border-color: #4eac69; }
+
+/* The list of textures. */
+.picker-pane { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+.picker-toolbar { display: flex; align-items: center; gap: 4dp; flex-shrink: 0; padding: 6dp; border-bottom: 1dp #353535; }
+#texture-picker #picker-search { flex: 1 1 0; min-width: 0; height: 28dp; padding: 3dp 8dp; }
+#texture-picker button.picker-view { padding: 4dp 8dp; font-size: 12dp; transition: none; }
+#texture-picker button.picker-view.selected { color: #f5f5f5; background-color: #2b603b; border-color: #4eac69; }
+.picker-context { display: flex; align-items: center; gap: 6dp; flex-shrink: 0; min-height: 28dp; padding: 2dp 8dp; font-size: 12dp; color: var(--muted); }
+#picker-context { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#texture-picker #picker-add-files { flex-shrink: 0; padding: 2dp 8dp; font-size: 12dp; }
+.picker-grid { display: flex; flex-wrap: wrap; align-content: flex-start; flex: 1 1 0; min-height: 0; padding: 2dp 4dp 6dp 6dp; overflow-y: auto; overflow-x: hidden; }
+.picker-grid scrollbarvertical { width: 8dp; margin-left: 4dp; }
+.picker-grid slidertrack { background-color: #1D1D1D; border-radius: 4dp; }
+.picker-grid scrollbarvertical sliderbar { width: 8dp; min-height: 20dp; background-color: var(--edge); border-radius: 4dp; }
+.picker-grid sliderarrowdec, .picker-grid sliderarrowinc { display: none; }
+#texture-picker button.picker-tile { display: block; position: relative; width: 86dp; margin: 0 4dp 4dp 0; padding: 4dp; text-align: left; background-color: transparent; border: 1dp transparent; border-radius: 6dp; transition: none; }
+#texture-picker button.picker-tile:hover { background-color: #212121; }
+#texture-picker button.picker-tile.selected { color: var(--text); background-color: #282828; border-color: var(--accent); }
+.picker-tile * { pointer-events: none; }
+.picker-swatch { position: relative; width: 76dp; height: 76dp; border-radius: 4dp; overflow: hidden; }
+.picker-swatch img { width: 76dp; height: 76dp; }
+.picker-swatch-empty { padding-top: 30dp; text-align: center; font-size: 11dp; color: var(--muted); }
+.picker-label { margin-top: 3dp; font-size: 11dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-badge { position: absolute; right: 7dp; top: 7dp; padding: 0 4dp; font-size: 10dp; line-height: 15dp; border-radius: 4dp; background-color: rgba(0, 0, 0, 190); color: #f09595; }
+.picker-badge.live { color: #6fdc8c; }
+.picker-unusable .picker-swatch { opacity: 0.55; }
+/* List view: one row per texture. */
+#texture-picker .picker-list button.picker-tile { display: flex; align-items: center; width: 100%; margin: 0; padding: 2dp 6dp; border-radius: 0; }
+.picker-list .picker-swatch, .picker-list .picker-swatch img { width: 22dp; height: 22dp; }
+.picker-list .picker-swatch-empty { display: none; }
+.picker-list .picker-label { flex: 1 1 0; min-width: 0; margin: 0 0 0 8dp; font-size: 12dp; }
+.picker-list .picker-detail { display: block; width: 40%; margin-left: 8dp; font-size: 11dp; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-list .picker-badge { position: static; margin-left: 6dp; }
+.picker-detail { display: none; }
+.picker-empty { width: 100%; padding: 24dp 10dp; text-align: center; color: var(--muted); }
+.picker-footnote { flex-shrink: 0; padding: 6dp 8dp; font-size: 11dp; color: var(--muted); border-top: 1dp #353535; }
+
+/* Preview and details. */
+.picker-side { display: flex; flex-direction: column; width: 184dp; flex-shrink: 0; margin-left: 10dp; min-height: 0; }
+.picker-preview { position: relative; display: flex; align-items: center; justify-content: center; width: 184dp; height: 184dp; flex-shrink: 0; border: 1dp #353535; border-radius: 6dp; overflow: hidden; }
+/* The UI's sampler clamps, so the checkerboard is one pre-tiled picture scaled to cover. */
+.picker-checker { background-color: #2c2c2c; decorator: image(picker-checker.png cover); }
+#picker-preview-image { width: 184dp; height: 184dp; }
+#picker-preview-status { padding: 8dp; text-align: center; font-size: 12dp; color: var(--muted); }
+.picker-name { margin-top: 8dp; font-size: 14dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-meta { margin-top: 4dp; }
+.picker-row { display: flex; padding: 2dp 0; font-size: 11dp; }
+.picker-key { width: 70dp; flex-shrink: 0; color: var(--muted); }
+.picker-value { flex: 1 1 0; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-note { margin-top: 6dp; padding: 5dp 7dp; font-size: 11dp; color: #e6ad69; background-color: #2d2618; border: 1dp #5b4a26; border-radius: 5dp; }
+.picker-note.ok { color: #9fe1cb; background-color: #14261d; border-color: #2c5a40; }
+.picker-actions { display: flex; flex-wrap: wrap; gap: 4dp; margin-top: 6dp; }
+#texture-picker .picker-actions button { padding: 3dp 8dp; font-size: 12dp; }
+
+/* Footer. */
+.picker-footer { display: flex; align-items: center; gap: 6dp; flex-shrink: 0; margin-top: 10dp; padding-top: 10dp; border-top: 1dp #454545; }
+.picker-check { display: flex; align-items: center; gap: 6dp; }
+.picker-check label { margin: 0; font-size: 12dp; }
+.picker-was { margin-left: 10dp; font-size: 11dp; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260dp; }
+@media (max-width: 700dp) {
+    #texture-picker { left: 2vw; right: auto; width: 96vw; min-width: 0; }
+    .picker-side { width: 140dp; }
+    .picker-preview, #picker-preview-image { width: 140dp; height: 140dp; }
+    .picker-rail { width: 112dp; }
+}

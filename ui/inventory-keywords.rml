@@ -1,0 +1,13 @@
+<template name="inventory-keywords"><head></head><body>
+<prism-window id="inventory-keywords" title="Inventory keywords" class="hidden">
+    <div class="ik-title">Item keywords</div>
+    <div class="ik-help">Items whose names hold these words go to the top of their folder (not in Objects or Clothing), with the words coloured. Separate words with commas.</div>
+    <input id="ik-priority" type="text" maxlength="512" placeholder="legacy, mesh" />
+    <div class="ik-color"><span class="ik-color-label">Text colour</span><button id="ik-priority-color" class="ik-swatch-button" title="Choose the text colour"><span id="ik-priority-swatch" class="ik-swatch"></span><span id="ik-priority-hex" class="ik-hex"></span></button></div>
+    <div class="ik-title">Folder keywords</div>
+    <div class="ik-help">Folder names holding these words are shown on a coloured box. Folders stay in their usual order.</div>
+    <input id="ik-folder" type="text" maxlength="512" placeholder="demo" />
+    <div class="ik-color"><span class="ik-color-label">Box colour</span><button id="ik-folder-color" class="ik-swatch-button" title="Choose the box colour"><span id="ik-folder-swatch" class="ik-swatch"></span><span id="ik-folder-hex" class="ik-hex"></span></button></div>
+    <div class="ik-footer"><span>Saved for this avatar.</span><button id="ik-reset">Reset</button></div>
+</prism-window>
+</body></template>

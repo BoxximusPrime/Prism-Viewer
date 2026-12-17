@@ -1,0 +1,35 @@
+<template name="friends">
+<head>
+</head>
+<body>
+<prism-window id="friends" title="People" icon="dock/people.png" class="friends-window hidden">
+        <div class="friends-search-row"><div class="friends-search"><img src="inventory-icons/search.png" /><input id="friends-search" type="text" placeholder="Search" maxlength="256" /></div><button id="friends-add" class="flat friends-search-action" title="Add friend"><img src="dm/add-person.png" /></button><button id="friends-sort" class="flat friends-search-action" title="Sort"><img src="dock/sort.png" /></button></div>
+        <div id="friends-add-panel" class="gone"><div class="friends-search"><img src="inventory-icons/search.png" /><input id="friends-add-name" type="text" placeholder="Resident name" maxlength="63" /></div><div id="friends-add-results"></div></div>
+        <div class="friends-tabs"><button id="friends-all" class="friends-tab flat selected">All</button><button id="friends-online" class="friends-tab flat">Online</button><button id="friends-blocked" class="friends-tab flat">Blocked</button></div>
+        <div id="friends-list" class="friends-list"></div>
+        <div id="friends-confirm" class="gone"><span id="friends-confirm-text"></span><div class="friends-confirm-actions"><button id="friends-confirm-cancel">Cancel</button><button id="friends-confirm-grant" class="primary">Allow</button></div></div>
+        <div id="friends-status"></div>
+        <div id="friends-sort-menu" class="inventory-item-menu gone">
+            <button class="flat check-item friends-sort-option" data-sort="0"><span class="menu-check">Online first</span></button>
+            <button class="flat check-item friends-sort-option" data-sort="1"><span class="menu-check">Name</span></button>
+            <button class="flat check-item friends-sort-option" data-sort="2"><span class="menu-check">Username</span></button>
+            <span class="friend-menu-divider"></span>
+            <button id="friends-favorite-notices" class="flat check-item"><span class="menu-check">Online alerts: favorites only</span></button>
+        </div>
+        <div id="friend-menu" class="inventory-item-menu gone">
+            <button id="friend-menu-profile" class="flat">View Profile</button>
+            <button id="friend-menu-message" class="flat">Send Message</button>
+            <button id="friend-menu-offer" class="flat">Offer Teleport</button>
+            <button id="friend-menu-request" class="flat">Request Teleport</button>
+            <button id="friend-menu-map" class="flat">Show on Map</button>
+            <button id="friend-menu-favorite" class="flat">Add to Favorites</button>
+            <span id="friend-menu-divider" class="friend-menu-divider"></span>
+            <button id="friend-menu-right-1" class="flat check-item friend-menu-right" data-bit="1"><span class="menu-check">Can see me online</span></button>
+            <button id="friend-menu-right-2" class="flat check-item friend-menu-right" data-bit="2"><span class="menu-check">Can find me on map</span></button>
+            <button id="friend-menu-right-4" class="flat check-item friend-menu-right" data-bit="4"><span class="menu-check">Can edit my objects</span></button>
+            <span id="friend-menu-remove-divider" class="friend-menu-divider"></span>
+            <button id="friend-menu-remove" class="flat">Remove Friend</button>
+        </div>
+    </prism-window>
+</body>
+</template>

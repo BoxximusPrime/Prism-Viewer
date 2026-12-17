@@ -1,0 +1,154 @@
+{
+  "date": "2026-11-06",
+  "implementation": {
+    "method": "Conservative current-camera CPU software occlusion before draw preparation, default enabled in direct and indexed-indirect renderers.",
+    "coverage": "Only fully covered 128x128 cells from actual opaque mesh triangles; max-depth pyramid and expanded current-pose bounds. Uncertain, clipped or partially visible geometry stays visible.",
+    "excluded_blockers": [
+      "blended",
+      "alpha masked",
+      "terrain",
+      "unresolved PBR",
+      "skinned or morphed",
+      "explicitly animated"
+    ],
+    "limits": {
+      "mesh_triangles": 128,
+      "selected_instances": 64,
+      "triangles_per_rebuild": 4096,
+      "raster_cells_per_rebuild": 65536,
+      "minimum_frustum_survivors": 32,
+      "maximum_potential_faces": 65536
+    },
+    "cache": "Reuse only when exact camera, mesh generation, world transform and blocker eligibility/sidedness match. No GPU readback, temporal visibility prediction or added GPU wait.",
+    "other_views": "Camera occlusion does not change reflection-probe visibility. Future shadow passes must build independent visibility lists.",
+    "comparison": "run.bat --no-occlusion; also accepted through run-metrics.bat and run-indirect.bat.",
+    "capture_fields": [
+      "occlusion_ms",
+      "occlusion_enabled",
+      "occlusion_tests",
+      "occlusion_culled_instances",
+      "occlusion_culled_draws",
+      "occlusion_occluders",
+      "occlusion_triangles",
+      "occlusion_raster_cells",
+      "occlusion_depth_reused",
+      "occlusion_budget_exhausted"
+    ],
+    "metric_semantics": "main_visible_instances counts frustum survivors before occlusion; main draw candidates and triangles are counted afterward. occlusion_ms is disjoint from draw_prepare_ms, both nested in CPU recording. Detailed counters/timing are capture-only."
+  },
+  "synthetic": {
+    "fixture": "One wall and 400 separate hidden objects. Alternating off/on/on/off, 144 frames each, first 16 omitted. Fixed camera and repeated moving camera path measured separately before the UI notice was added; occlusion implementation unchanged.",
+    "benchmarks": [
+      {
+        "renderer": "direct",
+        "camera": "stationary",
+        "cpu_record_off_ms": 0.1584,
+        "cpu_record_on_ms": 0.0702,
+        "occlusion_ms": 0.0112
+      },
+      {
+        "renderer": "direct",
+        "camera": "moving",
+        "cpu_record_off_ms": 0.1552,
+        "cpu_record_on_ms": 0.1418,
+        "occlusion_ms": 0.0759
+      },
+      {
+        "renderer": "indexed_indirect",
+        "camera": "stationary",
+        "cpu_record_off_ms": 0.106,
+        "cpu_record_on_ms": 0.0866,
+        "occlusion_ms": 0.0118
+      },
+      {
+        "renderer": "indexed_indirect",
+        "camera": "moving",
+        "cpu_record_off_ms": 0.1083,
+        "cpu_record_on_ms": 0.1583,
+        "occlusion_ms": 0.0758
+      }
+    ],
+    "pixel_oracles": "Exact on/off pixel equality for wall coverage, openings, moved/hidden/transparent/cutout/animated blockers, sidedness/mirroring, pan/teleport/resize, skin-pose bounds and twelve camera silhouettes. Reflection probe draws remain present with main-camera occlusion.",
+    "log": "build/occlusion-moving-LastTest.log"
+  },
+  "saved_room": {
+    "interpretation": "The user confirmed almost no content outside the room walls. This is an overhead/no-benefit workload, not evidence of practical occlusion savings.",
+    "version": "Measured before final SIMD raster/pyramid optimization; stationary coverage was reused so that rebuild optimization is not exercised. No final-version replay rerun was needed before the user live-location test.",
+    "executable_sha256": "cb82fd70f7f24badf43a72c08095ee587cf928f73fec8c75c2e2e0d5f973e60a",
+    "method": "1720x685, hidden, uncapped, fixed ticks, 12000 warmup / 18000 total frames. Two off and two on runs per renderer. Detailed capture enabled equally. Screenshot/affected intervals excluded.",
+    "summary_median_of_run_medians": {
+      "direct": {
+        "disabled": {
+          "cpu_record_ms": 0.2854,
+          "cpu_pre_present_ms": 0.43395,
+          "gpu_renderer_ms": 0.37412799429148436,
+          "occlusion_ms": 0.0,
+          "occlusion_culled_instances": 0.0,
+          "main_direct_draws": 395.0,
+          "pending_resources": 0.0
+        },
+        "enabled": {
+          "cpu_record_ms": 0.3194,
+          "cpu_pre_present_ms": 0.46805,
+          "gpu_renderer_ms": 0.3753280034288764,
+          "occlusion_ms": 0.030850000000000002,
+          "occlusion_culled_instances": 0.0,
+          "main_direct_draws": 395.0,
+          "pending_resources": 0.0
+        }
+      },
+      "indirect": {
+        "disabled": {
+          "cpu_record_ms": 0.24659999999999999,
+          "cpu_pre_present_ms": 0.4047,
+          "gpu_renderer_ms": 0.4136159986956045,
+          "occlusion_ms": 0.0,
+          "occlusion_culled_instances": 0.0,
+          "main_direct_draws": 93.0,
+          "pending_resources": 0.0
+        },
+        "enabled": {
+          "cpu_record_ms": 0.27635,
+          "cpu_pre_present_ms": 0.43235,
+          "gpu_renderer_ms": 0.4142079997109249,
+          "occlusion_ms": 0.03125,
+          "occlusion_culled_instances": 0.0,
+          "main_direct_draws": 93.0,
+          "pending_resources": 0.0
+        }
+      }
+    },
+    "results": "build/occlusion-comparison/results.json",
+    "script": "build/benchmark-occlusion.py",
+    "image_limit": "Timing runs were not used as a pixel-exact oracle; deterministic synthetic image comparisons provide that check."
+  },
+  "verification": {
+    "occlusion_release": "23/23 selected tests passed; build/occlusion-final-release-tests.log",
+    "occlusion_validation": "23/23 selected tests passed; build/occlusion-validation-tests.log",
+    "notice_release": "7/7 UI, capture integration and diagnostic transition checks passed; build/occlusion-profiler-ui-tests.log",
+    "notice_validation": "7/7 UI, capture integration and diagnostic transition checks passed; build/occlusion-profiler-ui-validation-tests.log",
+    "notice_cases": "F4 start/stop and ignored key repeat, timed completion, save/failure states, three-second dismissal, reload, pointer transparency and high DPI viewport bounds.",
+    "notice_images": [
+      "build/release/ui-tests/direct/ui-profiler-recording.bmp",
+      "build/release/ui-tests/direct/ui-profiler-saved.bmp"
+    ],
+    "notice_visual_review": "Rendered recording and saved screenshots inspected; compact notice appears below the top bar on the left."
+  },
+  "limitations": [
+    "Representative live-area capture pending.",
+    "Small/open scenes can cost more CPU than they save; moving indexed-indirect synthetic fixture was about 0.05 ms slower.",
+    "Conservative bounds, clipped polygons, masked surfaces and work limits reduce possible rejection.",
+    "No shadow implementation or shadow/crowd performance claim."
+  ],
+  "release_executable_sha256": "c25585e9109f6eb8f52723310f7eceb9ebab3b937847ff8855f6c5a298a58f68",
+  "source_sha256": {
+    "src\\occlusion.cpp": "baaffedc66c17fe210fff08b0bc40c852eb42e5b37a2bfc6cf4634ccd180b10a",
+    "src\\occlusion.h": "6e951589abd220e39c8782746b950ac51bc490b958085fc62fda49208ec8f278",
+    "src\\renderer.cpp": "e8bde349d93edab78aa900084ca947879e1e4b1a646b0f003005e1b987682e92",
+    "src\\gpu_uploads.cpp": "407d6aa75d974d4cb81b16372a12601a4f971406db8f76073c8165a5eddaa79f",
+    "src\\ui.cpp": "7ecc45daddcb4a5e15bc4d0189111038996e1974b5b8f9b0b4729c81a436be56",
+    "ui\\settings.rml": "a298da24b9d4532dbb6a3704f932ddab695ef6c8c538d56d89491cf05e258903",
+    "ui\\settings.rcss": "ae743e5264801fe837f576d4a06cf242deee9a3e91127ffb17ab9186488b5d3a"
+  },
+  "validation_executable_sha256": "aa683ba59663071a664085b569fe0e5eb6e0e1b3005691e70a6f26d37a42eb7d"
+}

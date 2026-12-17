@@ -1,0 +1,22 @@
+/* The physics editor follows the shape editor's look (shape-editor.rcss), with plain slider rows. */
+#physics-editor { left: 60vw; top: 12vh; width: 460dp; height: 520dp; min-width: 400dp; min-height: 320dp; padding: 10dp; }
+#physics-editor .window-content { overflow: hidden; display: flex; flex-direction: column; gap: 8dp; }
+#physics-parts { display: flex; flex-wrap: wrap; flex: 0 0 auto; gap: 3dp; }
+.physics-part { flex: 1 1 auto; min-width: 0; text-align: center; padding: 5dp 6dp; }
+.physics-part.selected { background-color: #28643e; border-color: #4eac69; color: #f5f5f5; }
+.physics-part.unavailable { color: #747474; }
+#physics-help { flex: 0 0 auto; color: #b0b0b0; font-size: 11dp; }
+#physics-sliders { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 4dp; }
+.physics-row { display: flex; align-items: center; gap: 8dp; padding: 8dp 4dp; border-bottom: 1dp #353535; }
+.physics-label { flex: 0 0 120dp; white-space: nowrap; overflow: hidden; color: #e3e3e3; }
+.physics-label.changed { color: #74c48c; }
+.physics-original { flex: 0 0 44dp; text-align: right; white-space: nowrap; color: #8fbf9c; cursor: pointer; }
+.physics-original:hover { color: #c4ecd0; }
+#physics-sliders input.physics-value { flex: 0 0 auto; width: 42dp; height: 26dp; padding: 3dp 6dp; text-align: right; }
+#physics-sliders input.physics-value.invalid { border-color: #e38d81; }
+.physics-slider { flex: 1 1 0; min-width: 0; }
+.physics-empty { padding: 12dp 4dp; color: #b0b0b0; }
+.physics-footer { display: flex; align-items: center; gap: 8dp; flex: 0 0 auto; }
+#physics-status { flex: 1 1 0; min-width: 0; color: #b0b0b0; font-size: 11dp; }
+#physics-status.warning { color: #e2c48a; }
+#physics-status.error { color: #e2a29a; }

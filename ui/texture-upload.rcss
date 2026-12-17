@@ -1,0 +1,10 @@
+/* Texture upload window (src/ui_texture_upload.cpp). */
+#texture-upload { left: 36vw; top: 12vh; width: 320dp; height: 520dp; min-width: 300dp; min-height: 480dp; }
+#texture-upload .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 12dp; }
+.texture-upload-preview { display: flex; align-items: center; justify-content: center; flex-shrink: 0; height: 250dp; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+#texture-upload-size { flex-shrink: 0; margin: 6dp 0 4dp; text-align: center; color: var(--muted); font-size: 12dp; }
+#texture-upload label { flex-shrink: 0; margin-top: 8dp; margin-bottom: 4dp; }
+#texture-upload input[type=text] { flex-shrink: 0; width: 100%; box-sizing: border-box; }
+#texture-upload-status { flex: 1 1 auto; min-height: 18dp; margin-top: 8dp; font-size: 12dp; color: var(--muted); }
+.texture-upload-buttons { display: flex; flex-direction: row; justify-content: flex-end; flex-shrink: 0; }
+.texture-upload-buttons button { margin-left: 8dp; }

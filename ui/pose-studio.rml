@@ -1,0 +1,25 @@
+<template name="pose-studio"><head></head><body>
+<prism-window id="pose-studio" title="Pose studio" class="pose-studio-window hidden window-animated">
+<div class="pose-top">
+<button id="pose-start" class="button-accent">Start posing</button>
+<div class="pose-chips"><button id="pose-local" class="pose-chip on" title="Handles follow the bone's own axes">Local</button><button id="pose-handles" class="pose-chip on" title="Handles in the world">Handles</button></div>
+</div>
+<div class="pose-search"><img src="inventory-icons/search.png" /><input id="pose-search" type="text" placeholder="Search bones" maxlength="48" /></div>
+<div id="pose-bones"></div>
+<div class="pose-card">
+<div class="pose-card-head"><div id="pose-bone-name"></div><button id="pose-reset-bone" class="flat pose-small">Reset</button></div>
+<div class="pose-sliders">
+<div class="pose-slider"><span class="pose-axis x">X</span><input id="pose-rot-x" type="range" min="-45" max="45" step="0.05" value="0" /><input id="pose-rot-x-value" type="text" maxlength="12" value="0.0°" /></div>
+<div class="pose-slider"><span class="pose-axis y">Y</span><input id="pose-rot-y" type="range" min="-45" max="45" step="0.05" value="0" /><input id="pose-rot-y-value" type="text" maxlength="12" value="0.0°" /></div>
+<div class="pose-slider"><span class="pose-axis z">Z</span><input id="pose-rot-z" type="range" min="-45" max="45" step="0.05" value="0" /><input id="pose-rot-z-value" type="text" maxlength="12" value="0.0°" /></div>
+</div>
+<div class="pose-rule"></div>
+<div class="pose-sliders">
+<div class="pose-slider"><span class="pose-axis x">X</span><input id="pose-pos-x" type="range" min="-0.25" max="0.25" step="0.0005" value="0" /><input id="pose-pos-x-value" type="text" maxlength="12" value="0.000 m" /></div>
+<div class="pose-slider"><span class="pose-axis y">Y</span><input id="pose-pos-y" type="range" min="-0.25" max="0.25" step="0.0005" value="0" /><input id="pose-pos-y-value" type="text" maxlength="12" value="0.000 m" /></div>
+<div class="pose-slider"><span class="pose-axis z">Z</span><input id="pose-pos-z" type="range" min="-0.25" max="0.25" step="0.0005" value="0" /><input id="pose-pos-z-value" type="text" maxlength="12" value="0.000 m" /></div>
+</div>
+</div>
+<div class="pose-buttons"><button id="pose-save">Save…</button><button id="pose-load">Load…</button><div class="pose-spacer"></div><button id="pose-reset-all" class="flat">Reset pose</button></div>
+</prism-window>
+</body></template>
