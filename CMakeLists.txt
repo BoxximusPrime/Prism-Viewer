@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 if(POLICY CMP0147)
     cmake_policy(SET CMP0147 NEW)
 endif()
-project(Prism VERSION 0.2.1 LANGUAGES C CXX)
+project(Prism VERSION 0.2.2 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The M0 graphics proof requires 64-bit Windows.")

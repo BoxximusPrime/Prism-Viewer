@@ -11,7 +11,7 @@ Instructions for the session that builds and ships Prism test builds. Read `CLAU
 
 ## Version numbers
 
-`major.minor.patch`, for example `0.1.1`, set by `project(Prism VERSION 0.2.1 ...)` in `CMakeLists.txt`. Change it only when the user asks.
+`major.minor.patch`, for example `0.1.1`, set by `project(Prism VERSION 0.2.2 ...)` in `CMakeLists.txt`. Change it only when the user asks.
 - **major:** major revisions.
 - **minor:** a larger batch of changes; reset patch to 0.
 - **patch:** small bug fixes.

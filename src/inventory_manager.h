@@ -65,7 +65,7 @@ private:
     // (LLAttachmentsMgr::linkRecentlyArrivedAttachments). Looked at once the attachments have stopped changing and
     // nothing asked for here is on its way. The other direction, a detach, is the circuit's (attachments_detached).
     void link_worn(Clock::time_point now);
-    Clock::time_point attached_changed_{},link_due_{};
+    Clock::time_point attached_changed_{},link_due_{},queue_wait_{}; // queue_wait_: since a change began waiting for the folder
     bool link_check_=false;
     unsigned link_looks_=0;
     std::map<std::string,unsigned> link_asked_; // by item: times its link was asked for since it was put on

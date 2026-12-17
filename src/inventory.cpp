@@ -208,7 +208,18 @@ struct Batch {
     bool favorite=false;
     std::vector<FetchedFolder> folders;
     std::vector<InventoryItem> items;
+    std::vector<InventoryItem> linked; // what its links point to, where the server sent that along
 };
+// The items a folder's links point to. The server sends each inside its link (_embedded.item) when asked for the
+// folder's links: the reference viewer learns what is worn this way (AISAPI::FetchCOF).
+void read_linked(const Object* links,std::vector<InventoryItem>& out) {
+    if (!links) return;
+    for (const auto& [key,value]:*links) {
+        const auto* link=object(&value); const auto* embedded=link?object(field(*link,"_embedded")):nullptr;
+        const auto* target=embedded?object(field(*embedded,"item")):nullptr; if (!target) continue;
+        if (auto item=read_item(*target,id(field(*target,"parent_id")));item && item->linked.empty()) out.push_back(std::move(*item));
+    }
+}
 std::optional<Batch> read_v3(const Value& value,const InventoryFolder& request) {
     const auto* folder=object(&value); if (!folder || id(field(*folder,"category_id"))!=request.id) return {};
     if (const auto* owner=field(*folder,"agent_id");owner && id(owner)!=request.owner) return {};
@@ -236,9 +247,10 @@ std::optional<Batch> read_v3(const Value& value,const InventoryFolder& request) 
         return true;
     };
     if (!collect(items,false) || !collect(links,true)) return {};
+    read_linked(links,batch.linked);
     return batch;
 }
-std::optional<HttpsUrl> inventory_record_url(const HttpsUrl& base,const std::string& id,bool folder,bool children=false) {
+std::optional<HttpsUrl> inventory_record_url(const HttpsUrl& base,const std::string& id,bool folder,bool children=false,bool links=false) {
     if (!parse_uuid(id)) return {};
     auto path=base.path(); const auto query_at=path.find(L'?');
     const auto query=query_at==std::wstring::npos?std::wstring{}:path.substr(query_at+1);
@@ -246,8 +258,8 @@ std::optional<HttpsUrl> inventory_record_url(const HttpsUrl& base,const std::str
     if (!path.empty() && path.back()==L'/') path.pop_back();
     const std::wstring suffix(id.begin(),id.end());
     path+=(folder?L"/category/":L"/item/")+suffix;
-    if (children) path+=L"/children?depth=0";
-    if (!query.empty()) path+=(children?L"&":L"?")+query;
+    if (links) path+=L"/links"; else if (children) path+=L"/children?depth=0";
+    if (!query.empty()) path+=(children && !links?L"&":L"?")+query;
     return parse_https_url(L"https://"+base.host()+L":"+std::to_wstring(base.port())+path);
 }
 // Inventory failures the window can only summarize ("Some folders failed to load", a request's status), written in
@@ -1885,6 +1897,7 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
     const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     struct Com { HRESULT result; ~Com() { if (SUCCEEDED(result)) CoUninitialize(); } } com_guard{com};
     std::map<std::string,unsigned> attempts;
+    std::set<std::string> absent; // link targets the server did not send with their folder: links to what is gone
     bool dirty=false;
     // A new folder on the server: its id, or nothing when it was not made.
     const auto create_category=[&](const std::string& parent,const std::string& name)->std::optional<std::string> {
@@ -2050,7 +2063,7 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
             ids.clear(); for (const auto& item:records) if (!ids.insert(item.id).second) ok=false;
             std::sort(records.begin(),records.end(),[](const auto& a,const auto& b){return a.sort_key<b.sort_key;});
         }
-        bool retry_move=false;
+        bool retry_move=false,merged=false;
         {
             std::unique_lock lock(mutex_); auto it=folders_.find(request.id); if (it==folders_.end()) continue;
             if (ok && it->second.version>=0 && version<it->second.version) ok=false;
@@ -2202,13 +2215,54 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                     index_favorite_locked(request.id,*favorite && request.owner==agent_ && request.id!=root_);
                 }
                 if (it->second.owner==agent_ && it->second.preferred_type==52) inbox_loaded_=true;
-                it->second.version=version; it->second.state=InventoryLoad::complete; attempts.erase(request.id); dirty=true;
+                it->second.version=version; it->second.state=InventoryLoad::complete; attempts.erase(request.id); dirty=true; merged=true;
             }
             // An edit made while the lock was let go may have been written over: show every pending edit again, and
             // fetch the folder once more.
             if (merge && op_epoch_!=epoch) {reapply_ops_locked();invalidated_.insert(request.id);}
             if (merge && invalidated_.erase(request.id)) refresh_locked(request.id);
             rebuild_locked();
+        }
+        // What a folder's links point to comes with it, as the reference viewer fetches its Current Outfit folder
+        // (AISAPI::FetchCOF): what is worn, and what an outfit holds, is known when the folder is, not when the folders
+        // the items are kept in have loaded, which for a large inventory is minutes later.
+        if (merged && modern && request.owner==agent_) {
+            auto linked=modern_batch?std::move(modern_batch->linked):std::vector<InventoryItem>{};
+            std::vector<std::string> missing;
+            {
+                std::lock_guard lock(mutex_); std::set<std::string_view> have; for (const auto& item:linked) have.insert(item.id);
+                if (auto links=child_items_.find(request.id);links!=child_items_.end()) for (const auto& key:links->second) {
+                    const auto link=items_.find(key); if (link==items_.end() || (link->second.type!="link" && link->second.type!="24")) continue;
+                    const auto& target=link->second.linked.empty()?link->second.asset:link->second.linked;
+                    if (!items_.contains(target) && !have.contains(target) && !absent.contains(target)) missing.push_back(target);
+                }
+            }
+            if (!missing.empty() && !stop.stop_requested()) if (auto url=inventory_record_url(*modern,request.id,true,false,true)) {
+                const auto reply=get(*url,stop,std::chrono::seconds(15)); const auto before=linked.size();
+                if (reply.error==HttpError::none) if (auto parsed=parse_inventory_llsd({reinterpret_cast<const char*>(reply.body.data()),reply.body.size()})) {
+                    const auto* top=object(&*parsed); const auto* embedded=top?object(field(*top,"_embedded")):nullptr;
+                    read_linked(embedded?object(field(*embedded,"links")):nullptr,linked);
+                    // A link to something deleted stays unanswered: it is not asked for again.
+                    std::set<std::string_view> have; for (const auto& item:linked) have.insert(item.id);
+                    for (const auto& target:missing) if (!have.contains(target)) absent.insert(target);
+                }
+                if (request.preferred_type==46) log_failure(cache_,"current outfit: "+std::to_string(missing.size())+" worn items not loaded yet, "+
+                    std::to_string(linked.size()-before)+" came with the folder's links (status "+std::to_string(reply.status)+")");
+            }
+            if (!linked.empty()) {
+                std::lock_guard lock(mutex_); bool any=false;
+                for (auto& item:linked) {
+                    // Only into a folder still to be fetched: its own fetch then replaces what was put here.
+                    const auto parent=folders_.find(item.parent);
+                    if (items_.contains(item.id) || parent==folders_.end() || parent->second.state==InventoryLoad::complete || parent->second.state==InventoryLoad::loading ||
+                        held_locked(item.parent) || placeholders_.contains(item.parent)) continue;
+                    auto& list=child_items_[item.parent];
+                    list.insert(std::upper_bound(list.begin(),list.end(),item.sort_key,[&](const std::string& key,const std::string& other) {
+                        const auto found=items_.find(other); return found!=items_.end() && key<found->second.sort_key;}),item.id);
+                    items_.insert_or_assign(item.id,std::move(item)); any=true;
+                }
+                if (any) {++revision_; rebuild_locked();}
+            }
         }
         if (retry_move || (!ok && (endpoint || modern))) { std::unique_lock lock(mutex_); changed_.wait_for(lock,stop,std::chrono::milliseconds(250),[]{return false;}); }
     }

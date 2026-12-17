@@ -40,7 +40,12 @@ using namespace DirectX;
 using Clock=std::chrono::steady_clock;
 double elapsed(Clock::time_point started) {return std::chrono::duration<double,std::milli>(Clock::now()-started).count();}
 void require(bool value,const char* why) {if(!value) throw std::runtime_error(why);}
-constexpr std::size_t component_limit=1024;
+// Worn prims past which an avatar is not drawn at all, only its name: someone else's at 1024, as the reference viewer
+// stops drawing avatars past a complexity score. The player's own is always drawn, up to what the grid lets an avatar
+// wear (38 attachments of 256 prims each, HUDs among them: only their wearer is sent those). Until 2026-12-17 the
+// player's was held to 1024 too, and a heavy avatar lost its body when it put a HUD on.
+constexpr std::size_t component_limit=1024,own_component_limit=38*256;
+constexpr std::size_t worn_limit(bool player) {return player ? own_component_limit : component_limit;}
 std::optional<BakeSlot> body_slot(std::string_view type) {
     if(type=="headMesh" || type=="eyelashMesh") return BakeSlot::head;
     if(type=="upperBodyMesh") return BakeSlot::upper;
@@ -840,7 +845,7 @@ void Actor::evaluate(std::stop_token stop) {
             part.geometry=unsigned(geometry.size());geometry.push_back({part.skin,unsigned(bindings.size())});bindings.push_back({{},system,0});
             next.push_back(std::move(part));++stats.body;
         }
-        require(next.size()<=component_limit,"Avatar component limit");
+        require(next.size()<=worn_limit(player)+definition.meshes.size(),"Avatar component limit");
         // The rig is replaced when what it is made from differs: the shape, the parts and what each draws, the bindings.
         // A new rig poses the avatar afresh and has its whole outfit measured again (request_outfit_depth), so a rebuild
         // that changes none of those keeps it. Until 2026-12-13 any worn prim with no part (nothing to draw, a mesh that
@@ -1436,7 +1441,7 @@ void AvatarFrameCoordinator::begin(AvatarChanges changes,const streaming::AssetC
                 XMFLOAT3 p;XMStoreFloat3(&p,origin+(absolute ? offset : XMVector3Rotate(offset,rotation)));actor.look_target=p;
             }
         }
-        if(input->attachments.size()>component_limit || !input->root || !input->pose || !input->appearance) {actor.release_inputs();++s.stats.pending;continue;}
+        if(input->attachments.size()>worn_limit(actor.player) || !input->root || !input->pose || !input->appearance) {actor.release_inputs();++s.stats.pending;continue;}
         actor.control_pose.reset();
         if(input->control && input->wearer!=session::Uuid{}) {
             // Worn Animesh follows its linkset root, placed by the wearer's previous
@@ -1656,7 +1661,7 @@ void AvatarFrameCoordinator::begin(AvatarChanges changes,const streaming::AssetC
     for(auto& [id,owned]:s.actors) {
         auto& actor=*owned;const auto& input=*actor.input;
         actor.complete=false;
-        if(input.attachments.size()>component_limit || !input.root || !input.pose || !input.appearance) continue;
+        if(input.attachments.size()>worn_limit(actor.player) || !input.root || !input.pose || !input.appearance) continue;
         actor.motions=actor.timeline.instances();
         std::uint64_t server_order=0;
         for(const auto& motion:actor.motions) server_order=std::max(server_order,motion.order);
@@ -1851,7 +1856,7 @@ const AvatarRenderFrame& AvatarFrameCoordinator::finish(const std::function<std:
             const auto count=[&](std::size_t n,const char* what){if(n)reason+=(reason.empty() ? "" : ", ")+std::to_string(n)+" "+what;};
             if(!current->root || !current->pose) reason="No position: "+(current->unplaced.empty() ? std::string("no root pose") : current->unplaced);
             else if(!current->appearance) reason="Appearance not received";
-            else if(current->attachments.size()>component_limit) reason="Too many attachments ("+std::to_string(current->attachments.size())+")";
+            else if(current->attachments.size()>worn_limit(actor.player)) reason="Too many attachments ("+std::to_string(current->attachments.size())+")";
             // stats.failed also counts worn meshes and sculpts that failed to load, which leave the rest drawn.
             else if(!actor.error.empty()) reason="Failed: "+actor.error;
             else if(!actor.complete) {

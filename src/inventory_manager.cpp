@@ -16,7 +16,7 @@ std::optional<session::AttachmentItem> attachment_item(const InventoryItem& item
     out.inventory_type=is_object(item) ? std::uint8_t(item.inventory_type=="attach" || item.inventory_type=="17" ? 17 : 6) : std::uint8_t(18);
     return out;
 }
-constexpr auto attach_wait=std::chrono::seconds(30),attach_retry=std::chrono::seconds(8),wearable_wait=std::chrono::seconds(20);
+constexpr auto attach_wait=std::chrono::seconds(30),attach_retry=std::chrono::seconds(8),wearable_wait=std::chrono::seconds(20),folder_wait=std::chrono::seconds(20);
 }
 
 bool InventoryManager::apply(Change change) {
@@ -57,12 +57,20 @@ bool InventoryManager::pending(const std::string& item) const {
 
 // Works a change out against what is worn now and sends its folder change; false when there was nothing to send.
 bool InventoryManager::start(const Change& change,Clock::time_point now) {
-    const auto cof=inventory_->current_outfit();
-    const auto snapshot=cof ? inventory_->outfit_wear_snapshot(*cof) : std::nullopt;
-    if(!snapshot){notice_="Your outfit is still loading; try again in a moment.";return false;}
-    std::set<std::string> linked;std::map<unsigned,std::string> bodyparts;
-    for(const auto& item:snapshot->current){linked.insert(item.id);if(is_bodypart(item))bodyparts[item.flags&255]=item.id;}
+    const auto targets=inventory_->outfit_link_targets();
+    if(!targets){notice_="Your outfit is still loading; try again in a moment.";return false;}
     const auto resolve=[&](const std::string& id){auto item=inventory_->clothing(id);if(!item)item=inventory_->attachment(id);return item;};
+    // What is worn is what the Current Outfit folder links to. Something worn whose own folder has not loaded yet (a
+    // large inventory takes minutes to come in) is known by its id alone, and that is enough to put something else on
+    // or take it off: the reference viewer attaches without looking at the folder at all. Only a body part needs
+    // more, the one it replaces.
+    std::set<std::string> linked=*targets;std::map<unsigned,std::string> bodyparts;bool unknown=false;
+    for(const auto& id:*targets) {
+        const auto item=resolve(id);if(!item){unknown=true;continue;}
+        linked.insert(item->id);if(is_bodypart(*item))bodyparts[item->flags&255]=item->id;
+    }
+    if(unknown)for(const auto& id:change.wear)if(const auto item=resolve(id);item && is_bodypart(*item) && !bodyparts.contains(unsigned(item->flags&255)))
+        {notice_="Your outfit is still loading; try again in a moment.";return false;}
     Active active;session::OutfitLinkEdit edit;std::set<std::string> wearing;
     for(const auto& id:change.wear)if(const auto item=resolve(id))wearing.insert(item->id);
     for(const auto& id:change.take_off) {
@@ -176,9 +184,15 @@ void InventoryManager::update(session::Session* session,std::shared_ptr<session:
         }
         ++it;
     }
-    if(!active_) while(!queue_.empty()) {
-        const auto change=std::move(queue_.front());queue_.pop_front();++revision_;
-        if(start(change,now))break;
+    // The outfit folder is fetched again after every change to it: a change asked for meanwhile waits for it.
+    if(active_ || queue_.empty())queue_wait_={};
+    else if(queue_wait_==Clock::time_point{})queue_wait_=now;
+    if(!active_ && !queue_.empty() && (now-queue_wait_>=folder_wait || inventory_->outfit_link_targets())) {
+        queue_wait_={};
+        while(!queue_.empty()) {
+            const auto change=std::move(queue_.front());queue_.pop_front();++revision_;
+            if(start(change,now))break;
+        }
     }
     if(link_check_ && attachments_ready_ && !active_ && queue_.empty() && waiting_.empty() && now-attached_changed_>=std::chrono::seconds(5) && now>=link_due_)link_worn(now);
 }
@@ -204,6 +218,6 @@ void InventoryManager::link_worn(Clock::time_point now) {
 }
 
 void InventoryManager::reset() {
-    queue_.clear();active_.reset();waiting_.clear();wearables_.clear();attached_.clear();link_asked_.clear();link_check_=false;++revision_;
+    queue_.clear();active_.reset();waiting_.clear();wearables_.clear();attached_.clear();link_asked_.clear();link_check_=false;queue_wait_={};++revision_;
 }
 }
