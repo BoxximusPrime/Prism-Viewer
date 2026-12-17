@@ -41,3 +41,7 @@ run.bat
 - [Viewer guide](doc/viewer-guide.md): controls, settings and command-line options
 - [Keybindings](doc/keybindings.md)
 - [`doc/`](doc): design notes for each system
+
+## License
+
+Prism is licensed under the [Mozilla Public License 2.0](LICENSE). Third-party libraries and data keep their own licenses, listed in [`third_party/licenses`](third_party/licenses).
