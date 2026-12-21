@@ -21,6 +21,7 @@
     <link type="text/rcss" href="wearable-editor.rcss" />
     <link type="text/rcss" href="object-contents.rcss" />
     <link type="text/rcss" href="teleport-history.rcss" />
+    <link type="text/rcss" href="restrictions.rcss" />
     <link type="text/rcss" href="test-scenes.rcss" />
     <link type="text/rcss" href="about.rcss" />
     <link type="text/rcss" href="licenses.rcss" />

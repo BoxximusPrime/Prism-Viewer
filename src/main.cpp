@@ -37,6 +37,8 @@
 #include "keymap.h"
 #include "agent_control.h"
 #include "script_link.h"
+#include "rlv_parts.h"
+#include "rlv_script.h"
 #include "agent_settings.h"
 #include "test_scenes.h"
 #include <format>
@@ -1478,6 +1480,9 @@ int main(int argc, char** argv)
         std::filesystem::path capture, metrics, world_replay, world_record, mesh_evidence, asset_bundle, asset_diagnostics;
         // --test-scene: a test scene (test_scenes.h) as the offline replay, with the interface; --test-view: where to open it.
         std::optional<test_scenes::Scene> test_scene;std::string test_view;
+        // --rlv-script: commands run through the RLV engine in a test scene, what came of them printed, and the viewer ends
+        // (rlv_script.h). --rlv-log: a session's commands and their results go to the log.
+        std::filesystem::path rlv_script;bool rlv_log=false;
         // --set key=value: a Graphics setting for this run by its agent control key (agent_settings.h), held as agent overrides are.
         std::vector<std::pair<const AgentSetting*,nlohmann::json>> command_settings;
         std::optional<float> fixed_fov; // --fov: the camera's vertical field of view, degrees
@@ -1671,6 +1676,8 @@ int main(int argc, char** argv)
                 world_replay=test_scene->events;
             }
             else if (arg == "--test-view" && i+1 < argc) test_view=argv[++i];
+            else if (arg == "--rlv-script" && i+1 < argc) rlv_script=argv[++i];
+            else if (arg == "--rlv-log") rlv_log=true;
             else if (arg == "--set" && i+1 < argc) {
                 const std::string text=argv[++i];const auto equals=text.find('=');
                 check(equals!=std::string::npos,"--set expects key=value, e.g. graphics.sun_elevation=30");
@@ -1755,6 +1762,7 @@ int main(int argc, char** argv)
         check(!ui_style_sample || !no_ui,"UI style sample requires a normal scene or offline replay");
         check(!fps_hud || !no_ui,"FPS HUD requires a normal scene or offline replay with UI");
         check(test_view.empty() || (test_scene && test_scene->view(test_view)),"--test-view names a view of the --test-scene (its data/scenes JSON)");
+        check(rlv_script.empty() || test_scene,"--rlv-script needs a --test-scene");
         // A test scene someone looks around keeps the interface, for Settings and the Dev menu's Test scenes window.
         if (!world_replay.empty() && !ui_style_sample && !fps_hud && !(test_scene && !frame_limit)) no_ui = true;
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -1851,6 +1859,13 @@ int main(int argc, char** argv)
             renderer.set_shadow_mode(shadow_mode);
             renderer.set_light_culling(light_culling);renderer.set_probe_shadow_reuse(probe_shadow_reuse);
             renderer.set_occlusion_adaptive(!occlusion_always);
+            // RLV (doc/rlv.md): declared before what asks it, so it outlives them. The parts are made further down, once what
+            // they use of the viewer is there; the time they run on can be moved ahead by a script (rlv_script.h).
+            rlv::Engine rlv_engine;
+            std::unique_ptr<rlv::Parts> rlv_parts;
+            std::unique_ptr<rlv::ScriptRunner> rlv_runner;
+            Clock::duration rlv_ahead{};
+            const auto rlv_now=[&rlv_ahead] {return Clock::now()+rlv_ahead;};
             std::unique_ptr<session::Session> online;
             // Windows ends the process soon after WM_ENDSESSION returns, so the logout happens there, briefly.
             window.end_session=[&online]{if(online)online->logout_now(std::chrono::seconds(3));};
@@ -3794,6 +3809,70 @@ int main(int argc, char** argv)
             };
             window.ui = ui.get();
             if(ui)ui->set_pose_studio(&pose_studio);
+            // ---- RLV: what the engine and each part may ask and do of the viewer. All of it is called on this thread, from
+            // Ui::service_session (so inside tell_interface: the scene is read, never changed) or the agent pipe.
+            const auto rlv_self=[&]() -> const avatar::AvatarInput* {
+                const auto* self=controller_frame ? controller_frame->find(self_id) : nullptr;
+                return self && self->root && !controller_frame->failed ? self : nullptr;
+            };
+            // The prim of the agent's attachments (HUDs and children too, drawn or not) with this id.
+            const auto rlv_worn=[&](const session::Uuid& id) -> const world::Object* {
+                if(const auto* self=rlv_self())for(const auto& object:self->attachments)if(object->description.global_id==id)return object.get();
+                return nullptr;
+            };
+            rlv::Host rlv_host;
+            rlv_host.reply=[&](std::int32_t channel,const std::string& text) {if(online)online->send_script_reply(channel,text);};
+            rlv_host.presence=[&](const session::Uuid& id) {
+                if(!rlv_self())return rlv::Presence::unknown;
+                return rlv_worn(id) || world_scene.has_prim(id) ? rlv::Presence::present : rlv::Presence::absent;
+            };
+            rlv_host.root=[&](const session::Uuid& id) {
+                if(const auto* object=rlv_worn(id)) {
+                    const auto* self=rlv_self();
+                    for(unsigned depth=0;depth<64 && object->description.parent_id!=self->root->description.local_id;++depth) {
+                        const auto& all=self->attachments;
+                        const auto parent=std::find_if(all.begin(),all.end(),[&](const auto& other){return other->description.local_id==object->description.parent_id;});
+                        if(parent==all.end())return id;
+                        object=parent->get();
+                    }
+                    return object->description.global_id;
+                }
+                if(const auto key=world_scene.object_selection(id))if(const auto target=world_scene.edit_target(*key);target && target->root.id!=session::Uuid{})return target->root.id;
+                return id;
+            };
+            rlv_host.worn=[&](const session::Uuid& id) {return rlv_worn(id)!=nullptr;};
+            rlv_host.viewer_version=[] {return std::string(version_text());};
+            if(rlv_log)rlv_host.log=[](const std::string& line) {std::cout << "RLV " << line << std::endl;};
+            rlv_engine.set_host(rlv_host);
+            {
+                rlv::Parts::Access access;
+                const auto the_session=[&] {return online.get();};
+                const auto the_agent=[&] {return self_id;};
+                // rlv_wardrobe.h
+                access.wardrobe.session=the_session;access.wardrobe.agent=the_agent;
+                // rlv_world.h
+                access.world.session=the_session;access.world.agent=the_agent;
+                // rlv_names.h
+                access.names.session=the_session;access.names.agent=the_agent;
+                // rlv_view.h
+                access.view.session=the_session;access.view.agent=the_agent;
+                rlv_parts=std::make_unique<rlv::Parts>(rlv_engine,std::move(access));
+            }
+            if(ui)ui->set_rlv(&rlv_engine,rlv_parts.get(),{[&] {return rlv_self() && !crossing_controller;},rlv_now});
+            // Commands without a login (--rlv-script, the pipe's rlv.command). Never made while there is a session: nothing can
+            // pass for an object of a person who is logged in.
+            const auto rlv_offline=[&]() -> rlv::ScriptRunner* {
+                if(online)return nullptr;
+                if(!rlv_runner) {
+                    rlv_runner=std::make_unique<rlv::ScriptRunner>(rlv_engine,rlv_host,[&](Clock::duration pass) {
+                        rlv_ahead+=pass;const auto now=rlv_now();rlv_engine.update(now);rlv_parts->update(now);
+                    });
+                    if(ui)ui->hold_rlv(true);else rlv_engine.set_enabled(true);
+                    rlv_engine.set_ready(true);rlv_engine.set_presence_paused(false);
+                }
+                return rlv_runner.get();
+            };
+            if(!rlv_script.empty())check(rlv_offline()->load(rlv_script),"--rlv-script could not be read");
             if(ui && environment_local)ui->environment().set_local(*environment_local,false);
             if(ui && environment_edit && !ui->edit_environment_file(*environment_edit))std::cout << "--environment-edit: " << environment_edit->string() << " is not a sky, water or day cycle\n";
             if(ui && opened_url)window.opened_urls.push_back(*opened_url);
@@ -4327,6 +4406,32 @@ int main(int argc, char** argv)
                 if(!ui || !ui->run_dev_action(name))throw AgentError("not_found","No Dev menu action "+name+"; dev_actions names them");
                 return AgentReply{json{{"ran",name}}};
             });
+            // RLV without a login (rlv_script.h): a line of its script language, and what is held. Refused with a session.
+            agent.handle("rlv.command",[&](const json& params) {
+                auto* runner=rlv_offline();
+                if(!runner)throw AgentError("refused","Only in a viewer without a session (scene_open or --test-scene): commands here pass for an object's");
+                auto line=params.value("line",std::string());
+                if(line.empty()) {
+                    const auto object=params.value("object",std::string("object")),text=params.value("text",std::string());
+                    if(text.empty() || object.find(' ')!=std::string::npos)throw AgentError("invalid","text is required: \"@detach=n\"");
+                    line=object+" "+text;
+                }
+                if(line.size()>8192 || line.find('\n')!=std::string::npos)throw AgentError("invalid","One line of up to 8192 bytes");
+                runner->line(line);
+                json out=json::array();std::istringstream lines(runner->take_output());
+                for(std::string text;std::getline(lines,text);)out.push_back(text);
+                return AgentReply{json{{"output",out}}};
+            });
+            agent.handle("rlv.state",[&](const json&) {
+                if(online)throw AgentError("refused","Only in a viewer without a session: what a person's objects hold is theirs to see");
+                json objects=json::array();
+                for(const auto& id:rlv_engine.objects()) {
+                    json entries=json::array();
+                    for(const auto& entry:rlv_engine.entries())if(entry.object==id)entries.push_back(entry.text());
+                    objects.push_back({{"id",session::inventory_uuid(id)},{"name",rlv_engine.object_name(id)},{"holds",std::move(entries)}});
+                }
+                return AgentReply{json{{"enabled",rlv_engine.enabled()},{"ready",rlv_engine.ready()},{"revision",rlv_engine.revision()},{"objects",std::move(objects)}}};
+            });
             agent.handle("ui.windows",[&](const json&) {
                 if(!ui)throw AgentError("refused","This run has no interface");
                 return AgentReply{json{{"windows",ui->agent_windows()}}};
@@ -4619,6 +4724,12 @@ int main(int argc, char** argv)
             while ((pace(),renderer.begin_latency_frame(),pump()) && (!frame_limit || frame < frame_limit)) {
                 agent.serve();
                 if(ui)script_link.update(online.get(),*ui);
+                if(!rlv_script.empty() && !rlv_offline()->step()) {
+                    // In one piece, between two lines nothing else prints, and the run is over.
+                    std::cout << "==== rlv script\n" << rlv_runner->take_output() << "==== end of rlv script" << std::endl;
+                    rlv_script.clear();PostQuitMessage(0);
+                }
+                if(!ui) {const auto now=rlv_now();rlv_engine.update(now);rlv_parts->update(now);} // with one, Ui::service_session does
                 graphics=ui ? ui->graphics_settings() : unattended_graphics;
                 render_overlap=agent_render_thread ? *agent_render_thread : render_thread_option.value_or(!frame_limit && (!ui || ui->render_thread()));
                 // Bounded runs ask for a pick and read its answer after the same frame.

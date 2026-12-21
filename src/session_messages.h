@@ -285,8 +285,12 @@ struct LocalChat {
 };
 // "/99 stop" is "stop" on channel 99 (a negative channel too); anything else is said on channel 0 as typed.
 std::pair<std::int32_t,std::string_view> chat_channel(std::string_view text);
-// Chat on `channel`: ChatFromViewer, or for a negative channel (which a viewer cannot chat on) ScriptDialogReply.
-std::optional<Packet> chat_from_viewer(const CircuitIdentity&, std::string_view message, std::int32_t channel=0);
+// How far chat carries; the values are ChatFromViewer's. Dialog replies (negative channels) have none.
+enum class ChatVolume : std::uint8_t { whisper=0, say=1, shout=2 };
+struct OutgoingChat { std::int32_t channel=0; std::string text; ChatVolume volume=ChatVolume::say; };
+// Chat on its channel: ChatFromViewer, or for a negative channel (which a viewer cannot chat on) ScriptDialogReply, cut
+// to what that carries. Empty text is sent as such: an RLV answer of nothing is one a script waits for.
+std::optional<Packet> chat_from_viewer(const CircuitIdentity&, const OutgoingChat&);
 Packet typing_from_viewer(const CircuitIdentity&, bool typing);
 std::optional<LocalChat> read_chat_from_simulator(const Packet&);
 struct DirectMessage {

@@ -1,0 +1,281 @@
+# The engine (src/rlv.h) against doc/rlv-reference.md and doc/rlva-reference.md. The output expected is in
+# core.expected.txt, worked out from those two documents and doc/rlv.md, not taken from a run. Run it with
+#   prism.exe --test-scene shadows --rlv-script fixtures/rlv/core.txt
+# and compare what is printed between the "====" lines. The script's own language is described in src/rlv_script.h.
+
+# ---- Reading a message. Case does not matter, blanks do; empty commands are skipped; a bad one stops none of the others.
+print -- reading
+collar @detach=n
+collar @DETACH=N
+collar @detach = n
+collar @nosuch=n,,fly=n,
+collar @jump=n,@sit=n
+collar @fly
+collar @fly=maybe
+collar @fly=5
+collar @nosuch=force
+collar @
+collar @jump=rem,fly=y,detach=add
+collar @clear
+state
+
+# ---- What an option may be. RLVa refuses what it cannot read; numbers are read from the start of the text.
+print -- options
+cuffs @sit:{seat}=n
+cuffs @fartouch:abc=n
+cuffs @fartouch:-1=n
+cuffs @fartouch:1e999=n
+cuffs @fartouch:nan=n
+cuffs @fartouch:5abc=n
+ask lowest fartouch
+cuffs @setcam_avdistmax=n
+cuffs @setcam_fovmin:0=n
+cuffs @recvchat:alice=add
+cuffs @sendchannel:0=n
+cuffs @redirchat=n
+cuffs @redirchat:-5=n
+cuffs @detach:nowhere=n
+cuffs @remoutfit:hat=n
+cuffs @setcam_eyeoffset:1/2=n
+cuffs @fly_sec=n
+cuffs @detach:chest=n,remoutfit:shirt=n,sendim:0;20=n,setcam_eyeoffset:1/2/3=n
+state
+cuffs @clear=
+
+# ---- Several objects and values. A synonym does not remove the other name; the plain form is a value of its own.
+print -- values
+collar @fartouch:3=n
+cuffs @fartouch:5=n
+ask lowest fartouch
+ask highest fartouch
+collar @fartouch=y
+cuffs @fartouch:3=y
+collar @touchfar=n
+ask lowest fartouch
+collar @fartouch=y
+collar @touchfar=y,fartouch:3=y
+ask lowest fartouch
+ask held fartouch
+cuffs @fartouch:5=rem
+ask held fartouch
+ask lowest fartouch
+collar @sittp=n,sittp:20=n
+ask lowest sittp
+# The wiki's directions (doc/rlv.md): camzoommax is a smallest view angle of 60 degrees / m, camzoommin a largest.
+collar @camzoommax:2=n,camzoommin:0.5=n
+ask highest setcam_fovmin
+ask lowest setcam_fovmax
+collar @clear
+
+# ---- Exceptions: anyone's count, but for _sec and @permissive, where every strict holder must have given it.
+print -- exceptions
+cuffs @recvim:{alice}=add
+ask held recvim
+ask present recvim
+ask allowed recvim {bob}
+collar @recvim=n
+ask held recvim
+ask allowed recvim {alice}
+ask allowed recvim {bob}
+collar @recvim_sec=n
+ask allowed recvim {alice}
+collar @recvim:{alice}=add
+ask allowed recvim {alice}
+state
+collar @recvim_sec=y,recvim:{alice}=rem
+ask allowed recvim {alice}
+gag @permissive=n
+ask allowed recvim {alice}
+# @edit has no _sec form, so @permissive leaves it alone.
+collar @edit=n
+cuffs @edit:{box}=add
+ask allowed edit {box}
+gag @permissive=y
+ask allowed recvim {alice}
+# A range is a restriction, and asks for nobody's agreement.
+gag @recvim:5;20=n
+ask allowed recvim {alice}
+collar @clear
+cuffs @clear
+gag @clear
+
+# ---- Lists of who or what is blocked, channels, and what only allows.
+print -- targets
+collar @sendimto:{alice}=n
+ask targeted sendimto {alice}
+ask targeted sendimto {bob}
+ask allowed sendim {alice}
+collar @sendchannel=n,sendchannel:5=add,sendchannel_except:7=n
+ask allowed sendchannel 5
+ask allowed sendchannel 6
+ask targeted sendchannel_except 7
+ask targeted sendchannel_except 8
+ask granted accepttp {alice}
+collar @accepttp:{alice}=add
+ask granted accepttp {alice}
+ask granted accepttp {bob}
+cuffs @accepttp=add
+ask granted accepttp {bob}
+root cuffs-lock cuffs
+root chain cuffs
+cuffs-lock @touchme=add
+ask granted touchme {chain}
+ask granted touchme {collar}
+cuffs @clear
+cuffs-lock @clear
+collar @clear
+
+# ---- An object's own restriction does not stop what it does itself; another's does.
+print -- acting
+collar @tploc=n
+ask as collar held tploc
+ask as cuffs held tploc
+cuffs @tploc=n
+ask as collar held tploc
+cuffs @clear
+
+# ---- @clear with a filter goes by the whole entry's text, and is the sender's own alone.
+print -- clear
+collar @tplure=n,tplure:{alice}=add,sittp:4=n,fly=n
+cuffs @tplm=n
+collar @clear=tplure:
+collar @clear:fly
+collar @clear=TP
+state
+collar @clear
+cuffs @clear
+
+# ---- @notify. RLVa's lines: the parameter as sent, what failed or was held already too, one line for a clear.
+print -- notify
+hud @notify:10=add
+radio @notify:11;sendim=add
+radio @notify:0=add
+radio @notify:12;a;b=add
+collar @SendIM=n,tplm=add
+collar @tplm=n
+collar @tplm:5=n
+collar @tplm=rem
+collar @getstatus=20
+announce /attached legally chest
+collar @fly=n,clear=sendim
+collar @clear
+
+# ---- An object that goes away: 10 seconds out of sight if it was seen, 3 minutes after it last spoke if it never was.
+# Listeners hear each of its restrictions lifted. Time away while presence is paused, or when nobody can tell, is no time.
+print -- gone
+collar @fly=n,sit=n
+wait 1
+forgotten collar
+wait 300
+absent collar
+wait 8
+paused on
+wait 60
+paused off
+wait 8
+present collar
+wait 1
+absent collar
+wait 9
+ask held fly
+wait 3
+ask held fly
+absent late
+late @jump=n
+wait 170
+ask held jump
+wait 20
+hud @clear
+radio @clear
+state
+
+# ---- @getstatus and @getstatusall: as given, a separator before each, nothing for nothing.
+print -- status
+collar @getstatus=20
+belt @tploc=n,tplure=n
+cuffs @fly=n
+belt @tplure:{alice}=add,touchfar:3=n
+belt @getstatus=20
+belt @getstatus:tplure=20
+belt @getstatus:;#=20
+belt @getstatus;,=20
+belt @getstatus;+=20
+belt @getstatus:tploc;=20
+cuffs @getstatusall=20
+belt @clear
+cuffs @clear
+
+# ---- What a script finds out about the viewer, and where answers may go. (0.0.0 stands for the viewer's version.)
+print -- answers
+collar @version=20,versionnew=20,versionnum=20,versionnum:impl=20,versionnumbl=20,getblacklist=20
+collar @versionnum:other=20
+collar @versionnum=0,versionnum=2147483647,versionnum=99999999999
+collar @versionnum=-20
+collar @getcommand:recvim;add=20
+collar @getcommand:version;reply;|=20
+collar @getcommand:permissive=20
+collar @getcommand:permissive;force=20
+collar @getcommand:fly;sometimes=20
+
+# ---- An answer is cut to what its channel carries: 1023 bytes, or 254 on a negative one.
+print -- long answers
+belt @sendimto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=n
+belt @sendimto:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb=n
+belt @sendimto:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc=n
+belt @sendimto:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd=n
+belt @getstatus=20
+belt @getstatus=-20
+belt @clear
+# A message longer than any script can say is not read at all.
+belt @clear=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+# ---- Before the viewer is ready only the questions about itself are answered; the rest waits, in order.
+print -- waiting
+ready off
+collar @tploc=n,versionnum=20,tploc=y
+cuffs @fly=n
+state
+ready on
+cuffs @clear
+
+# ---- One holder at a time for @setcam, @setenv and @setdebug; while @setcam is held only its holder's values count.
+print -- single holders
+cuffs @setcam_avdistmax:5=n
+collar @setcam=n
+cuffs @setcam=n
+collar @setcam=n
+ask lowest setcam_avdistmax
+collar @setcam_avdistmax:9=n
+ask lowest setcam_avdistmax
+collar @setcam=y
+ask lowest setcam_avdistmax
+collar @setenv=n
+cuffs @setenv=n
+collar @clear
+cuffs @clear
+# Six spheres in all.
+orb1 @setsphere=n
+orb2 @setsphere=n
+orb3 @setsphere=n
+orb4 @setsphere=n
+orb5 @setsphere=n
+orb6 @setsphere=n
+orb7 @setsphere=n
+orb1 @clear
+orb2 @clear
+orb3 @clear
+orb4 @clear
+orb5 @clear
+orb6 @clear
+# ---- Switched off: everything is let go and an "@" line is chat again. Back on, nothing has come back.
+print -- off
+collar @fly=n
+enabled off
+ask held fly
+collar @fly=n
+enabled on
+state
+collar @fly=n
+reset
+collar @sit=n
+state
+ready on

@@ -19,6 +19,7 @@
 #include <thread>
 
 namespace prism::environment { struct RegionEnvironment; }
+namespace prism::rlv { class Engine; }
 namespace prism::llsd { struct Value; }
 
 namespace prism::session {
@@ -129,7 +130,18 @@ public:
     AgentData agent_data();
     std::optional<std::string> group_name(const Uuid&);
     std::deque<CommerceQuote> poll_commerce();
-    bool send_local_chat(std::string message);
+    bool send_local_chat(std::string message,ChatVolume volume=ChatVolume::say);
+    // RLV (rlv.h). The engine is the main thread's: a public method called from there may ask rlv() before it takes mutex_,
+    // never while holding it; circuit callbacks and workers never ask. Null when there is none.
+    void set_rlv(rlv::Engine* engine) {rlv_=engine;}
+    rlv::Engine* rlv() const {return rlv_;}
+    // While on, owner-say lines beginning with "@" wait in a queue of their own for poll_script_commands, in order, and are
+    // never local chat. A blocked object's are dropped with the rest of what it says.
+    void set_script_commands(bool on) {script_commands_=on;}
+    std::deque<LocalChat> poll_script_commands();
+    // Says text to scripts on a channel other than 0, as an RLV answer is: shouted, or a dialog reply on a negative
+    // channel; no trace in the person's chat. Text may be empty. It waits through a teleport and a region crossing.
+    bool send_script_reply(std::int32_t channel,std::string text);
     bool set_typing(bool typing);
     struct HoverHeight {Uuid avatar{};std::optional<float> height;bool available=false;std::string error;};
     HoverHeight hover_height();
@@ -453,6 +465,8 @@ private:
     std::jthread worker_;
     std::atomic_bool logout_ = false;
     std::atomic_bool hide_group_title_ = false;
+    std::atomic_bool script_commands_ = false;
+    rlv::Engine* rlv_ = nullptr; // main thread
     std::atomic_bool ground_sitting_ = false, ground_sit_seen_ = false;
     std::atomic<std::int64_t> ground_sit_grace_ = 0; // steady-clock ms until which a client-side guess outlives animation updates that lack a ground sit
     std::uint64_t generation_ = 0, dropped_ = 0;
@@ -473,7 +487,9 @@ private:
     std::optional<LandmarkResult> landmark_result_;
     bool landmark_busy_=false;
     std::uint32_t landmark_callback_=0;
-    std::deque<std::pair<std::int32_t,std::string>> chat_out_; // (channel, text)
+    std::deque<OutgoingChat> chat_out_;
+    std::deque<OutgoingChat> script_replies_out_; // cleared at login and logout only
+    std::deque<LocalChat> script_commands_in_;
     std::deque<Uuid> animations_out_, animations_start_out_;
     bool stop_all_out_=false;
     std::array<std::uint16_t,32> controls_taken_{},controls_passed_{};

@@ -12,6 +12,7 @@
         <link type="text/template" href="wearable-editor.rml" />
         <link type="text/template" href="object-contents.rml" />
         <link type="text/template" href="teleport-history.rml" />
+        <link type="text/template" href="restrictions.rml" />
         <link type="text/template" href="test-scenes.rml" />
         <link type="text/template" href="about.rml" />
         <link type="text/template" href="licenses.rml" />
@@ -159,6 +160,7 @@
                             <button id="menu-home" class="flat"><span class="menu-label">Teleport Home</span><span
                                     class="menu-shortcut" data-action="world.home">Ctrl+Shift+H</span></button>
                             <button id="menu-pose-studio" class="flat"><span class="menu-label">Pose studio</span></button>
+                            <button id="menu-restrictions" class="flat gone"><span class="menu-label">Restrictions</span></button>
                             <button id="settings-toggle" class="flat"><span class="menu-label">Settings</span><span
                                     class="menu-shortcut" data-action="window.settings">Ctrl+P</span></button>
                         </div>
@@ -414,6 +416,7 @@
             <template src="wearable-editor" />
             <template src="object-contents" />
             <template src="teleport-history" />
+            <template src="restrictions" />
             <template src="test-scenes" />
             <template src="about" />
             <template src="licenses" />

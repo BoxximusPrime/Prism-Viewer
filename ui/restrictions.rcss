@@ -1,0 +1,10 @@
+/* Restrictions, what scripts hold over RLV (src/ui_rlv.cpp). */
+#restrictions { left: 14vw; top: 14vh; width: 380dp; height: 420dp; min-width: 280dp; min-height: 180dp; max-width: 94vw; max-height: 90vh; }
+#restrictions .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 12dp; }
+#restrictions-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8dp 12dp; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+#restrictions-list.gone { display: none; }
+#restrictions-empty { flex: 1 1 0; padding: 12dp; text-align: center; color: var(--muted); }
+#restrictions-empty.gone { display: none; }
+.restrictions-object { margin-bottom: 12dp; }
+.restrictions-name { font-weight: bold; margin-bottom: 4dp; word-break: break-word; }
+.restrictions-entry { padding: 2dp 0 2dp 12dp; word-break: break-word; }

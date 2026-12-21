@@ -203,6 +203,7 @@ constexpr TogglePreference toggle_preferences[] = {
     {"parcel-music-autoplay","audio.parcel_autoplay",false},
     {"show-look-targets","debug.show_look_targets",false},
     {"show-dev-menu","interface.show_dev_menu",false},
+    {"rlv-enabled","interface.rlv",false},
     {"render-thread","graphics.render_thread",true},
     {"inventory-show-dates","inventory.show_dates",false},
     {"inventory-folders-by-name","inventory.folders_by_name",true},
@@ -304,6 +305,7 @@ constexpr std::pair<const char*, const char*> window_geometry_preferences[] = {
     {"pose-studio", "windows.pose_studio.geometry"},
     {"camera-controls", "windows.camera_controls.geometry"},
     {"teleport-history", "windows.teleport_history.geometry"},
+    {"restrictions", "windows.restrictions.geometry"},
     {"chat-history-window", "windows.chat_history.geometry"},
 };
 void check(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
@@ -2076,6 +2078,8 @@ bool Ui::reload()
         for(const auto* id:{"dock-groups","groups-search","groups-list","groups-count","groups-list-view","groups-page","group-back","group-page-insignia","group-page-name","group-page-founder","group-page-members","group-page-charter","group-page-enrollment","group-page-content","group-page-mine","group-page-title","group-page-notices","group-page-listed","group-page-activate","group-page-status","group-page-leave","group-page-join","group-page-join-note","group-page-join-button","group-page-confirm","group-confirm-text","group-confirm-ok","group-confirm-cancel","group-tabs","group-tab-general","group-tab-members","group-tab-roles","group-tab-notices","group-view-general","group-view-members","group-view-roles","group-view-notices","group-members-search","group-members-list","group-members-count","group-roles-list","group-notices-list","group-notices-new","group-notice-compose","group-notice-subject","group-notice-message","group-notice-send","group-notice-cancel","top-fps"})complete=complete && candidate->GetElementById(id);
         complete=complete && dynamic_cast<UiWindow*>(candidate->GetElementById("groups"));
         complete=complete && dynamic_cast<UiWindow*>(candidate->GetElementById("poses"));
+        for(const auto* id:{"rlv-enabled","menu-restrictions","restrictions-list","restrictions-empty"})complete=complete && candidate->GetElementById(id);
+        complete=complete && dynamic_cast<UiWindow*>(candidate->GetElementById("restrictions"));
         complete=complete && dynamic_cast<UiWindow*>(candidate->GetElementById("pose-studio")) && candidate->GetElementById("menu-pose-studio") && candidate->GetElementById("pose-bones");
         for (const auto* id:{"profile-open-image","profile-open-life-image","profile-open-pick-image"})
             complete=complete && candidate->GetElementById(id);
@@ -2288,6 +2292,7 @@ bool Ui::reload()
         bind_wearable_editor(candidate);
         bind_object_contents(candidate);
         bind_teleport_history(candidate);
+        bind_restrictions(candidate);
         bind_test_scenes(candidate);
         bind_about(candidate);
         bind_area_search(candidate);
@@ -2441,6 +2446,7 @@ bool Ui::reload()
     teleport_status_shown_.reset();
     fold_dock(dock_folded_,false);
     if(teleport_history_.open) {static_cast<UiWindow*>(kept_element("teleport-history"))->SetOpen(true,false);render_teleport_history();}
+    if(restrictions_open_) {static_cast<UiWindow*>(kept_element("restrictions"))->SetOpen(true,false);render_restrictions();}
     render_test_scenes();
     if(test_scenes_.window_open)static_cast<UiWindow*>(kept_element("test-scenes"))->SetOpen(true,false);
     if(about_open_) {static_cast<UiWindow*>(kept_element("about"))->SetOpen(true,false);render_about();}
@@ -4514,6 +4520,7 @@ void Ui::apply_settings(bool animate)
     // The Dev menu is for development: hidden unless Settings > Interface > Overlays shows it.
     const bool dev_menu=kept_element("show-dev-menu")->HasAttribute("checked");
     kept_element("menu-dev-item")->SetClass("gone",!dev_menu);
+    apply_rlv();
     // Test scenes (ui_test_scenes.cpp): on the login screen and in the Dev menu while there are any.
     kept_element("login-scenes")->SetClass("gone",!dev_menu || test_scenes_.scenes.empty());
     kept_element("menu-dev-test-scenes")->SetClass("gone",test_scenes_.scenes.empty());
@@ -5894,6 +5901,7 @@ void Ui::service_session()
     update_link_previews();
     update_radar();
     update_groups();
+    update_rlv(now); // before anything else that was said is read
     if (!session_) return;
     const auto balance=session_->money_balance();
     if (balance!=money_balance_) {
@@ -6026,6 +6034,7 @@ void Ui::service_session()
     if (changed) {
         apply_session();
         if (session_state_==session::State::offline || session_state_==session::State::failed) {
+            reset_rlv();
             static_cast<UiWindow*>(kept_element("chat-history-window"))->SetOpen(false,false);
             chat_history_.clear();
             render_chat();
@@ -6827,6 +6836,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (wearable_editor_event(event)) return;
     if (object_contents_event(event)) return;
     if (teleport_history_event(event)) return;
+    if (restrictions_event(event)) return;
     if (test_scenes_event(event)) return;
     if (about_event(event)) return;
     if (area_search_event(event)) return;
@@ -8264,6 +8274,7 @@ void Ui::begin_login(const std::string& account,std::string password,bool home) 
     login_memory_.password_changed();
     traffic_ = {}; challenge_.clear();
     session_state_ = session::State::authenticating; session_failure_ = session::Failure::none; apply_session();
+    reset_rlv();
     session_->start(std::move(input));
 }
 std::string Ui::start_saved_login(const std::string& account,bool home) {

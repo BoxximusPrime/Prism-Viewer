@@ -603,10 +603,16 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             }
         if (primary && entered && !logging_out && callbacks.outgoing_chat && reliable.pending()<96) {
             if (auto text=callbacks.outgoing_chat()) {
-                auto chat=chat_from_viewer(identity,text->second,text->first);
+                auto chat=chat_from_viewer(identity,*text);
                 if (!chat || !send_packet(std::move(*chat))) co_return CircuitResult::network;
             }
         }
+        // Several a pass: one message of a script may ask for many answers. One that can't be sent is left out.
+        if (primary && entered && !logging_out && callbacks.outgoing_script_reply)
+            for (unsigned n=0;n<8 && reliable.pending()<96;++n) {
+                const auto reply=callbacks.outgoing_script_reply(); if (!reply) break;
+                if (auto chat=chat_from_viewer(identity,*reply); chat && !send_packet(std::move(*chat))) co_return CircuitResult::network;
+            }
         if (primary && entered && !logging_out && callbacks.outgoing_typing && reliable.pending()<96)
             if (auto typing=callbacks.outgoing_typing())
                 if (!send_packet(typing_from_viewer(identity,*typing))) co_return CircuitResult::network;

@@ -1,0 +1,103 @@
+// RLV in the interface (doc/rlv.md): the setting, the scripts' commands taken from the session to the engine, and the
+// Restrictions window. Main thread only.
+#include "rlv_parts.h"
+#include "ui.h"
+#include "ui_elements.h"
+#include <RmlUi/Core.h>
+#include <RmlUi/Core/StringUtilities.h>
+
+namespace prism {
+namespace {
+// After a teleport, a crossing or a login, objects take a while to arrive: none is missed until then.
+constexpr auto arriving=std::chrono::seconds(10);
+}
+
+void Ui::set_rlv(rlv::Engine* engine,rlv::Parts* parts,RlvAccess access) {
+    rlv_=engine;rlv_parts_=parts;rlv_access_=std::move(access);
+    if(session_)session_->set_rlv(rlv_);
+    if(!rlv_)return;
+    start_rlv_chat();
+    apply_rlv();
+}
+
+void Ui::hold_rlv(bool on) {rlv_held_=on;apply_rlv();}
+
+void Ui::bind_restrictions(Rml::ElementDocument* document) {
+    document->GetElementById("menu-restrictions")->AddEventListener("click",this);
+    document->GetElementById("restrictions")->AddEventListener("windowclose",this);
+}
+
+// The setting's effect (apply_settings), and the menu item that shows only while it is on.
+void Ui::apply_rlv() {
+    const bool on=rlv_ && (rlv_held_ || kept_element("rlv-enabled")->HasAttribute("checked"));
+    kept_element("menu-restrictions")->SetClass("gone",!on);
+    if(!on && restrictions_open_) {restrictions_open_=false;static_cast<UiWindow*>(kept_element("restrictions"))->SetOpen(false);}
+    if(!rlv_ || on==rlv_->enabled())return;
+    if(session_) {
+        session_->set_script_commands(on);
+        // What was said while it was on is a command still.
+        if(!on)for(auto& line:session_->poll_script_commands())rlv_->message(line.source,line.name,line.message);
+    }
+    rlv_->set_enabled(on);
+    if(!on && rlv_parts_)rlv_parts_->reset();
+}
+
+// A logout, a lost connection or a new login. Not a teleport: what is held stays held.
+void Ui::reset_rlv() {
+    if(!rlv_)return;
+    rlv_->reset();
+    if(rlv_parts_)rlv_parts_->reset();
+}
+
+// Once a frame, also minimised and without a session (service_session).
+void Ui::update_rlv(std::chrono::steady_clock::time_point real_now) {
+    if(!rlv_ || !rlv_->enabled())return;
+    const auto now=rlv_access_.now ? rlv_access_.now() : real_now;
+    if(session_) {
+        const bool here=session_state_==session::State::online && rlv_access_.arrived && rlv_access_.arrived();
+        if(!here || session_->teleporting())rlv_paused_until_=now+arriving;
+        rlv_->set_presence_paused(now<rlv_paused_until_);
+        // The folders are known from the login; their items may still be loading.
+        if(!rlv_->ready() && here && session_->inventory())rlv_->set_ready(true);
+        for(auto& line:session_->poll_script_commands())
+            if(!rlv_->message(line.source,line.name,line.message))append_chat(std::move(line),real_now); // a command switched RLV off
+    }
+    rlv_->update(now);
+    if(rlv_parts_)rlv_parts_->update(now);
+    update_rlv_chat();
+    if(restrictions_open_ && restrictions_shown_!=rlv_->revision())render_restrictions();
+}
+
+void Ui::open_restrictions() {
+    if(!rlv_ || !rlv_->enabled())return;
+    auto* window=static_cast<UiWindow*>(kept_element("restrictions"));
+    restrictions_open_=true;window->SetOpen(true);window->Activate();
+    render_restrictions();
+}
+
+void Ui::render_restrictions() {
+    const auto encode=[](const std::string& text) {return Rml::StringUtilities::EncodeRml(text);};
+    restrictions_shown_=rlv_ ? rlv_->revision() : 0;
+    std::map<session::Uuid,std::string> entries;
+    if(rlv_)for(const auto& entry:rlv_->entries())entries[entry.object]+="<div class=\"restrictions-entry\">"+encode(entry.text())+"</div>";
+    std::string rml;
+    if(rlv_)for(const auto& object:rlv_->objects()) {
+        const auto name=rlv_->object_name(object);
+        rml+="<div class=\"restrictions-object\"><div class=\"restrictions-name\">"+encode(name.empty() ? "Object" : name)+"</div>"+entries[object]+"</div>";
+    }
+    auto* list=kept_element("restrictions-list");
+    const float scroll=list->GetScrollTop();
+    list->SetClass("gone",rml.empty());kept_element("restrictions-empty")->SetClass("gone",!rml.empty());
+    list->SetInnerRML(rml);list->SetScrollTop(scroll);
+}
+
+bool Ui::restrictions_event(Rml::Event& event) {
+    const auto& id=event.GetCurrentElement()->GetId();
+    if(id=="menu-restrictions") {
+        if(event.GetType()=="click") {kept_element("menu-me-popup")->SetClass("gone",true);sync_top_menus();open_restrictions();}
+        return true;
+    }
+    if(id=="restrictions" && event.GetType()=="windowclose") {restrictions_open_=false;return true;}
+    return false;
+}
+}

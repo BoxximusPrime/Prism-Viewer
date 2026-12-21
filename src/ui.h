@@ -59,6 +59,7 @@
 namespace Rml { class ElementDocument; }
 
 namespace prism::pose {class Studio;}
+namespace prism::rlv {class Engine;struct Parts;}
 namespace prism {
 
 class PerformanceCapture;
@@ -168,6 +169,14 @@ public:
     // Its Full resolution: the scene at the window's size while the mode is open, whatever resolution scaling says.
     // Antialiasing runs as it did, DLSS as DLAA. Saved, since it is a choice about the machine and not one picture.
     bool photo_full_resolution() const {return photo_mode() && photo_.full;}
+    // RLV (ui_rlv.cpp, doc/rlv.md): the engine and its parts, which main.cpp owns and which outlive the Ui's use of them, and
+    // what only the main loop knows: that the agent's avatar stands in the region it is in, and the time the engine runs on.
+    struct RlvAccess {
+        std::function<bool()> arrived;
+        std::function<std::chrono::steady_clock::time_point()> now;
+    };
+    void set_rlv(rlv::Engine*,rlv::Parts*,RlvAccess);
+    void hold_rlv(bool on); // on for this run whatever the setting says, which stays as it is (--rlv-script)
     // Pose studio (ui_pose_studio.cpp): the window over the studio main.cpp owns, refreshed once a frame after the studio
     // has the frame's skeleton; the handles' tool and axes, and whether they show.
     void set_pose_studio(pose::Studio*);
@@ -1079,6 +1088,22 @@ private:
     void teleport_from_history(int index);
     void update_teleport_history();
     bool teleport_history_event(Rml::Event&);
+    // RLV (ui_rlv.cpp): feeding the engine, the setting and the Restrictions window; and its hold on chat (ui_rlv_chat.cpp).
+    rlv::Engine* rlv_=nullptr;
+    rlv::Parts* rlv_parts_=nullptr;
+    RlvAccess rlv_access_;
+    bool rlv_held_=false,restrictions_open_=false;
+    std::uint64_t restrictions_shown_=0; // the engine's revision the window shows
+    std::chrono::steady_clock::time_point rlv_paused_until_{};
+    void bind_restrictions(Rml::ElementDocument*);
+    void apply_rlv();
+    void reset_rlv();
+    void update_rlv(std::chrono::steady_clock::time_point now);
+    void open_restrictions();
+    void render_restrictions();
+    bool restrictions_event(Rml::Event&);
+    void start_rlv_chat();
+    void update_rlv_chat();
     // Test scenes (ui_test_scenes.cpp): the login screen's strip, and the Dev menu's window of scenes and their views.
     struct TestScenesState {
         std::vector<test_scenes::Scene> scenes;

@@ -85,7 +85,9 @@ struct CircuitCallbacks {
     std::function<void()> attachment_failed;
     // Attachments the simulator took off the agent's avatar (asked for here or by a script), by inventory item.
     std::function<void(std::vector<Uuid>)> attachments_detached;
-    std::function<std::optional<std::pair<std::int32_t,std::string>>()> outgoing_chat; // (channel, text)
+    std::function<std::optional<OutgoingChat>()> outgoing_chat;
+    // RLV's answers to scripts: chat with a queue of its own, which outlives a teleport.
+    std::function<std::optional<OutgoingChat>()> outgoing_script_reply;
     std::function<void(LocalChat)> incoming_chat;
     std::function<std::optional<bool>()> outgoing_typing;
     std::function<void(LocalChat)> incoming_typing;

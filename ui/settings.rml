@@ -80,6 +80,12 @@
                             <div class="setting settings-choice" title="A link's site sees your IP address when it loads. Trusted: YouTube, Imgur, GIPHY and large image hosts, whose logs the sender can't read. No site checks every picture."><label for="link-previews-strangers">From non-friends</label><select id="link-previews-strangers"><option value="none" selected="selected">None</option><option value="trusted">Trusted sites</option><option value="all">All sites</option></select></div>
                         </div>
                     </div>
+                    <div class="settings-section">
+                        <h2>Scripts</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="rlv-enabled">RLV</label><input id="rlv-enabled" type="checkbox" /></div>
+                        </div>
+                    </div>
                 </div>
                 <div id="settings-page-camera" class="settings-page gone" data-page="camera">
                     <div class="settings-heading"><h1>Camera</h1></div>

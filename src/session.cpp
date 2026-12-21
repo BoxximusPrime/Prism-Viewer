@@ -153,7 +153,7 @@ bool Session::start(LoginInput input)
         {const auto revision=blocks_.revision+1;blocks_={};blocks_.revision=revision;} block_out_.assign(1,BlockEdit{}); block_early_.clear(); block_requests_=1;
         parcel_music_.reset(); parcel_requests_out_.clear(); parcel_actions_out_.clear(); parcel_highlight_wanted_=false; parcel_highlight_.objects.clear(); ++parcel_highlight_.revision; selection_.reset(); selection_wanted_=false; parcel_overlays_.clear(); ban_lines_.reset(); {const auto revision=about_land_.revision+1;about_land_={};about_land_.revision=revision;} about_land_parcel_=0;
         groups_.clear(); agent_data_={}; group_names_.clear(); group_names_asked_.clear(); group_names_out_.clear();
-        chat_ready_=false; chat_out_.clear(); dm_out_.clear(); dm_in_.clear(); notifications_in_.clear(); notifications_out_.clear(); notification_http_out_.clear(); notification_accept_cap_=false; notification_decline_cap_=false; friendship_accept_cap_=false; friendship_decline_cap_=false;experience_cap_=false; notification_results_.clear(); region_flags_.clear(); voice_regions_.clear(); ++voice_revision_; profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); profiles_in_.clear(); friends_={}; landmark_out_.reset(); landmark_result_.reset(); landmark_busy_=false; landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); landmark_info_in_.clear(); session_name_=input.first+" "+input.last; animations_out_.clear(); animations_start_out_.clear(); stop_all_out_=false; controls_taken_={}; controls_passed_={}; control_release_out_=false; follow_cams_in_.clear(); follow_cams_in_.push_back(FollowCamChange{.clear=true}); sit_responses_in_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; session_agent_={}; chat_in_.clear(); inventory_.reset(); avatar_names_.reset(); teleporting_=false; teleport_out_.reset();
+        chat_ready_=false; chat_out_.clear(); dm_out_.clear(); dm_in_.clear(); notifications_in_.clear(); notifications_out_.clear(); notification_http_out_.clear(); notification_accept_cap_=false; notification_decline_cap_=false; friendship_accept_cap_=false; friendship_decline_cap_=false;experience_cap_=false; notification_results_.clear(); region_flags_.clear(); voice_regions_.clear(); ++voice_revision_; profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); profiles_in_.clear(); friends_={}; landmark_out_.reset(); landmark_result_.reset(); landmark_busy_=false; landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); landmark_info_in_.clear(); session_name_=input.first+" "+input.last; animations_out_.clear(); animations_start_out_.clear(); stop_all_out_=false; controls_taken_={}; controls_passed_={}; control_release_out_=false; follow_cams_in_.clear(); follow_cams_in_.push_back(FollowCamChange{.clear=true}); sit_responses_in_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; session_agent_={}; chat_in_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); inventory_.reset(); avatar_names_.reset(); teleporting_=false; teleport_out_.reset();
         wipe(answer_token_); camera_.reset(); input_.reset(); money_balance_.reset(); last_packet_ticks_=0; appearance_service_flags_=0; mesh_endpoint_.reset(); texture_endpoint_.reset(); legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); appearance_endpoint_.reset();
         asset_stop_=std::stop_source{}; mesh_capability_flags_ = 0; legacy_material_capability_flags_=0; logout_ = false;
         tasks_out_.clear(); tasks_in_.clear(); update_script_endpoint_.reset(); update_agent_script_endpoint_.reset(); update_notecard_task_endpoint_.reset(); update_notecard_agent_endpoint_.reset();
@@ -184,7 +184,7 @@ void Session::answer(bool accept, std::string token)
     if (!awaiting_ || answered_ || token.size() > 128) { wipe(token); return; }
     accepted_ = accept; wipe(answer_token_); answer_token_ = std::move(token); answered_ = true; changed_.notify_all();
 }
-void Session::logout() { logout_ = true; std::lock_guard lock(mutex_); reset_directory(); landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); typing_in_.clear(); typing_out_.clear(); chat_ready_=false; chat_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); changed_.notify_all(); }
+void Session::logout() { logout_ = true; std::lock_guard lock(mutex_); reset_directory(); landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); typing_in_.clear(); typing_out_.clear(); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); changed_.notify_all(); }
 std::string Session::teleport(std::string_view slurl)
 {
     auto destination=parse_slurl(slurl);
@@ -257,7 +257,7 @@ std::optional<Session::LandmarkResult> Session::poll_landmark_result()
 {
     std::lock_guard lock(mutex_); auto result=std::move(landmark_result_); landmark_result_.reset(); return result;
 }
-bool Session::send_local_chat(std::string message)
+bool Session::send_local_chat(std::string message,ChatVolume volume)
 {
     if (message.empty() || message.size()>1023 || message.find('\0')!=message.npos) return false;
     std::lock_guard lock(mutex_);
@@ -267,11 +267,23 @@ bool Session::send_local_chat(std::string message)
     std::string said(text);
     // Nothing comes back for chat on another channel: the line shows from here, marked with its channel.
     if (channel!=0) {
-        LocalChat echo; echo.name=session_name_; echo.message=said; echo.source=session_agent_; echo.source_type=1; echo.type=1; echo.audible=1; echo.channel=channel;
+        LocalChat echo; echo.name=session_name_; echo.message=said; echo.source=session_agent_; echo.source_type=1; echo.type=std::uint8_t(volume); echo.audible=1; echo.channel=channel;
         if (chat_in_.size()>=128) chat_in_.pop_front();
         chat_in_.push_back(std::move(echo));
     }
-    chat_out_.emplace_back(channel,std::move(said)); return true;
+    chat_out_.push_back({channel,std::move(said),volume}); return true;
+}
+bool Session::send_script_reply(std::int32_t channel,std::string text)
+{
+    if (channel==0 || text.size()>1023 || text.find('\0')!=text.npos) return false;
+    std::lock_guard lock(mutex_);
+    // Kept while the circuit is being made or a teleport is under way; there is nothing to answer once logged out.
+    if (logout_ || session_agent_==Uuid{} || script_replies_out_.size()>=4096) return false;
+    script_replies_out_.push_back({channel,std::move(text),ChatVolume::shout}); return true;
+}
+std::deque<LocalChat> Session::poll_script_commands()
+{
+    std::lock_guard lock(mutex_); std::deque<LocalChat> result; result.swap(script_commands_in_); return result;
 }
 std::deque<world::Sound> Session::poll_sounds()
 {
@@ -1179,7 +1191,7 @@ bool Session::attachment_actions(std::vector<AttachmentAction> actions) {
 void Session::cancel() {
     { std::lock_guard lock(mutex_); typing_in_.clear(); typing_out_.clear(); }
     if (worker_.joinable()) worker_.request_stop();
-    { std::lock_guard lock(mutex_); chat_ready_=false; chat_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); }
+    { std::lock_guard lock(mutex_); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); }
     changed_.notify_all();
 }
 HttpResult Session::mesh_range(const Uuid& id, std::uint64_t offset, std::size_t length, std::stop_token stop)
@@ -3075,15 +3087,26 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         constexpr std::size_t ahead=128;
         std::lock_guard lock(mutex_); return ahead-std::min(ahead,world_events_.size());
     };
-    callbacks.outgoing_chat = [&]() -> std::optional<std::pair<std::int32_t,std::string>> {
+    callbacks.outgoing_chat = [&]() -> std::optional<OutgoingChat> {
         std::lock_guard lock(mutex_);
         if (chat_out_.empty()) return {};
         auto text=std::move(chat_out_.front()); chat_out_.pop_front(); return text;
+    };
+    callbacks.outgoing_script_reply = [&]() -> std::optional<OutgoingChat> {
+        std::lock_guard lock(mutex_);
+        if (script_replies_out_.empty()) return {};
+        auto text=std::move(script_replies_out_.front()); script_replies_out_.pop_front(); return text;
     };
     callbacks.incoming_chat = [&](LocalChat chat) {
         std::lock_guard lock(mutex_);
         if (chat.source_type==1 && blocks_text(chat.source)) return;
         if (chat.source_type==2 && (blocks_text(chat.source,chat.name) || blocks_text(chat.owner))) return;
+        // llOwnerSay("@..."): RLV's, while it is on. One that finds the queue full (the viewer stopped for long) is lost,
+        // never an older one: a @clear that was heard still counts.
+        if (chat.source_type==2 && chat.type==8 && chat.message.starts_with('@') && script_commands_) {
+            if (script_commands_in_.size()<4096) script_commands_in_.push_back(std::move(chat));
+            return;
+        }
         if (chat_in_.size()>=128) chat_in_.pop_front();
         chat_in_.push_back(std::move(chat));
     };

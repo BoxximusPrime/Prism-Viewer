@@ -1,0 +1,669 @@
+-- reading
+> collar @detach=n
+  collar + detach
+  collar detach=n -> ok
+> collar @DETACH=N
+  collar DETACH=N -> ok
+> collar @detach = n
+  collar detach = n -> parameter
+> collar @nosuch=n,,fly=n,
+  collar nosuch=n -> unknown
+  collar + fly
+  collar fly=n -> ok
+> collar @jump=n,@sit=n
+  collar + jump
+  collar jump=n -> ok
+  collar @sit=n -> unknown
+> collar @fly
+  collar fly -> parameter
+> collar @fly=maybe
+  collar fly=maybe -> parameter
+> collar @fly=5
+  collar fly=5 -> unknown
+> collar @nosuch=force
+  collar nosuch=force -> unknown
+> collar @
+  not taken
+> collar @jump=rem,fly=y,detach=add
+  collar - jump
+  collar jump=rem -> ok
+  collar - fly
+  collar fly=y -> ok
+  collar detach=add -> ok
+> collar @clear
+  collar - detach
+  collar clear -> ok
+> state
+  nothing held
+-- options
+> cuffs @sit:{seat}=n
+  cuffs sit:seat=n -> option
+> cuffs @fartouch:abc=n
+  cuffs fartouch:abc=n -> option
+> cuffs @fartouch:-1=n
+  cuffs fartouch:-1=n -> option
+> cuffs @fartouch:1e999=n
+  cuffs fartouch:1e999=n -> option
+> cuffs @fartouch:nan=n
+  cuffs fartouch:nan=n -> option
+> cuffs @fartouch:5abc=n
+  cuffs + fartouch:5abc
+  cuffs fartouch:5abc=n -> ok
+> ask lowest fartouch
+  5
+> cuffs @setcam_avdistmax=n
+  cuffs setcam_avdistmax=n -> option
+> cuffs @setcam_fovmin:0=n
+  cuffs setcam_fovmin:0=n -> option
+> cuffs @recvchat:alice=add
+  cuffs recvchat:alice=add -> option
+> cuffs @sendchannel:0=n
+  cuffs sendchannel:0=n -> option
+> cuffs @redirchat=n
+  cuffs redirchat=n -> option
+> cuffs @redirchat:-5=n
+  cuffs redirchat:-5=n -> option
+> cuffs @detach:nowhere=n
+  cuffs detach:nowhere=n -> option
+> cuffs @remoutfit:hat=n
+  cuffs remoutfit:hat=n -> option
+> cuffs @setcam_eyeoffset:1/2=n
+  cuffs setcam_eyeoffset:1/2=n -> option
+> cuffs @fly_sec=n
+  cuffs fly_sec=n -> unknown
+> cuffs @detach:chest=n,remoutfit:shirt=n,sendim:0;20=n,setcam_eyeoffset:1/2/3=n
+  cuffs + detach:chest
+  cuffs detach:chest=n -> ok
+  cuffs + remoutfit:shirt
+  cuffs remoutfit:shirt=n -> ok
+  cuffs + sendim:0;20
+  cuffs sendim:0;20=n -> ok
+  cuffs + setcam_eyeoffset:1/2/3
+  cuffs setcam_eyeoffset:1/2/3=n -> ok
+> state
+  cuffs fartouch:5abc [value]
+  cuffs detach:chest [target]
+  cuffs remoutfit:shirt [target]
+  cuffs sendim:0;20 [value]
+  cuffs setcam_eyeoffset:1/2/3 [value]
+> cuffs @clear=
+  cuffs - fartouch:5abc
+  cuffs - detach:chest
+  cuffs - remoutfit:shirt
+  cuffs - sendim:0;20
+  cuffs - setcam_eyeoffset:1/2/3
+  cuffs clear= -> ok
+-- values
+> collar @fartouch:3=n
+  collar + fartouch:3
+  collar fartouch:3=n -> ok
+> cuffs @fartouch:5=n
+  cuffs + fartouch:5
+  cuffs fartouch:5=n -> ok
+> ask lowest fartouch
+  3
+> ask highest fartouch
+  5
+> collar @fartouch=y
+  collar fartouch=y -> unheld
+> cuffs @fartouch:3=y
+  cuffs fartouch:3=y -> unheld
+> collar @touchfar=n
+  collar + touchfar
+  collar touchfar=n -> ok
+> ask lowest fartouch
+  1.5
+> collar @fartouch=y
+  collar fartouch=y -> unheld
+> collar @touchfar=y,fartouch:3=y
+  collar - touchfar
+  collar touchfar=y -> ok
+  collar - fartouch:3
+  collar fartouch:3=y -> ok
+> ask lowest fartouch
+  5
+> ask held fartouch
+  yes
+> cuffs @fartouch:5=rem
+  cuffs - fartouch:5
+  cuffs fartouch:5=rem -> ok
+> ask held fartouch
+  no
+> ask lowest fartouch
+  none
+> collar @sittp=n,sittp:20=n
+  collar + sittp
+  collar sittp=n -> ok
+  collar + sittp:20
+  collar sittp:20=n -> ok
+> ask lowest sittp
+  1.5
+> collar @camzoommax:2=n,camzoommin:0.5=n
+  collar + camzoommax:2
+  collar camzoommax:2=n -> ok
+  collar + camzoommin:0.5
+  collar camzoommin:0.5=n -> ok
+> ask highest setcam_fovmin
+  0.5236
+> ask lowest setcam_fovmax
+  2.094
+> collar @clear
+  collar - sittp
+  collar - sittp:20
+  collar - camzoommax:2
+  collar - camzoommin:0.5
+  collar clear -> ok
+-- exceptions
+> cuffs @recvim:{alice}=add
+  cuffs + recvim:alice
+  cuffs recvim:alice=add -> ok
+> ask held recvim
+  no
+> ask present recvim
+  yes
+> ask allowed recvim {bob}
+  yes
+> collar @recvim=n
+  collar + recvim
+  collar recvim=n -> ok
+> ask held recvim
+  yes
+> ask allowed recvim {alice}
+  yes
+> ask allowed recvim {bob}
+  no
+> collar @recvim_sec=n
+  collar + recvim_sec
+  collar recvim_sec=n -> ok
+> ask allowed recvim {alice}
+  no
+> collar @recvim:{alice}=add
+  collar + recvim:alice
+  collar recvim:alice=add -> ok
+> ask allowed recvim {alice}
+  yes
+> state
+  cuffs recvim:alice [exception]
+  collar recvim [restriction]
+  collar recvim_sec [restriction, strict]
+  collar recvim:alice [exception]
+> collar @recvim_sec=y,recvim:{alice}=rem
+  collar - recvim_sec
+  collar recvim_sec=y -> ok
+  collar - recvim:alice
+  collar recvim:alice=rem -> ok
+> ask allowed recvim {alice}
+  yes
+> gag @permissive=n
+  gag + permissive
+  gag permissive=n -> ok
+> ask allowed recvim {alice}
+  no
+> collar @edit=n
+  collar + edit
+  collar edit=n -> ok
+> cuffs @edit:{box}=add
+  cuffs + edit:box
+  cuffs edit:box=add -> ok
+> ask allowed edit {box}
+  yes
+> gag @permissive=y
+  gag - permissive
+  gag permissive=y -> ok
+> ask allowed recvim {alice}
+  yes
+> gag @recvim:5;20=n
+  gag + recvim:5;20
+  gag recvim:5;20=n -> ok
+> ask allowed recvim {alice}
+  yes
+> collar @clear
+  collar - recvim
+  collar - edit
+  collar clear -> ok
+> cuffs @clear
+  cuffs - recvim:alice
+  cuffs - edit:box
+  cuffs clear -> ok
+> gag @clear
+  gag - recvim:5;20
+  gag clear -> ok
+-- targets
+> collar @sendimto:{alice}=n
+  collar + sendimto:alice
+  collar sendimto:alice=n -> ok
+> ask targeted sendimto {alice}
+  yes
+> ask targeted sendimto {bob}
+  no
+> ask allowed sendim {alice}
+  yes
+> collar @sendchannel=n,sendchannel:5=add,sendchannel_except:7=n
+  collar + sendchannel
+  collar sendchannel=n -> ok
+  collar + sendchannel:5
+  collar sendchannel:5=add -> ok
+  collar + sendchannel_except:7
+  collar sendchannel_except:7=n -> ok
+> ask allowed sendchannel 5
+  yes
+> ask allowed sendchannel 6
+  no
+> ask targeted sendchannel_except 7
+  yes
+> ask targeted sendchannel_except 8
+  no
+> ask granted accepttp {alice}
+  no
+> collar @accepttp:{alice}=add
+  collar + accepttp:alice
+  collar accepttp:alice=add -> ok
+> ask granted accepttp {alice}
+  yes
+> ask granted accepttp {bob}
+  no
+> cuffs @accepttp=add
+  cuffs + accepttp
+  cuffs accepttp=add -> ok
+> ask granted accepttp {bob}
+  yes
+> root cuffs-lock cuffs
+> root chain cuffs
+> cuffs-lock @touchme=add
+  cuffs-lock + touchme
+  cuffs-lock touchme=add -> ok
+> ask granted touchme {chain}
+  yes
+> ask granted touchme {collar}
+  no
+> cuffs @clear
+  cuffs - accepttp
+  cuffs clear -> ok
+> cuffs-lock @clear
+  cuffs-lock - touchme
+  cuffs-lock clear -> ok
+> collar @clear
+  collar - sendimto:alice
+  collar - sendchannel
+  collar - sendchannel:5
+  collar - sendchannel_except:7
+  collar - accepttp:alice
+  collar clear -> ok
+-- acting
+> collar @tploc=n
+  collar + tploc
+  collar tploc=n -> ok
+> ask as collar held tploc
+  no
+> ask as cuffs held tploc
+  yes
+> cuffs @tploc=n
+  cuffs + tploc
+  cuffs tploc=n -> ok
+> ask as collar held tploc
+  yes
+> cuffs @clear
+  cuffs - tploc
+  cuffs clear -> ok
+-- clear
+> collar @tplure=n,tplure:{alice}=add,sittp:4=n,fly=n
+  collar + tplure
+  collar tplure=n -> ok
+  collar + tplure:alice
+  collar tplure:alice=add -> ok
+  collar + sittp:4
+  collar sittp:4=n -> ok
+  collar + fly
+  collar fly=n -> ok
+> cuffs @tplm=n
+  cuffs + tplm
+  cuffs tplm=n -> ok
+> collar @clear=tplure:
+  collar - tplure:alice
+  collar clear=tplure: -> ok
+> collar @clear:fly
+  collar clear:fly -> parameter
+> collar @clear=TP
+  collar - tploc
+  collar - tplure
+  collar - sittp:4
+  collar clear=TP -> ok
+> state
+  collar fly [restriction]
+  cuffs tplm [restriction]
+> collar @clear
+  collar - fly
+  collar clear -> ok
+> cuffs @clear
+  cuffs - tplm
+  cuffs clear -> ok
+-- notify
+> hud @notify:10=add
+  hud + notify:10
+  10 <- "/notify:10=add"
+  hud notify:10=add -> ok
+> radio @notify:11;sendim=add
+  radio + notify:11;sendim
+  10 <- "/notify:11;sendim=add"
+  11 <- "/notify:11;sendim=add"
+  radio notify:11;sendim=add -> ok
+> radio @notify:0=add
+  10 <- "/notify:0=add"
+  radio notify:0=add -> option
+> radio @notify:12;a;b=add
+  10 <- "/notify:12;a;b=add"
+  radio notify:12;a;b=add -> option
+> collar @SendIM=n,tplm=add
+  collar + sendim
+  10 <- "/sendim=n"
+  11 <- "/sendim=n"
+  collar SendIM=n -> ok
+  collar + tplm
+  10 <- "/tplm=add"
+  collar tplm=add -> ok
+> collar @tplm=n
+  10 <- "/tplm=n"
+  collar tplm=n -> ok
+> collar @tplm:5=n
+  10 <- "/tplm:5=n"
+  collar tplm:5=n -> option
+> collar @tplm=rem
+  collar - tplm
+  10 <- "/tplm=rem"
+  collar tplm=rem -> ok
+> collar @getstatus=20
+  20 <- "/sendim"
+  collar getstatus=20 -> ok
+> announce /attached legally chest
+  10 <- "/attached legally chest"
+> collar @fly=n,clear=sendim
+  collar + fly
+  10 <- "/fly=n"
+  collar fly=n -> ok
+  collar - sendim
+  10 <- "/clear:sendim"
+  11 <- "/clear:sendim"
+  collar clear=sendim -> ok
+> collar @clear
+  collar - fly
+  10 <- "/clear"
+  collar clear -> ok
+-- gone
+> collar @fly=n,sit=n
+  collar + fly
+  10 <- "/fly=n"
+  collar fly=n -> ok
+  collar + sit
+  10 <- "/sit=n"
+  collar sit=n -> ok
+> wait 1
+> forgotten collar
+> wait 300
+> absent collar
+> wait 8
+> paused on
+> wait 60
+> paused off
+> wait 8
+> present collar
+> wait 1
+> absent collar
+> wait 9
+> ask held fly
+  yes
+> wait 3
+  collar is gone
+  collar - fly
+  10 <- "/fly=y"
+  collar - sit
+  10 <- "/sit=y"
+> ask held fly
+  no
+> absent late
+> late @jump=n
+  late + jump
+  10 <- "/jump=n"
+  late jump=n -> ok
+> wait 170
+> ask held jump
+  yes
+> wait 20
+  late is gone
+  late - jump
+  10 <- "/jump=y"
+> hud @clear
+  hud - notify:10
+  hud clear -> ok
+> radio @clear
+  radio - notify:11;sendim
+  radio clear -> ok
+> state
+  nothing held
+-- status
+> collar @getstatus=20
+  20 <- ""
+  collar getstatus=20 -> ok
+> belt @tploc=n,tplure=n
+  belt + tploc
+  belt tploc=n -> ok
+  belt + tplure
+  belt tplure=n -> ok
+> cuffs @fly=n
+  cuffs + fly
+  cuffs fly=n -> ok
+> belt @tplure:{alice}=add,touchfar:3=n
+  belt + tplure:alice
+  belt tplure:alice=add -> ok
+  belt + touchfar:3
+  belt touchfar:3=n -> ok
+> belt @getstatus=20
+  20 <- "/tploc/tplure/tplure:alice/touchfar:3"
+  belt getstatus=20 -> ok
+> belt @getstatus:tplure=20
+  20 <- "/tplure/tplure:alice"
+  belt getstatus:tplure=20 -> ok
+> belt @getstatus:;#=20
+  20 <- "#tploc#tplure#tplure:alice#touchfar:3"
+  belt getstatus:;#=20 -> ok
+> belt @getstatus;,=20
+  belt getstatus; -> parameter
+  belt =20 -> unknown
+> belt @getstatus;+=20
+  20 <- "+tploc+tplure+tplure:alice+touchfar:3"
+  belt getstatus;+=20 -> ok
+> belt @getstatus:tploc;=20
+  20 <- "/tploc"
+  belt getstatus:tploc;=20 -> ok
+> cuffs @getstatusall=20
+  20 <- "/tploc/tplure/tplure:alice/touchfar:3/fly"
+  cuffs getstatusall=20 -> ok
+> belt @clear
+  belt - tploc
+  belt - tplure
+  belt - tplure:alice
+  belt - touchfar:3
+  belt clear -> ok
+> cuffs @clear
+  cuffs - fly
+  cuffs clear -> ok
+-- answers
+> collar @version=20,versionnew=20,versionnum=20,versionnum:impl=20,versionnumbl=20,getblacklist=20
+  20 <- "RestrainedLife viewer v3.4.3 (RLVa 2.4.2; Prism 0.0.0)"
+  collar version=20 -> ok
+  20 <- "RestrainedLove viewer v3.4.3 (RLVa 2.4.2; Prism 0.0.0)"
+  collar versionnew=20 -> ok
+  20 <- "3040300"
+  collar versionnum=20 -> ok
+  20 <- "2040200"
+  collar versionnum:impl=20 -> ok
+  20 <- "3040300,"
+  collar versionnumbl=20 -> ok
+  20 <- ""
+  collar getblacklist=20 -> ok
+> collar @versionnum:other=20
+  20 <- ""
+  collar versionnum:other=20 -> option
+> collar @versionnum=0,versionnum=2147483647,versionnum=99999999999
+  collar versionnum=0 -> parameter
+  collar versionnum=2147483647 -> parameter
+  collar versionnum=99999999999 -> parameter
+> collar @versionnum=-20
+  -20 <- "3040300"
+  collar versionnum=-20 -> ok
+> collar @getcommand:recvim;add=20
+  20 <- "recvim;recvim_sec;recvimfrom;recvimfrom_sec"
+  collar getcommand:recvim;add=20 -> ok
+> collar @getcommand:version;reply;|=20
+  20 <- "version|versionnew|versionnum|versionnumbl"
+  collar getcommand:version;reply;|=20 -> ok
+> collar @getcommand:permissive=20
+  20 <- "permissive"
+  collar getcommand:permissive=20 -> ok
+> collar @getcommand:permissive;force=20
+  20 <- ""
+  collar getcommand:permissive;force=20 -> ok
+> collar @getcommand:fly;sometimes=20
+  20 <- ""
+  collar getcommand:fly;sometimes=20 -> option
+-- long answers
+> belt @sendimto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=n
+  belt + sendimto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  belt sendimto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=n -> ok
+> belt @sendimto:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb=n
+  belt + sendimto:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  belt sendimto:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb=n -> ok
+> belt @sendimto:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc=n
+  belt + sendimto:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  belt sendimto:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc=n -> ok
+> belt @sendimto:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd=n
+  belt + sendimto:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+  belt sendimto:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd=n -> ok
+> belt @getstatus=20
+  20 <- "/sendimto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...dddddddddddddddddddd (1023 bytes)"
+  belt getstatus=20 -> ok
+> belt @getstatus=-20
+  -20 <- "/sendimto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  belt getstatus=-20 -> ok
+> belt @clear
+  belt - sendimto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  belt - sendimto:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  belt - sendimto:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  belt - sendimto:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+  belt clear -> ok
+> belt @clear=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  belt sent too long a message
+-- waiting
+> ready off
+> collar @tploc=n,versionnum=20,tploc=y
+  20 <- "3040300"
+  collar versionnum=20 -> ok
+> cuffs @fly=n
+> state
+  nothing held
+> ready on
+  collar + tploc
+  collar tploc=n -> ok
+  collar - tploc
+  collar tploc=y -> ok
+  cuffs + fly
+  cuffs fly=n -> ok
+> cuffs @clear
+  cuffs - fly
+  cuffs clear -> ok
+-- single holders
+> cuffs @setcam_avdistmax:5=n
+  cuffs + setcam_avdistmax:5
+  cuffs setcam_avdistmax:5=n -> ok
+> collar @setcam=n
+  collar + setcam
+  collar setcam=n -> ok
+> cuffs @setcam=n
+  cuffs setcam=n -> refused
+> collar @setcam=n
+  collar setcam=n -> refused
+> ask lowest setcam_avdistmax
+  none
+> collar @setcam_avdistmax:9=n
+  collar + setcam_avdistmax:9
+  collar setcam_avdistmax:9=n -> ok
+> ask lowest setcam_avdistmax
+  9
+> collar @setcam=y
+  collar - setcam
+  collar setcam=y -> ok
+> ask lowest setcam_avdistmax
+  5
+> collar @setenv=n
+  collar + setenv
+  collar setenv=n -> ok
+> cuffs @setenv=n
+  cuffs setenv=n -> refused
+> collar @clear
+  collar - setcam_avdistmax:9
+  collar - setenv
+  collar clear -> ok
+> cuffs @clear
+  cuffs - setcam_avdistmax:5
+  cuffs clear -> ok
+> orb1 @setsphere=n
+  orb1 + setsphere
+  orb1 setsphere=n -> ok
+> orb2 @setsphere=n
+  orb2 + setsphere
+  orb2 setsphere=n -> ok
+> orb3 @setsphere=n
+  orb3 + setsphere
+  orb3 setsphere=n -> ok
+> orb4 @setsphere=n
+  orb4 + setsphere
+  orb4 setsphere=n -> ok
+> orb5 @setsphere=n
+  orb5 + setsphere
+  orb5 setsphere=n -> ok
+> orb6 @setsphere=n
+  orb6 + setsphere
+  orb6 setsphere=n -> ok
+> orb7 @setsphere=n
+  orb7 setsphere=n -> refused
+> orb1 @clear
+  orb1 - setsphere
+  orb1 clear -> ok
+> orb2 @clear
+  orb2 - setsphere
+  orb2 clear -> ok
+> orb3 @clear
+  orb3 - setsphere
+  orb3 clear -> ok
+> orb4 @clear
+  orb4 - setsphere
+  orb4 clear -> ok
+> orb5 @clear
+  orb5 - setsphere
+  orb5 clear -> ok
+> orb6 @clear
+  orb6 - setsphere
+  orb6 clear -> ok
+-- off
+> collar @fly=n
+  collar + fly
+  collar fly=n -> ok
+> enabled off
+  collar - fly
+> ask held fly
+  no
+> collar @fly=n
+  not taken
+> enabled on
+> state
+  nothing held
+> collar @fly=n
+  collar + fly
+  collar fly=n -> ok
+> reset
+  collar - fly
+> collar @sit=n
+> state
+  nothing held
+> ready on
+  collar + sit
+  collar sit=n -> ok

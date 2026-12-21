@@ -700,13 +700,17 @@ std::pair<std::int32_t,std::string_view> chat_channel(std::string_view text)
     if (at<text.size() && text[at]==' ') ++at; // the space after the number, as Second Life's viewer reads it
     return {std::int32_t(value),text.substr(at)};
 }
-std::optional<Packet> chat_from_viewer(const CircuitIdentity& id, std::string_view message, std::int32_t channel)
+std::optional<Packet> chat_from_viewer(const CircuitIdentity& id, const OutgoingChat& chat)
 {
-    if (message.empty() || message.size()>1023 || message.find('\0')!=message.npos) return {};
+    std::string_view message=chat.text; const auto channel=chat.channel;
+    if (message.size()>1023 || message.find('\0')!=message.npos) return {};
     Writer w; identity(w,id);
     if (channel<0) {
         // As Second Life's viewer does: a reply to no dialog, on the channel, from the agent itself.
-        if (message.size()>254) message=message.substr(0,254);
+        if (message.size()>254) {
+            std::size_t end=254; while (end && (static_cast<unsigned char>(message[end])&0xc0)==0x80) --end; // no character split
+            message=message.substr(0,end);
+        }
         w.uuid(id.agent); w.u32(std::uint32_t(channel)); w.u32(0);
         w.u8(std::uint8_t(message.size()+1)); w.bytes.insert(w.bytes.end(),message.begin(),message.end()); w.u8(0);
         return packet({Frequency::low,191},true,std::move(w));
@@ -714,7 +718,7 @@ std::optional<Packet> chat_from_viewer(const CircuitIdentity& id, std::string_vi
     const auto length=std::uint16_t(message.size()+1);
     w.u8(std::uint8_t(length)); w.u8(std::uint8_t(length>>8));
     w.bytes.insert(w.bytes.end(),message.begin(),message.end()); w.u8(0);
-    w.u8(1); w.u32(std::uint32_t(channel));
+    w.u8(std::uint8_t(chat.volume)); w.u32(std::uint32_t(channel));
     return packet({Frequency::low,80},true,std::move(w));
 }
 Packet typing_from_viewer(const CircuitIdentity& id, bool typing)

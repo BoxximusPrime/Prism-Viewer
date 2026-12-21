@@ -18,12 +18,13 @@ using json=nlohmann::json;
 constexpr std::string_view refused_windows[]{
     "object-commerce","object-delete","friend-request-dialog","script-dialog","texture-upload","dm-live","dm-preview","build",
     "object-contents","item-properties","notecard-editor","script-editor","wearable-editor","shape-editor","physics-editor","outfits",
-    "collections-editor","profile-edit","landmark-create","worn-attachments","poses","ao","hover-height","notifications","login"};
+    "collections-editor","profile-edit","landmark-create","worn-attachments","poses","ao","hover-height","notifications","login","restrictions"};
 // Words in a control's id or text that act on the grid as the person, wherever the control is.
 constexpr std::string_view refused_words[]{
     "pay","buy","purchase","delete","trash","remove","send","submit","accept","decline","give","offer","upload","wear","detach",
     "attach","take","rez","create","save","apply","friend","group","logout","mfa","terms","touch","sit","stand","empty","rename",
-    "paste","cut","mute","block","unblock","report","eject","ban","return","deed","sell","invite","request","grant","replace"};
+    "paste","cut","mute","block","unblock","report","eject","ban","return","deed","sell","invite","request","grant","replace",
+    "rlv"}; // whether scripts may restrict them is the person's to say (doc/rlv.md)
 // One of those windows, or one of its numbered copies (dm-live-<id>).
 bool refused_window(std::string_view id) {
     return std::ranges::any_of(refused_windows,[&](std::string_view window){return id.starts_with(window) && (id.size()==window.size() || id[window.size()]=='-');});

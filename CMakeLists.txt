@@ -532,6 +532,8 @@ target_sources(prism_session_xml PRIVATE src/outfit_sync.cpp)
 target_sources(prism_session_xml PRIVATE src/wearable_asset.cpp src/wearable_save.cpp)
 target_sources(prism_session_xml PRIVATE src/environment.cpp src/session_environment.cpp)
 target_sources(prism_session_xml PRIVATE src/particle_system.cpp)
+# RLV and RLVa (doc/rlv.md): the engine, its script runner, and the rules that need nothing of the viewer.
+target_sources(prism_session_xml PRIVATE src/rlv.cpp src/rlv_script.cpp src/rlv_chat.cpp src/rlv_shared.cpp)
 target_include_directories(prism_session_xml PUBLIC src)
 target_link_libraries(prism_session_xml PRIVATE prism_replay prism_material nlohmann_json::nlohmann_json xmllite ole32 winhttp ws2_32 bcrypt iphlpapi shell32)
 
@@ -625,6 +627,8 @@ target_sources(prism PRIVATE src/hud_controller.cpp)
 target_sources(prism PRIVATE src/ui_object_commerce.cpp)
 target_sources(prism PRIVATE src/translate.cpp src/ui_translate.cpp src/radar.cpp src/ui_radar.cpp src/ui_minimap.cpp)
 target_sources(prism PRIVATE src/resource_monitor.cpp src/ui_resource_monitor.cpp src/feature_costs.cpp src/ui_feature_costs.cpp)
+# RLV's hold on the viewer (doc/rlv.md): what each part does is in its header.
+target_sources(prism PRIVATE src/rlv_parts.cpp src/rlv_wardrobe.cpp src/rlv_world.cpp src/rlv_names.cpp src/rlv_view.cpp src/ui_rlv.cpp src/ui_rlv_chat.cpp)
 # The Environment window and editor (doc/environment-ui.md).
 target_sources(prism PRIVATE src/environment_fields.cpp src/environment_control.cpp src/ui_environment.cpp src/ui_environment_editor.cpp src/ui_day_timeline.cpp src/ui_environment_glue.cpp)
 # AMD FSR frame generation (src/frame_generation.cpp): AMD's API headers, and its signed loader and frame generation

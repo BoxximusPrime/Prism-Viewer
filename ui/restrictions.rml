@@ -1,0 +1,6 @@
+<template name="restrictions"><head></head><body>
+<prism-window id="restrictions" title="Restrictions" class="hidden window-animated">
+    <div id="restrictions-list"></div>
+    <div id="restrictions-empty">Nothing is restricted.</div>
+</prism-window>
+</body></template>

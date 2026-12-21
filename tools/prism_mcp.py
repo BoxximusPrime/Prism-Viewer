@@ -824,6 +824,22 @@ async def dev_run(name: Annotated[str, Field(description="A name from dev_action
     return await (await viewer()).call("dev.run", {"name": name})
 
 
+@mcp.tool()
+async def rlv_command(object: Annotated[str, Field(description="A short name for the object that speaks (or a UUID)")] = "object",
+                      text: Annotated[str, Field(description="What it says: \"@detach=n,sendchat=n\". {name} in it is another object's id")] = "",
+                      line: Annotated[str, Field(description="Instead of the two: a line of the script language in src/rlv_script.h, such as \"wait 11\", \"absent collar\", \"ask held sendchat\" or \"state\"")] = "") -> dict:
+    """Gives an RLV command as a scripted object would, in a viewer without a session (a test scene), and returns the
+    changes, answers and results. Refused where there is a session: nothing here can pass for a logged-in person's object."""
+    params = {"line": line} if line else {"object": object, "text": text}
+    return await (await viewer()).call("rlv.command", params)
+
+
+@mcp.tool()
+async def rlv_state() -> dict:
+    """What objects hold over RLV, in a viewer without a session: each object with its entries as given."""
+    return await (await viewer()).call("rlv.state")
+
+
 def scene_index() -> list[dict]:
     """The test scenes in data/scenes, in the order the viewer lists them."""
     scenes = []
