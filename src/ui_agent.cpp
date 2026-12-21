@@ -172,9 +172,10 @@ std::string Ui::agent_type(const std::string& id,const std::string& text,bool su
     auto* form=rmlui_dynamic_cast<Rml::ElementFormControl*>(target);
     if(!form)return id+" is not a field";
     if(target->GetAttribute<Rml::String>("type","")=="password")return "refused: passwords are the person's to type";
-    for(const auto* e=target;e;e=e->GetParentNode())
-        if(refused_window(e->GetId()))
-            return "refused: fields in "+e->GetId()+" act on the grid or on what the person owns";
+    if(auto why=refusal(target);!why.empty())return why;
+    // Only what takes text, and lists. Enter on a checkbox or a button is a click, and those are agent_click's.
+    const auto& tag=target->GetTagName();const auto type=target->GetAttribute<Rml::String>("type","text");
+    if(tag!="textarea" && tag!="select" && (tag!="input" || type!="text"))return id+" is not a text field or a list; ui_click clicks it";
     // What is typed into chat or a direct message goes out when submitted.
     if(submit && (id=="chat-input" || id.starts_with("dm-")))return "refused: submitting "+id+" sends it as the person";
     form->SetValue(text);

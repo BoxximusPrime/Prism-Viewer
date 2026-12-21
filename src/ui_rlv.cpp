@@ -29,14 +29,14 @@ void Ui::bind_restrictions(Rml::ElementDocument* document) {
 
 // The setting's effect (apply_settings), and the menu item that shows only while it is on.
 void Ui::apply_rlv() {
-    const bool on=rlv_ && (rlv_held_ || kept_element("rlv-enabled")->HasAttribute("checked"));
+    const bool on=rlv_ && rlv_held_.value_or(kept_element("rlv-enabled")->HasAttribute("checked"));
     kept_element("menu-restrictions")->SetClass("gone",!on);
     if(!on && restrictions_open_) {restrictions_open_=false;static_cast<UiWindow*>(kept_element("restrictions"))->SetOpen(false);}
     if(!rlv_ || on==rlv_->enabled())return;
     if(session_) {
         session_->set_script_commands(on);
         // What was said while it was on is a command still.
-        if(!on)for(auto& line:session_->poll_script_commands())rlv_->message(line.source,line.name,line.message);
+        if(!on)feed_rlv(std::chrono::steady_clock::now());
     }
     rlv_->set_enabled(on);
     if(!on && rlv_parts_)rlv_parts_->reset();
@@ -49,6 +49,18 @@ void Ui::reset_rlv() {
     if(rlv_parts_)rlv_parts_->reset();
 }
 
+// What objects said since, to the engine. A line it hands back (a command before it switched RLV off) is chat, shown as
+// service_session shows any.
+void Ui::feed_rlv(std::chrono::steady_clock::time_point now) {
+    bool chat=false;
+    for(auto& line:session_->poll_script_commands()) {
+        if(rlv_->message(line.source,line.name,line.message))continue;
+        if(chat_observer_)chat_observer_(line);
+        append_chat(std::move(line),now);chat=true;
+    }
+    if(chat)render_chat();
+}
+
 // Once a frame, also minimised and without a session (service_session).
 void Ui::update_rlv(std::chrono::steady_clock::time_point real_now) {
     if(!rlv_ || !rlv_->enabled())return;
@@ -59,8 +71,12 @@ void Ui::update_rlv(std::chrono::steady_clock::time_point real_now) {
         rlv_->set_presence_paused(now<rlv_paused_until_);
         // The folders are known from the login; their items may still be loading.
         if(!rlv_->ready() && here && session_->inventory())rlv_->set_ready(true);
-        for(auto& line:session_->poll_script_commands())
-            if(!rlv_->message(line.source,line.name,line.message))append_chat(std::move(line),real_now); // a command switched RLV off
+        feed_rlv(real_now);
+        // What the person blocked can no longer let go of anything itself, so what it holds goes with it.
+        if(const auto blocks=session_->block_revision();blocks!=rlv_blocks_) {
+            rlv_blocks_=blocks;
+            rlv_->forget([this](const session::Uuid& object,const std::string& name) {return session_->blocked_object(object,name);});
+        }
     }
     rlv_->update(now);
     if(rlv_parts_)rlv_parts_->update(now);

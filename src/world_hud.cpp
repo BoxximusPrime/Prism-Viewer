@@ -64,8 +64,23 @@ std::vector<session::Uuid> WorldScene::linkset_prims(SceneId prim) const {
 }
 bool WorldScene::has_prim(const session::Uuid& id) const {
     if(!active_ || id==session::Uuid{})return false;
-    for(const auto& [scene,entry]:objects_)if(entry.commerce.part.id==id)return true;
-    return false;
+    const auto found=prim_ids_.lower_bound({id,0});
+    return found!=prim_ids_.end() && found->first==id;
+}
+session::Uuid WorldScene::linkset_root(const session::Uuid& id) const {
+    if(!active_ || id==session::Uuid{})return {};
+    for(auto it=prim_ids_.lower_bound({id,0});it!=prim_ids_.end() && it->first==id;++it)
+        if(const auto entry=objects_.find(it->second);entry!=objects_.end() && !entry->second.instance.avatar && !entry->second.instance.hud && entry->second.instance.selection.root)
+            return entry->second.commerce.root.id;
+    return {};
+}
+// Changes what an entry of objects_ is on the grid, and prim_ids_ with it.
+void WorldScene::name_prim(SceneId scene,session::CommerceTarget& held,const session::CommerceTarget& now) {
+    if(held.part.id!=now.part.id) {
+        if(held.part.id!=session::Uuid{})prim_ids_.erase({held.part.id,scene});
+        if(now.part.id!=session::Uuid{})prim_ids_.emplace(now.part.id,scene);
+    }
+    held=now;
 }
 
 std::optional<WorldScene::ObjectFrame> WorldScene::object_frame(const SelectionKey& key) const {

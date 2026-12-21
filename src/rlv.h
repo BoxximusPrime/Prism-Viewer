@@ -33,8 +33,9 @@ inline constexpr std::uint32_t protocol_number=3040300,rlva_number=2040200;
 inline constexpr float default_reach=1.5f;       // metres: @sittp, @fartouch and @tplocal without a distance
 inline constexpr float default_view_angle=1.0471976f; // 60 degrees: a zoom multiplier of 1
 // What a script can make the engine keep. Commands past these are refused, or dropped and logged.
+// max_announced is the lines @notify may cause in one message or one frame: each command makes one for every listener.
 inline constexpr std::size_t max_message=4096,max_waiting=4096,max_waiting_each=512,max_entries=8192,max_entries_each=1024,
-    max_objects=512,max_spheres=6;
+    max_objects=512,max_spheres=6,max_notify=64,max_notify_each=16,max_announced=1024;
 inline constexpr std::size_t reply_bytes=1023,negative_reply_bytes=254; // what each kind of channel carries
 // A query's answer for having nothing sent at all, not even the empty line (@getenv_preset).
 inline const std::string silent(1,'\0');
@@ -94,14 +95,16 @@ struct Entry {
     bool restricts() const {return role!=Role::exception;}
 };
 
-// Whether an object that gave commands is still about.
-enum class Presence : std::uint8_t { unknown, present, absent };
+// Whether an object that gave commands is still about; `worn` when it is, as part of an attachment of the agent's.
+enum class Presence : std::uint8_t { unknown, present, worn, absent };
 // What the engine asks of the viewer. Unset members mean "not known" and do nothing.
 struct Host {
     // Says text on a channel for a script to hear, without a trace in the person's chat. Any channel but 0. Text may be
     // empty and is already cut to what the channel carries. It must not lose a burst of a few hundred.
     std::function<void(std::int32_t channel,const std::string& text)> reply;
-    std::function<Presence(const Uuid& object)> presence;
+    // Each object's, in the order asked (sorted by id). All are asked at once, twice a second, so that one pass over the
+    // scene can answer for them.
+    std::function<std::vector<Presence>(std::span<const Uuid> objects)> presence;
     std::function<Uuid(const Uuid& object)> root;     // its linkset's root prim; itself when unknown
     std::function<bool(const Uuid& object)> worn;     // it is part of an attachment of the agent's
     std::function<std::string()> viewer_version;      // "0.3.0"
@@ -137,7 +140,7 @@ using AddCheck=std::function<Result(const Entry&)>;
 
 class Engine {
 public:
-    Engine(); // registers the engine's own checks: one holder for @setcam, @setenv and @setdebug, six spheres
+    Engine(); // registers the engine's own checks: one holder for @setcam, @setenv and @setdebug, six spheres, how many listen
     Engine(const Engine&)=delete;
     Engine& operator=(const Engine&)=delete;
     void set_host(Host host) {host_=std::move(host);}
@@ -170,13 +173,18 @@ public:
 
     // ---- Commands
     static bool is_command(std::string_view text) {return text.size()>1 && text.front()=='@';}
-    // One owner-say line, with its "@". False when switched off (the line is then ordinary chat) or not a command.
+    // One owner-say line as it was said, with its "@": blanks count, also at its ends. False when switched off (the line is
+    // then ordinary chat) or not a command.
     bool message(const Uuid& object,std::string_view name,std::string_view text);
-    // Once a frame, also while minimised: collects objects that are gone. One that was seen goes after 10 s out of sight;
-    // one never seen, 3 minutes after it last spoke, since attachments can take that long to arrive at login.
+    // Once a frame, also while minimised: collects objects that are gone. One that was seen goes after 10 s out of sight
+    // and silent (a command shows that it is there); one never seen, 3 minutes after it last spoke, since attachments can
+    // take that long to arrive at login. After a pause, what was worn counts as not seen yet.
     void update(Clock::time_point now);
     // While set, nothing is collected: teleporting, crossing, or just arrived.
     void set_presence_paused(bool paused) {presence_paused_=paused;}
+    // Lets go of what the objects `which` picks hold and have waiting, as if each had gone away: the person blocked them.
+    // `which` is asked of every object that holds something or waits, with the name it last spoke with.
+    void forget(const std::function<bool(const Uuid& object,const std::string& name)>& which);
     // A line to every object that asked with @notify and whose filter it passes; text starts with "/". For what is no change
     // of a restriction ("/attached legally chest"): the engine announces those itself.
     void announce(std::string_view text) {announce(text,text);}
@@ -238,7 +246,7 @@ private:
     struct Waiting { Uuid object{}; std::string name,text; };
     struct Speaker {
         std::string name;
-        bool seen=false;
+        bool seen=false,worn=false; // since the last pause, when it is worn; as it was when last seen
         std::optional<Clock::time_point> heard,missing; // when it last spoke; since when it is out of sight
     };
     struct Command { std::string name,option,raw_option,parameter; bool has_option=false,has_parameter=false; };
@@ -253,6 +261,7 @@ private:
     void announce(std::string_view text,std::string_view matched);
     void index();
     void forget_silent(); // those of spoke_ that hold nothing
+    void leave(const std::vector<Uuid>& objects,std::string_view why);
     std::optional<std::string> own_query(const Call&,bool& known) const;
     std::string commands(std::string_view option,bool& read) const; // @getcommand
     std::string status(const Uuid* object,std::string_view option) const; // @getstatus, @getstatusall
@@ -280,6 +289,7 @@ private:
     Clock::time_point next_collect_{};
     std::uint64_t revision_=1,next_serial_=1,epoch_=0; // epoch_ grows when everything is forgotten: a message under way stops
     unsigned depth_=0;
+    std::size_t announced_=0; // lines to listeners since the outermost message or the frame began
     bool enabled_=false,ready_=false,presence_paused_=true;
 };
 

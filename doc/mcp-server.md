@@ -224,7 +224,7 @@ Offline worlds of flat-coloured prims and terrain for checking rendering feature
 | `ui_windows` | V | The windows on screen (every `prism-window` that is open), and the top bar, dock, location bar and any open top menu, with rectangles in window pixels. |
 | `ui_elements {window, limit?}` | V | A window's controls in order: tag, id, text, value (never a password's), checked, disabled, selected, rectangle, and `refused` on those an agent may not use. |
 | `ui_click {id?, text?, window?}` | V | Clicks a control by id, or by its visible text for generated controls without one (`Element::Click`, as the mouse). |
-| `ui_type {id, text, submit?}` | V | Sets a field's or a list's value; `submit` presses Enter in it. Never a password field. |
+| `ui_type {id, text, submit?}` | V | Sets a field's or a list's value; `submit` presses Enter in it. Never a password field, nor a checkbox, slider or button. Refuses what `ui_click` refuses. |
 | `chat_read {since?, limit?}` | V | Local chat as the viewer shows it, newest last, with a serial to read on from. Read only. |
 
 The deny list is at the top of `src/ui_agent.cpp`. A click is refused when the control is inside a window made of grid actions (pay or buy, delete, give, build, object contents, item properties, the editors that save assets, outfits, profile editing, poses and the animation overrider, notifications with their offers, the login screen, RLV's Restrictions) or when its id or text has a word that acts on the grid as the person (pay, buy, delete, send, give, accept, decline, wear, take, rez, save, friend, group, touch, sit, ...). Submitting the chat bar or a direct message is refused; typing into them is not. The refusals err wide: a refused control is the person's to use.

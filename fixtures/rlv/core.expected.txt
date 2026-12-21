@@ -24,6 +24,13 @@
   collar nosuch=force -> unknown
 > collar @
   not taken
+> collar @ 
+  collar   -> parameter
+> collar @fly=n 
+  collar fly=n  -> parameter
+> collar @fly=n ,detach=n
+  collar fly=n  -> parameter
+  collar detach=n -> ok
 > collar @jump=rem,fly=y,detach=add
   collar - jump
   collar jump=rem -> ok
@@ -228,6 +235,32 @@
 > gag @clear
   gag - recvim:5;20
   gag clear -> ok
+> cuffs @recvim:20m=n
+  cuffs + recvim:20m
+  cuffs recvim:20m=n -> ok
+> ask held recvim
+  yes
+> ask lowest recvim
+  20
+> cuffs @recvim:0;20m=n
+  cuffs + recvim:0;20m
+  cuffs recvim:0;20m=n -> ok
+> cuffs @recvim:-5=n
+  cuffs recvim:-5=n -> option
+> cuffs @recvim:5;abc=n
+  cuffs recvim:5;abc=n -> option
+> cuffs @recvim:allgroups=add
+  cuffs + recvim:allgroups
+  cuffs recvim:allgroups=add -> ok
+> state
+  cuffs recvim:20m [value]
+  cuffs recvim:0;20m [value]
+  cuffs recvim:allgroups [exception]
+> cuffs @clear
+  cuffs - recvim:20m
+  cuffs - recvim:0;20m
+  cuffs - recvim:allgroups
+  cuffs clear -> ok
 -- targets
 > collar @sendimto:{alice}=n
   collar + sendimto:alice
@@ -253,6 +286,37 @@
   yes
 > ask targeted sendchannel_except 8
   no
+> cuffs @sendimto_sec=n
+  cuffs + sendimto_sec
+  cuffs sendimto_sec=n -> ok
+> ask targeted sendimto {alice}
+  no
+> cuffs @sendimto:{alice}=n
+  cuffs + sendimto:alice
+  cuffs sendimto:alice=n -> ok
+> ask targeted sendimto {alice}
+  yes
+> collar @startimto:{alice}=n
+  collar + startimto:alice
+  collar startimto:alice=n -> ok
+> cuffs @startimto_sec=n
+  cuffs + startimto_sec
+  cuffs startimto_sec=n -> ok
+> ask targeted startimto {alice}
+  yes
+> gag @permissive=n
+  gag + permissive
+  gag permissive=n -> ok
+> ask targeted startimto {alice}
+  yes
+> gag @clear
+  gag - permissive
+  gag clear -> ok
+> cuffs @clear
+  cuffs - sendimto_sec
+  cuffs - sendimto:alice
+  cuffs - startimto_sec
+  cuffs clear -> ok
 > ask granted accepttp {alice}
   no
 > collar @accepttp:{alice}=add
@@ -287,6 +351,7 @@
   collar - sendchannel
   collar - sendchannel:5
   collar - sendchannel_except:7
+  collar - startimto:alice
   collar - accepttp:alice
   collar clear -> ok
 -- acting
@@ -439,6 +504,170 @@
   radio clear -> ok
 > state
   nothing held
+-- late
+> present collar
+> collar @fly=n
+  collar + fly
+  collar fly=n -> ok
+> wait 1
+> absent collar
+> wait 9
+> collar @sit=n,getstatus=20
+  collar + sit
+  collar sit=n -> ok
+  20 <- "/fly/sit"
+  collar getstatus=20 -> ok
+> wait 9
+> ask held fly
+  yes
+> wait 2
+  collar is gone
+  collar - fly
+  collar - sit
+> ask held fly
+  no
+> worn collar
+> collar @detach=n
+  collar + detach
+  collar detach=n -> ok
+> wait 1
+> paused on
+> absent collar
+> wait 30
+> paused off
+> wait 60
+> ask held detach
+  yes
+> worn collar
+> wait 1
+> absent collar
+> wait 12
+  collar is gone
+  collar - detach
+> worn collar
+> collar @detach=n
+  collar + detach
+  collar detach=n -> ok
+> chair @unsit=n
+  chair + unsit
+  chair unsit=n -> ok
+> wait 1
+> paused on
+> absent collar
+> absent chair
+> wait 5
+> paused off
+> wait 12
+  chair is gone
+  chair - unsit
+> ask held unsit
+  no
+> wait 158
+> ask held detach
+  yes
+> wait 20
+  collar is gone
+  collar - detach
+> present collar
+> present chair
+-- blocked
+> radio @notify:11=n
+  radio + notify:11
+  11 <- "/notify:11=n"
+  radio notify:11=n -> ok
+> gag @sendchat=n,notify:12=n
+  gag + sendchat
+  11 <- "/sendchat=n"
+  gag sendchat=n -> ok
+  gag + notify:12
+  11 <- "/notify:12=n"
+  12 <- "/notify:12=n"
+  gag notify:12=n -> ok
+> ready off
+> gag @sit=n
+> block gag
+  gag is blocked
+  gag - sendchat
+  11 <- "/sendchat=y"
+  gag - notify:12
+  11 <- "/notify:12=y"
+> ready on
+> state
+  radio notify:11 [value]
+> radio @clear
+  radio - notify:11
+  radio clear -> ok
+-- listeners
+> radio @notify:1;a=n,notify:2;b=n,notify:3;c=n,notify:4;d=n,notify:5;e=n,notify:6;g=n,notify:7;h=n,notify:8;j=n,notify:9;k=n,notify:10;l=n,notify:11;m=n,notify:12;p=n,notify:13;q=n,notify:14;r=n,notify:15;s=n,notify:16;u=n,notify:17;v=n,notify:3;c=n
+  radio + notify:1;a
+  1 <- "/notify:1;a=n"
+  radio notify:1;a=n -> ok
+  radio + notify:2;b
+  2 <- "/notify:2;b=n"
+  radio notify:2;b=n -> ok
+  radio + notify:3;c
+  3 <- "/notify:3;c=n"
+  radio notify:3;c=n -> ok
+  radio + notify:4;d
+  4 <- "/notify:4;d=n"
+  radio notify:4;d=n -> ok
+  radio + notify:5;e
+  5 <- "/notify:5;e=n"
+  radio notify:5;e=n -> ok
+  radio + notify:6;g
+  6 <- "/notify:6;g=n"
+  radio notify:6;g=n -> ok
+  radio + notify:7;h
+  7 <- "/notify:7;h=n"
+  radio notify:7;h=n -> ok
+  radio + notify:8;j
+  8 <- "/notify:8;j=n"
+  radio notify:8;j=n -> ok
+  radio + notify:9;k
+  9 <- "/notify:9;k=n"
+  radio notify:9;k=n -> ok
+  radio + notify:10;l
+  10 <- "/notify:10;l=n"
+  radio notify:10;l=n -> ok
+  radio + notify:11;m
+  11 <- "/notify:11;m=n"
+  radio notify:11;m=n -> ok
+  radio + notify:12;p
+  12 <- "/notify:12;p=n"
+  radio notify:12;p=n -> ok
+  radio + notify:13;q
+  13 <- "/notify:13;q=n"
+  radio notify:13;q=n -> ok
+  radio + notify:14;r
+  14 <- "/notify:14;r=n"
+  radio notify:14;r=n -> ok
+  radio + notify:15;s
+  15 <- "/notify:15;s=n"
+  radio notify:15;s=n -> ok
+  radio + notify:16;u
+  16 <- "/notify:16;u=n"
+  radio notify:16;u=n -> ok
+  radio notify:17;v=n -> refused
+  3 <- "/notify:3;c=n"
+  radio notify:3;c=n -> ok
+> radio @clear
+  radio - notify:1;a
+  radio - notify:2;b
+  radio - notify:3;c
+  radio - notify:4;d
+  radio - notify:5;e
+  radio - notify:6;g
+  radio - notify:7;h
+  radio - notify:8;j
+  radio - notify:9;k
+  radio - notify:10;l
+  radio - notify:11;m
+  radio - notify:12;p
+  radio - notify:13;q
+  radio - notify:14;r
+  radio - notify:15;s
+  radio - notify:16;u
+  radio clear -> ok
 -- status
 > collar @getstatus=20
   20 <- ""

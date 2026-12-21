@@ -179,7 +179,7 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
     // The last AgentUpdate sent, when, and whether a change of controls is owed a second one (agent_update_due).
     std::optional<AgentInput> last_update;auto last_update_sent=start;bool update_follow_up=false;
     auto last_ping=start;std::uint8_t ping_id=0;Clock::time_point ping_sent{};
-    auto last_request = start-100ms;
+    auto last_request = start-100ms, last_script_reply = start-100ms;
     auto queue_miss = [&](std::uint32_t id, std::uint32_t sequence) {
         if (const auto pending = misses.find(id); pending != misses.end()) {
             if (world::newer(sequence,pending->second.sequence)) pending->second.sequence = sequence;
@@ -607,12 +607,6 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
                 if (!chat || !send_packet(std::move(*chat))) co_return CircuitResult::network;
             }
         }
-        // Several a pass: one message of a script may ask for many answers. One that can't be sent is left out.
-        if (primary && entered && !logging_out && callbacks.outgoing_script_reply)
-            for (unsigned n=0;n<8 && reliable.pending()<96;++n) {
-                const auto reply=callbacks.outgoing_script_reply(); if (!reply) break;
-                if (auto chat=chat_from_viewer(identity,*reply); chat && !send_packet(std::move(*chat))) co_return CircuitResult::network;
-            }
         if (primary && entered && !logging_out && callbacks.outgoing_typing && reliable.pending()<96)
             if (auto typing=callbacks.outgoing_typing())
                 if (!send_packet(typing_from_viewer(identity,*typing))) co_return CircuitResult::network;
@@ -954,6 +948,15 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             if (count && !send_packet(world::request_objects(identity,std::span(batch).first(count)))) co_return CircuitResult::network;
             last_request = now;
         }
+        // RLV's answers to scripts: last, and with a small share of the window, so that one that asks for thousands holds up
+        // nothing the person does. Where the rest fills the window (arriving in a region) they still go, ten a second. One
+        // that can't be sent is left out.
+        if (primary && entered && !logging_out && callbacks.outgoing_script_reply)
+            for (unsigned n=0;n<4 && (reliable.pending()<32 || (reliable.pending()<96 && now-last_script_reply>=100ms));++n) {
+                const auto reply=callbacks.outgoing_script_reply(); if (!reply) break;
+                last_script_reply=now;
+                if (auto chat=chat_from_viewer(identity,*reply); chat && !send_packet(std::move(*chat))) co_return CircuitResult::network;
+            }
         if (callbacks.object_cache && now-last_cache_flush >= 30s) {
             last_cache_flush=now;
             try {callbacks.object_cache->flush();} catch (...) {}

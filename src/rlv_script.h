@@ -5,14 +5,16 @@
 //
 // A line is "<object> @command,command" as an object would say it, or a directive. An object is a UUID or a short name,
 // which stands for an id made from it; "{name}" inside a command is that id, and ids are printed back as names. "#" begins
-// a comment line.
+// a comment line. Blanks at the end of a command are said as they stand.
 //   wait <seconds>             lets time pass for the engine and the parts at once, in steps of a tenth of a second
 //   frames <count>             draws that many frames before the next line (--rlv-script)
-//   absent|present <object>    whether it is about from now on (present unless said)
+//   absent|present|worn <object>    whether it is about from now on, and as an attachment (present unless said)
 //   forgotten <object>         "unknown": as if the scene could not tell
 //   root <object> <root>       the linkset it is part of
-//   ready|enabled|paused on|off    Engine::set_ready, set_enabled, set_presence_paused
-//   reset                      Engine::reset
+//   block <object>             Engine::forget, as when the person blocks it
+//   ready|paused on|off        Engine::set_ready, set_presence_paused
+//   enabled on|off             the setting, as the person switches it: the parts let go too
+//   reset                      a logout: the engine and the parts
 //   ask [as <object>] <question> <behaviour> [<object or option>]    held, present, allowed, targeted, granted, lowest,
 //                              highest or count; "as" asks while that object acts
 //   announce <text>            Engine::announce
@@ -25,9 +27,14 @@
 namespace prism::rlv {
 class ScriptRunner {
 public:
-    // Takes over what `engine` answers with and asks presence of; the rest of `host` stays. `pass` lets that much time go
-    // by for the engine and the parts.
-    ScriptRunner(Engine& engine,Host host,std::function<void(Clock::duration)> pass);
+    // What the viewer does to the engine and the parts together.
+    struct Viewer {
+        std::function<void(Clock::duration)> pass; // lets that much time go by for both
+        std::function<void(bool on)> enable;
+        std::function<void()> reset;
+    };
+    // Takes over what `engine` answers with and asks presence of; the rest of `host` stays.
+    ScriptRunner(Engine& engine,Host host,Viewer viewer);
     ScriptRunner(const ScriptRunner&)=delete;
     ScriptRunner& operator=(const ScriptRunner&)=delete;
     bool load(const std::filesystem::path&);
@@ -43,7 +50,7 @@ private:
     std::string expand(std::string_view text); // "{name}" as an id
     void ask(std::string_view text);
     Engine& engine_;
-    std::function<void(Clock::duration)> pass_;
+    Viewer viewer_;
     std::vector<std::string> lines_;
     std::size_t next_=0;
     unsigned frames_=0;

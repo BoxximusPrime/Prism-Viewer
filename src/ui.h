@@ -176,7 +176,7 @@ public:
         std::function<std::chrono::steady_clock::time_point()> now;
     };
     void set_rlv(rlv::Engine*,rlv::Parts*,RlvAccess);
-    void hold_rlv(bool on); // on for this run whatever the setting says, which stays as it is (--rlv-script)
+    void hold_rlv(bool on); // on or off for this run whatever the setting says, which stays as it is (--rlv-script)
     // Pose studio (ui_pose_studio.cpp): the window over the studio main.cpp owns, refreshed once a frame after the studio
     // has the frame's skeleton; the handles' tool and axes, and whether they show.
     void set_pose_studio(pose::Studio*);
@@ -1092,12 +1092,15 @@ private:
     rlv::Engine* rlv_=nullptr;
     rlv::Parts* rlv_parts_=nullptr;
     RlvAccess rlv_access_;
-    bool rlv_held_=false,restrictions_open_=false;
+    std::optional<bool> rlv_held_;
+    bool restrictions_open_=false;
+    std::uint64_t rlv_blocks_=0; // the block list's revision the engine knows of
     std::uint64_t restrictions_shown_=0; // the engine's revision the window shows
     std::chrono::steady_clock::time_point rlv_paused_until_{};
     void bind_restrictions(Rml::ElementDocument*);
     void apply_rlv();
     void reset_rlv();
+    void feed_rlv(std::chrono::steady_clock::time_point now);
     void update_rlv(std::chrono::steady_clock::time_point now);
     void open_restrictions();
     void render_restrictions();

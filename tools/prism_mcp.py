@@ -1044,7 +1044,8 @@ async def ui_click(id: Annotated[str | None, Field(description="The element's id
 async def ui_type(id: Annotated[str, Field(description="A field's id")],
                   text: str,
                   submit: Annotated[bool, Field(description="Press Enter in the field afterwards (refused for chat and direct messages)")] = False) -> dict:
-    """Sets a text field's or a list's value, as typing or choosing would. Never a password field."""
+    """Sets a text field's or a list's value, as typing or choosing would. Never a password field, nor a checkbox, slider or
+    button; refuses what ui_click refuses."""
     return await (await viewer()).call("ui.type", {"id": id, "text": text, "submit": submit})
 
 

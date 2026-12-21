@@ -3,6 +3,7 @@
 #endif
 #include "session.h"
 #include "io_counters.h"
+#include "rlv.h"
 #include "user_prefs.h"
 #include <limits>
 #include "outfit_sync.h"
@@ -1016,6 +1017,7 @@ bool Session::blocks_notification(const Notification& n) const
     return blocks_text(n.sender,object ? std::string_view(n.name) : std::string_view{}) || (n.kind==Kind::information && n.dialog==19 && blocks_text(n.transaction));
 }
 bool Session::blocked_notification(const Notification& n) { std::lock_guard lock(mutex_); return blocks_notification(n); }
+bool Session::blocked_object(const Uuid& object,std::string_view name) { std::lock_guard lock(mutex_); return blocks_text(object,name); }
 std::uint64_t Session::block_revision() { std::lock_guard lock(mutex_); return blocks_.revision; }
 std::vector<Uuid> Session::blocked_avatars()
 {
@@ -1044,6 +1046,7 @@ bool Session::block(const Uuid& person,std::string name,std::int32_t type)
     // What they sent that is still waiting to be shown goes too.
     std::erase_if(dm_in_,[&](const DirectMessage& message){return blocks_text(message.peer);});
     std::erase_if(typing_in_,[&](const LocalChat& chat){return blocks_text(chat.source);});
+    std::erase_if(script_commands_in_,[&](const LocalChat& chat){return blocks_text(chat.source,chat.name);});
     std::erase_if(notifications_in_,[&](const Notification& n){return blocks_notification(n);});
     return true;
 }
@@ -3103,7 +3106,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         if (chat.source_type==2 && (blocks_text(chat.source,chat.name) || blocks_text(chat.owner))) return;
         // llOwnerSay("@..."): RLV's, while it is on. One that finds the queue full (the viewer stopped for long) is lost,
         // never an older one: a @clear that was heard still counts.
-        if (chat.source_type==2 && chat.type==8 && chat.message.starts_with('@') && script_commands_) {
+        if (chat.source_type==2 && chat.type==8 && script_commands_ && rlv::Engine::is_command(chat.message)) {
             if (script_commands_in_.size()<4096) script_commands_in_.push_back(std::move(chat));
             return;
         }

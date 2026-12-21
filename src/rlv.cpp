@@ -32,7 +32,7 @@ enum class Option : std::uint8_t {
     excepted,    // an id: an exception
     blocked,     // an id: a target
     person,      // an id, or a group's name or "allgroups": a target
-    im,          // an id or a group's name: an exception; "<min>[;<max>]" metres: a value
+    im,          // an id: an exception; "<min>[;<max>]" metres: a value; any other text, a group's name: an exception
     tag,         // an id: an exception; metres: a value
     metres,      // a number, not negative
     amount,      // any number
@@ -244,12 +244,12 @@ bool read_option(const Rule& rule,Entry& e) {
         case O::im: {
             if(id)return target(Role::exception);
             const auto fields=split(text,';');
-            if(const auto least=whole_number(fields[0])) {
+            if(const auto least=number(fields[0])) {
                 if(fields.size()>2 || !value(least,0))return false;
-                if(fields.size()==2 && !fields[1].empty()) {e.value2=whole_number(fields[1]);if(!e.value2 || *e.value2<0)return false;}
+                if(fields.size()==2 && !fields[1].empty()) {e.value2=number(fields[1]);if(!e.value2 || *e.value2<0)return false;}
                 return true;
             }
-            // RLV names a group by its name, or all of them by "allgroups".
+            // RLV names a group by its name, or all of them by "allgroups"; one that begins with a number was read as metres.
             e.role=Role::exception;return true;
         }
         case O::tag: return id ? target(Role::exception) : value(number(text),0);
@@ -284,12 +284,6 @@ bool same_option(const Entry& e,std::string_view option) {
 }
 bool restricts_alone(const Entry& e) {return e.role==Role::restriction || e.role==Role::value;}
 bool camera_value(Behaviour b) {return b>=B::setcam_avdistmin && b<=B::setcam_focusoffset;}
-std::string trimmed(std::string_view text) {
-    const auto space=[](char c) {return c==' ' || c=='\t' || c=='\r' || c=='\n';};
-    while(!text.empty() && space(text.front()))text.remove_prefix(1);
-    while(!text.empty() && space(text.back()))text.remove_suffix(1);
-    return std::string(text);
-}
 std::string id_text(const Uuid& id) {
     constexpr char hex[]="0123456789abcdef";std::string out;
     for(std::size_t i=0;i<id.size();++i) {if(i==4 || i==6 || i==8 || i==10)out+='-';out+=hex[id[i]>>4];out+=hex[id[i]&15];}
@@ -315,6 +309,12 @@ Engine::Engine() {
         on_add(single,[this,single](const Entry&) {return index_[std::size_t(single)].empty() ? Result::ok : Result::refused;});
     on_add(B::setsphere,[this](const Entry& e) {
         return held_by(B::setsphere,e.object) || index_[std::size_t(B::setsphere)].size()<max_spheres ? Result::ok : Result::refused;
+    });
+    // Every command is told to every listener, so listeners are few.
+    on_add(B::notify,[this](const Entry& e) {
+        const auto& all=index_[std::size_t(B::notify)];std::size_t own=0;
+        for(const auto i:all)if(entries_[i].object==e.object) {if(entries_[i].option==e.option)return Result::ok;++own;}
+        return all.size()<max_notify && own<max_notify_each ? Result::ok : Result::refused;
     });
 }
 void Engine::on_force(std::string_view name,ForceHandler handler,bool listed) {force_.insert_or_assign(std::string(name),Force{std::move(handler),listed});}
@@ -373,8 +373,8 @@ bool Engine::early(const Command& c) {
 }
 bool Engine::message(const Uuid& object,std::string_view name,std::string_view text) {
     if(!enabled_)return false;
-    auto line=trimmed(text);
-    if(!is_command(line))return false;
+    if(!is_command(text))return false;
+    std::string line(text);
     if(line.size()>max_message) {log(id_text(object)+" sent too long a message");return true;}
     if(depth_>=max_depth) {log(id_text(object)+" sent messages too deep inside others");return true;}
     speakers_[object].name=std::string(cut_utf8(name,255));
@@ -396,6 +396,7 @@ bool Engine::message(const Uuid& object,std::string_view name,std::string_view t
 }
 void Engine::run_message(const Uuid& object,const std::string& text) {
     const auto epoch=epoch_;
+    if(!depth_)announced_=0;
     spoke_.push_back(object);
     {
         const Deeper deeper(depth_);
@@ -520,32 +521,49 @@ void Engine::forget_silent() {
     for(const auto& object:std::exchange(spoke_,{}))
         if(std::ranges::none_of(entries_,[&](const Entry& e) {return e.object==object;}))speakers_.erase(object);
 }
+// Their scripts are not told, but those that listen hear each entry lifted, as if it had been.
+void Engine::leave(const std::vector<Uuid>& objects,std::string_view why) {
+    const auto epoch=epoch_;
+    for(const auto& id:objects) {
+        if(epoch!=epoch_)return;
+        log(id_text(id)+" "+std::string(why));
+        drop([&](const Entry& e) {return e.object==id;},true);
+        spoke_.push_back(id);forget_silent();
+    }
+}
+void Engine::forget(const std::function<bool(const Uuid&,const std::string&)>& which) {
+    std::set<Uuid> out;
+    for(const auto& [id,speaker]:speakers_)if(which(id,speaker.name))out.insert(id);
+    for(const auto& waiting:waiting_)if(!out.contains(waiting.object) && which(waiting.object,waiting.name))out.insert(waiting.object);
+    if(out.empty())return;
+    std::erase_if(waiting_,[&](const Waiting& waiting) {return out.contains(waiting.object);});
+    leave({out.begin(),out.end()},"is blocked");
+}
 void Engine::update(Clock::time_point now) {
-    now_=now;
+    now_=now;announced_=0;
     if(!enabled_ || speakers_.empty())return;
     if(presence_paused_ || !host_.presence) {
-        // Time spent travelling or arriving counts against nobody.
-        for(auto& [id,speaker]:speakers_) {speaker.missing.reset();speaker.heard=now;}
+        // Time spent travelling or arriving counts against nobody. What is worn has to arrive again, which can take as long
+        // as at login: it is given as long. A rezzed object left behind goes as soon as any.
+        for(auto& [id,speaker]:speakers_) {speaker.missing.reset();speaker.heard=now;if(speaker.worn)speaker.seen=false;}
         next_collect_=now;return;
     }
     if(now<next_collect_)return;
     next_collect_=now+collect_every;
-    std::vector<Uuid> gone;
-    for(auto& [id,speaker]:speakers_) {
+    std::vector<Uuid> asked,gone;
+    for(const auto& [id,speaker]:speakers_)asked.push_back(id);
+    const auto found=host_.presence(asked);
+    for(std::size_t i=0;i<asked.size();++i) {
+        auto& speaker=speakers_[asked[i]];
+        const auto presence=i<found.size() ? found[i] : Presence::unknown;
         if(!speaker.heard)speaker.heard=now;
-        const auto presence=host_.presence(id);
-        if(presence==Presence::present)speaker.seen=true;
+        if(presence==Presence::present || presence==Presence::worn) {speaker.seen=true;speaker.worn=presence==Presence::worn;}
         if(presence!=Presence::absent) {speaker.missing.reset();continue;}
         if(!speaker.missing)speaker.missing=now;
-        if(speaker.seen ? now-*speaker.missing>=seen_grace : now-*speaker.heard>=unseen_grace)gone.push_back(id);
+        // Its last word shows it was there, whatever the scene has of it.
+        if(speaker.seen ? now-std::max(*speaker.missing,*speaker.heard)>=seen_grace : now-*speaker.heard>=unseen_grace)gone.push_back(asked[i]);
     }
-    const auto epoch=epoch_;
-    for(const auto& id:gone) {
-        if(epoch!=epoch_)return;
-        log(id_text(id)+" is gone");
-        drop([&](const Entry& e) {return e.object==id;},true); // the scripts that listen hear each lifted, as if it had been
-        spoke_.push_back(id);forget_silent();
-    }
+    leave(gone,"is gone");
 }
 
 // ---- Answers
@@ -563,7 +581,11 @@ void Engine::announce(std::string_view text,std::string_view matched) {
         if(fields.size()<2 || within.find(fields[1])!=std::string::npos)to.push_back(std::int32_t(*entries_[i].value));
     }
     const std::string line(text);
-    for(const auto c:to)reply(c,line);
+    for(const auto c:to) {
+        if(announced_==max_announced) {++announced_;log("too much for @notify at once: the rest is dropped");}
+        if(announced_>max_announced)return;
+        ++announced_;reply(c,line);
+    }
 }
 std::optional<std::string> Engine::own_query(const Call& call,bool& known) const {
     known=true;
@@ -659,8 +681,8 @@ template<class Names> bool Engine::excepted(Behaviour behaviour,const Names& nam
     }
     return !plain || exception(nullptr);
 }
-// Whether a target entry names it. An object that holds the strict form without an option (@sendimto_sec=n) narrows the
-// block to what it lists too.
+// Whether a target entry names it. For @sendimto and @sendchannel_except, an object that holds the strict form without an
+// option (@sendimto_sec=n) narrows the block to what it lists too; the other lists block whatever anyone names (RLVa).
 template<class Names> bool Engine::blocked(Behaviour behaviour,const Names& names) const {
     if(!present(behaviour))return false;
     const auto& places=index_[std::size_t(behaviour)];
@@ -669,6 +691,7 @@ template<class Names> bool Engine::blocked(Behaviour behaviour,const Names& name
             const auto& e=entries_[i];return e.role==Role::target && (!by || e.object==*by) && counts(e) && names(e);});
     };
     if(!listed(nullptr))return false;
+    if(behaviour!=B::sendimto && behaviour!=B::sendchannel_except)return true;
     for(const auto i:places) {const auto& e=entries_[i];if(e.role==Role::target && !e.has_option && counts(e) && strict(e) && !listed(&e.object))return false;}
     return true;
 }
@@ -687,10 +710,11 @@ bool Engine::targeted(Behaviour behaviour,std::string_view option) const {
 bool Engine::granted(Behaviour behaviour,const Uuid& target) const {
     if(!present(behaviour))return false;
     const auto root=[&](const Uuid& id) {return host_.root ? host_.root(id) : id;};
+    std::optional<Uuid> whole; // the target's linkset, looked up once
     return std::ranges::any_of(index_[std::size_t(behaviour)],[&](std::uint32_t i) {
         const auto& e=entries_[i];
         if(e.role!=Role::exception)return false;
-        if(behaviour==B::touchme)return target!=Uuid{} && (e.object==target || root(e.object)==root(target));
+        if(behaviour==B::touchme)return target!=Uuid{} && (e.object==target || root(e.object)==(whole ? *whole : whole.emplace(root(target))));
         return !e.has_option || (target!=Uuid{} && e.target==target);
     });
 }

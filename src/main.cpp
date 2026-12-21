@@ -3822,9 +3822,14 @@ int main(int argc, char** argv)
             };
             rlv::Host rlv_host;
             rlv_host.reply=[&](std::int32_t channel,const std::string& text) {if(online)online->send_script_reply(channel,text);};
-            rlv_host.presence=[&](const session::Uuid& id) {
-                if(!rlv_self())return rlv::Presence::unknown;
-                return rlv_worn(id) || world_scene.has_prim(id) ? rlv::Presence::present : rlv::Presence::absent;
+            rlv_host.presence=[&](std::span<const session::Uuid> ids) {
+                std::vector<rlv::Presence> out(ids.size(),rlv::Presence::unknown);
+                const auto* self=rlv_self();if(!self)return out;
+                for(std::size_t i=0;i<ids.size();++i)out[i]=world_scene.has_prim(ids[i]) ? rlv::Presence::present : rlv::Presence::absent;
+                // One pass over what is worn, however many are asked about.
+                for(const auto& object:self->attachments)
+                    if(const auto at=std::lower_bound(ids.begin(),ids.end(),object->description.global_id);at!=ids.end() && *at==object->description.global_id)out[std::size_t(at-ids.begin())]=rlv::Presence::worn;
+                return out;
             };
             rlv_host.root=[&](const session::Uuid& id) {
                 if(const auto* object=rlv_worn(id)) {
@@ -3837,8 +3842,8 @@ int main(int argc, char** argv)
                     }
                     return object->description.global_id;
                 }
-                if(const auto key=world_scene.object_selection(id))if(const auto target=world_scene.edit_target(*key);target && target->root.id!=session::Uuid{})return target->root.id;
-                return id;
+                const auto root=world_scene.linkset_root(id);
+                return root!=session::Uuid{} ? root : id;
             };
             rlv_host.worn=[&](const session::Uuid& id) {return rlv_worn(id)!=nullptr;};
             rlv_host.viewer_version=[] {return std::string(version_text());};
@@ -3864,10 +3869,15 @@ int main(int argc, char** argv)
             const auto rlv_offline=[&]() -> rlv::ScriptRunner* {
                 if(online)return nullptr;
                 if(!rlv_runner) {
-                    rlv_runner=std::make_unique<rlv::ScriptRunner>(rlv_engine,rlv_host,[&](Clock::duration pass) {
+                    // Switched and reset as Ui::apply_rlv and Ui::reset_rlv do it, the parts with the engine.
+                    const auto enable=[&](bool on) {
+                        if(ui)ui->hold_rlv(on);
+                        else {rlv_engine.set_enabled(on);if(!on)rlv_parts->reset();}
+                    };
+                    rlv_runner=std::make_unique<rlv::ScriptRunner>(rlv_engine,rlv_host,rlv::ScriptRunner::Viewer{[&](Clock::duration pass) {
                         rlv_ahead+=pass;const auto now=rlv_now();rlv_engine.update(now);rlv_parts->update(now);
-                    });
-                    if(ui)ui->hold_rlv(true);else rlv_engine.set_enabled(true);
+                    },enable,[&] {rlv_engine.reset();rlv_parts->reset();}});
+                    enable(true);
                     rlv_engine.set_ready(true);rlv_engine.set_presence_paused(false);
                 }
                 return rlv_runner.get();

@@ -15,6 +15,10 @@ collar @fly=maybe
 collar @fly=5
 collar @nosuch=force
 collar @
+# The next three have a blank at their end, or before the comma.
+collar @ 
+collar @fly=n 
+collar @fly=n ,detach=n
 collar @jump=rem,fly=y,detach=add
 collar @clear
 state
@@ -98,6 +102,16 @@ ask allowed recvim {alice}
 collar @clear
 cuffs @clear
 gag @clear
+# Read as numbers before it is a group's name, and from the start of the text.
+cuffs @recvim:20m=n
+ask held recvim
+ask lowest recvim
+cuffs @recvim:0;20m=n
+cuffs @recvim:-5=n
+cuffs @recvim:5;abc=n
+cuffs @recvim:allgroups=add
+state
+cuffs @clear
 
 # ---- Lists of who or what is blocked, channels, and what only allows.
 print -- targets
@@ -110,6 +124,18 @@ ask allowed sendchannel 5
 ask allowed sendchannel 6
 ask targeted sendchannel_except 7
 ask targeted sendchannel_except 8
+# A strict holder narrows @sendimto and @sendchannel_except to what it lists too, but not @startimto.
+cuffs @sendimto_sec=n
+ask targeted sendimto {alice}
+cuffs @sendimto:{alice}=n
+ask targeted sendimto {alice}
+collar @startimto:{alice}=n
+cuffs @startimto_sec=n
+ask targeted startimto {alice}
+gag @permissive=n
+ask targeted startimto {alice}
+gag @clear
+cuffs @clear
 ask granted accepttp {alice}
 collar @accepttp:{alice}=add
 ask granted accepttp {alice}
@@ -188,6 +214,65 @@ wait 20
 hud @clear
 radio @clear
 state
+
+# A command shows that its object is there, whatever the scene has of it. After a pause, what is worn may be as late as at
+# login; what stands in the world may not.
+print -- late
+present collar
+collar @fly=n
+wait 1
+absent collar
+wait 9
+collar @sit=n,getstatus=20
+wait 9
+ask held fly
+wait 2
+ask held fly
+worn collar
+collar @detach=n
+wait 1
+paused on
+absent collar
+wait 30
+paused off
+wait 60
+ask held detach
+worn collar
+wait 1
+absent collar
+wait 12
+worn collar
+collar @detach=n
+chair @unsit=n
+wait 1
+paused on
+absent collar
+absent chair
+wait 5
+paused off
+wait 12
+ask held unsit
+wait 158
+ask held detach
+wait 20
+present collar
+present chair
+
+# ---- An object the person blocks: what it holds and what it has waiting go, and it hears nothing more.
+print -- blocked
+radio @notify:11=n
+gag @sendchat=n,notify:12=n
+ready off
+gag @sit=n
+block gag
+ready on
+state
+radio @clear
+
+# ---- At most 16 listeners an object; one held already is no new one.
+print -- listeners
+radio @notify:1;a=n,notify:2;b=n,notify:3;c=n,notify:4;d=n,notify:5;e=n,notify:6;g=n,notify:7;h=n,notify:8;j=n,notify:9;k=n,notify:10;l=n,notify:11;m=n,notify:12;p=n,notify:13;q=n,notify:14;r=n,notify:15;s=n,notify:16;u=n,notify:17;v=n,notify:3;c=n
+radio @clear
 
 # ---- @getstatus and @getstatusall: as given, a separator before each, nothing for nothing.
 print -- status

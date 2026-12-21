@@ -28,13 +28,18 @@ std::string_view role_name(Role role) {
     return {};
 }
 }
-ScriptRunner::ScriptRunner(Engine& engine,Host host,std::function<void(Clock::duration)> pass):engine_(engine),pass_(std::move(pass)) {
+ScriptRunner::ScriptRunner(Engine& engine,Host host,Viewer viewer):engine_(engine),viewer_(std::move(viewer)) {
     host.reply=[this](std::int32_t channel,const std::string& text) {
         // A long answer is told by its ends and its length, so that a cut one shows.
         const auto shown=text.size()>400 ? text.substr(0,60)+"..."+text.substr(text.size()-20)+" ("+std::to_string(text.size())+" bytes)" : text;
         print("  "+std::to_string(channel)+" <- \""+named(shown)+"\"");
     };
-    host.presence=[this](const Uuid& id) {const auto it=presence_.find(id);return it==presence_.end() ? Presence::present : it->second;};
+    host.presence=[this](std::span<const Uuid> ids) {
+        std::vector<Presence> out;
+        for(const auto& id:ids) {const auto it=presence_.find(id);out.push_back(it==presence_.end() ? Presence::present : it->second);}
+        return out;
+    };
+    host.worn=[this](const Uuid& id) {const auto it=presence_.find(id);return it!=presence_.end() && it->second==Presence::worn;};
     host.root=[this,root=std::move(host.root)](const Uuid& id) {const auto it=roots_.find(id);return it!=roots_.end() ? it->second : root ? root(id) : id;};
     host.viewer_version=[] {return std::string("0.0.0");}; // so that a new release changes no expected output
     host.log=[this](const std::string& line) {print("  "+named(line));};
@@ -109,7 +114,7 @@ void ScriptRunner::ask(std::string_view text) {
     else print("  no such question");
 }
 void ScriptRunner::line(std::string_view text) {
-    while(text.ends_with(' '))text.remove_suffix(1);
+    if(!word(text).second.starts_with('@'))while(text.ends_with(' '))text.remove_suffix(1);
     const auto [first,rest]=word(text);
     if(first.empty() || first.front()=='#')return;
     if(first=="print") {print(std::string(rest));return;}
@@ -118,17 +123,19 @@ void ScriptRunner::line(std::string_view text) {
     if(rest.starts_with('@')) {if(!engine_.message(object(first),first,expand(rest)))print("  not taken");}
     else if(first=="wait") {
         const auto seconds=number(rest);
-        for(double left=std::min(seconds.value_or(0),36000.);left>1e-6;left-=.1)pass_(std::chrono::milliseconds(100));
+        for(double left=std::min(seconds.value_or(0),36000.);left>1e-6;left-=.1)viewer_.pass(std::chrono::milliseconds(100));
     }
     else if(first=="frames")frames_=unsigned(std::clamp(number(rest).value_or(1),1.,100000.));
     else if(first=="absent")presence_[object(rest)]=Presence::absent;
     else if(first=="present")presence_[object(rest)]=Presence::present;
+    else if(first=="worn")presence_[object(rest)]=Presence::worn;
     else if(first=="forgotten")presence_[object(rest)]=Presence::unknown;
     else if(first=="root") {const auto [prim,root]=word(rest);roots_[object(prim)]=object(root);}
     else if(first=="ready")engine_.set_ready(on);
-    else if(first=="enabled")engine_.set_enabled(on);
+    else if(first=="block")engine_.forget([id=object(rest)](const Uuid& other,const std::string&) {return other==id;});
+    else if(first=="enabled")viewer_.enable(on);
     else if(first=="paused")engine_.set_presence_paused(on);
-    else if(first=="reset")engine_.reset();
+    else if(first=="reset")viewer_.reset();
     else if(first=="ask")ask(rest);
     else if(first=="announce")engine_.announce(rest);
     else if(first=="state") {

@@ -17,12 +17,13 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | Version replies | `RestrainedLove viewer v3.4.3 (RLVa 2.4.2; Prism <version>)`, `3040300`. Scripts look for `(RLVa` and the number |
 | `@versionnum:impl` | `2040200`: RLVa 2.4.2 and 00 for the viewer, since no list of those ids is public |
 | `=` inside an option | The parameter begins at the last `=`; for `@clear`, at the first |
+| Blanks | Never trimmed, also at the end of a message: `@fly=n ` fails. A line that is only `@` is chat |
 | A comma in an option | Always ends the command, so `@getstatus;,=5` (an example in RLVa's notes) is two bad commands |
 | What `@notify` reports | RLVa: also adds that failed or were held already, and removals of what was not held; one line for a clear. An object that is gone is reported as each of its restrictions lifted with `=y` (RLV) |
 | `camzoommin`, `camzoommax` | The wiki: `camzoommax:m` is a smallest view angle of 60 degrees / m, `camzoommin:m` a largest |
 | Forced mouselook | Never held. `setcam_mode:mouselook=force` enters it once and the person can leave: Prism's mouselook takes every click, so holding someone there would lock them out of their own interface |
 | `adjustheight` | One value: centimetres. More: `(reference - own pelvis to foot) * factor + offset`, metres |
-| `recvim:20` and its kin | Only from 20 m or more. `0;20` is "within 20 m" |
+| `recvim:20` and its kin | Only from 20 m or more. `0;20` is "within 20 m". Read as an id, then as numbers (`20m` is 20), then as a group's name, so a name that begins with a number is a distance |
 | `sendchannel_except:5=n` alone | Blocks channel 5 |
 | `setoverlay_touch` | A restriction |
 | Name tags under `shownames` | Drawn, with a stand-in name. The agent's own name stays |
@@ -35,7 +36,9 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `((...))` under `sendchat`, `recvchat`, `redirchat` | Always passes, both pairs needed: it is how people safeword |
 | `camdraw...` (RLV only) | Drawn as one more sphere round the head |
 | Group forms by name, `allgroups` | Prism has no group chat: accepted, nothing to act on |
-| A blocked object's commands | Ignored: blocking it is the person's choice |
+| A blocked object's commands | Ignored, and what it held is let go: blocking it is the person's choice |
+| When an object is gone | Seen before: 10 s out of sight and silent. Never seen: 3 minutes after its last command. After a teleport or crossing, what is worn counts as never seen, since it can arrive late; a rezzed object does not |
+| Too many listeners | `@notify` is held 16 times by an object and 64 in all, and one message causes at most 1024 lines |
 
 ## Shape
 

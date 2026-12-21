@@ -135,7 +135,7 @@ public:
     // never while holding it; circuit callbacks and workers never ask. Null when there is none.
     void set_rlv(rlv::Engine* engine) {rlv_=engine;}
     rlv::Engine* rlv() const {return rlv_;}
-    // While on, owner-say lines beginning with "@" wait in a queue of their own for poll_script_commands, in order, and are
+    // While on, owner-say lines that are commands (rlv::Engine::is_command) wait in a queue of their own for poll_script_commands, in order, and are
     // never local chat. A blocked object's are dropped with the rest of what it says.
     void set_script_commands(bool on) {script_commands_=on;}
     std::deque<LocalChat> poll_script_commands();
@@ -360,6 +360,8 @@ public:
     bool blocked(const Uuid& person);
     // Whether this comes from someone or something blocked (for notifications shown before the block).
     bool blocked_notification(const Notification&);
+    // Whether what this object says is dropped: blocked by its id, or by the name it goes by.
+    bool blocked_object(const Uuid& object,std::string_view name);
     std::uint64_t block_revision();
     // Blocked people, sorted: not drawn.
     std::vector<Uuid> blocked_avatars();

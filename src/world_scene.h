@@ -138,8 +138,10 @@ public:
     std::vector<SelectionKey> local_selections(std::uint64_t region,std::span<const std::uint32_t> locals) const;
     // The ids of the prims of the world linkset a prim belongs to (a seat's, for the scripted camera).
     std::vector<session::Uuid> linkset_prims(SceneId prim) const;
-    // Whether a prim with this id, worn or in the world, is in the scene.
+    // Whether a prim with this id, worn or in the world, is in the scene. No walk of the scene, nor for linkset_root.
     bool has_prim(const session::Uuid&) const;
+    // The root's id of the world linkset (not worn, not a HUD) this prim is part of; null when it is not in the scene.
+    session::Uuid linkset_root(const session::Uuid&) const;
     // A linkset in the world as the camera frames it: a sphere around all its prims (scene coordinates), and its root
     // as the anchor the camera follows.
     struct ObjectFrame {DirectX::XMFLOAT3 center{};float radius=0;CameraAnchor anchor{};DirectX::XMFLOAT3 origin{};};
@@ -556,6 +558,8 @@ private:
     std::map<std::uint64_t,TerrainRegion> land_;
     std::uint64_t primary_region_=0;
     std::map<SceneId,Entry> objects_, terrain_;
+    std::set<std::pair<session::Uuid,SceneId>> prim_ids_; // the prims in objects_ by id (Entry::commerce.part), kept with it
+    void name_prim(SceneId,session::CommerceTarget& held,const session::CommerceTarget& now);
     std::map<SceneId,std::uint64_t> terrain_regions_;
     std::vector<const Instance*> instance_refs_;
     std::uint64_t instance_refs_topology_=0;

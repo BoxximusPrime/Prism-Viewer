@@ -271,7 +271,7 @@ void WorldScene::clear(Camera& camera) {
     lights_.clear(); projector_waiting_.clear(); projector_retry_cursor_=0; light_overflow_=0;
     materials_.clear(); material_work_.clear(); material_waiting_objects_.clear(); material_retry_cursor_=0;
     legacy_materials_.clear(); legacy_work_.clear(); legacy_waiting_objects_.clear(); legacy_retry_cursor_=0;
-    objects_.clear();++object_topology_; terrain_.clear(); probes_.clear(); active_ = false; failed_ = false; texture_retry_cursor_=0; sculpt_retry_cursor_=0;
+    objects_.clear();prim_ids_.clear();++object_topology_; terrain_.clear(); probes_.clear(); active_ = false; failed_ = false; texture_retry_cursor_=0; sculpt_retry_cursor_=0;
     next_visibility_={}; visibility_clock_=0; texture_evictions_=0; texture_step_downs_=0; visibility_scanning_=false;visibility_building_=visibility_listing_=false;visibility_input_={};visibility_result_.reset();visibility_demands_.clear();
     texture_inflight_=0;texture_pressure_=0;texture_pressure_hold_=std::chrono::seconds(10);texture_pressure_fell_=false;
     texture_pressure_at_={};texture_pressure_rose_={};texture_starved_={};texture_self_starved_={};next_texture_trim_={};texture_step_cursor_.reset();
@@ -1481,7 +1481,7 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
             flexing_.erase(change.id);
             forget_member(change.id,it->second.parent);
             release(it->second.key,lingering_mesh(it->second)); release_textures(it->second); release_materials(it->second); release_legacy(it->second);
-            texture_waiting_objects_.erase(change.id); material_waiting_objects_.erase(change.id); legacy_waiting_objects_.erase(change.id); objects_.erase(it);++object_topology_;avatar_changed(change.id);
+            texture_waiting_objects_.erase(change.id); material_waiting_objects_.erase(change.id); legacy_waiting_objects_.erase(change.id); name_prim(change.id,it->second.commerce,{});objects_.erase(it);++object_topology_;avatar_changed(change.id);
         }
         return true;
     }
@@ -1557,7 +1557,7 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
         }
         if(change.type==SceneChange::Type::object && avatar_scene_id(change.id))worn_forget(change.id,existing->second.instance.selection_object);
         forget_member(change.id,existing->second.parent);
-        entries.erase(existing);++object_topology_;avatar_changed(change.id); existing = entries.end();
+        name_prim(change.id,existing->second.commerce,{});entries.erase(existing);++object_topology_;avatar_changed(change.id); existing = entries.end();
     }
     const bool fresh=existing==entries.end();
     if (existing == entries.end()) {
@@ -1595,7 +1595,7 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
     instance.selection_object=change.selection_object;
     entry.touch_object=change.touch_object;
     instance.touchable=entry.touch_object!=session::Uuid{};
-    entry.commerce=change.commerce;
+    name_prim(change.id,entry.commerce,change.commerce);
     entry.edit_flags=change.edit_flags;entry.own_flags=change.own_flags;entry.region_origin=change.region_origin;
     if(change.type==SceneChange::Type::object)entry.attachment_offset=change.attachment_offset;
     // Where the prim is drawn now, which is not its last sent pose while its motion is predicted.
