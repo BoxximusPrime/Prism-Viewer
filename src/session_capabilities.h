@@ -35,8 +35,9 @@ struct EnvironmentCapabilities { std::optional<HttpsUrl> extended, legacy; };
 // (ObjectMedia).
 // About Land: parcel changes (ParcelPropertiesUpdate) and experience names and search (GetExperienceInfo, FindExperienceByName);
 // Script Info's parcel id (RemoteParcelRequest) and its scripts (LandResources); the region's script definitions for the VS
-// Code link (SimulatorFeatures for their id, ScriptDefinitions for the files; script_definitions.h).
-struct ScriptCapabilities { std::optional<HttpsUrl> task, agent, notecard_task, notecard_agent, modify_material, object_media, parcel_properties, experience_info, find_experience, remote_parcel, land_resources, simulator_features, script_definitions; };
+// Code link (SimulatorFeatures for their id, ScriptDefinitions for the files; script_definitions.h). Saving environment
+// settings assets: UpdateSettingsTaskInventory and UpdateSettingsAgentInventory.
+struct ScriptCapabilities { std::optional<HttpsUrl> task, agent, notecard_task, notecard_agent, modify_material, object_media, parcel_properties, experience_info, find_experience, remote_parcel, land_resources, simulator_features, script_definitions, settings_task, settings_agent; };
 // Voice (doc/voice-protocol.md): the SDP offer and logout go to ProvisionVoiceAccountRequest, ICE candidates to VoiceSignalingRequest.
 struct VoiceCapabilities { std::optional<HttpsUrl> provision, signaling; };
 struct InventoryCapabilities { std::optional<HttpsUrl> personal, library, personal_v3, library_v3, upload; std::optional<MeshEndpoint> assets; };

@@ -484,7 +484,7 @@ struct LandmarkRequest { Uuid folder{}; std::uint32_t callback=0; std::string na
 // A new inventory item the simulator fills with its default asset (script, notecard, gesture, material), or,
 // with a transaction, with the asset uploaded under it (AssetUpload).
 struct InventoryCreate { Uuid folder{}; std::uint32_t callback=0; std::int8_t type=0,inventory_type=0; std::uint8_t wearable=0; std::uint32_t next_owner=0x7fffffff; std::string name,description; Uuid transaction{}; };
-struct InventoryCopy { struct Entry { Uuid owner{},item{}; }; Uuid folder{}; std::uint32_t callback=0; std::vector<Entry> items; };
+struct InventoryCopy { struct Entry { Uuid owner{},item{}; }; Uuid folder{}; std::uint32_t callback=0; std::vector<Entry> items; std::string name; }; // name: the copies' new name, empty keeps each item's
 using InventoryRequest=std::variant<InventoryCreate,InventoryCopy>;
 std::vector<Packet> inventory_request_packets(const CircuitIdentity&,const InventoryRequest&);
 // Uploading an asset the agent will own (a saved shape or physics): AssetUploadRequest (Low 333) names it by a

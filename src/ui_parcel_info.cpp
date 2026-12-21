@@ -1048,7 +1048,7 @@ void Ui::parcel_picked(const session::Uuid& id,const std::string& name) {
         const auto parcel=p.draft?p.draft:p.parcel_keep;
         if(!parcel || !session_)break;
         session::Session::ParcelEnvironmentChange change;change.local_id=parcel->local_id;change.day_asset=id;change.day_name=name;
-        if(inventory_model_)for(const auto& t:inventory_model_->settings_items().items)if(session::parse_uuid(t.item.asset)==id) {
+        if(inventory_model_)for(const auto& t:inventory_model_->settings_items().items)if(!t.trash && !t.library && session::parse_uuid(t.item.asset)==id) {
             change.no_modify=!(t.item.owner_mask&session::permission_modify);change.no_transfer=!(t.item.owner_mask&session::permission_transfer);break;
         }
         change.day_length=std::int32_t(whole_number(control_value(kept_element("pl-env-length"))).value_or(4))*3600;

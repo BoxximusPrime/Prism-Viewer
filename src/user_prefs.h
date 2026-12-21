@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <nlohmann/json.hpp>
 
 namespace prism {
@@ -15,6 +16,10 @@ public:
     static bool Load(const std::filesystem::path& path = DefaultPath());
     // Saves immediately; false leaves the previous file and in-memory value intact.
     static bool Save(const std::string& key, const nlohmann::json& value);
+
+    // Whether any preference's key starts with `prefix`, and forgetting all of those in one save. Accounts' own are not looked at.
+    static bool Any(std::string_view prefix);
+    static bool Remove(std::string_view prefix);
 
     static bool SaveForAccount(const std::string& account, const std::string& key, const nlohmann::json& value);
     template<class T>

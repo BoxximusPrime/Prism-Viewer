@@ -55,8 +55,15 @@ Rml::ElementText* text_child(Rml::Element* parent, const Rml::String& text)
 void UiChatBubble::OnUpdate()
 {
     Element::OnUpdate();
-    const auto font=GetFontFaceHandle();
-    if (!font) return;
+    auto font=GetFontFaceHandle();
+    if (!font) {
+        // A bubble made this frame: its properties are computed after this call, so it has no font to measure with yet,
+        // and without a width its first layout is one character wide: thousands of pixels tall, which scrolled every other
+        // row far enough away to be folded and then brought back (2026-12-20). Computed here, the width is in that layout.
+        if (auto* context=GetContext()) UpdateProperties(context->GetDensityIndependentPixelRatio(),Rml::Vector2f(context->GetDimensions()));
+        font=GetFontFaceHandle();
+        if (!font) return;
+    }
     Rml::String content;
     const auto append_text=[&](auto&& self,Rml::Element* node)->void {
         if(const auto* text=dynamic_cast<Rml::ElementText*>(node))content+=text->GetText();
@@ -221,6 +228,7 @@ void UiWindow::OnUpdate()
 void UiWindow::OnLayout()
 {
     Element::OnLayout();
+    ++layout_serial_;
     if (!IsOpen()) return;
     if (pending_scroll_ >= 0.f) {
         content_->SetScrollTop(pending_scroll_);
@@ -260,6 +268,12 @@ void UiWindow::RestoreGeometry(const std::array<float,4>& geometry)
     for (std::size_t i=0;i<geometry.size();++i) SetProperty(ids[i],Rml::Property(geometry[i],Rml::Unit::DP));
     SetProperty("right","auto"); SetProperty("bottom","auto");
     placed_ = true;
+}
+
+void UiWindow::ResetGeometry()
+{
+    for (const auto* name : placement_properties) RemoveProperty(name);
+    placed_ = false;
 }
 
 UiWindow::State UiWindow::SaveState()

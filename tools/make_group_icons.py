@@ -76,4 +76,4 @@ def clip():
 
 
 if __name__ == '__main__':
-    back(); fallback(); dock(); clip()
+    back(); fallback(); clip()  # dock/groups.png is now drawn by make_dock_icons.py

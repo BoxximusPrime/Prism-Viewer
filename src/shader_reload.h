@@ -62,6 +62,10 @@ public:
     struct Built {std::size_t pipelines=0,failed=0; double seconds=0; unsigned threads=0; bool rebuild=false;};
     // Main thread, around the pipelines to build on the workers.
     void defer_pipelines(bool on);
+    // Any thread. While held the workers take no job. A pipeline the main thread makes itself (the interface's)
+    // waits for every job in flight, each a compile of seconds on a first run, so those are made before the
+    // workers start: with the workers running, the interface's eleven took 8 s and more (2026-12-17).
+    void hold_build(bool on);
     // Draw thread, between frames. False when a build is already under way.
     bool rebuild_pipelines();
     // A build under way; any thread.

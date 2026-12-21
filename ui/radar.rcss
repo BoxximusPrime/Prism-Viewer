@@ -41,6 +41,7 @@
 .radar-mini-row { display: flex; line-height: 15dp; white-space: nowrap; pointer-events: none; }
 .radar-mini-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .radar-mini-distance { flex-shrink: 0; margin-left: 5dp; color: #cfcfcf; }
+.radar-mini-typing { flex-shrink: 0; width: 12dp; height: 12dp; margin: 2dp 0 0 4dp; opacity: 0.85; }
 .radar-mini-row.vip .radar-mini-name { color: #7be09a; }
 .radar-mini-row.friends .radar-mini-name { color: #8cc7ee; }
 .radar-mini-more { color: #bdbdbd; }

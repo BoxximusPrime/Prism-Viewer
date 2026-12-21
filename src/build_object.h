@@ -237,7 +237,12 @@ struct ObjectEditRequest {
     FeatureSection feature=FeatureSection::physics;FeatureValues features;
     ObjectSection shape=ObjectSection::shape_values;ObjectValues values;
     SurfaceEdit surface;
+    std::string field; // the control changed (its id): other objects selected with this one take that value alone
 };
+// The edit for another object selected with the one shown (Shift+click): that object's own values, with only the
+// request's field taken from the request. A request without a field it knows (a paste, a shape type, a flag) is the same
+// for every object.
+ObjectEditRequest edit_for_other(const ObjectEditRequest&,const ObjectModel& other);
 
 // A flag checkbox: its new state.
 std::vector<Step> flag_steps(ObjectFlag,bool on);

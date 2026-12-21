@@ -1,5 +1,5 @@
 /* Wearable editor (src/ui_wearable_editor.cpp): skin, hair, eyes, clothing, alpha, tattoo and universal. */
-#wearable-editor { left: 58vw; top: 10vh; width: 440dp; height: 620dp; min-width: 340dp; min-height: 320dp; max-width: 94vw; max-height: 90vh; }
+#wearable-editor { left: 58vw; top: 10vh; width: 440dp; height: 80vh; min-width: 340dp; min-height: 320dp; max-width: 94vw; }
 #wearable-editor .window-content { display: flex; flex-direction: column; overflow: hidden; gap: 8dp; padding: 10dp; }
 #we-item { flex-shrink: 0; width: 100%; height: 30dp; }
 #we-panels { display: flex; flex-wrap: wrap; gap: 3dp; flex-shrink: 0; }

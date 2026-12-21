@@ -14,28 +14,22 @@ std::atomic_size_t used{0};
 std::atomic_uint64_t refused{0};
 thread_local std::uint64_t thread_refused=0;
 void refusal(){++refused;++thread_refused;}
-// The allowance is for the decoder's image and coefficient buffers, whose failure it reports as a
-// failed decode. Its bookkeeping is not all written to fail: its condition variable takes sixteen
-// bytes for a list node and writes to them unchecked, and the viewer ended there when the
-// allowance had shrunk with the machine's free memory (2026-11-13). Nor is its tile setup: a
-// precinct's tag trees (8 to 40 KB for a 1024 or 2048 texture) went unchecked into the packet reader,
-// which read through a null tree (2026-12-10). Blocks this small are counted and never refused; what
-// is refused is the image and coefficient buffers, megabytes each, whose failure is checked.
-constexpr std::size_t always_granted=std::size_t(1)<<20;
+// Nothing is refused for the allowance: only what the system itself cannot give. The allowance follows
+// free memory, and with 1.8 GB of RAM free it was 70 to 100 MB between eight decoders, when one 2048
+// image's tile buffers are 64 MB: every such decode failed part way ("Size of tile data exceeds system
+// limits"), was tried again five seconds later at the same size, and the player's own avatar, asked for
+// at 2048, stayed untextured for as long as memory was short (2026-12-19). The allowance is now how much
+// may be decoded at once: texture_decode.cpp admits a decode by its size before it starts, and one alone
+// whatever its size, so a decode waits its turn and is then given what it asks for. The decoder's small
+// blocks were never safe to refuse in any case: its condition variable writes unchecked to a sixteen-byte
+// list node (2026-11-13), and its packet reader read through a null tag tree (2026-12-10).
 void* allocate(std::size_t bytes) {
-    const auto limit=budget().limit();
     if(!bytes)return nullptr;
+    if(bytes>std::numeric_limits<std::size_t>::max()-sizeof(Header)){refusal();return nullptr;}
     const auto total=bytes+sizeof(Header);
-    if(bytes<=always_granted)used+=total;
-    else {
-        if(limit<sizeof(Header) || bytes>limit-sizeof(Header)){refusal();return nullptr;}
-        auto current=used.load();
-        do {if(current>limit || total>limit-current) {refusal();return nullptr;}}
-        while(!used.compare_exchange_weak(current,current+total));
-    }
     auto* block=static_cast<Header*>(_aligned_malloc(total,32));
-    if(!block) {used-=total;refusal();return nullptr;}
-    budget().usage(used.load());block->bytes=bytes;return block+1;
+    if(!block) {refusal();return nullptr;}
+    used+=total;budget().usage(used.load());block->bytes=bytes;return block+1;
 }
 void release(void* pointer) {
     if(!pointer) return;
@@ -66,4 +60,7 @@ void opj_aligned_free(void* pointer) {release(pointer);}
 std::uint64_t prism_codec_memory_failures() {return refused.load();}
 std::uint64_t prism_codec_thread_memory_failures() {return thread_refused;}
 std::size_t prism_codec_memory_used() {return used.load();}
+// What the decodes running at once may ask for between them: the allowance, and never less than two
+// whole 2048 images' worth, so the largest textures are not decoded strictly one at a time.
+std::size_t prism_codec_memory_limit() {return std::max(budget().limit(),std::size_t(256)<<20);}
 }

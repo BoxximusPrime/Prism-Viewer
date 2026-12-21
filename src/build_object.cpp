@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace prism::build {
@@ -367,6 +368,60 @@ std::vector<Step> flag_steps(ObjectFlag flag,bool on) {
     FlagsChange f;
     if(flag==ObjectFlag::physical)f.physical=on;else if(flag==ObjectFlag::temporary)f.temporary=on;else f.phantom=on;
     return {flags_step(f)};
+}
+
+ObjectEditRequest edit_for_other(const ObjectEditRequest& request,const ObjectModel& m) {
+    using Kind=ObjectEditRequest::Kind;
+    const std::string& f=request.field;
+    if(f.empty() || (request.kind!=Kind::feature && request.kind!=Kind::shape))return request;
+    const auto num=[](const std::string& s,float fallback){char* end=nullptr;const float v=std::strtof(s.c_str(),&end);return end!=s.c_str() && std::isfinite(v) ? v : fallback;};
+    auto out=request;
+    if(request.kind==Kind::feature) {
+        const auto& r=request.features;FeatureValues v;
+        v.physics_shape=m.physics_shape;v.material=m.material;
+        v.gravity=num(m.gravity,v.gravity);v.friction=num(m.friction,v.friction);v.density=num(m.density,v.density);v.restitution=num(m.restitution,v.restitution);
+        v.flexible=m.flexible.checked;v.softness=num(m.softness,v.softness);v.flex_tension=num(m.flex_tension,v.flex_tension);v.flex_drag=num(m.flex_drag,v.flex_drag);
+        v.flex_gravity=num(m.flex_gravity,v.flex_gravity);v.flex_wind=num(m.flex_wind,v.flex_wind);
+        v.flex_force={num(m.flex_force_x,0),num(m.flex_force_y,0),num(m.flex_force_z,0)};
+        v.light=m.light.checked;v.light_color=parse_hex_color(m.light_color).value_or(v.light_color);
+        v.intensity=num(m.light_intensity,v.intensity);v.radius=num(m.light_radius,v.radius);v.falloff=num(m.light_falloff,v.falloff);
+        v.fov=num(m.fov,v.fov);v.focus=num(m.focus,v.focus);v.ambiance=num(m.ambiance,v.ambiance);
+        v.probe=m.probe.checked;v.probe_volume=m.probe_volume;v.probe_update=m.probe_update;v.probe_ambiance=num(m.probe_ambiance,0);v.probe_clip=num(m.probe_clip,0);
+        v.animesh=m.animesh.checked;
+        if(f=="build-physics-shape")v.physics_shape=r.physics_shape;else if(f=="build-material")v.material=r.material;
+        else if(f=="build-physics-gravity")v.gravity=r.gravity;else if(f=="build-physics-friction")v.friction=r.friction;
+        else if(f=="build-physics-density")v.density=r.density;else if(f=="build-physics-restitution")v.restitution=r.restitution;
+        else if(f=="build-flexible")v.flexible=r.flexible;else if(f=="build-flex-softness")v.softness=r.softness;
+        else if(f=="build-flex-tension")v.flex_tension=r.flex_tension;else if(f=="build-flex-drag")v.flex_drag=r.flex_drag;
+        else if(f=="build-flex-gravity")v.flex_gravity=r.flex_gravity;else if(f=="build-flex-wind")v.flex_wind=r.flex_wind;
+        else if(f=="build-flex-force-x")v.flex_force[0]=r.flex_force[0];else if(f=="build-flex-force-y")v.flex_force[1]=r.flex_force[1];
+        else if(f=="build-flex-force-z")v.flex_force[2]=r.flex_force[2];
+        else if(f=="build-light")v.light=r.light;else if(f=="build-light-hex")v.light_color=r.light_color;
+        else if(f=="build-light-intensity")v.intensity=r.intensity;else if(f=="build-light-radius")v.radius=r.radius;
+        else if(f=="build-light-falloff")v.falloff=r.falloff;else if(f=="build-light-fov")v.fov=r.fov;
+        else if(f=="build-light-focus")v.focus=r.focus;else if(f=="build-light-ambiance")v.ambiance=r.ambiance;
+        else if(f=="build-probe")v.probe=r.probe;else if(f=="build-probe-volume")v.probe_volume=r.probe_volume;
+        else if(f=="build-probe-update")v.probe_update=r.probe_update;else if(f=="build-probe-ambiance")v.probe_ambiance=r.probe_ambiance;
+        else if(f=="build-probe-clip")v.probe_clip=r.probe_clip;else if(f=="build-animesh")v.animesh=r.animesh;
+        else return request;
+        out.features=v;
+        return out;
+    }
+    if(request.shape!=ObjectSection::shape_values)return request;
+    const auto& r=request.values.shape;ShapeUi u=m.shape;
+    if(f=="build-cut-begin")u.cut_begin=r.cut_begin;else if(f=="build-cut-end")u.cut_end=r.cut_end;
+    else if(f=="build-slice-begin" || f=="build-dimple-begin" || f=="build-profile-begin")u.slice_begin=r.slice_begin;
+    else if(f=="build-slice-end" || f=="build-dimple-end" || f=="build-profile-end")u.slice_end=r.slice_end;
+    else if(f=="build-hollow")u.hollow=r.hollow;else if(f=="build-hollow-shape")u.hole_shape=r.hole_shape;
+    else if(f=="build-twist-begin")u.twist_begin=r.twist_begin;else if(f=="build-twist-end")u.twist_end=r.twist_end;
+    else if(f=="build-hole-x")u.hole_x=r.hole_x;else if(f=="build-hole-y")u.hole_y=r.hole_y;
+    else if(f=="build-taper-x")u.taper_x=r.taper_x;else if(f=="build-taper-y")u.taper_y=r.taper_y;
+    else if(f=="build-shear-x")u.shear_x=r.shear_x;else if(f=="build-shear-y")u.shear_y=r.shear_y;
+    else if(f=="build-skew")u.skew=r.skew;else if(f=="build-radius-offset")u.radius_offset=r.radius_offset;
+    else if(f=="build-revolutions")u.revolutions=r.revolutions;
+    else return request;
+    out.values.base=m.base;out.values.shape=u;
+    return out;
 }
 
 std::vector<Step> feature_steps(FeatureSection section,const FeatureValues& v,const ObjectState& s) {

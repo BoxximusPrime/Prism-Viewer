@@ -1,6 +1,0 @@
-#time-of-day { left: 38vw; top: 24vh; width: 380dp; height: 112dp; min-width: 300dp; min-height: 112dp; padding: 10dp; }
-#time-of-day .window-content { overflow: hidden; }
-.time-row { display: flex; align-items: center; gap: 10dp; }
-#day-time, #day-time-fine { flex: 1 1 0; min-width: 0; }
-#day-time-value, #day-time-fine-value { flex-shrink: 0; width: 72dp; text-align: right; color: var(--muted); }
-#time-of-day.custom #day-time-value { color: var(--accent); }

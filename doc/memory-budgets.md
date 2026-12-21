@@ -27,8 +27,8 @@ This is a cache/admission policy, not a hard cap on total process memory. Driver
 | Typed mesh, texture, animation and PBR caches | RAM pool bytes; entry/interest admission scales with the pool. Ordered LRU eviction skips in-flight results and retained immutable snapshots. |
 | Encoded textures | Separate RAM pool and ordered LRU; a valid payload may still decode when it cannot be retained in this cache. |
 | Legacy material cache | RAM pool entry/interest allowance with idle trimming. |
-| Shared fetch/decode pipeline | RAM pool reservations and queue admission. Already reserved decode work can drain after a shrink; new fetches wait. |
-| OpenJPEG scratch | One RAM pool shared across native decoder allocations. Pressure is retryable, not an invalid-asset verdict. |
+| Shared fetch/decode pipeline | The RAM pool bounds payloads fetched and waiting to decode (64 MiB at least). A fetch reserves nothing, so how many run does not follow free RAM (2026-12-19). Already reserved decode work can drain after a shrink; new fetches wait for the backlog. |
+| OpenJPEG scratch | One RAM pool (256 MiB at least) that admits decodes by estimated size, in order, one alone whatever its size. Allocations are refused only when the system refuses them (2026-12-19). |
 | Renderer upload queues and upload worker | RAM pool admission replaces the former 32/64/96 MiB ceilings. Graphics and copy command-list upload pools report owned bytes. Worker concurrency remains bounded. |
 | World procedural-geometry cache, sculpt input and render-output mailbox | RAM pool limits and a soft geometry-production watermark. Lifecycle publications can drain after a shrink; count limits still detect a stalled consumer. |
 | World texture/material metadata and avatar dependency graph | Fixed ceilings (262,144 texture, PBR and legacy records each; 524,288 avatar dependencies), not a share of the pool: see below. Their bytes are still reported to the world pool. |

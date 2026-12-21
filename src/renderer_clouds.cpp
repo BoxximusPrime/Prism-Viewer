@@ -35,6 +35,7 @@ nvrhi::Format sampled_format_data(const nvrhi::ITexture* texture) {
     const auto format=texture->getDesc().format;
     if(format==nvrhi::Format::SRGBA8_UNORM)return nvrhi::Format::RGBA8_UNORM;
     if(format==nvrhi::Format::BC7_UNORM_SRGB)return nvrhi::Format::BC7_UNORM;
+    if(format==nvrhi::Format::BC1_UNORM_SRGB)return nvrhi::Format::BC1_UNORM;
     return format;
 }
 float wrapped_difference(float a,float b) {return a-b-16*std::round((a-b)/16);}

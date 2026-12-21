@@ -187,9 +187,20 @@ public:
     std::optional<InventoryMove> take_move();
     void move_sent(bool delivered);
     // Basic edits. Each returns false when the targets cannot take the operation; checks never touch the network.
-    enum class NewItem { script, notecard, gesture, material };
+    // sky, water and day are environment settings items (type 56, inventory type 25, the kind in the flags' low byte).
+    enum class NewItem { script, notecard, gesture, material, sky, water, day };
     bool can_create(std::string_view parent) const;
     bool create_item(std::string_view parent, NewItem kind);
+    // The same with a name of its own (empty: the kind's usual one); created_item() answers once the server has. 0 when refused.
+    // An empty parent is the kind's system folder (Settings for sky, water and day), else My Inventory. next_owner_mask:
+    // the next owner's rights, 0 for the kind's usual ones.
+    std::uint64_t create_named_item(std::string_view parent, NewItem kind, std::string name, std::uint32_t next_owner_mask=0);
+    // A copy of one item, the Library's too, made by the server under a new name (empty: its own): it keeps the creator and
+    // the permissions. An empty destination is the item's system folder. Answered by created_item(); 0 when refused.
+    std::uint64_t copy_named_item(std::string_view id, std::string_view destination, std::string name);
+    // Nothing while pending; then the new item's id, or an empty string when it failed. Answered once, and not before the
+    // item is in the inventory here (unless its folder can't be fetched), so it can be changed at once.
+    std::optional<std::string> created_item(std::uint64_t ticket);
     std::size_t copyable(const std::set<std::string>& ids, std::string_view destination) const;
     std::size_t copy(const std::set<std::string>& ids, std::string_view destination);
     // The circuit sends the oldest edit when it is a copy or a new item.
@@ -217,6 +228,15 @@ public:
     struct ItemProperties { std::string name, description, sale_type="not"; std::uint32_t group_mask=0, everyone_mask=0, next_owner_mask=0; std::int64_t sale_price=0; };
     // Saves them in one request. False when the item cannot be edited.
     bool set_properties(std::string_view id, ItemProperties properties);
+    // Takes these bits from the agent's own rights to an item for good (its base and owner masks), and from the other masks
+    // where they must follow. Everything else is kept. Nothing when it cannot be edited, 0 when there is nothing to take,
+    // else a ticket for rights_taken().
+    std::optional<std::uint64_t> restrict_item(std::string_view id, std::uint32_t clear_mask);
+    // Nothing while the server has not answered; then whether it took them.
+    std::optional<bool> rights_taken(std::uint64_t ticket) const;
+    // What everyone may do with an item, within what its owner may. The other masks and fields are kept. False when it
+    // cannot be edited.
+    bool set_everyone_mask(std::string_view id, std::uint32_t mask);
     std::optional<std::string> trash_folder() const;
     bool purge(const std::set<std::string>& ids);
     bool empty_trash();
@@ -246,6 +266,9 @@ public:
     const std::string& root_id() const {return root_;}
     void refresh(std::string_view id);
     void refresh_item_parent(const Uuid& item);
+    // Fetches the folder an item is in again (after its asset changed); an item create_named_item or copy_named_item made
+    // counts as in the folder it arrived in before the fetch that shows it is written.
+    void refresh_item_folder(std::string_view id);
     void observe_update(const InventoryUpdate& update);
     // Arrivals in Received Items since the last call, once their names are known.
     std::vector<InventoryDelivery> take_deliveries();
@@ -342,8 +365,13 @@ private:
     std::map<std::uint64_t,std::string> created_folders_;
     std::uint64_t next_folder_ticket_=1;
     std::uint32_t next_callback_=1;
+    // Names an answer to a copy or a new item. A range of its own: the session's landmarks count from 1 and its wearables
+    // from 0x40000000, and every answer comes here.
+    std::uint32_t make_callback_locked() {return 0x20000000u|(next_callback_++&0x0fffffffu);}
     bool owned_folder_locked(std::string_view id) const;
     bool in_trash_locked(std::string_view id) const;
+    bool can_create_locked(std::string_view parent) const;
+    std::string system_folder_locked(std::int64_t type) const; // My Inventory when there is none
     bool editable_locked(std::string_view id) const;
     std::vector<std::string> copy_plan_locked(const std::set<std::string>& ids, std::string_view destination) const;
     std::optional<ao::Edit> link_plan_locked(const std::set<std::string>& ids, std::string_view destination) const;
@@ -359,7 +387,8 @@ private:
         InventoryFolder record;          // remove_folder/add_folder
     };
     struct Op {
-        enum class Kind : std::uint8_t { move, edit, favorites, copy, create_item, create_folder } kind=Kind::edit;
+        // masks: one item's permissions (its first change, terms, holds them before and after).
+        enum class Kind : std::uint8_t { move, edit, favorites, copy, create_item, create_folder, masks } kind=Kind::edit;
         // queued: not sent. sent: with the server. verifying: the server took it; its folders are being fetched again.
         enum class Phase : std::uint8_t { queued, sent, verifying } phase=Phase::queued;
         std::uint64_t ticket=0;
@@ -377,15 +406,30 @@ private:
         std::string failure;            // what it was, for the message when it fails
         ao::Edit edit;                  // edit: the request
         std::vector<FavoriteChange> favorites;
-        std::string destination, name;  // move, copy, create_item, create_folder
+        std::string destination, name;  // move, copy (the new name, empty for the originals'), create_item, create_folder
         std::vector<std::string> items; // copy: the originals
+        std::string owner;              // copy: whose they are, when not the agent's (the Library's)
         std::int8_t type=0, inventory_type=0;
+        std::uint8_t subtype=0;         // create_item: CreateInventoryItem's WearableType byte (a settings item's kind)
+        std::uint32_t next_owner=0x82000u; // create_item: the next owner's rights
+        std::uint32_t clear=0;          // masks: the bits taken from the base and owner masks
         std::uint32_t callback=0;       // copy, create_item: how the region names its answers
         std::size_t expected=0;
         std::set<std::string> arrived;
     };
     std::deque<Op> ops_;
     std::uint64_t next_ticket_=1, op_epoch_=0, fetch_started_=0;
+    // create_named_item and copy_named_item: tickets whose new item has not arrived, and the ids that did, until
+    // created_item() takes them (it waits for the fetch that shows the item, at most `until`).
+    struct CreatedItem { std::string id; std::chrono::steady_clock::time_point until{}; };
+    std::set<std::uint64_t> named_items_;
+    std::map<std::uint64_t,CreatedItem> created_items_;
+    std::map<std::string,std::string,std::less<>> created_parents_; // those new items: the folder each arrived in
+    std::set<std::string> shared_items_; // new settings items to give their everyone-copy right once they are here
+    std::uint64_t queue_create_locked(std::string_view parent, NewItem kind, std::string name, std::uint32_t next_owner);
+    std::uint64_t name_ticket_locked(std::uint64_t ticket);
+    std::optional<std::uint64_t> queue_masks_locked(std::string_view id, std::uint32_t clear, std::optional<std::uint32_t> everyone);
+    std::set<std::uint64_t> taken_rights_; // restrict_item tickets the server took, the latest ones
     std::set<std::string,std::less<>> placeholders_; // shown here, not on the server
     std::map<std::string,std::string,std::less<>> resolved_; // ids made here -> the server's
     std::set<std::string,std::less<>> deferred_;     // held folders to fetch once nothing holds them

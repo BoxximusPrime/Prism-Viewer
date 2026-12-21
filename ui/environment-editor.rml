@@ -1,0 +1,66 @@
+<template name="environment-editor"><head></head><body>
+<prism-window id="environment-editor" title="Environment Editor" class="over-photo hidden window-animated">
+<div id="enve-layout" class="enve-layout">
+    <div class="enve-top">
+        <span id="enve-kind" class="enve-kind">Sky</span>
+        <input id="enve-name" type="text" maxlength="63" />
+        <button id="enve-load">Load</button>
+        <button id="enve-import">Import</button>
+    </div>
+    <div id="enve-day" class="enve-day content-pane gone">
+        <div class="enve-tracks">
+            <button id="enve-track-water" class="enve-track" data-track="0">Water</button>
+            <button id="enve-track-ground" class="enve-track selected" data-track="1">Ground</button>
+            <button id="enve-track-sky2" class="enve-track" data-track="2">Sky 2</button>
+            <button id="enve-track-sky3" class="enve-track" data-track="3">Sky 3</button>
+            <button id="enve-track-sky4" class="enve-track" data-track="4">Sky 4</button>
+            <div class="enve-spacer"></div>
+            <button id="enve-track-clone" class="flat" title="Copy another track into this one">Clone</button>
+            <button id="enve-track-load" class="flat" title="Load this track from a day cycle">Load</button>
+            <button id="enve-track-clear" class="flat" title="Remove every key on this track">Clear</button>
+        </div>
+        <prism-day-timeline id="enve-timeline" />
+        <div class="enve-transport">
+            <button id="enve-back" title="Previous key">&#8249;</button>
+            <button id="enve-play">Play</button>
+            <button id="enve-forward" title="Next key">&#8250;</button>
+            <span id="enve-time" class="enve-time"></span>
+            <div class="enve-spacer"></div>
+            <button id="enve-key-add">Add key</button>
+            <button id="enve-key-load">Load key</button>
+            <button id="enve-key-erase">Erase key</button>
+        </div>
+    </div>
+    <div id="enve-tabs" class="enve-tabs">
+        <button class="enve-tab selected" data-page="atmosphere">Atmosphere</button>
+        <button class="enve-tab" data-page="light">Sun &amp; Moon</button>
+        <button class="enve-tab" data-page="clouds">Clouds</button>
+    </div>
+    <div id="enve-pages" class="enve-pages">
+        <div id="enve-page-atmosphere" class="enve-page"></div>
+        <div id="enve-page-light" class="enve-page gone"></div>
+        <div id="enve-page-clouds" class="enve-page gone"></div>
+        <div id="enve-page-water" class="enve-page gone"></div>
+    </div>
+    <div id="enve-status" class="enve-status"></div>
+    <div id="enve-footer" class="enve-footer">
+        <button id="enve-save" class="button-accent">Save</button>
+        <button id="enve-save-as">Save as</button>
+        <button id="enve-use">Use for me</button>
+        <button id="enve-apply-parcel">Apply to parcel</button>
+        <button id="enve-apply-region">Apply to region</button>
+        <div class="enve-spacer"></div>
+        <button id="enve-close">Close</button>
+    </div>
+    <div id="enve-save-as-row" class="enve-footer gone">
+        <input id="enve-save-as-name" type="text" maxlength="63" />
+        <button id="enve-save-as-confirm" class="button-accent">Save</button>
+        <button id="enve-save-as-cancel">Cancel</button>
+    </div>
+    <div id="enve-popup" class="enve-popup gone">
+        <input id="enve-popup-search" type="text" maxlength="63" placeholder="Search" />
+        <div id="enve-popup-list" class="enve-popup-list"></div>
+    </div>
+</div>
+</prism-window>
+</body></template>

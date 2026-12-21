@@ -363,7 +363,7 @@ The update is skipped while reflection probes are being captured, so a probe see
 | `ExperienceQuery` | Checking whether experiences are still allowed on a new parcel |
 | `UpdateSettingsAgentInventory`, `UpdateSettingsTaskInventory` | Saving settings assets (editing only) |
 
-Prism requests `ViewerAsset` today and none of the others. No `SimulatorFeatures` key is involved.
+Prism requests all of these but `ExperienceQuery`. It uses `UpdateSettingsAgentInventory` to save settings items; `UpdateSettingsTaskInventory` is kept but nothing saves into a prim yet. No `SimulatorFeatures` key is involved.
 
 ### 12.2 When to ask
 
@@ -614,7 +614,7 @@ Where the shipped settings file and the code's built-in fallback disagree (sever
 | Sun and sky | One fixed environment, `lighting::midday_environment()` (`src/scene_lighting.cpp`), passed to the renderer every frame from `src/main.cpp`. It holds a sun direction, a sun colour, and three sky radiance values (horizon, zenith, ground) from a single-scattering estimate of one recorded midday sky. Phase 0 lets the user move the light to one of four fixed sun or moon positions; colour and sky do not change, and nothing varies with time or place |
 | Water | Region water height is received and used. The water surface is Prism's own model with user settings (`src/water_settings.h`: wave size, clarity, roughness and so on), moved by the region's or parcel's own water (phase 7) |
 | Shadows, probes, exposure | Driven by the fixed sun direction and sky. Exposure is automatic with fixed bounds |
-| Session | `ViewerAsset`, `ExtEnvironment` and `EnvironmentSettings` are requested and the region environment is fetched (phase 3). `ExperienceQuery` is not. `ParcelProperties` is decoded for music only. `GenericMessage` `PushExpEnvironment` is not handled |
+| Session | `ViewerAsset`, `ExtEnvironment` and `EnvironmentSettings` are requested and the region environment is fetched (phase 3). `ExperienceQuery` is not. `GenericMessage` `PushExpEnvironment` is not handled |
 | Assets | Settings assets decode and validate (`src/environment.cpp`, phase 1) |
 | Clouds, rainbow, halo | Clouds: flat and volumetric (section 20, "Status of the clouds"). Rainbow and halo not present |
 
@@ -835,6 +835,10 @@ The rule (`water_look`, `src/water_settings.h`): **Prism's own water stands for 
 Not done: the normal map's cross-fade (`texture_blend`), the view-angle and sun-angle terms of Second Life's fog (folded into the fixed factor above), the eye-depth darkening of its underwater fog, and water from a personal or pushed environment (phases 8 and 9).
 
 Checked: offline, `--world-replay fixtures\m3.events --water-height 22 --time-of-day region --environment-reply fixtures\environment\parcel-monochrome.xml --day-position 0.5` shows grey, matte, still water (sRGB about 86, 95, 95 a few metres out, where Second Life's formulas give about 85, 93, 94 for the same values); Region water at 0 brings back Prism's teal. The captured legacy-day region (default colour, density 10) looks as before. A turned `wave1` renders without seams. In-world at the spot `shadows-monochrome` (parcel "DVtest2 (new)", the same water) the shore's teal band is gone; at a pool nearby, the same pose in both viewers gave Prism sRGB 78, 85, 86 against the old viewer's 94, 95, 94, each a little under its own sky. The old viewer is a fork with its own water: it shows this water with sharp reflections and more of the bottom, which stock Second Life's roughness of 1 would not, and its far water is brighter than Prism's, mostly from Prism's thicker haze at the time. Not measured: frame cost (one more lookup of constants per water pixel and one 2×2 turn of the wave lookup).
+
+### Status of phases 8 and 10, personal environment and editing (uncommitted)
+
+Built; the design, the rules and what is still to check are in [environment-ui.md](environment-ui.md). World > Environment opens a window (Now, Inventory, Adjust, Land) over the personal layer, and the editor makes and saves sky, water and day items and sends them to a parcel or region. Phase 9 (experience pushes) is not started.
 
 ### Phase 6 detail: haze, then volumetric haze
 

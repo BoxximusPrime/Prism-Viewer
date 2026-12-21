@@ -2,7 +2,6 @@
 #include "io_counters.h"
 #include "texture_span.h"
 #include "gpu_uploads.h"
-#include "texture_bc7.h"
 #include "skin_thickness.h"
 #include <DirectXPackedVector.h>
 #include <algorithm>
@@ -118,10 +117,12 @@ void GpuUploads::prepare(Request& request,nvrhi::ICommandList* commands) {
         const auto& image=*request.image;
         require(image.width && image.height && image.width<=2048 && image.height<=2048 &&
                 image.rgba.size()==std::uint64_t(image.width)*image.height*4);
-        const bool compressed=!image.bc7.empty();
+        const auto blocks=image.blocks.empty() ? texture::Blocks::none : image.block_format;
+        const bool compressed=blocks!=texture::Blocks::none;
         require(!compressed || (image.width%4==0 && image.height%4==0));
         request.texture=device_->createTexture(nvrhi::TextureDesc().setWidth(image.width).setHeight(image.height)
-            .setMipLevels(unsigned(image.mips.size()+1)).setFormat(compressed ? nvrhi::Format::BC7_UNORM : nvrhi::Format::RGBA8_UNORM).setIsTypeless(true)
+            .setMipLevels(unsigned(image.mips.size()+1))
+            .setFormat(blocks==texture::Blocks::bc1 ? nvrhi::Format::BC1_UNORM : compressed ? nvrhi::Format::BC7_UNORM : nvrhi::Format::RGBA8_UNORM).setIsTypeless(true)
             .setDebugName("streamed texture").enableAutomaticStateTracking(nvrhi::ResourceStates::Common));
         require(bool(request.texture));
         request.allocation=device_->getTextureMemoryRequirements(request.texture).size;
@@ -133,12 +134,12 @@ void GpuUploads::prepare(Request& request,nvrhi::ICommandList* commands) {
                     width=std::max(1u,width/2); height=std::max(1u,height/2);
                     require(image.mips[level-1].width==width && image.mips[level-1].height==height);
                 }
-                const auto bytes=texture::bc7_level_bytes(width,height);
-                require(at+bytes<=image.bc7.size());
-                commands->writeTexture(request.texture,0,level,image.bc7.data()+at,std::size_t((width+3)/4)*texture::bc7_block_bytes);
+                const auto bytes=texture::level_bytes(blocks,width,height);
+                require(at+bytes<=image.blocks.size());
+                commands->writeTexture(request.texture,0,level,image.blocks.data()+at,std::size_t((width+3)/4)*texture::block_bytes(blocks));
                 at+=bytes;
             }
-            require(at==image.bc7.size());
+            require(at==image.blocks.size());
         } else {
             commands->writeTexture(request.texture,0,0,image.rgba.data(),std::size_t(image.width)*4);
             auto width=image.width,height=image.height;

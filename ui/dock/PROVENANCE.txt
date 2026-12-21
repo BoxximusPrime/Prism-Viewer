@@ -1,6 +1,4 @@
-Prism logo and toolbar icons are copied from the original Prism viewer's
-skins/default/textures/windows and skins/default/textures/toolbar_icons directories.
+The Prism logo is copied from the original Prism viewer's
+skins/default/textures/windows directory.
 
-ui/dock/translate.png was drawn for Prism (the 文 and A glyphs from Microsoft YaHei Bold and Segoe UI Bold).
-ui/dock/radar.png was drawn for Prism (concentric rings and a sweep line).
-ui/dock/groups.png was drawn for Prism by tools/make_group_icons.py (three people).
+The other dock icons were drawn for Prism by tools/make_dock_icons.py.

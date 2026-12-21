@@ -223,6 +223,7 @@ void Ui::bind_resource_monitor(Rml::ElementDocument* document) {
     document->GetElementById("monitor-pause")->AddEventListener("click",this);
     document->GetElementById("resource-monitor")->AddEventListener("windowclose",this);
     if(auto* button=document->GetElementById("monitor-open"))button->AddEventListener("click",this);
+    if(auto* fps=document->GetElementById("top-fps"))fps->AddEventListener("click",this); // the top bar's frame rate opens it
     monitor_shown_serial_=UINT64_MAX;monitor_chart_refresh_={};
     // A reload keeps the window as it was.
     for(const char* page:pages) {
@@ -264,6 +265,7 @@ bool Ui::resource_monitor_event(Rml::Event& event) {
     if(id=="resource-monitor" && type=="windowclose") {set_resource_monitor_open(false);return true;}
     if(type!="click")return false;
     if(id=="monitor-open") {set_resource_monitor_open(!monitor_visible_);return true;}
+    if(id=="top-fps") {set_resource_monitor_open(true);static_cast<UiWindow*>(kept_element("resource-monitor"))->Activate();return true;}
     if(id=="monitor-pause") {
         monitor_paused_=!monitor_paused_;
         text("monitor-pause",monitor_paused_ ? "Resume" : "Pause");text("monitor-live",monitor_paused_ ? "Paused" : "Live");

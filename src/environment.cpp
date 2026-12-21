@@ -140,26 +140,11 @@ void clamp_water(Water& w) {
     clamp(w.wave2_direction,{-20,-20},{20,20});
 }
 
-// The sky Second Life builds when a legacy preset leaves a value out
-// (LLSettingsSky::defaults at track position 0).
-Sky default_sky() {
-    Sky s;
-    constexpr float degree=std::numbers::pi_v<float>/180;
-    // defaults() passes its altitude and azimuth to the conversion swapped.
-    s.sun_rotation=from_azimuth_altitude(0,80*degree);
-    s.moon_rotation=from_azimuth_altitude(std::numbers::pi_v<float>*.125f,80*degree+std::numbers::pi_v<float>*.125f);
-    s.textures.moon=*session::parse_uuid("d07f6eed-b96a-47cd-b51d-400ad4a1c428");
-    s.textures.cloud=*session::parse_uuid("1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b");
-    s.textures.bloom=*session::parse_uuid("3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef");
-    s.textures.rainbow=*session::parse_uuid("11b4c57c-56b3-04ed-1f82-2004363882e4");
-    s.textures.halo=*session::parse_uuid("12149143-f599-91a7-77ac-b52a3c0f59cd");
-    return s;
-}
-Water default_water() {
-    Water w;
-    w.textures.normal_map=*session::parse_uuid("822ded49-9a6c-f61c-cb89-6df54f42cdf4");
-    w.textures.transparent=*session::parse_uuid("2bfd3884-7e27-69b9-ba3a-3e673f680004");
-    return w;
+// A settings name as Second Life keeps it: at most 63 bytes, not cut inside a UTF-8 sequence.
+std::string truncated(std::string_view name) {
+    if (name.size()<=63) return std::string(name);
+    std::size_t size=63; while (size && (static_cast<unsigned char>(name[size])&0xc0)==0x80) --size;
+    return std::string(name.substr(0,size));
 }
 
 template<class T> void sort_track(Track<T>& track) {
@@ -204,6 +189,28 @@ std::string_view trim(std::string_view text) {
     while (!text.empty() && (text.front()==' ' || text.front()=='\t' || text.front()=='\r' || text.front()=='\n')) text.remove_prefix(1);
     return text;
 }
+}
+
+// The sky Second Life builds when a legacy preset leaves a value out
+// (LLSettingsSky::defaults at track position 0).
+Sky default_sky() {
+    Sky s;
+    constexpr float degree=std::numbers::pi_v<float>/180;
+    // defaults() passes its altitude and azimuth to the conversion swapped.
+    s.sun_rotation=from_azimuth_altitude(0,80*degree);
+    s.moon_rotation=from_azimuth_altitude(std::numbers::pi_v<float>*.125f,80*degree+std::numbers::pi_v<float>*.125f);
+    s.textures.moon=*session::parse_uuid("d07f6eed-b96a-47cd-b51d-400ad4a1c428");
+    s.textures.cloud=*session::parse_uuid("1dc1368f-e8fe-f02d-a08d-9d9f11c1af6b");
+    s.textures.bloom=*session::parse_uuid("3c59f7fe-9dc8-47f9-8aaf-a9dd1fbc3bef");
+    s.textures.rainbow=*session::parse_uuid("11b4c57c-56b3-04ed-1f82-2004363882e4");
+    s.textures.halo=*session::parse_uuid("12149143-f599-91a7-77ac-b52a3c0f59cd");
+    return s;
+}
+Water default_water() {
+    Water w;
+    w.textures.normal_map=*session::parse_uuid("822ded49-9a6c-f61c-cb89-6df54f42cdf4");
+    w.textures.transparent=*session::parse_uuid("2bfd3884-7e27-69b9-ba3a-3e673f680004");
+    return w;
 }
 
 Quat from_azimuth_altitude(float azimuth,float altitude) {
@@ -270,7 +277,9 @@ llsd::Value from_session(const session::Value& in) {
     return out;
 }
 
-std::optional<Sky> read_sky(const llsd::Value& value) {
+namespace {
+// The values of one settings map; the public readers keep the map as the value's source.
+std::optional<Sky> sky_values(const llsd::Value& value) {
     const auto* m=map_of(value); if (!m) return std::nullopt;
     Reader r(*m); Sky s;
     s.textures.bloom=r.uuid("bloom_id",true);
@@ -323,7 +332,7 @@ std::optional<Sky> read_sky(const llsd::Value& value) {
     return s;
 }
 
-std::optional<Water> read_water(const llsd::Value& value) {
+std::optional<Water> water_values(const llsd::Value& value) {
     const auto* m=map_of(value); if (!m) return std::nullopt;
     Reader r(*m); Water w;
     w.blur_multiplier=r.real("blur_multiplier",true);
@@ -344,7 +353,7 @@ std::optional<Water> read_water(const llsd::Value& value) {
     return w;
 }
 
-std::optional<DayCycle> read_day(const llsd::Value& value) {
+std::optional<DayCycle> day_values(const llsd::Value& value) {
     const auto* m=map_of(value); if (!m) return std::nullopt;
     const auto* tracks_value=field(*m,"tracks");const auto* frames_value=field(*m,"frames");
     const auto* tracks=tracks_value ? array_of(*tracks_value) : nullptr;
@@ -362,7 +371,7 @@ std::optional<DayCycle> read_day(const llsd::Value& value) {
         else return std::nullopt;
     }
     DayCycle day;
-    if (const auto* name=field(*m,"name")) if (const auto* text=std::get_if<std::string>(&name->data)) day.name=text->substr(0,63);
+    if (const auto* name=field(*m,"name")) if (const auto* text=std::get_if<std::string>(&name->data)) day.name=truncated(*text);
     for (std::size_t t=0;t<tracks->size() && t<5;++t) {
         const auto* track=array_of((*tracks)[t]); if (!track) continue;
         for (std::size_t i=0;i<track->size() && i<56;++i) {
@@ -381,6 +390,17 @@ std::optional<DayCycle> read_day(const llsd::Value& value) {
     if (day.water.empty() || !has_sky) return std::nullopt;
     return day;
 }
+}
+
+std::optional<Sky> read_sky(const llsd::Value& value) {
+    auto s=sky_values(value); if (s) s->source=std::make_shared<const llsd::Value>(value); return s;
+}
+std::optional<Water> read_water(const llsd::Value& value) {
+    auto w=water_values(value); if (w) w->source=std::make_shared<const llsd::Value>(value); return w;
+}
+std::optional<DayCycle> read_day(const llsd::Value& value) {
+    auto d=day_values(value); if (d) d->source=std::make_shared<const llsd::Value>(value); return d;
+}
 
 std::optional<Settings> read_settings(const llsd::Value& value) {
     const auto* m=map_of(value); const auto* type=m ? field(*m,"type") : nullptr;
@@ -391,7 +411,12 @@ std::optional<Settings> read_settings(const llsd::Value& value) {
     else if (*kind=="water") { if (auto w=read_water(value)) out.water=std::make_shared<const Water>(std::move(*w)); else return std::nullopt; }
     else if (*kind=="daycycle") { if (auto d=read_day(value)) out.day=std::make_shared<const DayCycle>(std::move(*d)); else return std::nullopt; }
     else return std::nullopt;
+    if (const auto* name=field(*m,"name")) if (const auto* text=std::get_if<std::string>(&name->data)) out.name=truncated(*text);
     return out;
+}
+std::uint32_t settings_flags(const llsd::Value& settings) {
+    const auto* m=map_of(settings); const auto* flags=m ? field(*m,"flags") : nullptr; const auto n=flags ? number(*flags) : std::nullopt;
+    return n ? std::uint32_t(std::int32_t(std::clamp(*n,-2147483648.,2147483647.))) : 0;
 }
 
 std::optional<Sky> read_legacy_sky(const llsd::Value& value) {
@@ -569,4 +594,202 @@ std::optional<Sky> sample_sky(const DayCycle& day,float position,int track) {
     return std::nullopt;
 }
 std::optional<Water> sample_water(const DayCycle& day,float position) { return sample(day.water,position); }
+
+namespace {
+// Keys every sky carries that Prism does not keep (the unused advanced atmosphere, section 3.5, and the dome), as the
+// default day's skies have them. A sky with no source map, or a source without them, takes these.
+constexpr std::string_view sky_template=
+    "{'absorption_config':[{'constant_term':r0,'exp_scale':r0,'exp_term':r0,'linear_term':r0,'width':r25000},"
+    "{'constant_term':r1,'exp_scale':r0,'exp_term':r0,'linear_term':r0,'width':r0}],'dome_offset':r0.96,'dome_radius':r15000,"
+    "'mie_config':[{'anisotropy':r0.8,'constant_term':r0,'exp_scale':r-0.000833333,'exp_term':r1,'linear_term':r0,'width':r0}],"
+    "'planet_radius':r6360,'rayleigh_config':[{'constant_term':r0,'exp_scale':r-0.000125,'exp_term':r1,'linear_term':r0,'width':r0}],"
+    "'sky_bottom_radius':r6360,'sky_top_radius':r6420,'sun_arc_radians':r0.00045}";
+const Value::Map& sky_defaults() {
+    static const Value::Map map=std::get<Value::Map>(llsd::parse_notation(sky_template)->data);
+    return map;
+}
+
+void put(Value::Map& m,std::string_view key,Value value) { m.insert_or_assign(std::string(key),std::move(value)); }
+void erase(Value::Map& m,std::string_view key) { if (const auto found=m.find(key);found!=m.end()) m.erase(found); }
+Value real(float v) { return {double(v)}; }
+Value text(std::string_view v) { return {std::string(v)}; }
+// N reals. A longer array already there keeps its extra entries (the grid stores some colours with an alpha).
+template<std::size_t N> void put(Value::Map& m,std::string_view key,const std::array<float,N>& v) {
+    Value::Array a;
+    if (const auto* old=field(m,key)) if (const auto* o=array_of(*old); o && o->size()>N) a=*o;
+    a.resize(std::max(a.size(),N));
+    for (std::size_t i=0;i<N;++i) a[i].data=double(v[i]);
+    put(m,key,Value{std::move(a)});
+}
+// A UUID the session's XML reader left as a string.
+void uuid_value(Value::Map& m,std::string_view key) {
+    if (const auto found=m.find(key);found!=m.end()) if (const auto* s=std::get_if<std::string>(&found->second.data))
+        if (const auto id=session::parse_uuid(*s)) found->second.data=*id;
+}
+
+void put_sky(Value::Map& m,const Sky& s) {
+    put(m,"bloom_id",Value{s.textures.bloom}); put(m,"cloud_id",Value{s.textures.cloud}); put(m,"halo_id",Value{s.textures.halo});
+    put(m,"moon_id",Value{s.textures.moon}); put(m,"rainbow_id",Value{s.textures.rainbow}); put(m,"sun_id",Value{s.textures.sun});
+    put(m,"cloud_color",s.cloud_color); put(m,"cloud_pos_density1",s.cloud_pos_density1); put(m,"cloud_pos_density2",s.cloud_pos_density2);
+    put(m,"cloud_scale",real(s.cloud_scale)); put(m,"cloud_scroll_rate",s.cloud_scroll_rate);
+    put(m,"cloud_shadow",real(s.cloud_shadow)); put(m,"cloud_variance",real(s.cloud_variance));
+    put(m,"gamma",real(s.gamma)); put(m,"glow",s.glow); put(m,"max_y",real(s.max_y));
+    put(m,"moon_brightness",real(s.moon_brightness)); put(m,"moon_rotation",s.moon_rotation); put(m,"moon_scale",real(s.moon_scale));
+    put(m,"star_brightness",real(s.star_brightness));
+    put(m,"sun_rotation",s.sun_rotation); put(m,"sun_scale",real(s.sun_scale)); put(m,"sunlight_color",s.sunlight_color);
+    put(m,"moisture_level",real(s.moisture_level)); put(m,"droplet_radius",real(s.droplet_radius)); put(m,"ice_level",real(s.ice_level));
+    // Its absence marks a pre-PBR sky (section 16.5), so it is written only when the sky has one (sky_map sees to one made here).
+    if (s.reflection_probe_ambiance) put(m,"reflection_probe_ambiance",real(*s.reflection_probe_ambiance));
+    else erase(m,"reflection_probe_ambiance");
+    // The haze values live only in legacy_haze; validation strips them from the top level (section 3.2).
+    Value::Map haze;
+    if (const auto* old=field(m,"legacy_haze")) if (const auto* h=map_of(*old)) haze=*h;
+    put(haze,"ambient",s.ambient); put(haze,"blue_density",s.blue_density); put(haze,"blue_horizon",s.blue_horizon);
+    put(haze,"density_multiplier",real(s.density_multiplier)); put(haze,"distance_multiplier",real(s.distance_multiplier));
+    put(haze,"haze_density",real(s.haze_density)); put(haze,"haze_horizon",real(s.haze_horizon));
+    put(m,"legacy_haze",Value{std::move(haze)});
+}
+void put_water(Value::Map& m,const Water& w) {
+    put(m,"blur_multiplier",real(w.blur_multiplier)); put(m,"water_fog_color",w.fog_color); put(m,"water_fog_density",real(w.fog_density));
+    put(m,"underwater_fog_mod",real(w.underwater_fog_mod)); put(m,"fresnel_offset",real(w.fresnel_offset)); put(m,"fresnel_scale",real(w.fresnel_scale));
+    put(m,"normal_map",Value{w.textures.normal_map}); put(m,"normal_scale",w.normal_scale);
+    put(m,"scale_above",real(w.scale_above)); put(m,"scale_below",real(w.scale_below));
+    put(m,"wave1_direction",w.wave1_direction); put(m,"wave2_direction",w.wave2_direction);
+    put(m,"transparent_texture",Value{w.textures.transparent});
+}
+// The keys a value owns, as text: two values that write the same are the same settings.
+template<class T> std::string owned(const T& value,void (*put_value)(Value::Map&,const T&)) {
+    Value::Map m; put_value(m,value); return llsd::format_notation(Value{std::move(m)});
+}
+// Second Life clears asset_id whenever a settings object is edited (section 2): kept only while the values still
+// read the same as the map they came from.
+template<class T> bool edited(const T& value,std::optional<T> (*read)(const Value&),void (*put_value)(Value::Map&,const T&)) {
+    if (!value.source) return true;
+    const auto original=read(*value.source);
+    return !original || owned(*original,put_value)!=owned(value,put_value);
+}
+// What every sky and water map ends with. A day's frames go without name, id and hash, as the old viewer writes them.
+void finish(Value::Map& m,std::string_view type,std::string_view name,bool changed,bool frame) {
+    put(m,"type",text(type));
+    if (frame) { erase(m,"name"); erase(m,"id"); erase(m,"hash"); }
+    else put(m,"name",text(truncated(name)));
+    // Written with every sky and water, 0 when no permission bit is set.
+    const auto* flags=field(m,"flags"); const auto n=flags ? number(*flags) : std::nullopt;
+    put(m,"flags",Value{std::int32_t(n ? std::clamp(*n,-2147483648.,2147483647.) : 0)});
+    if (changed) { erase(m,"asset_id"); erase(m,"hash"); }
+    uuid_value(m,"id"); uuid_value(m,"asset_id");
+}
+Value::Map start(const std::shared_ptr<const Value>& source) {
+    if (source) if (const auto* m=map_of(*source)) return *m;
+    return {};
+}
+// Whether a sky was made here: no map it was read from, or one that says so (write_sky, kept) with an undefined ambiance.
+bool made_here(const Sky& s) {
+    const auto* m=s.source ? map_of(*s.source) : nullptr; if (!m) return true;
+    const auto found=m->find("reflection_probe_ambiance");
+    return found!=m->end() && std::holds_alternative<std::monostate>(found->second.data);
+}
+Value::Map sky_map(const Sky& s,std::string_view name,bool frame,bool kept) {
+    auto m=start(s.source);
+    for (const auto& [key,value]:sky_defaults()) if (!field(m,key)) put(m,key,value);
+    put_sky(m,s);
+    if (!s.reflection_probe_ambiance && made_here(s)) put(m,"reflection_probe_ambiance",kept ? Value{} : real(0));
+    finish(m,"sky",name,edited<Sky>(s,sky_values,put_sky),frame);
+    return m;
+}
+Value::Map water_map(const Water& w,std::string_view name,bool frame) {
+    auto m=start(w.source);
+    put_water(m,w);
+    finish(m,"water",name,edited<Water>(w,water_values,put_water),frame);
+    return m;
+}
+
+// "tracks" and "frames" of a day (section 5). Frames are named by a hash of their text, as Second Life names them with
+// numbers: the same object, or two that write the same, share one entry.
+Value::Map day_content(const DayCycle& day,bool kept) {
+    Value::Map frames; std::map<const void*,std::string> names;
+    const auto name_of=[&](const void* object,auto write)->std::string {
+        if (const auto found=names.find(object);found!=names.end()) return found->second;
+        Value frame{write()}; const auto content=llsd::format_notation(frame);
+        std::uint64_t hash=14695981039346656037ull; for (const unsigned char c:content) hash=(hash^c)*1099511628211ull;
+        std::string name=std::to_string(hash);
+        for (int i=2;;++i) {
+            const auto found=frames.find(name);
+            if (found==frames.end()) { frames.emplace(name,std::move(frame)); break; }
+            if (llsd::format_notation(found->second)==content) break;
+            name=std::to_string(hash)+"-"+std::to_string(i);
+        }
+        names.emplace(object,name);
+        return name;
+    };
+    const auto key=[](float position,std::string name) {
+        Value::Map k; put(k,"key_keyframe",real(std::clamp(position,0.f,1.f))); put(k,"key_name",text(name));
+        return Value{std::move(k)};
+    };
+    Value::Array tracks(5,Value{Value::Array{}});
+    auto& water=std::get<Value::Array>(tracks[0].data);
+    for (const auto& k:day.water) if (k.value)
+        water.push_back(key(k.position,name_of(k.value.get(),[&]{return water_map(*k.value,{},true);})));
+    for (std::size_t t=0;t<day.skies.size();++t) {
+        auto& track=std::get<Value::Array>(tracks[t+1].data);
+        for (const auto& k:day.skies[t]) if (k.value)
+            track.push_back(key(k.position,name_of(k.value.get(),[&]{return sky_map(*k.value,{},true,kept);})));
+    }
+    Value::Map out; put(out,"tracks",Value{std::move(tracks)}); put(out,"frames",Value{std::move(frames)});
+    return out;
+}
+}
+
+llsd::Value write_sky(const Sky& s,std::string_view name,bool kept) { return {sky_map(s,name,false,kept)}; }
+llsd::Value write_water(const Water& w,std::string_view name) { return {water_map(w,name,false)}; }
+llsd::Value write_day(const DayCycle& day,std::string_view name,bool kept) {
+    auto m=start(day.source);
+    auto content=day_content(day,kept);
+    bool changed=true;
+    if (day.source) if (const auto original=day_values(*day.source))
+        changed=llsd::format_notation(Value{day_content(*original,kept)})!=llsd::format_notation(Value{content});
+    for (auto& [key,value]:content) put(m,key,std::move(value));
+    // A day carries no flags of its own (the old viewer writes none at this level).
+    put(m,"type",text("daycycle")); put(m,"name",text(truncated(name)));
+    if (changed) { erase(m,"asset_id"); erase(m,"hash"); }
+    uuid_value(m,"id"); uuid_value(m,"asset_id");
+    return {std::move(m)};
+}
+std::string format_asset(const llsd::Value& settings) {
+    // The header, then the value, then the C string terminator the old viewer's upload sends with it.
+    auto out="<? llsd/notation ?>\n"+llsd::format_notation(settings);
+    out.push_back('\0');
+    return out;
+}
+
+// The old viewer's Personal Lighting and sky editor (llfloaterenvironmentadjust.cpp, onSunAzimElevChanged, and
+// LLVirtualTrackball::getAzimuthAndElevation). Azimuth runs clockwise seen from above: 0 east (+X), 90 south (-Y),
+// 180 west, 270 north. Worked in doubles so the two round-trip to well under the controls' 0.01 degree.
+Vec2 azimuth_elevation(const Quat& q) {
+    constexpr double tiny=.00001,pi=std::numbers::pi;
+    double length=0; for (const auto c:q) length+=double(c)*c;
+    length=std::sqrt(length);
+    if (!std::isfinite(length) || length<1e-6) return {0,0};
+    const double x=q[0]/length,y=q[1]/length,z=q[2]/length,w=q[3]/length;
+    // +X rotated by q: the body's direction.
+    const double dx=1-2*(y*y+z*z),dy=2*(x*y+w*z),dz=2*(x*z-w*y);
+    double azimuth;
+    if (std::abs(dx)>=tiny || std::abs(dy)>=tiny) azimuth=std::atan2(dx,dy)-pi/2;
+    // Straight up or down the old viewer shows 270. The rotated +Y axis still holds the azimuth the controls set, so
+    // a body moved to the zenith keeps its azimuth instead of jumping.
+    else azimuth=std::atan2(2*(x*y-w*z),1-2*(x*x+z*z));
+    // 0 to 360, never -0, and never 360 once rounded to a float.
+    float degrees=float(std::fmod(azimuth*180/pi+720,360.)); if (degrees>=360) degrees=0;
+    return {degrees,float(std::asin(std::clamp(dz,-1.,1.))*180/pi)};
+}
+Quat from_azimuth_elevation(float azimuth,float elevation) {
+    constexpr double degree=std::numbers::pi/180;
+    const double az=double(azimuth)*degree; double el=double(std::clamp(elevation,-90.f,90.f))*degree;
+    // The old viewer keeps a body off the exact horizon (F_APPROXIMATELY_ZERO).
+    if (std::abs(el)<.00001) el=.00001;
+    // Up by the elevation about Y, then clockwise by the azimuth about Z, composed as the old viewer does (its w
+    // comes out negative; the rotation is the same).
+    const double sa=std::sin(az/2),ca=std::cos(az/2),se=std::sin(el/2),ce=std::cos(el/2);
+    return {float(sa*se),float(ca*se),float(sa*ce),float(-ca*ce)};
+}
 }

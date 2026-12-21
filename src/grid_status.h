@@ -1,5 +1,7 @@
 #pragma once
 
+#include "web_get.h"
+
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -40,12 +42,11 @@ public:
     std::optional<GridStatus> take(); // the result of a fetch that finished since the last call
 private:
     void run(std::stop_token stop);
-    std::optional<std::string> get(const wchar_t* host,const wchar_t* path,std::size_t limit);
     std::mutex mutex_;
     std::condition_variable_any changed_;
-    bool wanted_=false, fetching_=false, closing_=false;
+    bool wanted_=false, fetching_=false;
     std::optional<GridStatus> result_;
-    void* request_=nullptr; // the WinHTTP request in flight, so closing can end it
+    WebGet web_;
     std::jthread thread_;
 };
 

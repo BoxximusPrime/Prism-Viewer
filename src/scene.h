@@ -157,6 +157,7 @@ struct Instance {
     SceneId selection_object=0;
     bool touchable=false;
     bool commerce_click=false;
+    bool sit_click=false; // the root's click action is Sit: hovering shows the sit cursor (sitting still takes the menu)
     bool click_ignore=false; // CLICK_ACTION_IGNORE: clicks and hovers pass through it as if it were not there
     SceneId avatar=0;
     bool avatar_self=false,impostor=false;

@@ -26,7 +26,8 @@
         <link type="text/template" href="pose-studio.rml" />
         <link type="text/template" href="radar.rml" />
         <link type="text/template" href="minimap.rml" />
-        <link type="text/template" href="time-of-day.rml" />
+        <link type="text/template" href="environment.rml" />
+        <link type="text/template" href="environment-editor.rml" />
         <link type="text/template" href="camera-controls.rml" />
         <link type="text/template" href="color-picker.rml" />
         <link type="text/template" href="build.rml" />
@@ -108,7 +109,7 @@
                         id="script-dialog-block">Block</button><button id="script-dialog-ignore"
                         title="Close without answering">Ignore</button></div>
             </prism-window>
-            <prism-window id="object-delete" title="Delete object" class="hidden fixed-size">
+            <prism-window id="object-delete" title="Delete object" class="over-photo hidden fixed-size">
                 <div id="object-delete-message"></div>
                 <div class="object-delete-buttons">
                     <button id="object-delete-cancel">Cancel</button>
@@ -183,22 +184,30 @@
                             <button id="menu-parcel-walls" class="flat"><span class="menu-label">Parcel
                                     Walls</span></button>
                             <div class="menu-rule"></div>
-                            <div class="menu-heading">Time of day</div>
+                            <div class="menu-heading">Environment</div>
                             <button id="menu-region-environment" class="flat selected"><span
-                                    class="menu-label">Region</span><span class="menu-shortcut"
+                                    class="menu-label">Shared</span><span class="menu-shortcut"
                                     data-action="environment.region">Ctrl+Shift+X</span></button>
                             <button id="menu-sunrise" class="flat"><span class="menu-label">Sunrise</span><span
                                     class="menu-shortcut" data-action="environment.sunrise">Ctrl+Shift+O</span></button>
                             <button id="menu-midday" class="flat"><span class="menu-label">Midday</span><span
                                     class="menu-shortcut" data-action="environment.midday">Ctrl+Shift+Y</span></button>
+                            <button id="menu-midday-legacy" class="flat"><span class="menu-label">Midday (Legacy)</span><span
+                                    class="menu-shortcut" data-action="environment.midday_legacy">Ctrl+Shift+T</span></button>
                             <button id="menu-sunset" class="flat"><span class="menu-label">Sunset</span><span
                                     class="menu-shortcut" data-action="environment.sunset">Ctrl+Shift+N</span></button>
                             <button id="menu-midnight" class="flat"><span class="menu-label">Midnight</span><span
                                     class="menu-shortcut"
                                     data-action="environment.midnight">Ctrl+Shift+Z</span></button>
                             <div class="menu-rule"></div>
-                            <button id="menu-time-of-day" class="flat"><span class="menu-label">Time of
-                                    Day...</span></button>
+                            <button id="menu-pause-clouds" class="flat"><span class="menu-label">Pause Clouds</span></button>
+                            <div class="menu-rule"></div>
+                            <button id="menu-time-of-day" class="flat"><span class="menu-label">Environment...</span></button>
+                            <button id="menu-my-environments" class="flat"><span class="menu-label">My
+                                    Environments...</span></button>
+                            <button id="menu-personal-lighting" class="flat"><span class="menu-label">Personal
+                                    Lighting...</span></button>
+                            <div class="menu-rule"></div>
                             <button id="menu-photo-mode" class="flat"><span class="menu-label">Photo Mode</span><span
                                     class="menu-shortcut" data-action="photo.mode">Ctrl+Shift+S</span></button>
                             <button id="menu-camera-controls" class="flat"><span class="menu-label">Camera
@@ -235,10 +244,15 @@
                                     id="menu-dev-vram-value" class="menu-shortcut">Off</span></button>
                             <button id="menu-dev-ram-limit" class="flat"><span class="menu-label">RAM limit</span><span
                                     id="menu-dev-ram-value" class="menu-shortcut">Off</span></button>
+                            <div class="menu-rule"></div>
+                            <button id="menu-dev-clear-windows" class="flat"><span class="menu-label">Clear window positions</span></button>
+                            <button id="menu-dev-graphics-notice" class="flat"><span class="menu-label">Graphics notice</span></button>
                         </div>
                     </div>
                     <div class="top-menu"><button id="menu-help" class="flat">Help</button>
                         <div id="menu-help-popup" class="top-menu-popup surface gone">
+                            <button id="menu-update" class="flat"><span id="menu-update-label" class="menu-label">Check for updates</span><span
+                                    id="menu-update-state" class="menu-shortcut"></span></button>
                             <button id="menu-licenses" class="flat"><span class="menu-label">Licenses</span></button>
                             <button id="menu-about" class="flat"><span class="menu-label">About Prism</span></button>
                         </div>
@@ -350,20 +364,20 @@
                     <div class="dock-divider"></div>
                     <div class="dock-item">
                         <div class="dock-label">Outfits</div><button id="dock-outfits" class="flat dock-button"
-                            title="Outfits"><img src="inventory-icons/shirt.png" /></button>
+                            title="Outfits"><img src="dock/outfits.png" /></button>
                     </div>
                     <div class="dock-item">
                         <div class="dock-label">Inventory</div><button id="dock-inventory" class="flat dock-button"
-                            title="Inventory"><img src="inventory-icons/box.png" /></button>
+                            title="Inventory"><img src="dock/inventory.png" /></button>
                     </div>
                     <div class="dock-item dock-item-ao">
                         <div class="dock-label">Animation overrider</div><button id="dock-ao" class="flat dock-button"
-                            title="Animation overrider"><img src="inventory-icons/prism/Inv_Animation.png" /><input
+                            title="Animation overrider"><img src="dock/ao.png" /><input
                                 id="dock-ao-enabled" type="checkbox" title="Enable animation overrider" /></button>
                     </div>
                     <div class="dock-item dock-item-poses">
                         <div class="dock-label">Poses</div><button id="dock-poses" class="flat dock-button"
-                            title="Poses"><img src="inventory-icons/accessibility.png" /></button>
+                            title="Poses"><img src="dock/poses.png" /></button>
                     </div>
                     <div class="dock-divider"></div>
                     <div class="dock-item">
@@ -372,11 +386,11 @@
                     </div>
                     <div class="dock-item">
                         <div class="dock-label">Search</div><button id="dock-search" class="flat dock-button"
-                            title="Search"><img src="inventory-icons/search.png" /></button>
+                            title="Search"><img src="dock/search.png" /></button>
                     </div>
                     <div class="dock-item">
                         <div class="dock-label">Photo mode</div><button id="dock-photo-mode" class="flat dock-button"
-                            title="Photo mode"><img src="inventory-icons/image.png" /></button>
+                            title="Photo mode"><img src="dock/photo.png" /></button>
                     </div>
                     <div class="dock-divider"></div>
                     <div class="dock-item">
@@ -414,7 +428,8 @@
             <template src="pose-studio" />
             <template src="radar" />
             <template src="minimap" />
-            <template src="time-of-day" />
+            <template src="environment" />
+            <template src="environment-editor" />
             <template src="camera-controls" />
             <template src="color-picker" />
             <template src="build" />

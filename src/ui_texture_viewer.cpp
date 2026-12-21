@@ -27,6 +27,25 @@ const char* load_status(streaming::Status status) {
     return status.phase==streaming::Phase::pending || status.phase==streaming::Phase::preview
         ? "Loading texture..." : "Texture unavailable";
 }
+
+// For a readout that changes on every frame. Any change of text has RmlUi lay the whole interface out again (it has
+// no partial layout) and the draw waits for that: 10 ms of every frame while an animation played in a busy region
+// (2026-12-19). This puts the new text where the line laid out last stands, keeping the edge its alignment holds,
+// and nothing is laid out; the next real layout places it as it would have. Only for one line in a box that does
+// not take its size from its text. False when the text has no line yet: the caller sets it the ordinary way.
+bool live_text(Rml::Element* element,const std::string& value) {
+    auto* node=element->GetNumChildren()==1 ? dynamic_cast<Rml::ElementText*>(element->GetFirstChild()) : nullptr;
+    if(!node || node->GetLines().size()!=1)return false;
+    if(node->GetText()==value)return true;
+    const auto& line=node->GetLines().front();
+    const float was=float(Rml::ElementUtilities::GetStringWidth(node,line.text)),now=float(Rml::ElementUtilities::GetStringWidth(node,value));
+    const auto align=element->GetComputedValues().text_align();
+    const float shift=align==Rml::Style::TextAlign::Right ? was-now : align==Rml::Style::TextAlign::Center ? .5f*(was-now) : 0.f;
+    const Rml::Vector2f at{line.position.x+shift,line.position.y};
+    node->SuppressAutoLayout();node->SetText(value);
+    node->ClearLines();node->AddLine(at,value);
+    return true;
+}
 }
 
 void Ui::inventory_action(const std::string& id) {
@@ -71,6 +90,7 @@ void Ui::inventory_action(const std::string& id) {
         if (open_inventory_notecard_) open_inventory_notecard_(*item);
         return;
     }
+    if (open_environment_item(item->id)) return;
     if (item->type!="texture" && item->type!="0") return;
     if (const auto asset=session::parse_uuid(item->asset))
         open_texture_viewer(*asset,item->name,item->created_at);
@@ -99,7 +119,7 @@ void Ui::show_animation_progress() {
     const auto pause=animation_hold_ ? "Play" : "Pause";
     if(kept_element("animation-pause")->GetInnerRML()!=pause)text("animation-pause",pause);
     char shown[32];std::snprintf(shown,sizeof shown,"%.2f",animation_phase_);
-    if(kept_element("animation-time")->GetInnerRML()!=shown)text("animation-time",shown);
+    if(auto* time=kept_element("animation-time");!live_text(time,shown) && time->GetInnerRML()!=shown)text(time,shown);
     char value[32];std::snprintf(value,sizeof value,"%.4f",animation_duration_>0 ? std::clamp(animation_phase_/animation_duration_,0.f,1.f) : 0.f);
     auto* slider=static_cast<Rml::ElementFormControlInput*>(kept_element("animation-progress"));
     if(slider->GetValue()!=value) {animation_progress_setting_=true;slider->SetValue(value);animation_progress_setting_=false;}

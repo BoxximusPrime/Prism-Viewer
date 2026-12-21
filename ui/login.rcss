@@ -13,6 +13,11 @@
 #login-brand { position: absolute; left: 5vw; top: 5vh; display: flex; align-items: center; pointer-events: none; transition: opacity 0.9s sine-in-out; }
 #login-brand img { width: 44dp; height: 44dp; margin-right: 18dp; }
 #login-brand span { font-size: 19dp; letter-spacing: 9dp; color: #f2f5f7; }
+/* A newer release (ui_about.cpp), under the brand. */
+#login-update { position: absolute; left: 5vw; top: 5vh; margin-top: 62dp; height: 34dp; padding: 0 16dp; line-height: 32dp; font-size: 14dp; color: #4fd69a; border: 1dp #4fd69a66; border-radius: 9dp; background-color: #080c10c8; transition: opacity 0.6s sine-out; }
+#login-update.gone { display: none; }
+#login-update:hover, #login-update:focus { color: #f6f9fa; background-color: #1f7a52e8; }
+#login-page.transit #login-update { opacity: 0; pointer-events: none; }
 /* Test scenes (ui_test_scenes.cpp): only with Settings > Interface > Overlays > Show Dev menu. */
 #login-scenes { position: absolute; right: 5vw; top: 5vh; display: flex; flex-direction: column; align-items: flex-end; gap: 8dp; transition: opacity 0.6s sine-out; }
 #login-scenes.gone { display: none; }
@@ -192,6 +197,7 @@
 
 #prepare-page { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 100; display: flex; justify-content: center; align-items: center; background-color: #000000; pointer-events: auto; }
 #prepare-page.gone { display: none; }
+#prepare-panel.gone { display: none; }
 #prepare-panel { width: 340dp; padding: 24dp 26dp; background-color: #121517; border: 1dp #2a2f32; border-radius: var(--radius); }
 #prepare-title { font-size: 16dp; margin-bottom: 16dp; }
 #prepare-bar { height: 6dp; background-color: #24292c; border-radius: 3dp; overflow: hidden; }
@@ -202,11 +208,13 @@
     #login { margin-right: 0; }
     #login-grid { display: none; }
     #login-brand { left: 4vw; top: 3vh; }
+    #login-update { left: 4vw; top: 3vh; margin-top: 44dp; }
     #login-brand img { width: 32dp; height: 32dp; }
     #login-wait-place { font-size: 34dp; }
 }
 @media (max-height: 620dp) {
     #login-brand { display: none; }
+    #login-update { left: 2vw; top: 2vh; margin-top: 0dp; }
     #login-grid { display: none; }
     #login .window-content { padding: 14dp; }
     #login button.account.selected { height: 132dp; }

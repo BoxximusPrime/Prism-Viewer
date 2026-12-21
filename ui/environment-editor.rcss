@@ -1,0 +1,64 @@
+/* The environment editor (src/ui_environment_editor.cpp). Its rows are built from environment_fields.h when the
+   document loads: a label, then a slider and its number, a swatch, a texture button, or a pad with two sliders. */
+#environment-editor { left: 30vw; top: 8vh; width: 600dp; height: 680dp; min-width: 460dp; min-height: 400dp; max-height: 94vh; padding: 10dp; font-size: 13dp; }
+#environment-editor .window-content { overflow: hidden; display: flex; flex-direction: column; }
+#environment-editor .gone { display: none; }
+.enve-layout { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8dp; }
+.enve-spacer { flex: 1 1 0; }
+.enve-top { flex: 0 0 auto; display: flex; align-items: center; gap: 6dp; }
+.enve-kind { flex: 0 0 auto; padding: 4dp 10dp; border-radius: 11dp; background-color: #21382a; color: #cfe9d6; font-size: 12dp; white-space: nowrap; }
+#environment-editor #enve-name { flex: 1 1 0; min-width: 0; width: auto; }
+.enve-top button { flex: 0 0 auto; padding: 5dp 12dp; }
+
+/* The day: tracks, the timeline, the scrubber's time and the key buttons. */
+.enve-day { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6dp; padding: 8dp; }
+.enve-tracks, .enve-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 4dp; }
+.enve-tracks button, .enve-transport button { flex: 0 0 auto; padding: 4dp 10dp; }
+.enve-tracks button.flat { padding: 4dp 7dp; }
+#environment-editor .enve-track.selected, #environment-editor .enve-tab.selected { background-color: #28643e; border-color: #4eac69; color: #f5f5f5; }
+#enve-timeline { display: block; height: 40dp; margin: 2dp 0; }
+#environment-editor #enve-back, #environment-editor #enve-forward { width: 30dp; padding: 4dp 0; text-align: center; }
+#environment-editor #enve-play { width: 58dp; padding: 4dp 0; text-align: center; }
+.enve-time { flex: 0 0 auto; min-width: 92dp; padding-left: 6dp; color: var(--muted); white-space: nowrap; }
+
+.enve-tabs { flex: 0 0 auto; display: flex; gap: 4dp; }
+.enve-tab { flex: 1 1 0; padding: 5dp 6dp; text-align: center; }
+.enve-pages { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.enve-page { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 6dp; }
+.enve-page scrollbarvertical { width: 8dp; margin-left: 4dp; }
+.enve-section { padding: 10dp 2dp 3dp; font-size: 12dp; font-weight: bold; color: #cfcfcf; border-bottom: 1dp #303030; }
+
+/* Field rows. A locked row (a day between keys, or while it plays, or an item that can't be modified) is greyed. */
+.enve-row { display: flex; align-items: center; gap: 8dp; min-height: 32dp; padding: 2dp; }
+.enve-label { flex: 0 0 120dp; white-space: nowrap; overflow: hidden; color: var(--muted); }
+.enve-locked .enve-label, .enve-locked .enve-axis, .enve-locked .enve-rgb { color: #6e6e6e; }
+.enve-slider { flex: 1 1 0; min-width: 0; }
+#environment-editor input.enve-slider:disabled sliderbar { background-color: #5e5e5e; border-color: #3a3a3a; }
+#environment-editor input.enve-value { flex: 0 0 auto; width: 64dp; height: 26dp; padding: 3dp 6dp; text-align: right; }
+#environment-editor input.enve-value:disabled { color: #7a7a7a; }
+.enve-swatch { flex: 0 0 auto; width: 52dp; height: 24dp; padding: 3dp; }
+.enve-swatch-fill { width: 100%; height: 100%; border-radius: 3dp; pointer-events: none; }
+.enve-rgb { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 12dp; white-space: nowrap; overflow: hidden; }
+.enve-texture { flex: 0 0 auto; min-width: 96dp; padding: 4dp 10dp; text-align: left; }
+.enve-pad { flex: 0 0 auto; width: 64dp; height: 64dp; }
+.enve-locked .enve-pad { opacity: 0.5; }
+.enve-axes { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2dp; }
+.enve-axis-row { display: flex; align-items: center; gap: 8dp; }
+.enve-axis { flex: 0 0 62dp; color: var(--muted); font-size: 12dp; white-space: nowrap; }
+
+.enve-status { flex: 0 0 auto; min-height: 16dp; color: var(--muted); font-size: 12dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.enve-status.enve-good { color: #7fcf8f; }
+.enve-status.enve-bad { color: #f08a8a; }
+.enve-footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6dp; }
+.enve-footer button { flex: 0 0 auto; padding: 5dp 12dp; }
+#environment-editor #enve-save-as-name { flex: 1 1 0; min-width: 0; width: auto; }
+
+/* The list under Load and the day's load and clone buttons; placed under its button by the editor. */
+.enve-popup { position: absolute; top: 40dp; left: 0; width: 260dp; padding: 6dp; z-index: 10; background-color: #1b1b1b; border: 1dp #494949; border-radius: 6dp; }
+.enve-popup input { display: block; width: 100%; margin-bottom: 4dp; }
+.enve-popup-list { max-height: 240dp; overflow-y: auto; }
+.enve-pick { display: flex; width: 100%; height: 28dp; gap: 6dp; padding: 4dp 8dp; text-align: left; border-radius: 5dp; }
+.enve-pick span { pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.enve-pick-name { flex: 1 1 0; min-width: 0; }
+.enve-pick-note { flex: 0 0 auto; color: var(--muted); font-size: 11dp; }
+.enve-popup-note { padding: 8dp 6dp; color: var(--muted); }

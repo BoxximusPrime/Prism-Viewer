@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 if(POLICY CMP0147)
     cmake_policy(SET CMP0147 NEW)
 endif()
-project(Prism VERSION 0.2.2 LANGUAGES C CXX)
+project(Prism VERSION 0.3.0 LANGUAGES C CXX)
 
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The M0 graphics proof requires 64-bit Windows.")
@@ -157,6 +157,31 @@ FetchContent_Declare(rmlui
     GIT_REPOSITORY https://github.com/mikke89/RmlUi.git
     GIT_TAG ba95ffe8bfb6370efb2cdcca927eaad4710c5413)
 FetchContent_MakeAvailable(rmlui)
+# Prism's changes to RmlUi (third_party/rmlui/README.md) are a patch on the fetched source. PATCH is applied to the git
+# checkout at SOURCE once; the copy left there (.prism-patch) is what is applied, so a changed patch takes the old one out
+# first and only the files the patch names are touched.
+function(prism_apply_patch SOURCE PATCH)
+    find_package(Git REQUIRED)
+    set(applied "${SOURCE}/.prism-patch")
+    if(EXISTS "${applied}")
+        file(SHA256 "${applied}" old)
+        file(SHA256 "${PATCH}" new)
+        if(old STREQUAL new)
+            return()
+        endif()
+        execute_process(COMMAND "${GIT_EXECUTABLE}" apply --reverse --whitespace=nowarn .prism-patch WORKING_DIRECTORY "${SOURCE}" RESULT_VARIABLE result)
+        if(NOT result EQUAL 0)
+            message(FATAL_ERROR "Could not take the old patch out of ${SOURCE}. Delete that folder and configure again.")
+        endif()
+        file(REMOVE "${applied}")
+    endif()
+    execute_process(COMMAND "${GIT_EXECUTABLE}" apply --whitespace=nowarn "${PATCH}" WORKING_DIRECTORY "${SOURCE}" RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "Could not apply ${PATCH} to ${SOURCE}. Delete that folder and configure again.")
+    endif()
+    configure_file("${PATCH}" "${applied}" COPYONLY)
+endfunction()
+prism_apply_patch("${rmlui_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rmlui/layout-reuse.patch")
 
 set(NVRHI_WITH_DX12 ON CACHE BOOL "" FORCE)
 set(NVRHI_WITH_DX11 OFF CACHE BOOL "" FORCE)
@@ -472,7 +497,7 @@ add_library(prism_streaming STATIC src/asset_pipeline.cpp src/asset_disk_cache.c
 target_include_directories(prism_streaming PUBLIC src)
 target_link_libraries(prism_streaming PUBLIC prism_memory PRIVATE prism_session_xml bcrypt shell32 ole32)
 
-add_library(prism_material STATIC src/material.cpp src/surface_material.cpp src/material_gltf.cpp src/llsd_binary.cpp src/llsd_notation.cpp src/material_override.cpp)
+add_library(prism_material STATIC src/material.cpp src/surface_material.cpp src/material_gltf.cpp src/llsd_binary.cpp src/llsd_notation.cpp src/llsd_format.cpp src/material_override.cpp)
 target_include_directories(prism_material PUBLIC src)
 target_link_libraries(prism_material PRIVATE nlohmann_json::nlohmann_json)
 add_library(prism_material_assets STATIC src/material_assets.cpp)
@@ -487,7 +512,7 @@ add_library(prism_mesh_decode STATIC src/mesh_decode.cpp src/mesh_assets.cpp src
 target_include_directories(prism_mesh_decode PUBLIC src)
 target_link_libraries(prism_mesh_decode PRIVATE zlibstatic prism_session_xml prism_streaming)
 
-add_library(prism_texture_decode STATIC src/texture_decode.cpp src/texture_bc7.cpp src/texture_assets.cpp src/texture_upload.cpp)
+add_library(prism_texture_decode STATIC src/texture_decode.cpp src/texture_bc7.cpp src/texture_bc1.cpp src/texture_assets.cpp src/texture_upload.cpp)
 target_include_directories(prism_texture_decode PUBLIC src)
 target_include_directories(prism_texture_decode PRIVATE "${openjpeg_SOURCE_DIR}/src/lib/openjp2" "${openjpeg_BINARY_DIR}/src/lib/openjp2")
 target_link_libraries(prism_texture_decode PRIVATE openjp2 prism_session_xml prism_streaming)
@@ -525,7 +550,7 @@ target_link_libraries(prism_asset_streamer PUBLIC prism_mesh_decode prism_textur
 target_link_libraries(prism_world_geometry PUBLIC prism_asset_streamer)
 target_sources(prism_world_geometry PRIVATE src/avatar_assets.cpp)
 
-add_executable(prism src/performance_capture.cpp src/test_scenes.cpp src/ui_test_scenes.cpp src/script_camera.cpp src/agent_control.cpp src/local_websocket.cpp src/script_link.cpp src/script_definitions.cpp src/agent_settings.cpp src/graphics_presets.cpp src/main.cpp src/sky_lighting.cpp src/sky_textures.cpp src/layer_composites.cpp src/camera.cpp src/gpu_uploads.cpp src/gpu_visibility.cpp src/renderer.cpp src/renderer_impostors.cpp src/renderer_pictures.cpp src/reflection_probes.cpp src/scene_lighting.cpp src/image.cpp src/ui.cpp src/keymap.cpp src/ui_keybindings.cpp src/ui_profile.cpp src/ui_landmark_info.cpp src/ui_texture_viewer.cpp src/ui_hover_height.cpp src/ui_camera_controls.cpp src/ui_shape_editor.cpp src/ui_physics_editor.cpp src/ui_script_dialog.cpp src/ui_color_picker.cpp src/color_model.cpp src/ui_build.cpp src/ui_build_general.cpp src/ui_build_object.cpp src/build_editor.cpp src/build_general.cpp src/build_object.cpp src/build_shape.cpp src/texture_picker.cpp src/local_textures.cpp src/ui_texture_picker.cpp src/matball.cpp src/manipulator.cpp src/ui_ao.cpp src/ui_poses.cpp src/ui_pose_studio.cpp src/pose_studio.cpp src/ui_photo.cpp src/picture_file.cpp src/ui_login.cpp src/login_cards.cpp src/grid_status.cpp src/ui_agent.cpp src/ui_elements.cpp src/ui_renderer.cpp src/frame_stats.cpp src/world_scene.cpp src/world_terrain.cpp src/camera_cursors.rc src/application.rc src/prism.manifest
+add_executable(prism src/performance_capture.cpp src/test_scenes.cpp src/ui_test_scenes.cpp src/script_camera.cpp src/agent_control.cpp src/local_websocket.cpp src/script_link.cpp src/script_definitions.cpp src/agent_settings.cpp src/graphics_presets.cpp src/main.cpp src/sky_lighting.cpp src/sky_textures.cpp src/layer_composites.cpp src/camera.cpp src/gpu_uploads.cpp src/gpu_visibility.cpp src/renderer.cpp src/renderer_impostors.cpp src/renderer_pictures.cpp src/reflection_probes.cpp src/scene_lighting.cpp src/image.cpp src/ui.cpp src/keymap.cpp src/ui_keybindings.cpp src/ui_profile.cpp src/ui_landmark_info.cpp src/ui_texture_viewer.cpp src/ui_hover_height.cpp src/ui_camera_controls.cpp src/ui_shape_editor.cpp src/ui_physics_editor.cpp src/ui_script_dialog.cpp src/ui_color_picker.cpp src/color_model.cpp src/ui_build.cpp src/ui_build_general.cpp src/ui_build_object.cpp src/build_editor.cpp src/build_general.cpp src/build_object.cpp src/build_shape.cpp src/texture_picker.cpp src/local_textures.cpp src/ui_texture_picker.cpp src/matball.cpp src/manipulator.cpp src/ui_ao.cpp src/ui_poses.cpp src/ui_pose_studio.cpp src/pose_studio.cpp src/ui_photo.cpp src/picture_file.cpp src/ui_login.cpp src/login_cards.cpp src/grid_status.cpp src/web_get.cpp src/release_check.cpp src/ui_agent.cpp src/ui_elements.cpp src/ui_renderer.cpp src/frame_stats.cpp src/world_scene.cpp src/world_terrain.cpp src/camera_cursors.rc src/application.rc src/prism.manifest
     third_party/rmlui/RmlUi_Platform_Win32.cpp)
 # prism.map beside prism.exe names every function by address: what tools/sample_threads.py and
 # tools/crash_report.py read offsets with. prism.pdb beside it is the full debug information, for opening a crash's
@@ -600,6 +625,8 @@ target_sources(prism PRIVATE src/hud_controller.cpp)
 target_sources(prism PRIVATE src/ui_object_commerce.cpp)
 target_sources(prism PRIVATE src/translate.cpp src/ui_translate.cpp src/radar.cpp src/ui_radar.cpp src/ui_minimap.cpp)
 target_sources(prism PRIVATE src/resource_monitor.cpp src/ui_resource_monitor.cpp src/feature_costs.cpp src/ui_feature_costs.cpp)
+# The Environment window and editor (doc/environment-ui.md).
+target_sources(prism PRIVATE src/environment_fields.cpp src/environment_control.cpp src/ui_environment.cpp src/ui_environment_editor.cpp src/ui_day_timeline.cpp src/ui_environment_glue.cpp)
 # AMD FSR frame generation (src/frame_generation.cpp): AMD's API headers, and its signed loader and frame generation
 # libraries, loaded at run time from beside prism.exe (third_party/fidelityfx/docs/license.md).
 target_sources(prism PRIVATE src/frame_generation.cpp)

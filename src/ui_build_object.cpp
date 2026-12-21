@@ -190,7 +190,7 @@ void Ui::open_build_color(bool light) {
             build_object_text_["build-light-hex"]=text;fill(rgb);
             build::FeatureValues values;
             if(!build_feature_values(values) || !values.light)return;
-            build::ObjectEditRequest request;request.kind=build::ObjectEditRequest::Kind::feature;request.feature=build::FeatureSection::light;request.features=values;
+            build::ObjectEditRequest request;request.kind=build::ObjectEditRequest::Kind::feature;request.feature=build::FeatureSection::light;request.features=values;request.field="build-light-hex";
             build_object_(request);
         };
         request.changed=[this,send](const color::Rgb& rgb){preview_build_color([send,rgb]{send(rgb);});};
@@ -447,7 +447,7 @@ bool Ui::build_object_event(Rml::Event& event) {
     const auto checked=[&](const char* name){return get(name)->HasAttribute("checked");};
     const auto features=[this](build::FeatureValues& v){return build_feature_values(v);};
     const auto send_feature=[&](build::FeatureSection section,const build::FeatureValues& values) {
-        build::ObjectEditRequest request;request.kind=build::ObjectEditRequest::Kind::feature;request.feature=section;request.features=values;
+        build::ObjectEditRequest request;request.kind=build::ObjectEditRequest::Kind::feature;request.feature=section;request.features=values;request.field=id;
         build_object_(request);
     };
     // Shape, Physics and Light: Copy takes the section as shown; Paste gives it to the prim (the shape whole, type and
@@ -647,7 +647,7 @@ bool Ui::build_object_event(Rml::Event& event) {
         u.hole_shape=hole=="circle" ? 1 : hole=="square" ? 2 : hole=="triangle" ? 3 : 0;
         if(!valid){build_object_text_[id].clear();build_object_applied_.reset();return true;}
         build_object_text_[id]=typed;
-        build::ObjectEditRequest request;request.kind=build::ObjectEditRequest::Kind::shape;request.shape=build::ObjectSection::shape_values;request.values=values;
+        build::ObjectEditRequest request;request.kind=build::ObjectEditRequest::Kind::shape;request.shape=build::ObjectSection::shape_values;request.values=values;request.field=id;
         build_object_(request);
         return true;
     }
@@ -775,7 +775,7 @@ bool Ui::build_object_event(Rml::Event& event) {
             const auto hole=select_of(element);const int index=hole=="circle" ? 1 : hole=="square" ? 2 : hole=="triangle" ? 3 : 0;
             if(index==shown.shape.hole_shape)return true;
             shown.shape.hole_shape=index;
-            request.shape=build::ObjectSection::shape_values;request.values.shape=shown.shape;
+            request.shape=build::ObjectSection::shape_values;request.values.shape=shown.shape;request.field=id;
         } else {
             request.shape=build::ObjectSection::sculpt;
             request.values.sculpt_mirror=checked("build-sculpt-mirror");request.values.sculpt_invert=checked("build-sculpt-invert");

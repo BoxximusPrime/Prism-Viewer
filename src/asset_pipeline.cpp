@@ -20,10 +20,19 @@ std::uint64_t micros(Clock::duration d) { return std::chrono::duration_cast<std:
 bool cancelled(const Pipeline::Group& group,const Pipeline::Control& control) {
     return group.cancel.stop_requested() || control.cancel.stop_requested();
 }
+// What has been fetched and waits to be decoded is held to the pipeline's allowance, and to no less than this. The
+// allowance follows free memory: with 1.8 GB of RAM free it was 70 to 100 MB. Until 2026-12-19 a fetch was charged
+// the largest payload its kind allows from the moment it started (16 MiB a texture, 9 a mesh) for a first range of
+// 32 KiB to 1 MiB, so two or three of the sixteen fetchers ran and a region loaded at a crawl. A fetch in flight is
+// charged nothing now: how many run is the worker count's to say, and what they hold is what they asked for.
+constexpr std::size_t backlog_floor=std::size_t(64)<<20;
+// A queued job is a few hundred bytes, and one refused is an asset not asked for: the count does not follow memory.
+constexpr std::size_t queue_ceiling=262144;
+std::size_t backlog_limit(std::size_t allowance) {return std::max(allowance,backlog_floor);}
 }
 Pipeline::Pipeline(unsigned fetchers,unsigned decoders,std::size_t bytes) : byte_limit_(bytes) {
     if (!fetchers || !decoders || fetchers>64 || decoders>16) throw std::invalid_argument("invalid asset worker limits");
-    if(!bytes){budget_.emplace(memory::Pool::pipeline);byte_limit_=budget_->limit();queue_limit_=std::max<std::size_t>(1,byte_limit_/4096);}
+    if(!bytes){budget_.emplace(memory::Pool::pipeline);byte_limit_=backlog_limit(budget_->limit());queue_limit_=queue_ceiling;}
     stats_.fetch_workers=fetchers;stats_.decode_workers=decoders;
     for(unsigned i=0;i<fetchers;++i) workers_.emplace_back([this](auto stop){counters::name_thread("Asset fetch");run(stop,false);});
     for(unsigned i=0;i<decoders;++i) workers_.emplace_back([this](auto stop){counters::name_thread("Asset decode");run(stop,true);});
@@ -43,10 +52,10 @@ void Pipeline::shutdown() {
 }
 bool Pipeline::submit(std::shared_ptr<Group> group,std::shared_ptr<Control> control,std::size_t bytes,Fetch fetch,std::function<void()> failed) {
     std::lock_guard lock(mutex_);
-    if(budget_){byte_limit_=budget_->limit();queue_limit_=std::max<std::size_t>(1,byte_limit_/4096);}
-    if(closing_ || bytes>byte_limit_ || fetch_.size()+decode_.size()>=queue_limit_ || group->cancel.stop_requested()) return false;
+    if(budget_)byte_limit_=backlog_limit(budget_->limit());
+    if(closing_ || fetch_.size()+decode_.size()>=queue_limit_ || group->cancel.stop_requested()) return false;
     auto job=std::make_shared<Job>(Job{group,std::move(control),bytes,std::move(fetch),{},std::move(failed),Clock::now()});
-    fetch_.push_back(std::move(job));fetch_floor_=std::min(fetch_floor_,bytes);
+    fetch_.push_back(std::move(job));
     { std::lock_guard group_lock(group->mutex); ++group->jobs; }
     fetch_changed_.notify_one(); return true;
 }
@@ -82,7 +91,7 @@ PipelineStats Pipeline::stats() const {
     std::lock_guard lock(mutex_); auto result=stats_; result.fetch_queued=fetch_.size(); result.decode_queued=decode_.size();result.reservation_limit=byte_limit_;return result;
 }
 void Pipeline::trim() {
-    {std::lock_guard lock(mutex_);if(budget_){byte_limit_=budget_->limit();queue_limit_=std::max<std::size_t>(1,byte_limit_/4096);}}
+    {std::lock_guard lock(mutex_);if(budget_)byte_limit_=backlog_limit(budget_->limit());}
     fetch_changed_.notify_all();decode_changed_.notify_all();
 }
 void Pipeline::set_limit(std::size_t bytes) {
@@ -102,13 +111,13 @@ void Pipeline::run(std::stop_token stop,bool decoding) {
             std::unique_lock lock(mutex_);
             auto& queue=decoding ? decode_ : fetch_;
             auto& changed=decoding ? decode_changed_ : fetch_changed_;
+            // A fetch starts while what waits to be decoded is under the limit: the decoders are behind otherwise,
+            // and more fetched would only wait in memory. With the backlog full, a wake does not walk the fetch
+            // queue, thousands long in a busy arrival, under the lock every request and cancel takes.
+            const auto room=[&]{return decoding || stats_.reserved_bytes<byte_limit_;};
             const auto eligible=[&](const auto& item) {
-                return cancelled(*item->group,*item->control) || (decoding ? item->group->decoding<item->group->decode_limit :
-                    (stats_.reserved_bytes<=byte_limit_ && item->bytes<=byte_limit_-stats_.reserved_bytes));
+                return cancelled(*item->group,*item->control) || (decoding ? item->group->decoding<item->group->decode_limit : room());
             };
-            // The reservation is full for most of a busy arrival. Each wake then walked the whole fetch queue, thousands
-            // long, to find nothing, under the lock every request and cancel takes.
-            const auto room=[&]{return decoding || (stats_.reserved_bytes<=byte_limit_ && byte_limit_-stats_.reserved_bytes>=fetch_floor_);};
             if(!changed.wait(lock,stop,[&]{return cancel_pending_.load()>0 || (room() && std::any_of(queue.begin(),queue.end(),eligible));})) return;
             if(cancel_pending_.exchange(0)) purge_cancelled(purged);
             const auto now=Clock::now();
@@ -130,14 +139,10 @@ void Pipeline::run(std::stop_token stop,bool decoding) {
             // More could start than this one: the next worker of this kind is woken for it.
             if(candidates>1) changed.notify_one();
             job=std::move(*best); queue.erase(best);
-            if(fetch_.empty()) fetch_floor_=SIZE_MAX;
             stats_.queue_us+=micros(now-job->queued);
             if(decoding) stats_.decode_queue_us+=micros(now-job->queued); else stats_.fetch_queue_us+=micros(now-job->queued);
             if(decoding) { ++stats_.decoding; ++job->group->decoding; reserved=true; }
-            else if(!cancelled(*job->group,*job->control)) {
-                ++stats_.fetching; stats_.reserved_bytes+=job->bytes; reserved=true;
-                stats_.peak_reserved_bytes=std::max(stats_.peak_reserved_bytes,stats_.reserved_bytes);
-            }
+            else if(!cancelled(*job->group,*job->control)) { ++stats_.fetching; reserved=true; }
         }
         for(auto& item:purged) {item->fetch={}; item->decode={}; item->failed={}; finish(item);}
         purged.clear();
@@ -158,11 +163,13 @@ void Pipeline::run(std::stop_token stop,bool decoding) {
             if(decoding) { --job->group->decoding; --stats_.decoding;stats_.decode_us+=micros(Clock::now()-begin);++stats_.decode_completed; }
             else if(reserved) { --stats_.fetching;stats_.fetch_us+=micros(Clock::now()-begin);++stats_.fetch_completed; }
             if(!decoding && job->decode && !combined.stop_requested()) {
-                const auto retained=std::min(job->bytes,job->control->retained_bytes.load());
-                stats_.reserved_bytes-=job->bytes-retained; job->bytes=retained;
+                // Charged from here to the end of its decode: what the loader holds for it (its payload), or the
+                // most its kind allows where the loader did not say.
+                job->bytes=std::min(job->bytes,job->control->retained_bytes.load());
+                stats_.reserved_bytes+=job->bytes;stats_.peak_reserved_bytes=std::max(stats_.peak_reserved_bytes,stats_.reserved_bytes);
                 job->fetch={}; job->queued=Clock::now(); decode_.push_back(job); handed_off=true;
             } else {
-                if(reserved) stats_.reserved_bytes-=job->bytes;
+                if(decoding) stats_.reserved_bytes-=job->bytes;
                 if(combined.stop_requested()) ++stats_.cancelled; else ++stats_.completed;
             }
             // Room was given back (a fetch may start) and a decode was handed on or a decoder freed: one of each

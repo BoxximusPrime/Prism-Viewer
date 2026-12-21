@@ -10,7 +10,6 @@
 #include <psapi.h>
 #include "view_distance.h"
 #include "texture_budget.h"
-#include "texture_bc7.h"
 #include "indirect_abi.h"
 #include "retained_table.h"
 #include "gpu_visibility.h"
@@ -64,12 +63,13 @@ constexpr std::uint64_t index_page_size = 4ull * 1024 * 1024;
 constexpr std::uint64_t index_page_copy_budget = 1ull * 1024 * 1024;
 
 void check(bool ok, const char* message) { if (!ok) throw std::runtime_error(message); }
-// View format for a sampled scene texture: typeless RGBA8 or BC7 storage viewed as
+// View format for a sampled scene texture: typeless RGBA8, BC1 or BC7 storage viewed as
 // sRGB for color slots and linear for data slots; float targets keep their format.
 nvrhi::Format sampled_format(const nvrhi::ITexture* texture,bool color) {
     const auto format=texture->getDesc().format;
     if (format==nvrhi::Format::RGBA16_FLOAT) return format;
     if (format==nvrhi::Format::BC7_UNORM) return color ? nvrhi::Format::BC7_UNORM_SRGB : nvrhi::Format::BC7_UNORM;
+    if (format==nvrhi::Format::BC1_UNORM) return color ? nvrhi::Format::BC1_UNORM_SRGB : nvrhi::Format::BC1_UNORM;
     return color ? nvrhi::Format::SRGBA8_UNORM : nvrhi::Format::RGBA8_UNORM;
 }
 double milliseconds(Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli>(b-a).count(); }
@@ -183,7 +183,8 @@ struct LightingConstants {
     XMFLOAT4 hair_shading,hair_light,hair_more;
     // Styled hair (HairSettings::styled), after those for the same reason. hair_style: 1 when on, how far each strand
     // shifts the highlights, strands across the base map; hair_rim: the rim's strength, the power its falloff away
-    // from the light takes, the power of the hair's colour it takes.
+    // from the light takes, the power of the hair's colour it takes, and the surroundings' light through hair less 1:
+    // the shader had that light before this code set it, and zero from a build that does not is its default.
     XMFLOAT4 hair_style,hair_rim;
 };
 struct LightGridConstants {
@@ -1195,6 +1196,7 @@ Renderer::Renderer(HWND window, unsigned width, unsigned height, const Scene& sc
         device_=shader_reload_->device();
 #if !PRISM_GRAPHICS_VALIDATION
         shader_reload_->defer_pipelines(true);
+        shader_reload_->hold_build(true); // until start_pipelines
 #endif
     }
     uploader_=std::make_unique<GpuUploads>(device_);
@@ -1841,6 +1843,7 @@ void Renderer::make_swapchain() {
 }
 
 void Renderer::set_frame_generation(bool enabled,unsigned dlss_frames) {
+    if(swap_chain_held())return; // asked again each frame
     // DLSS where Streamline runs it, AMD's otherwise.
     const unsigned dlss=enabled && dlss_frames && streamline_ ? std::min(dlss_frames,streamline_->frames_max()) : 0;
     const bool fsr=enabled && !dlss;
@@ -1903,7 +1906,7 @@ void Renderer::set_hdr(bool enabled,float paper_white,float peak) {
     if(enabled && !hdr_wanted_)hdr_refused_=false;
     hdr_wanted_=enabled;
     const bool on=enabled && hdr_display_ && !hdr_refused_;
-    if(on==hdr_on_)return;
+    if(on==hdr_on_ || swap_chain_held())return; // held: asked again each frame
     // A window has one swap chain at a time: the old one goes, every reference to its buffers with it, first.
     finish_pipelines(true);
     release_targets();
@@ -3002,21 +3005,22 @@ std::optional<std::uint64_t> Renderer::add_texture(std::shared_ptr<const texture
           image->rgba.size()==std::uint64_t(image->width)*image->height*4,"invalid decoded texture");
     unsigned max_mips=0; for(auto size=std::max(image->width,image->height);size>1;size/=2) ++max_mips;
     check(image->mips.size()<=max_mips,"too many texture mips");
-    // BC7 images carry blocks for every level and no mip RGBA; the base level must
+    // Compressed images carry blocks for every level and no mip RGBA; the base level must
     // be a whole number of blocks.
-    const bool compressed=!image->bc7.empty();
-    check(!compressed || (image->width%4==0 && image->height%4==0),"BC7 texture is not block aligned");
+    const auto blocks=image->blocks.empty() ? texture::Blocks::none : image->block_format;
+    const bool compressed=blocks!=texture::Blocks::none;
+    check(!compressed || (image->width%4==0 && image->height%4==0),"block texture is not block aligned");
     unsigned mip_width=image->width,mip_height=image->height;
-    std::uint64_t block_bytes=texture::bc7_level_bytes(mip_width,mip_height);
+    std::uint64_t block_bytes=texture::level_bytes(blocks,mip_width,mip_height);
     for(const auto& mip:image->mips) {
         mip_width=std::max(1u,mip_width/2); mip_height=std::max(1u,mip_height/2);
         check(mip.width==mip_width && mip.height==mip_height &&
               mip.rgba.size()==(compressed ? 0 : std::uint64_t(mip_width)*mip_height*4),"invalid texture mip");
-        block_bytes+=texture::bc7_level_bytes(mip_width,mip_height);
+        block_bytes+=texture::level_bytes(blocks,mip_width,mip_height);
     }
-    check(!compressed || image->bc7.size()==block_bytes,"invalid BC7 texture");
+    check(!compressed || image->blocks.size()==block_bytes,"invalid block texture");
     const auto bytes=std::uint64_t(texture::upload_bytes(*image));
-    const auto allocation=texture_allocation_bytes(image->width,image->height,unsigned(image->mips.size()+1),compressed);
+    const auto allocation=texture_allocation_bytes(image->width,image->height,unsigned(image->mips.size()+1),blocks);
     std::lock_guard lock(resources_);
     const auto upload_limit=texture_upload_budget();
     if (bytes>upload_limit || queued_texture_bytes_>upload_limit-bytes) {
@@ -3122,11 +3126,11 @@ nvrhi::IBindingSet* Renderer::material_binding(const FaceMaterial& material)
     return entry->second.binding.Get();
 }
 
-std::uint64_t Renderer::texture_allocation_bytes(unsigned width,unsigned height,unsigned mip_levels,bool compressed) const
+std::uint64_t Renderer::texture_allocation_bytes(unsigned width,unsigned height,unsigned mip_levels,texture::Blocks blocks) const
 {
     D3D12_RESOURCE_DESC desc{};
     desc.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D; desc.Width=width; desc.Height=height;
-    desc.DepthOrArraySize=1; desc.MipLevels=UINT16(mip_levels); desc.Format=compressed ? DXGI_FORMAT_BC7_TYPELESS : DXGI_FORMAT_R8G8B8A8_TYPELESS;
+    desc.DepthOrArraySize=1; desc.MipLevels=UINT16(mip_levels); desc.Format=blocks==texture::Blocks::bc1 ? DXGI_FORMAT_BC1_TYPELESS : blocks==texture::Blocks::bc7 ? DXGI_FORMAT_BC7_TYPELESS : DXGI_FORMAT_R8G8B8A8_TYPELESS;
     desc.SampleDesc.Count=1; desc.Layout=D3D12_TEXTURE_LAYOUT_UNKNOWN;
     const auto info=native_->GetResourceAllocationInfo(1,1,&desc);
     check(info.SizeInBytes && info.SizeInBytes!=UINT64_MAX,"texture allocation size unavailable");
@@ -3138,7 +3142,7 @@ bool Renderer::can_admit_texture(std::uint64_t bytes) const
     std::lock_guard lock(resources_);
     const auto used=live_texture_allocation_bytes_+retired_texture_allocation_bytes_;
     // A texture's floor (64 pixels: WorldScene's floor_side) is admitted over a full budget, so that what has no
-    // room still shows at some level, as in the old viewer; trim_textures gives up what is out of view for it.
+    // room still shows at some level, as in the old viewer; WorldScene::press_textures takes levels off the rest for it.
     constexpr std::uint64_t floor_bytes=std::uint64_t(128)<<10;
     if(bytes<=floor_bytes)return live_texture_count()<texture_capacity_;
     return used<=texture_budget_ && bytes<=texture_budget_-used && live_texture_count()<texture_capacity_;
@@ -3170,8 +3174,8 @@ void Renderer::update_texture_budget()
     // arriving, 8 GB ten minutes later, 2026-11-13), while the budgets below saw only the 30 GB the
     // adapter offered; every pool sized from free memory shrank to make room for it. So the texture
     // budget grows only into half of what commit is free above a reserve, and comes down by the
-    // shortfall below it, which has the scene evict textures and ask for smaller ones
-    // (WorldScene::trim_textures).
+    // shortfall below it, which has the scene step textures down and ask for smaller ones
+    // (WorldScene::press_textures).
     // Meshes are not given up for commit, and go on growing down to a lower floor. Squeezed as the
     // textures are, their budget fell to what was held and the index pages' quarter of it below
     // what the pages already took: 1,700 meshes waited for a page they could not have, and 870
@@ -3183,7 +3187,7 @@ void Renderer::update_texture_budget()
     // (2026-11-15). Where the page files cannot grow, the squeeze stops at texture_floor: the
     // shortfall came off what was held again every second for as long as other programs kept commit
     // under the reserve, down to nothing, and every avatar in view lost its textures and asked for
-    // them again. At the floor, with the size asked for capped (WorldScene::trim_textures), a crowd
+    // them again. At the floor, with levels taken off by pressure (WorldScene::press_textures), a crowd
     // still fits.
     const auto commit=memory::status().host.commit_headroom();
     constexpr std::uint64_t commit_reserve=std::uint64_t(6)<<30,commit_floor=std::uint64_t(2)<<30,texture_floor=std::uint64_t(1)<<30;
@@ -3249,7 +3253,7 @@ std::optional<Renderer::TextureStep> Renderer::step_down_texture(std::uint64_t h
     const auto& source=*textures_[source_index].texture;
     if(!source.ready || !source.texture)return std::nullopt;
     const auto& desc=source.texture->getDesc();
-    const bool compressed=desc.format==nvrhi::Format::BC7_UNORM;
+    const bool compressed=desc.format==nvrhi::Format::BC7_UNORM || desc.format==nvrhi::Format::BC1_UNORM;
     const auto width=desc.width/2,height=desc.height/2;
     if(desc.mipLevels<2 || !width || !height || (compressed && (width%4 || height%4)))return std::nullopt;
     auto position=std::find_if(textures_.begin(),textures_.end(),[](const auto& slot) { return !slot.texture; });
@@ -3549,7 +3553,7 @@ void Renderer::poll_uploads(nvrhi::ICommandList* commands)
         it=texture_uploads_.erase(it);
     }
     // step_down_texture's copies: each level of the smaller from the next level down of the larger, whole
-    // subresources (a box would have to be whole BC7 blocks, which a 2x2 level is not). The sources are held
+    // subresources (a box would have to be whole BC blocks, which a 2x2 level is not). The sources are held
     // as shader resources (setPermanentTextureState), which nvrhi does not move, so they are moved here.
     if(!texture_steps_.empty()) {
         for(const auto& step:texture_steps_)commands->setTextureState(textures_[step.index].texture->texture,nvrhi::AllSubresources,nvrhi::ResourceStates::CopyDest);
@@ -3798,9 +3802,11 @@ void Renderer::release_targets()
     display_depth_ = nullptr;
 }
 
-void Renderer::resize(unsigned width, unsigned height)
+bool Renderer::resize(unsigned width, unsigned height)
 {
-    if (!width || !height || (width == width_ && height == height_)) return;
+    if (!width || !height || (width == width_ && height == height_)) return true;
+    // Until then the picture keeps its size and the window stretches it.
+    if(swap_chain_held()) return false;
     // What the resize lets go of must not reach NVRHI's root signature cache while workers use it.
     finish_pipelines(true);
     release_targets();
@@ -3817,7 +3823,10 @@ void Renderer::resize(unsigned width, unsigned height)
         make_swapchain();
     }
     make_targets();
+    return true;
 }
+
+bool Renderer::swap_chain_held() const {return loading_screen_ && shader_reload_->building();}
 
 std::optional<std::pair<std::size_t,std::size_t>> Renderer::pipeline_progress() const {
     if(const auto progress=shader_reload_->building()) return std::pair{progress->done,progress->total};
@@ -3825,8 +3834,11 @@ std::optional<std::pair<std::size_t,std::size_t>> Renderer::pipeline_progress() 
 }
 
 // Swaps in the pipelines the workers have built; with wait, waits for them. False while some are still building.
+void Renderer::start_pipelines() {shader_reload_->hold_build(false);}
+
 bool Renderer::finish_pipelines(bool wait) {
     if(!shader_reload_->building()) return true;
+    shader_reload_->hold_build(false); // whatever asks for them: nothing waits on workers that are held
     const auto built=shader_reload_->finish_build(wait);
     if(!built) return false;
     Microsoft::WRL::ComPtr<ID3D12Device9> control;
@@ -4353,7 +4365,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         light_constants.hair_more={hair_settings.ambient,hair_settings.volume,hair_settings.tint,hair_settings.scattering};
         if(hair_settings.styled) {
             light_constants.hair_style={1,hair_settings.streaks,hair_settings.strands,0};
-            light_constants.hair_rim={hair_settings.rim,6-5*hair_settings.rim_width,.7f*hair_settings.rim_color,0};
+            light_constants.hair_rim={hair_settings.rim,6-5*hair_settings.rim_width,.7f*hair_settings.rim_color,hair_settings.rim_sky-1};
         }
     }
     // Volumetric fog only lies over a region's sky; it is built once the shadow maps are drawn, below.
@@ -8269,7 +8281,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         const bool any_face=click && std::exchange(pointer.click_any,false);
         const bool worn=click && std::exchange(pointer.click_worn,false);
         const auto pickable=[&](const Instance& instance) {
-            return instance.touchable || instance.commerce_click || (any_face && !instance.avatar && !instance.hud) ||
+            return instance.touchable || instance.commerce_click || (!click && !camera_pick && instance.sit_click && !instance.click_ignore) || (any_face && !instance.avatar && !instance.hud) ||
                    (any_face && worn && instance.avatar && instance.avatar_self && !instance.hud && instance.selection.root);
         };
         const auto pixel=camera_pick ? *std::exchange(pointer.camera_pixel,std::nullopt) : click ? *std::exchange(pointer.click_pixel,std::nullopt) : *hover_pixel;
@@ -8320,7 +8332,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                         const bool unseen=!camera_pick && (instance.touchable || instance.commerce_click) &&
                             (material.surface ? material.surface->base_color[3] : material.color.w)<=0;
                         if(!camera_pick && pickable(instance) && f<=255) {
-                            WorldTouchPick hit{instance.id,instance.render_identity,{},instance.commerce_click ? WorldHover::commerce : WorldHover::touch};
+                            WorldTouchPick hit{instance.id,instance.render_identity,{},instance.commerce_click ? WorldHover::commerce : instance.sit_click ? WorldHover::sit : WorldHover::touch};
                             hit.surface.face=std::int32_t(f);
                             pointer.faces.push_back(hit);
                             token=std::uint32_t(pointer.faces.size());

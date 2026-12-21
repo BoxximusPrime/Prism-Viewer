@@ -54,7 +54,7 @@ private:
 };
 
 enum class Source : std::uint8_t { recent, inventory, library, local, scene };
-enum class Target : std::uint8_t { diffuse, sculpt, projector, profile, outfit_photo, wearable, wearable_alpha, normal, specular, material, parcel_snapshot, parcel_media }; // profile: a picture in Edit Profile; outfit_photo: an outfit or collection set; wearable: a texture of a worn wearable (wearable_alpha: of an alpha); normal, specular: a face's legacy material maps; material: a face's PBR material (material items instead of textures); parcel_snapshot, parcel_media: About Land's snapshot and media texture
+enum class Target : std::uint8_t { diffuse, sculpt, projector, profile, outfit_photo, wearable, wearable_alpha, normal, specular, material, parcel_snapshot, parcel_media, environment }; // profile: a picture in Edit Profile; outfit_photo: an outfit or collection set; wearable: a texture of a worn wearable (wearable_alpha: of an alpha); normal, specular: a face's legacy material maps; material: a face's PBR material (material items instead of textures); parcel_snapshot, parcel_media: About Land's snapshot and media texture; environment: a sky's or water's texture in the Environment window or editor
 
 // One texture the window offers.
 struct Entry {

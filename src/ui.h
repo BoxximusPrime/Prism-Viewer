@@ -7,6 +7,7 @@
 #include "login_storage.h"
 #include "login_cards.h"
 #include "grid_status.h"
+#include "release_check.h"
 #include "frame_stats.h"
 #include "resource_monitor.h"
 #include "feature_costs.h"
@@ -68,7 +69,11 @@ class UiSliderReach;
 class ColorPicker;
 class ScriptEditor;
 class NotecardEditor;
+class EnvironmentWindow;
+struct EnvironmentLand;
+class EnvironmentEditor;
 struct Camera;
+namespace environment {class Control;struct Layer;}
 namespace avatar {struct LookTarget;struct NameplateAnchor;struct WornAttachment;struct SoleMeasurement;struct HeldAvatar;class AvatarPreviews;}
 namespace avatar::hud {struct View;}
 namespace world {struct HoverTextPlacement;}
@@ -160,6 +165,9 @@ public:
     // Every avatar's eyes on the camera while photo mode is open with Eye contact on.
     bool photo_eye_contact() const {return photo_mode() && photo_.eyes;}
     bool photo_wanted() const {return photo_.shot;}
+    // Its Full resolution: the scene at the window's size while the mode is open, whatever resolution scaling says.
+    // Antialiasing runs as it did, DLSS as DLAA. Saved, since it is a choice about the machine and not one picture.
+    bool photo_full_resolution() const {return photo_mode() && photo_.full;}
     // Pose studio (ui_pose_studio.cpp): the window over the studio main.cpp owns, refreshed once a frame after the studio
     // has the frame's skeleton; the handles' tool and axes, and whether they show.
     void set_pose_studio(pose::Studio*);
@@ -187,7 +195,8 @@ public:
     void set_graphics_settings(const GraphicsSettings&);
     void show_graphics_preset(const GraphicsSettings&);
     // Settings offers only what the GPU can run (Renderer::graphics_support); cheap when nothing changed, so each frame.
-    void set_graphics_support(const GraphicsSupport&);
+    // scaling_follows: resolution scaling nobody has chosen is on at half size while DLSS is the method and runs.
+    void set_graphics_support(const GraphicsSupport&,bool scaling_follows=true);
     void show_running_generator();
     bool show_look_targets() const;
     // Settings > Performance > Render thread: draw each frame on its own thread (the frame loop in main.cpp).
@@ -200,7 +209,8 @@ public:
     }
     void set_nameplates(std::span<const avatar::NameplateAnchor>,const Camera&,unsigned width,unsigned height,const session::Uuid& self);
     // The anchors of the avatars around you, for the radar; `self` is the own avatar.
-    void set_radar(std::span<const avatar::NameplateAnchor>,const Camera&,const session::Uuid& self);
+    // typing: the avatars typing in local chat now (the mini radar marks their lines).
+    void set_radar(std::span<const avatar::NameplateAnchor>,const Camera&,const session::Uuid& self,std::span<const session::Uuid> typing={});
     // Floating text over prims (llSetText). Sized and placed in fractions of the window's height, so the
     // text covers the same part of the view at any resolution or DPI; HUD text also follows the HUD zoom.
     void set_hover_texts(std::span<const world::HoverTextPlacement>,const Camera&,const avatar::hud::View&,unsigned width,unsigned height);
@@ -236,6 +246,10 @@ public:
     bool shape_editor_open() const {return shape_visible_;}
     // The shared colour picker window (ui_color_picker.h): open it with a ColorPickerRequest.
     ColorPicker& color_picker();
+    // The person's own environment layers and settings items (environment_control.h); main.cpp draws its layers.
+    environment::Control& environment();
+    // Opens a settings file in the environment editor (offline checks: --environment-edit).
+    bool edit_environment_file(const std::filesystem::path&);
     // Build mode lasts exactly as long as the build window is open.
     bool build_mode() const {return build_visible_;}
     void set_build_mode(bool on,const char* tool="edit");
@@ -455,6 +469,10 @@ public:
     // The Dev menu's actions, by name (Agent control aside): the menu and agent control's dev_action both run them here.
     static std::vector<std::string> dev_actions();
     bool run_dev_action(std::string_view name);
+    // Layout reuse (third_party/rmlui/README.md): whether it is on, and the windows and other positioned elements laid
+    // out and left as they were since startup. Dev action layout_reuse turns it off and on, to measure it.
+    struct LayoutReuse {bool on=true;std::uint64_t formatted=0,reused=0;};
+    static LayoutReuse layout_reuse();
     // Agent control's view of the interface (ui_agent.cpp): the windows on screen, a window's elements, clicks and typing
     // (an empty string when done, else why not; what would act on the grid as the person is refused), and local chat.
     nlohmann::json agent_windows() const;
@@ -573,10 +591,14 @@ private:
     bool open_spell_menu(Rml::Vector2f point);
     void spell_menu_event(Rml::Element* option);
     std::unique_ptr<Rml::ElementInstancer> color_surface_instancer_;
+    std::unique_ptr<Rml::ElementInstancer> day_timeline_instancer_;
     std::unique_ptr<ColorPicker> color_picker_;
     std::unique_ptr<Rml::ElementInstancer> code_editor_instancer_;
     std::unique_ptr<ScriptEditor> script_editor_;
     std::unique_ptr<NotecardEditor> notecard_editor_;
+    std::unique_ptr<environment::Control> environment_control_;
+    std::unique_ptr<EnvironmentWindow> environment_window_;
+    std::unique_ptr<EnvironmentEditor> environment_editor_;
     std::vector<Rml::byte> font_code_;
     UiProbeRenderer probe_;
     UiSystem system_;
@@ -595,6 +617,8 @@ private:
     Rml::ElementDocument* element_picker_ = nullptr;
     Rml::ElementDocument* teleport_error_document_ = nullptr;
     Rml::ElementDocument* friend_request_document_ = nullptr;
+    Rml::ElementDocument* graphics_notice_document_ = nullptr;
+    bool graphics_notice_waiting_=false; // behind the crash notice
     session::Uuid friend_request_peer_{};
     bool initialized_ = false, com_owned_ = false, settings_visible_ = true, login_visible_ = false;
     bool setting_login_fields_ = false;
@@ -793,6 +817,8 @@ private:
         float scroll=0.f;
         // Text selected in the history (ui_chat_selection.h): where the press began and where the drag is now.
         std::optional<chat_selection::Point> sel_anchor,sel_caret;
+        // The window's layout (UiWindow::LayoutSerial) the selection's boxes were last placed over.
+        unsigned sel_painted_layout=~0u;
         bool sel_dragging=false,sel_moved=false;
         bool requested=false, profile_received=false;
         std::chrono::steady_clock::time_point profile_retry{};
@@ -1027,6 +1053,14 @@ private:
     void open_licenses();
     void render_licenses();
     bool about_event(Rml::Event&);
+    // A newer release on GitHub (ui_about.cpp): looked for while the login screen shows, and by Help > Check for updates.
+    enum class UpdateState { idle, checking, current, failed };
+    ReleaseCheck release_check_;
+    UpdateState update_state_=UpdateState::idle;
+    std::string update_version_; // the newer version, empty when none is known
+    std::chrono::steady_clock::time_point update_next_check_{};
+    void update_release_check();
+    void render_release_check();
     // Teleport History (ui_teleport_history.cpp).
     struct TeleportHistoryState {
         bool open=false,was_teleporting=false,arrival_teleport=false;
@@ -1298,6 +1332,7 @@ private:
         float yaw=0,pitch=0;           // degrees from where the camera looks
         PhotoGrade grade;              // the look panel, kept from one visit to the next
         bool eyes=false;               // Eye contact
+        bool full=true;                // Full resolution
         int aspect=0,guide=0;          // the picture's shape and the guide laid over it
         bool bare=false,adjusting=false,syncing=false,shot=false,cutout=false;
         float aperture=0,focus=5;      // the aperture control's place, 0 for Off; metres to a focus set by hand
@@ -1309,6 +1344,9 @@ private:
         std::array<int,2> pointer{-1,-1};
         unsigned width=0,height=0;int laid_aspect=-1,laid_guide=-1;  // what the frame and guides were last laid out for
         std::optional<lighting::Preset> time_before;std::optional<float> day_before;  // the sky to go back to
+        // A sky, water or day picked here: the person's own environment as it was before (null: none), put back on leaving.
+        bool env_picked=false,env_shown=false,env_opened=false;std::shared_ptr<environment::Layer> local_before;
+        bool shared=false;             // Region: the person's own environment is set aside for the pictures
     } photo_;
     float sky_day_position_=.5f;
     std::vector<std::future<bool>> photo_saves_; // false: the picture could not be written
@@ -1321,6 +1359,8 @@ private:
     void sync_photo_controls();
     void update_photo_mode();
     void follow_photo_day(float position);
+    void hold_photo_environment();
+    void open_photo_environment(int kind);
     void toggle_world_freeze();
     void cycle_photo_guide();
     void toggle_photo_controls();
@@ -1411,7 +1451,7 @@ private:
     void note_area_properties(const session::ObjectProperties&);
     bool area_search_event(Rml::Event&);
     bool radar_visible_=false,radar_mini_visible_=false,radar_vip_open_=false,radar_vip_shown_=false,radar_mini_locked_=false;
-    struct RadarAvatar {session::Uuid id{};float x=0,y=0,z=0;std::string first,last;};
+    struct RadarAvatar {session::Uuid id{};float x=0,y=0,z=0;std::string first,last;bool typing=false;};
     std::vector<RadarAvatar> radar_avatars_;
     std::array<float,3> radar_origin_{};
     std::vector<std::string> radar_vip_;
@@ -1654,6 +1694,7 @@ private:
     std::function<bool(const session::Uuid&)> edit_worn_;
     std::function<void()> rebuild_shaders_,replay_rez_;
     bool preparing_=false; int prepare_percent_=-1;
+    std::chrono::steady_clock::time_point prepare_since_{}; // the panel waits a second, so a build from the driver's cache does not flash it
     std::optional<session::CommerceObject> stand_target_;
     bool ground_sitting_=false;
     // Hover height while sitting on an object (ui_hover_height.cpp): set to 0 on the sit and put back on standing, the
@@ -1857,6 +1898,24 @@ private:
     void select_texture_entry(const picker::Entry&);
     void close_texture_picker(bool keep);
     picker::Reply texture_picker_request(picker::Request::Action,const session::Uuid& texture={},bool local=false);
+    // The Environment window and editor (ui_environment_glue.cpp, doc/environment-ui.md).
+    void bind_environment(Rml::ElementDocument*);
+    void update_environment();
+    void open_environment(std::optional<int> tab); // an EnvironmentWindow::Tab
+    bool open_environment_item(const std::string& inventory_id); // a settings item in the editor; false for other items
+    bool is_environment_item(const std::string& inventory_id);
+    void environment_item_action(const std::string& action,const std::string& inventory_id); // the inventory menu's Use, Parcel, Region
+    picker::Reply environment_texture_picker(picker::Request::Action,const session::Uuid& texture);
+    struct EnvironmentTexture {std::string title;session::Uuid was{};std::function<void(const session::Uuid&)> chosen;std::vector<std::pair<std::string,session::Uuid>> quick;}; // quick: buttons beside None
+    EnvironmentTexture environment_texture_;
+    EnvironmentLand environment_land() const; // where the agent stands
+    void environment_notice(std::string message); // in the inventory window's status line
+    std::uint64_t environment_failure_=0; // the last Control::apply_failure told of
+    session::Session* environment_session_=nullptr;
+    std::uint64_t environment_menu_key_=~0ull;
+    std::vector<std::uint64_t> environment_shared_tickets_; // inventory menu Apply to Parcel/Region changes still running
+    bool environment_parcel_rights_=false; // the agent's parcel's environment can be changed, asked about once a second
+    std::chrono::steady_clock::time_point environment_rights_at_{};
     std::vector<picker::Entry> local_texture_entries() const;
     std::vector<picker::Entry> texture_source_entries(picker::Source) const;
     void add_local_texture_files();
@@ -1943,6 +2002,8 @@ private:
     void hide_gesture_suggestions();
     std::optional<lighting::Preset> time_of_day_;
     std::optional<float> day_position_; // the Time of Day window's choice, while it is in use
+    float day_slider_=-1,day_fine_=0;std::array<std::string,2> day_labels_; // what the window's sliders and their labels show
+    std::chrono::steady_clock::time_point day_labels_at_{};
     bool time_visible_=false;
     float camera_smoothing_=0;
     void set_camera_smoothing(float);
@@ -2046,7 +2107,12 @@ private:
 public:
     // On the launch after a crash: says the viewer closed unexpectedly, with a button that opens its report's folder.
     void show_crash_notice(const std::filesystem::path& report);
+    // graphics_notice.h: asks once per notice whether to reset the graphics settings, after any crash notice.
+    void offer_graphics_reset();
 private:
+    void show_graphics_notice();
+    void close_graphics_notice();
+    void reset_graphics_preferences(); // every graphics.* preference back to a first run's
     void text(const char* id, const std::string& value);
     void text(Rml::Element* element, const std::string& value);
     // interactive: false leaves the links as plain coloured text (the local chat overlay).

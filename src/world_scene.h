@@ -40,7 +40,7 @@ public:
     struct LightCounts { std::size_t total=0, projectors=0, deferred=0; std::uint64_t overflow=0; };
     // How many textures, PBR materials and legacy materials a scene keeps a record of: a bound on a scene gone
     // wrong, not a budget. A record is a few hundred bytes. The image behind it is the texture budget's to bound
-    // (trim_textures: stepped down, or shown at its floor) and the objects that ask for it are the simulator's.
+    // (press_textures: stepped down to its floor) and the objects that ask for it are the simulator's.
     // These were shares of the world RAM pool (its limit / 4096, and / 2048 for materials), and that pool follows
     // free commit. With the page file unable to grow it came to 42 MB, 10,400 textures, in a scene that held
     // 14,300: every texture that arrived from then on was refused a record, and its faces drew untextured for
@@ -406,49 +406,57 @@ private:
     std::unordered_map<SceneId,Flexing> flexing_;
     std::chrono::steady_clock::time_point flexible_clock_{};
     using TextureQueue=std::list<TextureKey>;
+    // One record for each texture the scene shows, with two numbers that say where it stands: `held`, the largest
+    // side of the image on the GPU, and `wanted`, what the scan asks of it by its size on screen. What it should
+    // hold now is `wanted` less the levels pressure takes off (texture_goal). Below that, it asks for a larger
+    // image, the first image before anything else; a level or more above it under pressure, it is stepped down in
+    // place. It is never dropped while something in view uses it. The old viewer's texture: a current and a
+    // desired discard level, and one bias.
+    // Until 2026-12-19 a record kept which request it held, which size it had asked for, which was resident and
+    // which was uploading, each with its own flags (refining, preview, stepped, evicted, residency_full and a
+    // first-paint request beside the real one), and the scan made requests of its own beside the scene's.
     struct TextureResource {
         std::uint64_t serial=0;
-        std::uint64_t request_revision=0;
         std::set<SceneId> dependents, sculpt_dependents, projector_dependents;
+        // What is shown, and the copy on its way to replace it: an image uploading, or a step down (`stepping`).
         std::uint64_t handle=no_texture, pending_handle=no_texture;
-        streaming::Status status;
-        texture::Assets::Handle request;
-        unsigned detail=2048, variant=0, requested_detail=0, requested_variant=0;
+        // Largest side of each, and of the encoded images they were decoded from (0 when not known): held whole,
+        // there is nothing larger to ask for. Whether each is a download's own preview, shown before the rest.
+        unsigned held=0,pending=0,source=0,pending_source=0;
+        bool held_preview=false,pending_preview=false,stepping=false;
+        // The sampling its images are prepared for (a sculpt map's are exact).
+        unsigned variant=0;
+        // From the scan: the size wanted of it, how much it matters, whether it is in view and when it last was
+        // (in scans). `self`: used by the player's own avatar or HUD, which pressure takes nothing from.
+        unsigned wanted=2048;
         int priority=0;
-        bool refining=false, preview=false;
-        std::shared_ptr<const texture::Image> image;
+        bool visible=true, self=false;
+        std::uint64_t last_visible=0;
+        // The one request out, for `asked` pixels (0: none), and what it reserves of the texture budget until its
+        // image is uploaded or it is let go (forget_request). `status` is the last request's.
+        texture::Assets::Handle request;
+        unsigned asked=0;
+        std::uint64_t reserved=0;
+        streaming::Status status;
         std::chrono::steady_clock::time_point retry{};
         std::chrono::steady_clock::time_point requested_at{};
-        std::uint64_t required_bytes=0, last_visible=0;
+        // No more than `limit` is asked for until `limit_until`: the next size up had no memory or no room.
+        unsigned limit=0;
+        std::chrono::steady_clock::time_point limit_until{};
         TextureQueue::iterator work;
-        bool queued=false, opaque=true, residency_full=false, visible=true, evicted=false;
+        // Queued for service_texture, or parked until a streamer completion hint (download) or copy fence (upload).
+        bool queued=false, downloading=false, uploading=false;
+        bool opaque=true;
         // The resident image has alpha that can be drawn as a cutout (texture::Image::alpha_mask).
         bool mask=false;
         // Not opaque, and what it shows runs across it rather than down it (texture::strands_across): hair's strands.
         bool strands_across=false;
-        // Used by the player's own avatar or HUD: self tier, full resolution, budget priority.
-        bool self=false;
-        // Parked until a streamer completion hint (download) or copy fence (upload).
-        bool downloading=false, uploading=false;
-        unsigned next_detail=128;
-        bool next_visible=false;
-        // Largest side of the image that is resident (handle) and of the one being uploaded
-        // (pending_handle), and of the encoded images they were decoded from (0 when not known).
-        // An image that was decoded and then refused room is neither.
-        unsigned resident_dimension=0,resident_source=0,pending_dimension=0,pending_source=0;
-        // The sampling they were prepared for, and whether each is a download's preview.
-        unsigned resident_variant=0,pending_variant=0;
-        bool resident_preview=false,pending_preview=false;
-        // request_revision when the image being uploaded (pending_handle) was taken.
-        std::uint64_t pending_revision=0;
-        // First paint: a 128-pixel image kept on its way beside a larger one the scan asked for while
-        // nothing of the texture is shown, and shown as that one's preview if it arrives first.
-        texture::Assets::Handle first_paint;
-        std::uint64_t visibility_epoch=0;
-        // Stepped down a level in place for room (trim_textures, Renderer::step_down_texture): out of view it
-        // stays so; it grows again in view, and only with room to spare. stepping_bytes: what the step frees
-        // once its copy is swapped in (pending_handle), counted as freed until then.
-        bool stepped=false; std::uint64_t stepping_bytes=0;
+        // Wants a larger image and there is no room for one: it presses (press_textures) and does not ask.
+        bool starved=false;
+        // Given up whole, out of view, at the last resort (press_textures); back in view or with room to spare.
+        bool evicted=false;
+        // What is held is out of date (a local file saved again): uploaded again at the same size.
+        bool stale=false;
         // The player's own, kept resident with nothing using it until `linger_until` (linger_texture).
         bool lingering=false;
         std::chrono::steady_clock::time_point linger_until{};
@@ -511,7 +519,14 @@ private:
     void bind_texture_to(SceneId object_id, const TextureKey& key, const TextureResource& texture);
     void bind_texture(const TextureKey& key, const TextureResource& texture);
     void update_texture_visibility(Renderer& renderer, const Camera& camera, std::chrono::steady_clock::time_point now);
-    void trim_textures(Renderer& renderer, std::chrono::steady_clock::time_point now);
+    void forget_request(TextureResource& resource);
+    int texture_priority(const TextureResource& resource) const;
+    unsigned texture_goal(const TextureResource& resource,std::chrono::steady_clock::time_point now) const;
+    unsigned texture_aim(const TextureResource& resource,std::chrono::steady_clock::time_point now) const;
+    bool wake_texture(TextureResource& resource,std::chrono::steady_clock::time_point now,bool room,bool spare);
+    void service_texture(const TextureKey& key,TextureResource& resource,WorldWorker& worker,Renderer& renderer,
+                         const streaming::AssetClient& assets,std::chrono::steady_clock::time_point now);
+    void press_textures(Renderer& renderer, std::chrono::steady_clock::time_point now);
     bool attach_material(const session::Uuid& id,SceneId object_id);
     void schedule_material(const session::Uuid& id);
     bool attach_legacy(const session::Uuid& id,SceneId object_id);
@@ -604,17 +619,21 @@ private:
     unsigned texture_visibility_textures_=0,texture_visibility_lights_=0;
     std::uint64_t visibility_clock_ = 0, texture_evictions_ = 0, texture_step_downs_ = 0;
     std::vector<SceneId> visibility_occluded_; // Renderer::occluded_objects as the scan being listed began
-    // The largest size newly asked for (SceneStreaming::Input::detail_cap). Halved, at most every three
-    // seconds, while textures in view are being given up or cannot be given room; doubled again when
-    // nothing has been pressed for texture_cap_hold_ and a quarter of the budget is free. The wait
-    // doubles each time the cap comes down and starts over once the cap has held at full size.
-    unsigned texture_detail_cap_=2048;
-    std::chrono::steady_clock::time_point texture_cap_changed_{};
-    std::chrono::seconds texture_cap_hold_{30};
-    // trim_textures: when its walks are next made (at once after a pass that gave something up or was
-    // refused), and what the last pass found, for the frames between.
+    // How short of room textures are, in levels taken off what the scan wants (press_textures, texture_goal): 0 to
+    // max_texture_pressure. When it was last worked out, last rose, and how long it then holds before it may fall;
+    // whether it has fallen since it last rose (a rise after that doubles the hold).
+    float texture_pressure_=0;
+    std::chrono::steady_clock::time_point texture_pressure_at_{},texture_pressure_rose_{};
+    std::chrono::seconds texture_pressure_hold_{10};
+    bool texture_pressure_fell_=false;
+    // When a texture in view, and when one of the player's own, last wanted a larger image with no room for it.
+    std::chrono::steady_clock::time_point texture_starved_{},texture_self_starved_{};
+    // What the requests now out will need of the texture budget when they arrive (TextureResource::reserved).
+    std::uint64_t texture_inflight_=0;
+    // press_textures: the last texture it looked at for a level to give up, and when its last resort next looks
+    // for something out of view to give up whole.
+    std::optional<TextureKey> texture_step_cursor_;
     std::chrono::steady_clock::time_point next_texture_trim_{};
-    bool texture_pressed_=false;
     std::uint64_t texture_ready_us_=0,max_texture_ready_us_=0;
     std::uint64_t light_overflow_=0;
     Camera offline_camera_;
@@ -627,7 +646,6 @@ private:
     std::chrono::steady_clock::time_point membership_opened_{};
     std::vector<SceneChange> held_removals_;
     unsigned membership_held_=0;
-    bool eviction_refused_=false; // trim_textures found a victim the renderer would not let go of yet
     bool membership_draining_=false; // the last batch ran out of time; the next update goes on with it
     streaming::AssetClient streaming_assets_;
     std::uint64_t texture_serial_=0;

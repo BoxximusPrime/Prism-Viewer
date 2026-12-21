@@ -70,6 +70,7 @@ struct ShaderReload::Device : nvrhi::RefCounter<nvrhi::IDevice> {
     std::size_t next=0,done=0,failed=0;
     std::unordered_set<std::size_t> cached_keys;  // root signatures a finished job of this build holds in NVRHI's cache
     std::atomic<bool> deferring=false; bool rebuilding=false;
+    bool held=false;  // workers take no job yet (hold_build); build_mutex
     Clock::time_point build_started;
     std::vector<std::jthread> workers;
 
@@ -91,7 +92,7 @@ struct ShaderReload::Device : nvrhi::RefCounter<nvrhi::IDevice> {
             Job* job=nullptr;
             {
                 std::unique_lock lock(build_mutex);
-                if(!build_wake.wait(lock,stop,[&]{return next<jobs.size();})) return;
+                if(!build_wake.wait(lock,stop,[&]{return !held && next<jobs.size();})) return;
                 job=&jobs[next++];
             }
             bool known; {std::scoped_lock lock(build_mutex);known=cached_keys.contains(job->key);}
@@ -436,6 +437,10 @@ nvrhi::IDevice* ShaderReload::device() const {return device_.Get();}
 void ShaderReload::defer_pipelines(bool on) {
     device_->deferring=on;
     if(!on) device_->build_done.notify_all();
+}
+void ShaderReload::hold_build(bool on) {
+    {std::scoped_lock lock(device_->build_mutex);if(device_->held==on)return;device_->held=on;}
+    if(!on) device_->build_wake.notify_all();
 }
 bool ShaderReload::rebuild_pipelines() {return device_->rebuild();}
 std::optional<ShaderReload::Progress> ShaderReload::building() const {return device_->progress();}

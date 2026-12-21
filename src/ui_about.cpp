@@ -16,7 +16,7 @@ std::string encode(std::string_view text) {return Rml::StringUtilities::EncodeRm
 }
 
 void Ui::bind_about(Rml::ElementDocument* document) {
-    for(const char* id:{"menu-help","menu-about","about-copy","about-logs","menu-licenses","licenses-list"})document->GetElementById(id)->AddEventListener("click",this);
+    for(const char* id:{"menu-help","menu-about","about-copy","about-logs","menu-licenses","licenses-list","menu-update","login-update"})document->GetElementById(id)->AddEventListener("click",this);
     for(const char* id:{"about","licenses"})document->GetElementById(id)->AddEventListener("windowclose",this);
 }
 
@@ -87,8 +87,37 @@ void Ui::open_licenses() {
     render_licenses();
 }
 
+void Ui::render_release_check() {
+    if(!document_)return;
+    const bool newer=!update_version_.empty();
+    text("menu-update-label",newer ? "Get Prism "+update_version_ : std::string("Check for updates"));
+    text("menu-update-state",newer || update_state_==UpdateState::idle ? "" : update_state_==UpdateState::checking ? "Checking" :
+        update_state_==UpdateState::current ? "Up to date" : "Couldn't check");
+    text("login-update",newer ? "Get Prism "+update_version_ : std::string());
+    kept_element("login-update")->SetClass("gone",!newer);
+}
+
+void Ui::update_release_check() {
+    const auto now=std::chrono::steady_clock::now();
+    if(session_ && login_page_shown_ && now>=update_next_check_) {release_check_.request();update_next_check_=now+std::chrono::hours(1);}
+    if(auto result=release_check_.take()) {
+        if(result->ok)update_version_=std::move(result->newer);
+        // Only a check asked for in the menu says how it went.
+        if(update_state_==UpdateState::checking)update_state_=result->ok ? UpdateState::current : UpdateState::failed;
+        render_release_check();
+    }
+}
+
 bool Ui::about_event(Rml::Event& event) {
     const auto& id=event.GetCurrentElement()->GetId();const auto type=event.GetType();
+    if(id=="menu-update" || id=="login-update") {
+        if(type!="click")return true;
+        if(!update_version_.empty()) {
+            kept_element("menu-help-popup")->SetClass("gone",true);sync_top_menus();
+            ShellExecuteW(window_,L"open",release_page,nullptr,nullptr,SW_SHOWNORMAL);
+        } else {update_state_=UpdateState::checking;release_check_.request();render_release_check();} // the menu stays open to show the answer
+        return true;
+    }
     if(id=="menu-licenses") {if(type=="click"){kept_element("menu-help-popup")->SetClass("gone",true);sync_top_menus();open_licenses();}return true;}
     if(id=="licenses") {
         // The text can be long, and every window's contents are laid out with the HUD: it goes when the window closes.

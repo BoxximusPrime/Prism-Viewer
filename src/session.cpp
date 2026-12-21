@@ -8,6 +8,7 @@
 #include "outfit_sync.h"
 #include "session_capabilities.h"
 #include "session_environment.h"
+#include "llsd_binary.h"
 #include <windows.h>
 #include <shlobj.h>
 #include <share.h>
@@ -156,6 +157,7 @@ bool Session::start(LoginInput input)
         wipe(answer_token_); camera_.reset(); input_.reset(); money_balance_.reset(); last_packet_ticks_=0; appearance_service_flags_=0; mesh_endpoint_.reset(); texture_endpoint_.reset(); legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); appearance_endpoint_.reset();
         asset_stop_=std::stop_source{}; mesh_capability_flags_ = 0; legacy_material_capability_flags_=0; logout_ = false;
         tasks_out_.clear(); tasks_in_.clear(); update_script_endpoint_.reset(); update_agent_script_endpoint_.reset(); update_notecard_task_endpoint_.reset(); update_notecard_agent_endpoint_.reset();
+        update_settings_task_endpoint_.reset(); update_settings_agent_endpoint_.reset(); region_rights_.reset(); environment_results_.clear();
         modify_material_endpoint_.reset(); object_media_endpoint_.reset(); parcel_properties_endpoint_.reset(); experience_info_endpoint_.reset(); find_experience_endpoint_.reset(); environment_endpoints_.reset(); remote_parcel_endpoint_.reset(); land_resources_endpoint_.reset(); simulator_features_endpoint_.reset(); script_definitions_endpoint_.reset();
         wearable_save_out_.reset(); wearable_save_result_.reset(); wearable_save_busy_=false; asset_upload_out_.reset(); asset_upload_in_.reset();
         wearable_create_out_.reset(); wearable_create_pending_=0; wearable_created_.reset();
@@ -523,6 +525,12 @@ std::string llsd_u32(std::uint32_t value) {
     return out;
 }
 std::string llsd_vec(const Vec3& v) {return std::format("<array><real>{}</real><real>{}</real><real>{}</real></array>",v[0],v[1],v[2]);}
+// llsd::format_xml writes a whole document; a value inside another map is what lies between its <llsd> tags.
+std::string llsd_inner_xml(const std::string& document) {
+    const auto start=document.find("<llsd>"),end=document.rfind("</llsd>");
+    if (start==document.npos || end==document.npos || end<start+6) return document;
+    return document.substr(start+6,end-start-6);
+}
 // The experiences in a GetExperienceInfo or FindExperienceByName reply.
 std::vector<std::pair<Uuid,std::string>> experience_keys(const HttpResult& reply) {
     std::vector<std::pair<Uuid,std::string>> out;
@@ -583,35 +591,106 @@ bool Session::can_change_parcel_environment()
 }
 bool Session::change_parcel_environment(ParcelEnvironmentChange change)
 {
-    if (!can_change_parcel_environment() || change.local_id<0) return false;
-    return object_job([this,change=std::move(change)](std::stop_token stop) {
-        std::shared_ptr<const EnvironmentCapabilities> endpoints;
-        {std::lock_guard lock(mutex_);endpoints=environment_endpoints_;}
-        if (!endpoints || !endpoints->extended) return;
-        const auto url=endpoint_with(*endpoints->extended,"?parcelid="+std::to_string(change.local_id));
-        if (!url) return;
+    if (change.local_id<0) return false;
+    EnvironmentChange next;next.parcel=change.local_id;next.reset=change.reset;next.asset=change.day_asset;next.name=std::move(change.day_name);
+    next.no_modify=change.no_modify;next.no_transfer=change.no_transfer;
+    // About Land keeps its offset in (0, 24] h, so 0 here still means "leave it".
+    if (change.day_length>0) next.day_length=change.day_length;
+    if (change.day_offset>0) next.day_offset=change.day_offset;
+    return queue_environment_change(std::move(next),true)!=0;
+}
+std::uint64_t Session::change_environment(EnvironmentChange change) {return queue_environment_change(std::move(change),false);}
+// ExtEnvironment PUT (DELETE for a reset), as the old viewer's coroUpdateEnvironment sends it: ?parcelid=N for a parcel
+// and trackno=T for one track; length, offset and (region only) altitudes only for the whole day; day_cycle inline or
+// day_asset with its day_name; flags always. Then the region's and parcel's environment are asked for again.
+std::uint64_t Session::queue_environment_change(EnvironmentChange change,bool about_land)
+{
+    if (change.track<-1 || change.track>4) return 0;
+    if (change.parcel<0) change.parcel=-1;
+    if (!change.reset && change.asset==Uuid{} && !change.day_cycle && !change.day_length && !change.day_offset && !(change.parcel<0 && change.altitudes)) return 0;
+    // The jobs run one at a time, some seconds after they are queued when media or scripts are slow to answer. A change is
+    // for the region (and the parcel there) the agent was in when it was made, never for one entered since.
+    std::shared_ptr<const EnvironmentCapabilities> endpoints;std::uint64_t ticket=0;
+    {
+        std::lock_guard lock(mutex_);
+        if (!chat_ready_ || logout_ || !environment_endpoints_ || !environment_endpoints_->extended) return 0;
+        endpoints=environment_endpoints_;ticket=++environment_tickets_;
+    }
+    const bool queued=object_job([this,change=std::move(change),about_land,ticket,endpoints=std::move(endpoints)](std::stop_token stop) {
+        bool moved=false;
+        {std::lock_guard lock(mutex_);moved=logout_ || environment_endpoints_!=endpoints;}
+        std::string query;
+        if (change.parcel>=0) query="?parcelid="+std::to_string(change.parcel);
+        if (change.track>=0) query+=(query.empty() ? "?trackno=" : "&trackno=")+std::to_string(change.track);
+        const auto url=moved ? std::nullopt : endpoint_with(*endpoints->extended,query);
+        std::string error;
         HttpResult reply;
-        if (change.reset) reply=https_delete(*url,stop,std::chrono::seconds(20));
+        if (moved) error="You left the region before the change was sent.";
+        else if (!url) error="This region does not take environment changes.";
+        else if (change.reset) reply=https_delete(*url,stop,std::chrono::seconds(20));
         else {
             std::string environment;
-            if (change.day_asset!=Uuid{}) environment+="<key>day_asset</key><uuid>"+inventory_uuid(change.day_asset)+"</uuid><key>day_name</key><string>"+xml_text(change.day_name)+"</string>";
-            if (change.day_length>0) environment+="<key>day_length</key><integer>"+std::to_string(change.day_length)+"</integer>";
-            if (change.day_offset>0) environment+="<key>day_offset</key><integer>"+std::to_string(change.day_offset)+"</integer>";
-            environment+="<key>flags</key><integer>"+std::to_string((change.no_modify ? 1 : 0)|(change.no_transfer ? 2 : 0))+"</integer>";
+            if (change.track<0) {
+                if (change.day_length && *change.day_length>0) environment+=std::format("<key>day_length</key><integer>{}</integer>",*change.day_length);
+                // An offset of 0 is sent too (the old viewer never sent it); a negative one as the same time of day after it.
+                if (change.day_offset) environment+=std::format("<key>day_offset</key><integer>{}</integer>",*change.day_offset<0 ? *change.day_offset%86400+86400 : *change.day_offset);
+                if (change.parcel<0 && change.altitudes) environment+="<key>track_altitudes</key>"+llsd_vec(*change.altitudes);
+            }
+            if (change.day_cycle) environment+="<key>day_cycle</key>"+llsd_inner_xml(llsd::format_xml(*change.day_cycle));
+            else if (change.asset!=Uuid{}) {
+                environment+="<key>day_asset</key><uuid>"+inventory_uuid(change.asset)+"</uuid>";
+                if (!change.name.empty()) environment+="<key>day_name</key><string>"+xml_text(change.name)+"</string>";
+            }
+            // LLSettingsBase's FLAG_NOMOD and FLAG_NOTRANS.
+            environment+=std::format("<key>flags</key><integer>{}</integer>",(change.no_modify ? 2 : 0)|(change.no_transfer ? 4 : 0));
             const auto body="<llsd><map><key>environment</key><map>"+environment+"</map></map></llsd>";
             reply=https_put(*url,text_bytes(body),HttpContent::llsd,stop,std::chrono::seconds(20));
         }
-        if (reply.error==HttpError::cancelled) return;
-        bool ok=reply.error==HttpError::none;
-        if (ok && !change.reset) {
-            const auto parsed=parse_llsd(std::string_view(reinterpret_cast<const char*>(reply.body.data()),reply.body.size()));
-            const auto* map=parsed ? std::get_if<Value::Object>(&parsed->data) : nullptr;
-            const auto success=map ? map->find("success") : Value::Object::const_iterator{};
-            if (map && success!=map->end()) if (const auto* value=std::get_if<bool>(&success->second.data)) ok=*value;
+        if (url) {
+            // The reply says success and, when it failed, why (message); a failed request's body may still say.
+            std::optional<bool> success;std::string message;
+            if (!reply.body.empty()) {
+                const auto parsed=parse_llsd(std::string_view(reinterpret_cast<const char*>(reply.body.data()),reply.body.size()));
+                if (const auto* map=parsed ? std::get_if<Value::Object>(&parsed->data) : nullptr) {
+                    if (const auto found=map->find("success");found!=map->end()) if (const auto* value=std::get_if<bool>(&found->second.data)) success=*value;
+                    if (const auto found=map->find("message");found!=map->end()) if (const auto* value=std::get_if<std::string>(&found->second.data)) message=*value;
+                }
+            }
+            if (reply.error==HttpError::cancelled) error="The change was cancelled.";
+            else if (reply.error!=HttpError::none)
+                error=!message.empty() ? message : reply.error==HttpError::status ? "The region refused the change (HTTP "+std::to_string(reply.status)+")." : std::string("The change could not reach the region.");
+            else if (success==false) error=message.empty() ? std::string("The region did not make the change.") : message;
         }
+        if (error.empty()) {std::lock_guard lock(mutex_);if (environment_refresh_) environment_refresh_();}
         std::lock_guard lock(mutex_);
-        if (!ok) parcel_update_error_="The parcel's environment was not changed.";
+        if (about_land) {if (!error.empty()) parcel_update_error_="The parcel's environment was not changed: "+error;return;}
+        environment_results_[ticket]=std::move(error);
+        while (environment_results_.size()>64) environment_results_.erase(environment_results_.begin());
     });
+    return queued ? ticket : 0;
+}
+std::optional<std::string> Session::environment_change_result(std::uint64_t ticket)
+{
+    std::lock_guard lock(mutex_);
+    const auto found=environment_results_.find(ticket);
+    if (found==environment_results_.end()) return std::nullopt;
+    auto error=std::move(found->second);environment_results_.erase(found);return error;
+}
+bool Session::can_change_region_environment()
+{
+    std::lock_guard lock(mutex_);
+    if (!chat_ready_ || logout_ || teleporting_ || !environment_endpoints_ || !environment_endpoints_->extended || !region_rights_) return false;
+    return region_rights_->manager || (session_agent_!=Uuid{} && region_rights_->owner==session_agent_);
+}
+std::int32_t Session::agent_parcel()
+{
+    std::lock_guard lock(mutex_);
+    return chat_ready_ && !logout_ && !teleporting_ && parcel_music_ ? parcel_music_->parcel_id : -1;
+}
+bool Session::can_save_settings()
+{
+    std::lock_guard lock(mutex_);
+    return chat_ready_ && !logout_ && update_settings_agent_endpoint_;
 }
 std::optional<std::string> Session::experience_name(const Uuid& id)
 {
@@ -1180,6 +1259,7 @@ std::pair<std::uint64_t,std::vector<Session::VoiceRegion>> Session::voice_region
     return {voice_revision_,std::move(regions)};
 }
 bool Session::teleporting() { std::lock_guard lock(mutex_); return teleporting_; }
+std::uint64_t Session::teleport_arrivals() { std::lock_guard lock(mutex_); return teleport_arrivals_; }
 std::optional<std::string> Session::teleport_status() { std::lock_guard lock(mutex_); if (!teleporting_) return std::nullopt; return teleport_label_; }
 Session::VoicePermission Session::voice_permission(std::uint64_t region) {
     std::lock_guard lock(mutex_);
@@ -1569,6 +1649,50 @@ ScriptSave Session::save_notecard(const Uuid& object,const Uuid& item,std::strin
     const auto second=transport_(*uploader,bytes,HttpContent::binary,combined.get_token(),std::chrono::seconds(60));
     if(second.error!=HttpError::none){save.failure=failed(second);return save;}
     return read_script_save(body(second));
+}
+ScriptSave Session::save_settings(const Uuid& object,const Uuid& item,std::string_view asset,std::stop_token stop) {
+    std::shared_ptr<const HttpsUrl> endpoint;std::stop_token session_stop;std::shared_ptr<Inventory> inventory;
+    const bool agent_item=object==Uuid{};
+    // A prim's settings go to the task capability (the old viewer posted them to the agent's).
+    {std::lock_guard lock(mutex_);endpoint=agent_item ? update_settings_agent_endpoint_ : update_settings_task_endpoint_;session_stop=asset_stop_.get_token();inventory=inventory_;}
+    ScriptSave save;
+    if(!endpoint){save.failure="This region does not offer saving environment settings.";return save;}
+    // The bytes as the old viewer uploads them: notation with its header line, and a closing NUL.
+    std::string text(asset);
+    if(!text.empty() && text.back()=='\0')text.pop_back();
+    if(text.starts_with('{'))text.insert(0,"<? llsd/notation ?>\n");
+    if(text.empty()){save.failure="There is nothing to save.";return save;}
+    if(text.size()+1>1024*1024){save.failure="The settings are too large to save.";return save;}
+    std::vector<std::uint8_t> bytes(text.begin(),text.end());bytes.push_back(0);
+    std::stop_source combined;
+    std::stop_callback caller(stop,[&]{combined.request_stop();});
+    std::stop_callback logout(session_stop,[&]{combined.request_stop();});
+    const auto failed=[](const HttpResult& result) {
+        if(result.error==HttpError::cancelled)return std::string("The save was cancelled.");
+        if(!result.body.empty())if(auto reason=read_upload_start(body(result)).error;!reason.empty() && reason!="The simulator did not accept the script." &&
+                                   reason!="The simulator's reply could not be read.")return reason;
+        return result.error==HttpError::status ? "The simulator refused the save (HTTP "+std::to_string(result.status)+")." : std::string("The save could not reach the simulator.");
+    };
+    const auto request=update_notecard_body(object,item); // the same {task_id, item_id} map
+    // As the old viewer: an upload that fails is tried twice more, a second apart, each with a new uploader.
+    for(int attempt=0;;++attempt) {
+        save=ScriptSave{};
+        const auto first=transport_(*endpoint,{reinterpret_cast<const std::uint8_t*>(request.data()),request.size()},HttpContent::llsd,combined.get_token(),std::chrono::seconds(30));
+        if(first.error!=HttpError::none){save.failure=failed(first);return save;}
+        const auto start=read_upload_start(body(first));
+        if(!start.error.empty()){save.failure=start.error=="The simulator did not accept the script." ? "The simulator did not accept the settings." : start.error;return save;}
+        const auto uploader=parse_https_url_utf8(start.uploader);
+        if(!uploader){save.failure="The simulator gave an upload address that cannot be used.";return save;}
+        const auto second=transport_(*uploader,bytes,HttpContent::binary,combined.get_token(),std::chrono::seconds(60));
+        if(second.error==HttpError::none)save=read_script_save(body(second));else save.failure=failed(second);
+        if(save.saved || second.error==HttpError::cancelled || attempt>=2)break;
+        std::mutex wait_mutex;std::condition_variable_any wait;std::unique_lock wait_lock(wait_mutex);
+        static_cast<void>(wait.wait_for(wait_lock,combined.get_token(),std::chrono::seconds(1),[]{return false;}));
+        if(combined.stop_requested()){save=ScriptSave{};save.failure="The save was cancelled.";return save;}
+    }
+    // The item's new asset shows once its folder is fetched again.
+    if(save.saved && agent_item && inventory)inventory->refresh_item_folder(inventory_uuid(item));
+    return save;
 }
 Session::NewFileResult Session::upload_new_file(std::string_view body,std::span<const std::uint8_t> bytes,bool send,std::optional<std::int32_t> price,std::stop_token stop) {
     std::shared_ptr<const HttpsUrl> endpoint;std::stop_token session_stop;
@@ -1963,6 +2087,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
     }
     state(State::connecting);
     bool changing_region=false;
+    bool arriving=false; // a teleport handed the agent over to a region not entered yet
     // Set once the login pass that restores the outfit's attachments has settled every item (AttachmentRestoreQueue).
     std::atomic_bool outfit_restored=false;
     // hover_ survives region handoff and is reset by start(), never shared across logins.
@@ -2052,12 +2177,16 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
             } catch (...) { /* Keep the current environment if the optional query fails. */ }
         }
     });
+    // A change this viewer made to the region's or parcel's environment asks for both again (queue_environment_change).
+    {std::lock_guard lock(mutex_);environment_refresh_=[&]{{std::lock_guard guard(environment_mutex);++environment_request;}environment_changed.notify_all();};}
+    struct ForgetRefresh { Session& session; ~ForgetRefresh() {std::lock_guard lock(session.mutex_);session.environment_refresh_=nullptr;} } forget_refresh{*this};
     struct Services {
         std::shared_ptr<const MeshEndpoint> mesh, texture;
         std::shared_ptr<const HttpsUrl> legacy;
         std::shared_ptr<const HttpsUrl> preferences;
         std::shared_ptr<const EnvironmentCapabilities> environment;
         std::shared_ptr<const HttpsUrl> update_script,update_agent_script,update_notecard_task,update_notecard_agent,modify_material,object_media;
+        std::shared_ptr<const HttpsUrl> update_settings_task,update_settings_agent;
         std::shared_ptr<const HttpsUrl> parcel_properties,experience_info,find_experience,remote_parcel,land_resources,simulator_features,script_definitions;
         std::shared_ptr<const VoiceCapabilities> voice;
         std::shared_ptr<const HttpsUrl> group_members;
@@ -2099,6 +2228,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         legacy_material_capability_flags_=services.legacy_flags;
         group_members_endpoint_=services.group_members;
         update_script_endpoint_=services.update_script;update_agent_script_endpoint_=services.update_agent_script;update_notecard_task_endpoint_=services.update_notecard_task;update_notecard_agent_endpoint_=services.update_notecard_agent;
+        update_settings_task_endpoint_=services.update_settings_task;update_settings_agent_endpoint_=services.update_settings_agent;
         modify_material_endpoint_=services.modify_material;object_media_endpoint_=services.object_media;
         parcel_properties_endpoint_=services.parcel_properties;experience_info_endpoint_=services.experience_info;find_experience_endpoint_=services.find_experience;
         remote_parcel_endpoint_=services.remote_parcel;land_resources_endpoint_=services.land_resources;
@@ -2232,8 +2362,9 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
             notifications_in_.push_back(std::move(*notification));
         }
     };
+    // Failures always give a reason. None means TeleportLocal: the agent arrived, within the region.
     auto teleport_result = [&](std::string reason) {
-        { std::lock_guard lock(mutex_); teleporting_=false; teleport_out_.reset(); input_.reset(); camera_.reset(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); tasks_out_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); }
+        { std::lock_guard lock(mutex_); if (reason.empty()) ++teleport_arrivals_; teleporting_=false; teleport_out_.reset(); input_.reset(); camera_.reset(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); tasks_out_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); }
         if (!reason.empty()) {
             Event event; event.generation=generation; event.state=State::online; event.teleport_error=std::move(reason); emit(std::move(event));
         }
@@ -2326,6 +2457,9 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
                     if (endpoints.notecard_task) initial_services.update_notecard_task=std::make_shared<const HttpsUrl>(std::move(*endpoints.notecard_task));
                     if (endpoints.notecard_agent) initial_services.update_notecard_agent=std::make_shared<const HttpsUrl>(std::move(*endpoints.notecard_agent));
                     update_notecard_task_endpoint_=initial_services.update_notecard_task;update_notecard_agent_endpoint_=initial_services.update_notecard_agent;
+                    if (endpoints.settings_task) initial_services.update_settings_task=std::make_shared<const HttpsUrl>(std::move(*endpoints.settings_task));
+                    if (endpoints.settings_agent) initial_services.update_settings_agent=std::make_shared<const HttpsUrl>(std::move(*endpoints.settings_agent));
+                    update_settings_task_endpoint_=initial_services.update_settings_task;update_settings_agent_endpoint_=initial_services.update_settings_agent;
                     if (endpoints.modify_material) initial_services.modify_material=std::make_shared<const HttpsUrl>(std::move(*endpoints.modify_material));
                     if (endpoints.object_media) initial_services.object_media=std::make_shared<const HttpsUrl>(std::move(*endpoints.object_media));
                     modify_material_endpoint_=initial_services.modify_material;object_media_endpoint_=initial_services.object_media;
@@ -2844,6 +2978,8 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
                     if (endpoints.agent) services->update_agent_script=std::make_shared<const HttpsUrl>(std::move(*endpoints.agent));
                     if (endpoints.notecard_task) services->update_notecard_task=std::make_shared<const HttpsUrl>(std::move(*endpoints.notecard_task));
                     if (endpoints.notecard_agent) services->update_notecard_agent=std::make_shared<const HttpsUrl>(std::move(*endpoints.notecard_agent));
+                    if (endpoints.settings_task) services->update_settings_task=std::make_shared<const HttpsUrl>(std::move(*endpoints.settings_task));
+                    if (endpoints.settings_agent) services->update_settings_agent=std::make_shared<const HttpsUrl>(std::move(*endpoints.settings_agent));
                     if (endpoints.modify_material) services->modify_material=std::make_shared<const HttpsUrl>(std::move(*endpoints.modify_material));
                     if (endpoints.object_media) services->object_media=std::make_shared<const HttpsUrl>(std::move(*endpoints.object_media));
                     if (endpoints.parcel_properties) services->parcel_properties=std::make_shared<const HttpsUrl>(std::move(*endpoints.parcel_properties));
@@ -2876,10 +3012,13 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
             teleporting_=false;teleport_out_.reset();
             active_preferences.reset();hover_capable_=false;++hover_revision_;changed_.notify_all();
         }
-        if (auto found=neighbor_caps.find(id);found!=neighbor_caps.end()) {publish_services(*found->second.services);request_environment(found->second.services->environment);}
-        else if (!id) {publish_services(initial_services);request_environment(initial_services.environment);}
-        // Not known yet: the old region's capability must not be asked about this region's parcel.
-        else request_environment(nullptr);
+        // None when not known yet: the old region's capability must not be asked about this region's parcel, nor sent a
+        // change to it. The region's own come with its services.
+        std::shared_ptr<const EnvironmentCapabilities> environment;
+        if (auto found=neighbor_caps.find(id);found!=neighbor_caps.end()) {publish_services(*found->second.services);environment=found->second.services->environment;}
+        else if (!id) {publish_services(initial_services);environment=initial_services.environment;}
+        {std::lock_guard lock(mutex_);environment_endpoints_=environment;}
+        request_environment(std::move(environment));
         // The new region's parcel, if it has said which one the agent is on; otherwise its ParcelProperties will.
         {
             const auto found=simulator_parcels.find(id);
@@ -2921,6 +3060,11 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         if (const auto* handshake=std::get_if<Region>(&world); region && handshake && handshake->flags) {
             std::lock_guard lock(mutex_);
             if (generation==generation_ && (region_flags_.size()<64 || region_flags_.contains(*region))) region_flags_[*region]=*handshake->flags;
+        }
+        // The agent's region (sent again as it becomes the agent's): who may change its environment.
+        if (const auto* handshake=std::get_if<Region>(&world); primary && handshake) {
+            std::lock_guard lock(mutex_);
+            if (generation==generation_) region_rights_=RegionRights{handshake->owner,handshake->estate_manager};
         }
         Event event; event.generation = generation; event.sequence = sequence; event.world = std::move(world); event.region=region;event.primary_region=primary;
         if (!emit(std::move(event),circuit_stop.get_token()) && !circuit_stop.stop_requested() && !logout_) { overflow = true; circuit_stop.request_stop(); }
@@ -3207,7 +3351,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         if(landmark_info_in_.size()>=16)landmark_info_in_.pop_front();landmark_info_in_.push_back(std::move(reply));
     };
     callbacks.entered = [&] {
-        { std::lock_guard lock(mutex_); circuit_ready=true; chat_ready_=true; if (changing_region) teleporting_=false; }
+        { std::lock_guard lock(mutex_); circuit_ready=true; chat_ready_=true; if (changing_region) teleporting_=false; if (std::exchange(arriving,false)) ++teleport_arrivals_; }
         changed_.notify_all(); try_online();
     };
     callbacks.logging_out = [&] { state(State::logging_out); };
@@ -3414,10 +3558,11 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
             generation=++generation_; asset_stop_.request_stop(); asset_stop_=std::stop_source{};
             parcel_music_.reset();
             mesh_endpoint_.reset(); texture_endpoint_.reset(); legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); update_script_endpoint_.reset(); update_agent_script_endpoint_.reset(); update_notecard_task_endpoint_.reset(); update_notecard_agent_endpoint_.reset();
+            update_settings_task_endpoint_.reset(); update_settings_agent_endpoint_.reset(); region_rights_.reset();
             modify_material_endpoint_.reset(); object_media_endpoint_.reset(); parcel_properties_endpoint_.reset(); experience_info_endpoint_.reset(); find_experience_endpoint_.reset(); environment_endpoints_.reset(); remote_parcel_endpoint_.reset(); land_resources_endpoint_.reset(); simulator_features_endpoint_.reset(); script_definitions_endpoint_.reset();
             mesh_capability_flags_=0; legacy_material_capability_flags_=0; camera_.reset(); input_.reset();
         }
-        changing_region=true;
+        changing_region=arriving=true;
         continue;
     }
     bool teleport_pending;

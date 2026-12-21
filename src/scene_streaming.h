@@ -4,8 +4,11 @@
 #include <variant>
 
 namespace prism::streaming {
-// CPU-only scene demand. The renderer supplies immutable bounds and consumes
-// request handles; this worker never accesses renderer or world containers.
+// CPU-only scene demand. The renderer supplies immutable bounds; this worker never accesses renderer or world
+// containers. It measures: for each texture, whether it is in view, the size its surfaces want of it and how much it
+// matters. It asks the asset service for nothing (a material's own textures aside, Dependency): the scene holds the
+// one request each texture has out (WorldScene::service_texture). Until 2026-12-19 it made a request for every size
+// it wanted and the scene took them in, or let them go unadopted, a lock and a cancelled job apiece.
 class SceneStreaming {
 public:
     struct Dependency {
@@ -16,17 +19,7 @@ public:
         bool ready=false;
         void poll();
     };
-    struct Texture {
-        std::uint64_t serial=0;
-        session::Uuid id{},avatar{};
-        std::optional<avatar::BakeSlot> bake;
-        texture::Sampling sampling=texture::Sampling::srgb_mips;
-        unsigned requested=0;
-        bool sculpt=false,enabled=true;
-        Handle<texture::Asset> request;
-        unsigned minimum=0;
-        std::uint64_t revision=0;
-    };
+    struct Texture {std::uint64_t serial=0;};
     // repeat: how many times the face's texture transform repeats the image (below 1 magnifies it).
     struct Use {std::uint64_t serial=0;float repeat=1;bool surface=true;};
     struct Object {
@@ -42,16 +35,13 @@ public:
         std::shared_ptr<const std::vector<Use>> uses;
     };
     struct Input {
-        AssetClient client;
         std::uint64_t epoch=0;
         std::array<float,3> camera{};
         float yaw=0,pitch=0;
         unsigned width=1,height=1;
         float draw_distance=default_draw_distance;
+        // Sizes follow the screen, from 128 pixels up; otherwise every texture is wanted whole.
         bool adaptive=false;
-        // No image is newly asked for above this but sculpt maps and the player's own; one already held
-        // is kept. The scene lowers it when its texture budget cannot hold what is in view.
-        unsigned detail_cap=2048;
         std::vector<Texture> textures;
         std::vector<Object> objects;
     };
@@ -59,10 +49,6 @@ public:
         std::uint64_t serial=0;
         bool visible=false;
         unsigned dimension=128;
-        Handle<texture::Asset> request;
-        texture::Sampling sampling=texture::Sampling::srgb_mips;
-        unsigned requested=0;
-        std::uint64_t revision=0;
         int priority=-20;
         bool self=false;
     };
@@ -73,11 +59,6 @@ public:
     std::shared_ptr<Dependency> watch(AssetClient,Handle<legacy::Asset>,unsigned dimension);
     void submit(Input);
     std::optional<Output> poll();
-    // A result the scene has taken what it wants from. Each request in it that nothing adopted is let go when the
-    // result is, one lock of the texture cache and one cancelled job apiece, against the decoders that hold that
-    // lock: let go in the frame it was 40 ms of the application thread on every scan, twice a second, with 1,200
-    // textures asked for and not adopted (2026-12-13). The worker lets it go.
-    void retire(Output);
     void clear();
 private:
     std::shared_ptr<Dependency> watch(Dependency);
@@ -87,7 +68,6 @@ private:
     std::condition_variable_any wake_;
     std::optional<Input> pending_;
     std::optional<Output> completed_;
-    std::vector<Output> retired_;
     std::vector<std::weak_ptr<Dependency>> dependencies_;
     std::uint64_t generation_=0;
     std::jthread worker_;

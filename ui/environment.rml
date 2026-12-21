@@ -1,0 +1,108 @@
+<template name="environment"><head></head><body>
+<prism-window id="environment" title="Environment" class="environment-window over-photo hidden window-animated">
+<div class="env-tabs">
+    <button id="env-tab-now" class="flat selected" data-tab="now">Now</button>
+    <button id="env-tab-inventory" class="flat" data-tab="inventory">Inventory</button>
+    <button id="env-tab-adjust" class="flat" data-tab="adjust">Adjust</button>
+    <button id="env-tab-land" class="flat" data-tab="land">Land</button>
+</div>
+
+<div id="env-page-now" class="env-page">
+    <div class="env-source">
+        <span id="env-source-kind" class="env-source-kind gone"></span>
+        <span id="env-source-name" class="env-source-name">&#8212;</span>
+        <button id="env-use-shared" class="gone">Use shared</button>
+    </div>
+    <div class="env-chips">
+        <button id="env-preset-sunrise" class="env-chip">Sunrise</button>
+        <button id="env-preset-midday" class="env-chip">Midday</button>
+        <button id="env-preset-sunset" class="env-chip">Sunset</button>
+        <button id="env-preset-midnight" class="env-chip">Midnight</button>
+        <button id="env-preset-legacy" class="env-chip" title="Midday (Legacy)">Legacy midday</button>
+    </div>
+    <div class="env-divider"></div>
+    <div id="env-time-row" class="env-time-row"><input id="day-time" type="range" min="0" max="1" step="0.0005" value="0.5" /><span id="day-time-value">12:00:00</span></div>
+    <div id="env-time-fine-row" class="env-time-row"><input id="day-time-fine" type="range" min="-60" max="60" step="0.1" value="0" /><span id="day-time-fine-value">+0.0 min</span></div>
+    <div class="env-time-actions"><button id="env-real-time" class="gone">Real time</button></div>
+    <div class="env-divider"></div>
+    <div class="env-pick"><span class="env-label">Sky</span><button id="env-pick-sky-prev" class="env-step" title="Previous sky">&#8249;</button><button id="env-pick-sky" class="flat env-pick-name" title="Skies">&#8212;</button><button id="env-pick-sky-next" class="env-step" title="Next sky">&#8250;</button></div>
+    <div class="env-pick"><span class="env-label">Water</span><button id="env-pick-water-prev" class="env-step" title="Previous water">&#8249;</button><button id="env-pick-water" class="flat env-pick-name" title="Water">&#8212;</button><button id="env-pick-water-next" class="env-step" title="Next water">&#8250;</button></div>
+    <div class="env-pick"><span class="env-label">Day</span><button id="env-pick-day-prev" class="env-step" title="Previous day">&#8249;</button><button id="env-pick-day" class="flat env-pick-name" title="Days">&#8212;</button><button id="env-pick-day-next" class="env-step" title="Next day">&#8250;</button></div>
+    <div class="env-divider"></div>
+    <div class="env-check"><input id="env-pause-clouds" type="checkbox" /><label for="env-pause-clouds">Pause clouds</label></div>
+    <div class="env-check"><input id="env-shared-teleport" type="checkbox" checked="checked" /><label for="env-shared-teleport">Use shared after teleport</label></div>
+    <div class="env-check"><input id="env-keep-relog" type="checkbox" /><label for="env-keep-relog">Keep my environment after relog</label></div>
+</div>
+
+<div id="env-page-inventory" class="env-page env-page-fill gone">
+    <div class="env-filter">
+        <button id="env-kind-all" class="env-chip selected">All</button>
+        <button id="env-kind-day" class="env-chip">Days</button>
+        <button id="env-kind-sky" class="env-chip">Skies</button>
+        <button id="env-kind-water" class="env-chip">Water</button>
+        <div class="env-spacer"></div>
+        <button id="env-library" class="env-chip selected">Library</button>
+    </div>
+    <input id="env-search" type="text" maxlength="63" placeholder="Search" />
+    <div id="env-list" class="env-list content-pane"></div>
+    <div class="env-actions">
+        <button id="env-use" class="primary" title="Use for me">Use</button>
+        <button id="env-edit">Edit</button>
+        <button id="env-apply-parcel" class="gone" title="Apply to this parcel">Parcel</button>
+        <button id="env-apply-region" class="gone" title="Apply to this region">Region</button>
+        <div class="env-anchor">
+            <button id="env-more" class="env-icon" title="More"><img src="inventory-icons/ellipsis.png" /></button>
+            <div id="env-more-menu" class="env-menu gone">
+                <button id="env-copy-uuid" class="flat">Copy UUID</button>
+                <button id="env-trash" class="flat">Move to trash</button>
+            </div>
+        </div>
+        <div class="env-spacer"></div>
+        <div class="env-anchor">
+            <button id="env-new" class="env-icon-text"><img src="inventory-icons/plus.png" />New</button>
+            <div id="env-new-menu" class="env-menu env-menu-right gone">
+                <button id="env-create-sky" class="flat">Sky</button>
+                <button id="env-create-water" class="flat">Water</button>
+                <button id="env-create-day" class="flat">Day</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="env-page-adjust" class="env-page env-page-fill gone">
+    <div id="env-adjust-rows"></div>
+    <div class="env-actions"><div class="env-spacer"></div><button id="env-adjust-reset">Reset</button></div>
+</div>
+
+<div id="env-page-land" class="env-page gone">
+    <div class="env-switch">
+        <button id="env-land-parcel" class="flat selected">Parcel</button>
+        <button id="env-land-region" class="flat">Region</button>
+    </div>
+    <div class="env-row"><span class="env-label">Day</span><span id="env-land-day" class="env-value">&#8212;</span><button id="env-land-choose-day">Choose</button><button id="env-land-customize">Customize</button></div>
+    <div class="env-row"><span class="env-label">Day length</span><input id="env-land-length" class="env-slider" type="range" min="4" max="168" step="0.5" value="4" /><span id="env-land-length-value" class="env-readout">&#8212;</span></div>
+    <div class="env-row"><span class="env-label">Day offset</span><input id="env-land-offset" class="env-slider" type="range" min="-11.5" max="12" step="0.5" value="0" /><span id="env-land-offset-value" class="env-readout">&#8212;</span></div>
+    <div class="env-divider"></div>
+    <div class="env-row"><span class="env-label">Sky 4</span><span id="env-land-track-4" class="env-value">&#8212;</span><button id="env-land-choose-4">Choose</button></div>
+    <div id="env-land-altitude-4-row" class="env-row env-altitude gone"><span class="env-label"></span><input id="env-land-altitude-4" class="env-slider" type="range" min="100" max="4000" step="25" value="3000" /><span id="env-land-altitude-4-value" class="env-readout">3000 m</span></div>
+    <div class="env-row"><span class="env-label">Sky 3</span><span id="env-land-track-3" class="env-value">&#8212;</span><button id="env-land-choose-3">Choose</button></div>
+    <div id="env-land-altitude-3-row" class="env-row env-altitude gone"><span class="env-label"></span><input id="env-land-altitude-3" class="env-slider" type="range" min="100" max="4000" step="25" value="2000" /><span id="env-land-altitude-3-value" class="env-readout">2000 m</span></div>
+    <div class="env-row"><span class="env-label">Sky 2</span><span id="env-land-track-2" class="env-value">&#8212;</span><button id="env-land-choose-2">Choose</button></div>
+    <div id="env-land-altitude-2-row" class="env-row env-altitude gone"><span class="env-label"></span><input id="env-land-altitude-2" class="env-slider" type="range" min="100" max="4000" step="25" value="1000" /><span id="env-land-altitude-2-value" class="env-readout">1000 m</span></div>
+    <div class="env-row"><span class="env-label">Ground</span><span id="env-land-track-1" class="env-value">&#8212;</span><button id="env-land-choose-1">Choose</button></div>
+    <div class="env-row"><span class="env-label">Water</span><span id="env-land-track-0" class="env-value">&#8212;</span><button id="env-land-choose-0">Choose</button></div>
+    <div class="env-actions">
+        <button id="env-land-remove">Use region's</button>
+        <button id="env-land-altitudes-default" class="gone">Default altitudes</button>
+        <div class="env-spacer"></div>
+        <button id="env-land-apply" class="primary">Apply</button>
+    </div>
+    <div id="env-land-picker" class="env-picker gone">
+        <input id="env-land-picker-search" type="text" maxlength="63" placeholder="Search" />
+        <div id="env-land-picker-list" class="env-picker-list"></div>
+    </div>
+</div>
+
+<div id="env-status" class="env-status gone"></div>
+</prism-window>
+</body></template>

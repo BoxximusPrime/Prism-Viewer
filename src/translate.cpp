@@ -28,7 +28,7 @@ namespace {
 using namespace std::chrono_literals;
 using Json=nlohmann::json;
 
-// llama.cpp b12015 (MIT), Vulkan build: runs on any D3D12-class GPU without CUDA.
+// llama.cpp b12015 (MIT). The Vulkan build is the pinned download; Prism runs it on the processor only (Engine::start).
 constexpr const char* engine_url="https://github.com/ggml-org/llama.cpp/releases/download/b12015/llama-b12015-bin-win-vulkan-x64.zip";
 constexpr const char* engine_sha256="20129400daa3d8216a1985abf942d993ba732419053540cca1ad6487bfd8ebe6";
 constexpr std::size_t engine_max_bytes=128u<<20;
@@ -388,13 +388,19 @@ struct Service::Engine {
         }
         startup.lpAttributeList=list;
         const auto executable=directory/"llama-server.exe";
+        // On the processor only, and below Prism's priority. On the graphics card every request took the card from
+        // the viewer for as long as it ran: the frame's GPU time went from 10 to 43 ms, and a short line still took
+        // 1.2 s (2026-12-19, RTX 5090, a busy region; doc/performance/2026-11-10-rendering-review.md). Two slots,
+        // detection in 0 and translation in 1, with the whole attention cache kept (--swa-full; Gemma's sliding
+        // window otherwise has every prompt read again from its start), so a request reads only what follows the
+        // prompt it shares with the one before it in its slot: 0.35 s to detect and about 1 s to translate a line.
         std::wstring command=L"\""+executable.native()+L"\" -m \""+model.native()+L"\" --host 127.0.0.1 --port "+std::to_wstring(port)+
-            L" --api-key "+widen(key)+L" -c 4096 -np 1 -ngl auto -t 4 --poll 0 --no-webui --no-slots --offline";
+            L" --api-key "+widen(key)+L" -c 4096 -np 2 -ngl 0 --device none --swa-full -t 4 --poll 0 --no-webui --no-slots --offline";
         job=CreateJobObjectW(nullptr,nullptr);
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         PROCESS_INFORMATION created{};
         const bool ok=job && SetInformationJobObject(job,JobObjectExtendedLimitInformation,&limits,sizeof(limits)) &&
-            CreateProcessW(executable.c_str(),command.data(),nullptr,nullptr,TRUE,CREATE_SUSPENDED|CREATE_NO_WINDOW|EXTENDED_STARTUPINFO_PRESENT,
+            CreateProcessW(executable.c_str(),command.data(),nullptr,nullptr,TRUE,CREATE_SUSPENDED|CREATE_NO_WINDOW|EXTENDED_STARTUPINFO_PRESENT|BELOW_NORMAL_PRIORITY_CLASS,
                            nullptr,directory.c_str(),&startup.StartupInfo,&created);
         DeleteProcThreadAttributeList(list);close_handles();
         if(!ok)throw std::runtime_error("Could not start the translation engine");
@@ -597,7 +603,7 @@ Result Service::answer(const Request& request,std::stop_token stop) {
     if(!has_language(text))return result;
     std::optional<Language> source;
     {
-        const Json body{{"prompt",detection_prompt(text)},{"grammar",detection_grammar()},{"temperature",0},{"n_predict",16},{"n_probs",1},{"cache_prompt",true}};
+        const Json body{{"prompt",detection_prompt(text)},{"grammar",detection_grammar()},{"temperature",0},{"n_predict",16},{"n_probs",1},{"cache_prompt",true},{"id_slot",0}};
         const auto reply=engine_->call("/completion",&body,30000,stop);
         double confidence=0;
         if(const auto probabilities=reply.find("completion_probabilities");probabilities!=reply.end() && probabilities->is_array() && !probabilities->empty())
@@ -608,7 +614,7 @@ Result Service::answer(const Request& request,std::stop_token stop) {
     if(!source || source->code==request.target.code)return result;
     const auto protect=protect_links(text,"PRISMURL"+random_hex(4));
     const Json body{{"prompt",translation_prompt(*source,request.target,protect.text)},{"temperature",0},{"n_predict",1024},{"cache_prompt",true},
-                    {"stop",{"<end_of_turn>","<eos>"}}};
+                    {"id_slot",1},{"stop",{"<end_of_turn>","<eos>"}}};
     const auto reply=engine_->call("/completion",&body,120000,stop);
     if(reply.value("truncated",false) || reply.value("stop_type",std::string{})=="limit")throw std::runtime_error("The message is too long to translate");
     const auto translated=std::string(trim(reply.value("content",std::string{})));

@@ -1,0 +1,25 @@
+<rml>
+<head>
+    <title>Graphics settings</title>
+    <link type="text/rcss" href="theme.rcss" />
+    <style>
+        #graphics-notice-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; pointer-events: auto; background-color: rgba(0, 0, 0, 70); }
+        #graphics-notice-dialog { position: relative; left: auto; top: auto; width: 380dp; min-width: 0; max-width: 92vw; max-height: 90vh; }
+        #graphics-notice-dialog .window-resize { display: none; }
+        #graphics-notice-dialog .window-move { pointer-events: none; cursor: default; }
+        #graphics-notice-message { white-space: pre-wrap; word-break: break-word; }
+        #graphics-notice-question { margin-top: 12dp; }
+        #graphics-notice-actions { display: flex; justify-content: flex-end; gap: 8dp; margin-top: 18dp; }
+        #graphics-notice-actions button { min-width: 64dp; }
+    </style>
+</head>
+<body>
+    <div id="graphics-notice-backdrop">
+        <prism-window id="graphics-notice-dialog" title="Graphics settings">
+            <div id="graphics-notice-message"></div>
+            <div id="graphics-notice-question">Reset graphics prefs?</div>
+            <div id="graphics-notice-actions"><button id="graphics-notice-no">No</button><button id="graphics-notice-yes" class="primary">Yes</button></div>
+        </prism-window>
+    </div>
+</body>
+</rml>

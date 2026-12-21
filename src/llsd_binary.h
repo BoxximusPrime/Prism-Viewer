@@ -19,7 +19,12 @@ struct Value {
 // are bounded before allocations and duplicate map keys are rejected.
 std::optional<Value> parse_binary(std::span<const std::uint8_t> bytes);
 // The bounded subset used by streaming material overrides and environment
-// settings; unsupported notation value types are rejected rather than
-// interpreted as something else. limit bounds the text size.
+// settings, plus b64"..." binary as format_notation writes it; unsupported
+// notation value types are rejected rather than interpreted as something
+// else. limit bounds the text size.
 std::optional<Value> parse_notation(std::string_view text,std::size_t limit=65535);
+// What the parsers read, written back: notation as settings assets are stored (no header), and XML ("<llsd>...")
+// for capability bodies. Reals keep enough digits to read back the same float.
+std::string format_notation(const Value&);
+std::string format_xml(const Value&);
 }

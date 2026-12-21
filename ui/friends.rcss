@@ -1,4 +1,4 @@
-.friends-window { left: auto; right: 22dp; top: 72dp; width: 400dp; height: 560dp; min-width: 300dp; min-height: 260dp; padding: 12dp; }
+.friends-window { left: auto; right: 22dp; top: 10vh; width: 400dp; height: 80vh; min-width: 300dp; min-height: 260dp; padding: 12dp; }
 .friends-window .window-content { display: flex; flex-direction: column; overflow: hidden; }
 .friends-search-row { display: flex; align-items: center; }
 .friends-search { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; height: 34dp; padding-left: 8dp; border: 1dp #494949; border-radius: 6dp; background-color: #1b1b1b; }

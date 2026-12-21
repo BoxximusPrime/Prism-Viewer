@@ -1,6 +1,7 @@
 #include "ui.h"
 #include "agent_control.h"
 #include "agent_settings.h"
+#include "graphics_notice.h"
 #include "graphics_presets.h"
 #include "string_utils.h"
 #include "ui_elements.h"
@@ -10,6 +11,10 @@
 #include "ui_code_editor.h"
 #include "ui_script_editor.h"
 #include "ui_notecard_editor.h"
+#include "environment_control.h"
+#include "ui_environment.h"
+#include "ui_environment_editor.h"
+#include "ui_day_timeline.h"
 #include "performance_capture.h"
 #include "user_prefs.h"
 #include "inventory.h"
@@ -40,6 +45,7 @@
 #include <chrono>
 #include <stdexcept>
 #include <thread>
+#include <cstring>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -77,7 +83,23 @@ void show_emoji_picker(Rml::Element* control,bool open)
 }
 Rml::Element* dm_control(UiWindow* window,const char* id)
 {
-    return window->GetElementById(std::string(id)+window->GetId().substr(std::string_view("dm-live").size()));
+    // Kept for each window. GetElementById is a breadth-first search, so finding a control that follows the history
+    // queued every row of the conversation, and the typing line, the fold and the scroll each ask on every frame: 3% of
+    // the main thread with one long conversation open (2026-12-20).
+    static std::unordered_map<UiWindow*,std::vector<std::pair<const char*,Rml::ObserverPtr<Rml::Element>>>> kept;
+    auto& controls=kept[window];
+    for (auto& [name,element]:controls) if (std::strcmp(name,id)==0) {
+        if (auto* found=element.get();found && found->GetOwnerDocument()==window->GetOwnerDocument()) return found;
+        auto* found=window->GetElementById(std::string(id)+window->GetId().substr(std::string_view("dm-live").size()));
+        element=found ? found->GetObserverPtr() : Rml::ObserverPtr<Rml::Element>{};
+        return found;
+    }
+    auto* found=window->GetElementById(std::string(id)+window->GetId().substr(std::string_view("dm-live").size()));
+    if (found) {
+        if (kept.size()>64) {kept.clear();kept[window].emplace_back(id,found->GetObserverPtr());} // closed windows' entries
+        else controls.emplace_back(id,found->GetObserverPtr());
+    }
+    return found;
 }
 
 std::optional<session::Uuid> dm_peer(const Rml::Element* element)
@@ -244,7 +266,8 @@ struct DevActionItem {const char* id;const char* name;};
 constexpr DevActionItem dev_action_items[]{{"menu-dev-toast-online","friend_toast_online"},{"menu-dev-toast-offline","friend_toast_offline"},{"menu-dev-toast-delivery","delivery_toast"},
                                            {"menu-dev-notification-object","object_notification"},
                                            {"menu-dev-rebuild-shaders","rebuild_shaders"},
-                                           {"menu-dev-vram-limit","vram_limit"},{"menu-dev-ram-limit","ram_limit"}};
+                                           {"menu-dev-vram-limit","vram_limit"},{"menu-dev-ram-limit","ram_limit"},
+                                           {"menu-dev-clear-windows","clear_window_geometry"},{"menu-dev-graphics-notice","graphics_notice"}};
 // Dev > VRAM limit and RAM limit step through these (GB, 0: the machine's own) to stress the budgets.
 constexpr std::uint64_t dev_vram_limits[]{0,4,6,8,12},dev_ram_limits[]{0,8,16,32};
 template<std::size_t N> std::uint64_t next_dev_limit(const std::uint64_t (&steps)[N],std::uint64_t bytes) {
@@ -260,6 +283,28 @@ constexpr std::pair<const char*, const char*> window_geometry_preferences[] = {
     {"groups", "windows.groups.geometry"},
     {"resource-monitor", "windows.resource_monitor.geometry"},
     {"minimap", "windows.minimap.geometry"},
+    // Moved or resized, these open where they were left (Dev > Clear window positions forgets them all).
+    {"settings", "windows.settings.geometry"},
+    {"build", "windows.build.geometry"},
+    {"shape-editor", "windows.shape_editor.geometry"},
+    {"wearable-editor", "windows.wearable_editor.geometry"},
+    {"physics-editor", "windows.physics_editor.geometry"},
+    {"radar", "windows.radar.geometry"},
+    {"environment", "windows.environment.geometry"},
+    {"environment-editor", "windows.environment_editor.geometry"},
+    {"search", "windows.search.geometry"},
+    {"area-search", "windows.area_search.geometry"},
+    {"world-map", "windows.world_map.geometry"},
+    {"avatar-profile", "windows.profile.geometry"},
+    {"notecard-editor", "windows.notecard_editor.geometry"},
+    {"script-editor", "windows.script_editor.geometry"},
+    {"object-contents", "windows.object_contents.geometry"},
+    {"ao", "windows.ao.geometry"},
+    {"poses", "windows.poses.geometry"},
+    {"pose-studio", "windows.pose_studio.geometry"},
+    {"camera-controls", "windows.camera_controls.geometry"},
+    {"teleport-history", "windows.teleport_history.geometry"},
+    {"chat-history-window", "windows.chat_history.geometry"},
 };
 void check(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
 const char* streaming_failure(streaming::Failure failure) {
@@ -349,6 +394,11 @@ Ui::Ui(HWND window, nvrhi::IDevice* device, const nvrhi::FramebufferInfo& frameb
         Rml::Factory::RegisterElementInstancer("prism-code-editor",code_editor_instancer_.get());
         script_editor_=std::make_unique<ScriptEditor>();
         notecard_editor_=std::make_unique<NotecardEditor>();
+        day_timeline_instancer_=std::make_unique<Rml::ElementInstancerGeneric<UiDayTimeline>>();
+        Rml::Factory::RegisterElementInstancer("prism-day-timeline",day_timeline_instancer_.get());
+        environment_control_=std::make_unique<environment::Control>();
+        environment_window_=std::make_unique<EnvironmentWindow>();
+        environment_editor_=std::make_unique<EnvironmentEditor>();
         script_editor_->set_keywords(ScriptEditor::load_keywords(document_path_.parent_path()/"lsl-keywords.txt"));
         wchar_t windows_directory[MAX_PATH]{};
         const UINT length = GetWindowsDirectoryW(windows_directory,MAX_PATH);
@@ -521,6 +571,11 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
             if (hit->GetId()=="notifications" || hit->GetId()=="notifications-toggle") {notification_close_at_={};break;}
     }
     if (message==WM_DPICHANGED && context_) context_->SetDensityIndependentPixelRatio(float(HIWORD(wparam))/96.f);
+    if (graphics_notice_document_ && !teleport_error_document_) {
+        if (message==WM_KEYDOWN && wparam==VK_ESCAPE && !ime_.IsComposing()) {close_graphics_notice();return false;}
+        RmlWin32::WindowProcedure(context_,ime_,window_,message,wparam,lparam);
+        return false;
+    }
     if (friend_request_document_) {
         if (message==WM_CHAR && wparam=='\r' && suppress_chat_return_) {suppress_chat_return_=false;return false;}
         if (message==WM_KEYDOWN && !ime_.IsComposing()) {
@@ -560,6 +615,7 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
     if(!ime_.IsComposing() && color_picker_->key(message,wparam)) {if(message==WM_KEYDOWN)suppress_chat_return_=true;return false;}
     if(!ime_.IsComposing() && script_editor_->key(message,wparam)) {if(message==WM_KEYDOWN)suppress_chat_return_=true;return false;}
     if(!ime_.IsComposing() && notecard_editor_->key(message,wparam)) {if(message==WM_KEYDOWN)suppress_chat_return_=true;return false;}
+    if(!ime_.IsComposing() && (environment_editor_->key(message,wparam) || environment_window_->key(message,wparam))) {if(message==WM_KEYDOWN)suppress_chat_return_=true;return false;}
     if(!ime_.IsComposing() && context_->GetFocusElement()==kept_element("hover-height-value") &&
        (message==WM_KEYDOWN || message==WM_KEYUP) && (wparam==VK_RETURN || wparam==VK_ESCAPE)) {
         if(message==WM_KEYDOWN) {
@@ -1273,7 +1329,7 @@ void Ui::show_running_generator() {
     generator->SetValue(frames ? std::to_string(std::min(frames+1,4u)) : "0");
 }
 
-void Ui::set_graphics_support(const GraphicsSupport& support) {
+void Ui::set_graphics_support(const GraphicsSupport& support,bool scaling_follows) {
     if(!document_ || graphics_support_==support)return;
     graphics_support_=support;
     const bool restoring=std::exchange(restoring_preferences_,true);
@@ -1286,6 +1342,16 @@ void Ui::set_graphics_support(const GraphicsSupport& support) {
         const bool chosen=antialiasing->GetValue()=="dlss";
         antialiasing->Remove(dlss_option);
         if(chosen)antialiasing->SetValue("temporal");
+    }
+    // Resolution scaling nobody has chosen follows DLSS: half the window's size, a quarter of the pixels to shade, while
+    // DLSS is the method and runs, and the window's own size where it does not (temporal antialiasing is soft from
+    // half). Changing either control or the method saves both (the change handler below), and that choice then stays.
+    if(scaling_follows) {
+        const bool half=antialiasing->GetValue()=="dlss";
+        if(UserPrefs::Get("graphics.resolution_scaling",nlohmann::json()).is_null())
+            for(const char* id:{"resolution-scaling","aa-resolution-scaling"}) {if(half)kept_element(id)->SetAttribute("checked","");else kept_element(id)->RemoveAttribute("checked");}
+        if(UserPrefs::Get("graphics.resolution_scale",nlohmann::json()).is_null())
+            for(const char* id:{"resolution-scale","aa-resolution-scale"})static_cast<Rml::ElementFormControlSelect*>(kept_element(id))->SetValue(graphics_value(half ? .5f : .75f));
     }
     auto* generator=static_cast<Rml::ElementFormControlSelect*>(kept_element("frame-generator"));
     const auto wanted=generator->GetValue();
@@ -1684,6 +1750,7 @@ void Ui::update(unsigned width, unsigned height,bool diagnostics,bool profile,bo
         }
     };
     service_session();
+    update_environment();
     update_test_scenes(); // a test scene has no session
     update_object_commerce();update_script_dialog();
     if (session_) if (auto notice=session_->poll_attachment_notice();!notice.empty()) {
@@ -1801,7 +1868,7 @@ std::vector<Ui::FileStamp> Ui::scan_files() const
         const auto extension = it->path().extension();
         if (extension != ".rml" && extension != ".rcss" && extension != ".png" && extension != ".jpg") continue;
         if (!it->is_regular_file(error)) { if (error) return {}; else continue; }
-        if (result.size() >= 256) return {};
+        if (result.size() >= 1024) return {};
         const auto modified = it->last_write_time(error);
         if (error) break;
         const auto size = it->file_size(error);
@@ -1896,8 +1963,8 @@ bool Ui::reload()
     auto* candidate = load_document(context_);
     const char* const required[]{"settings","settings-toggle","settings-close","clear-asset-cache","reduce-motion","reduce-transparency","remember-login","login-accounts","login-add","login-fields","login-start-last","login-start-home","login-start-place",
         "login-transit","login-transit-image","login-wait-name","login-wait-avatar","login-wait-place","login-wait-state","login-grid","grid-summary","grid-online","grid-items",
-        "login","login-toggle","login-close","login-entry","login-mfa","login-terms","login-wait","login-status","login-page","hud-page","prepare-page","prepare-fill",
-        "challenge-text","login-submit","logout","login-cancel","show-frame-rate","performance-start","performance-stop","performance-open","performance-status","performance-notice","fps-hud","chat-input","chat-history","chat-status","location-home","menu-me","menu-world","menu-me-popup","menu-world-popup","menu-home","menu-landmark","menu-region-environment","menu-sunrise","menu-midday","menu-sunset","menu-midnight","menu-time-of-day","location-input","location-status"};
+        "login","login-toggle","login-close","login-entry","login-mfa","login-terms","login-wait","login-status","login-page","hud-page","prepare-page","prepare-panel","prepare-fill",
+        "challenge-text","login-submit","logout","login-cancel","show-frame-rate","performance-start","performance-stop","performance-open","performance-status","performance-notice","fps-hud","chat-input","chat-history","chat-status","location-home","menu-me","menu-world","menu-me-popup","menu-world-popup","menu-home","menu-landmark","menu-region-environment","menu-sunrise","menu-midday","menu-sunset","menu-midnight","menu-time-of-day","menu-midday-legacy","menu-pause-clouds","menu-my-environments","menu-personal-lighting","environment","day-time","day-time-fine","location-input","location-status"};
     bool complete = candidate != nullptr;
     if (candidate) {
         for (const auto* id : required) complete = complete && candidate->GetElementById(id);
@@ -2062,10 +2129,10 @@ bool Ui::reload()
                 else control->RemoveAttribute("checked");
             }
         }
-        for (const char* id : {"performance-start","performance-stop","performance-open","settings-toggle","clear-asset-cache","inventory-upload","inventory-attachment-action","inventory-menu-edit","inventory-menu-open","inventory-menu-teleport","inventory-menu-gesture","inventory-replace-outfit","inventory-add-outfit","inventory-remove-outfit","inventory-add-new","inventory-menu-favorite","inventory-menu-play","inventory-menu-share","inventory-menu-copy-uuid","inventory-menu-copy-asset","inventory-menu-upload","inventory-menu-attach-to","inventory-menu-attach-hud","inventory-menu-cut","inventory-menu-copy","inventory-menu-paste","inventory-menu-paste-link","inventory-menu-rename","inventory-menu-delete","inventory-menu-empty-trash","inventory-edit-confirm","inventory-edit-cancel","inventory-retry","inventory-search-clear","inventory-menu-find-original","login-toggle","login-submit","mfa-submit","mfa-cancel","location-home","menu-self","menu-me","menu-world","menu-home","menu-landmark","menu-region-environment","menu-sunrise","menu-midday","menu-sunset","menu-midnight","menu-time-of-day",
+        for (const char* id : {"performance-start","performance-stop","performance-open","settings-toggle","clear-asset-cache","inventory-upload","inventory-attachment-action","inventory-menu-edit","inventory-menu-open","inventory-menu-teleport","inventory-menu-gesture","inventory-replace-outfit","inventory-add-outfit","inventory-remove-outfit","inventory-add-new","inventory-menu-favorite","inventory-menu-play","inventory-menu-share","inventory-menu-copy-uuid","inventory-menu-copy-asset","inventory-menu-upload","inventory-menu-attach-to","inventory-menu-attach-hud","inventory-menu-cut","inventory-menu-copy","inventory-menu-paste","inventory-menu-paste-link","inventory-menu-rename","inventory-menu-delete","inventory-menu-empty-trash","inventory-edit-confirm","inventory-edit-cancel","inventory-retry","inventory-search-clear","inventory-menu-find-original","login-toggle","login-submit","mfa-submit","mfa-cancel","location-home","menu-self","menu-me","menu-world","menu-home","menu-landmark","menu-region-environment","menu-sunrise","menu-midday","menu-sunset","menu-midnight","menu-time-of-day","menu-midday-legacy","menu-pause-clouds","menu-my-environments","menu-personal-lighting","inventory-menu-env-use","inventory-menu-env-apply-parcel","inventory-menu-env-apply-region",
                                "terms-accept","terms-decline","login-cancel","login-add","login-start-last","login-start-home","login-start-place","logout","parcel-music-toggle","parcel-music-mute"}) candidate->GetElementById(id)->AddEventListener("click",this);
         for(const char* control:{"day-time","day-time-fine"})candidate->GetElementById(control)->AddEventListener("change",this);
-        candidate->GetElementById("time-of-day")->AddEventListener("windowclose",this);
+        candidate->GetElementById("environment")->AddEventListener("windowclose",this);
         for(const char* id:top_menus)candidate->GetElementById(id)->AddEventListener("mouseover",this);
         for(const char* id:{"menu-build","menu-show-transparent","menu-dev","menu-dev-agent"})candidate->GetElementById(id)->AddEventListener("click",this);
         for(const auto& action:dev_action_items)candidate->GetElementById(action.id)->AddEventListener("click",this);
@@ -2247,7 +2314,7 @@ bool Ui::reload()
         candidate->GetElementById("chat-history-toggle")->AddEventListener("click",this);
         bind_emoji(candidate->GetElementById("chat-emoji"));
         for (const auto& [id, key] : window_geometry_preferences)
-            candidate->GetElementById(id)->AddEventListener("handledrag", this);
+            if (auto* window=candidate->GetElementById(id)) window->AddEventListener("handledrag", this);
         for (const char* id : {"inventory-all","inventory-recent","inventory-worn","inventory-favorites","inventory-star","inventory-copy","inventory-cut","inventory-paste","inventory-delete"}) candidate->GetElementById(id)->AddEventListener("click",this);
         candidate->GetElementById("inventory-item-menu")->AddEventListener("mouseover",this);
         {
@@ -2328,6 +2395,7 @@ bool Ui::reload()
     color_picker_->bind(document_);
     script_editor_->bind(document_);
     notecard_editor_->bind(document_);
+    bind_environment(document_);
     for (auto& [peer,conversation]:direct_messages_) {
         conversation.window=nullptr;
         conversation.rendered_messages=0;conversation.folded=0;conversation.reveal_height=-1.f;
@@ -2357,6 +2425,7 @@ bool Ui::reload()
     render_settings_navigation();
     refresh_login_accounts();
     render_grid_status();
+    render_release_check();
     if (focused!="location-input") dynamic_cast<Rml::ElementFormControlInput*>(kept_element("location-input"))->SetValue(region_name_.empty() ? "Location unavailable" : region_name_);
     render_chat();
     if (money_balance_) text("money-balance","L$ "+strings::format_integer_with_commas(*money_balance_));
@@ -3675,7 +3744,12 @@ void Ui::inventory_context(const std::string& id,bool folder,bool content,Rml::E
     const auto trash=folder?inventory_model_->folder_for_asset(14):std::nullopt;
     const auto show=[&](const char* element,bool visible){kept_element(element)->SetClass("gone",!visible);};
     // Open only where it opens a window: landmarks, textures and snapshots, animations, scripts. (Double-click still wears objects.)
-    show("inventory-menu-open",!folder && is({"landmark","3","texture","0","animation","animatn","20","lsltext","10"}));
+    // Settings items (skies, water, days): shown for me, or on the parcel or region where the agent may change them; not from the Trash.
+    const bool settings_item=!folder && resolved && is({"settings","56"}) && environment_control_ && !inventory_model_->in_trash(id) && !inventory_model_->in_trash(resolved->id);
+    show("inventory-menu-open",settings_item || (!folder && is({"landmark","3","texture","0","animation","animatn","20","lsltext","10"})));
+    show("inventory-menu-env-use",settings_item && session_state_==session::State::online);
+    show("inventory-menu-env-apply-parcel",settings_item && environment_control_->can_change_parcel());
+    show("inventory-menu-env-apply-region",settings_item && environment_control_->can_change_region());
     show("inventory-menu-teleport",!folder && is({"landmark","3"}));
     // Play: a sound to you alone, an animation previewed on you alone (the Animation window), a gesture as its keys would.
     const bool online=session_state_==session::State::online;
@@ -4065,7 +4139,8 @@ void Ui::inventory_new(Rml::Element* option)
     const auto what=option->GetAttribute<Rml::String>("data-new","");
     const auto folder=toolbar?(inventory_selected_folder_.empty()?inventory_model_->root_id():inventory_selected_folder_):inventory_context_item_;
     constexpr std::pair<const char*,session::Inventory::NewItem> items[]{{"script",session::Inventory::NewItem::script},
-        {"notecard",session::Inventory::NewItem::notecard},{"gesture",session::Inventory::NewItem::gesture},{"material",session::Inventory::NewItem::material}};
+        {"notecard",session::Inventory::NewItem::notecard},{"gesture",session::Inventory::NewItem::gesture},{"material",session::Inventory::NewItem::material},
+        {"sky",session::Inventory::NewItem::sky},{"water",session::Inventory::NewItem::water},{"day",session::Inventory::NewItem::day}};
     bool handled=false;
     if (what=="folder") {
         handled=true;
@@ -4424,8 +4499,7 @@ void Ui::restore_preferences()
     if(kept_element("resolution-scaling")->HasAttribute("checked"))kept_element("aa-resolution-scaling")->SetAttribute("checked","");
     else kept_element("aa-resolution-scaling")->RemoveAttribute("checked");
     for (const auto& [id, key] : window_geometry_preferences)
-        static_cast<UiWindow*>(kept_element(id))->RestoreGeometry(
-            UserPrefs::Get(key, std::array<float,4>{}));
+        if (auto* window=dynamic_cast<UiWindow*>(kept_element(id))) window->RestoreGeometry(UserPrefs::Get(key, std::array<float,4>{}));
     restoring_preferences_ = false;
 }
 
@@ -4460,7 +4534,7 @@ void Ui::apply_settings(bool animate)
     if (show_fps && !fps_visible_) graph->Clear();
     fps_visible_=show_fps;
     graph->SetClass("gone",!show_fps);
-    for (const auto& [id, visible] : {std::pair{"settings",settings_visible_},std::pair{"login",test_preview_ ? login_visible_ : login_page_live_ || !hud_visible()},std::pair{"inventory",inventory_visible_},std::pair{"streaming",streaming_visible_},std::pair{"friends",friends_visible_},std::pair{"avatar-profile",profile_visible_},std::pair{"hover-height",hover_visible_},std::pair{"shape-editor",shape_visible_},std::pair{"physics-editor",physics_visible_},std::pair{"build",build_visible_},std::pair{"landmark-create",landmark_visible_},std::pair{"landmark-info",landmark_info_.visible},std::pair{"ao",ao_visible_},std::pair{"ao-firestorm",ao_firestorm_visible_},std::pair{"outfits",outfits_visible_},std::pair{"translate",translate_visible_},std::pair{"poses",poses_visible_},std::pair{"pose-studio",pose_visible_},std::pair{"radar",radar_visible_},std::pair{"groups",groups_visible_},std::pair{"time-of-day",time_visible_},std::pair{"camera-controls",camera_controls_visible_}}) {
+    for (const auto& [id, visible] : {std::pair{"settings",settings_visible_},std::pair{"login",test_preview_ ? login_visible_ : login_page_live_ || !hud_visible()},std::pair{"inventory",inventory_visible_},std::pair{"streaming",streaming_visible_},std::pair{"friends",friends_visible_},std::pair{"avatar-profile",profile_visible_},std::pair{"hover-height",hover_visible_},std::pair{"shape-editor",shape_visible_},std::pair{"physics-editor",physics_visible_},std::pair{"build",build_visible_},std::pair{"landmark-create",landmark_visible_},std::pair{"landmark-info",landmark_info_.visible},std::pair{"ao",ao_visible_},std::pair{"ao-firestorm",ao_firestorm_visible_},std::pair{"outfits",outfits_visible_},std::pair{"translate",translate_visible_},std::pair{"poses",poses_visible_},std::pair{"pose-studio",pose_visible_},std::pair{"radar",radar_visible_},std::pair{"groups",groups_visible_},std::pair{"environment",time_visible_},std::pair{"camera-controls",camera_controls_visible_}}) {
         auto* panel = static_cast<UiWindow*>(kept_element(id));
         if (id==std::string_view("inventory") && visible && !panel->IsOpen()) {
             if (inventory_selection_.empty()) inventory_contents_active_=false;
@@ -5224,7 +5298,11 @@ void Ui::finish_direct_layout()
     for (auto& [peer,conversation]:direct_messages_) {
         auto* window=conversation.window;
         if (!window || !window->IsOpen()) continue;
-        if (conversation.sel_anchor) paint_direct_selection(conversation); // a resize or a new message may have moved the text
+        // A resize or a new message may have moved the text: the selection's boxes are placed again after a layout of the
+        // window. On every frame, the search for the history's bubbles was 4% of the main thread (2026-12-20).
+        if (conversation.sel_anchor && conversation.sel_painted_layout!=window->LayoutSerial()) {
+            conversation.sel_painted_layout=window->LayoutSerial(); paint_direct_selection(conversation);
+        }
         if (conversation.scroll_pending) {
             auto* history=dm_control(window,"dm-live-history");
             if (history->GetClientHeight()>0.f) {
@@ -5470,9 +5548,11 @@ void Ui::receive_direct_message(session::DirectMessage message)
     auto [conversation_it, new_conversation]=direct_messages_.try_emplace(message.peer);
     auto& conversation=conversation_it->second;
     if (new_conversation) load_direct_history(message.peer,conversation);
-    if (message.kind==session::DirectMessage::Kind::message && ui_sound_ && (!message.offline || !offline_dm_notified_)) {
+    // A teleport offer or request sounds as a new message does: it waits on an answer.
+    const bool lure=message.kind==session::DirectMessage::Kind::teleport_offer || message.kind==session::DirectMessage::Kind::teleport_request;
+    if ((message.kind==session::DirectMessage::Kind::message || lure) && ui_sound_ && (!message.offline || !offline_dm_notified_)) {
         if (message.offline) offline_dm_notified_=true;
-        ui_sound_(message.offline || new_conversation ? UiSound::dm_new : UiSound::dm_reply);
+        ui_sound_(message.offline || new_conversation || lure ? UiSound::dm_new : UiSound::dm_reply);
     }
     if (conversation.name.empty()) conversation.name=message.name.empty()?session::inventory_uuid(message.peer):message.name;
     if(message.kind==session::DirectMessage::Kind::teleport_offer || message.kind==session::DirectMessage::Kind::teleport_request) {
@@ -5806,6 +5886,7 @@ void Ui::service_session()
 {
     const auto now=std::chrono::steady_clock::now();
     update_notification_popup(now);
+    update_release_check();
     if (chat_transcript_stale_ && static_cast<UiWindow*>(kept_element("chat-history-window"))->IsOpen()) render_chat();
     update_chat(now);
     update_parcel_music();
@@ -6130,7 +6211,9 @@ void Ui::sync_top_menus()
 {
     if (!document_) return;
     for (const char* menu:top_menus)
-        kept_element(menu)->SetClass("open",!kept_element((std::string(menu)+"-popup").c_str())->IsClassSet("gone"));
+        // By name: kept_element(const char*) keeps by the pointer, and a temporary's pointer names a different menu at each
+        // turn of this loop, so every turn searched the whole document (3% of the main thread, 2026-12-20).
+        kept_element(menu)->SetClass("open",!kept_element(std::string(menu)+"-popup")->IsClassSet("gone"));
     kept_element("menu-show-transparent")->SetClass("selected",show_transparent_);
     kept_element("menu-property-lines")->SetClass("selected",property_lines_);
     kept_element("menu-parcel-walls")->SetClass("selected",parcel_walls_);
@@ -6200,7 +6283,15 @@ void Ui::update_dock_peek()
 
 void Ui::set_time_of_day(std::optional<lighting::Preset> preset,bool save)
 {
-    time_of_day_=preset;
+    // A preset, or the shared environment chosen, replaces the person's own (environment_control.h): one or the other.
+    // Photo mode's are for its pictures only: they set the person's own aside, and leaving brings it back as it was.
+    if(environment_control_) {
+        const bool pictures=photo_document_ && !save;
+        if(save || (!pictures && preset && preset!=time_of_day_))environment_control_->clear_local();
+        environment_control_->set_local_suppressed(pictures && (preset || photo_.shared));
+    }
+    time_of_day_=preset;environment_menu_key_=~0ull;
+    if(save && photo_document_) {photo_.time_before=preset;photo_.day_before.reset();photo_.shared=false;}
     if(auto* item=kept_element(time_of_day_menu(std::nullopt)))item->SetClass("selected",!preset);
     for(const auto p:lighting::presets)if(auto* item=kept_element(time_of_day_menu(p)))item->SetClass("selected",p==preset);
     if(save)UserPrefs::Save(time_of_day_key,preset ? std::string(lighting::preset_name(*preset)) : std::string("region"));
@@ -6211,7 +6302,8 @@ void Ui::set_time_of_day(std::optional<lighting::Preset> preset,bool save)
 void Ui::set_day_position(std::optional<float> position)
 {
     day_position_=position;
-    kept_element("time-of-day")->SetClass("custom",bool(position));
+    kept_element("environment")->SetClass("custom",bool(position));
+    environment_menu_key_=~0ull;
     if(!position)return;
     if(auto* item=kept_element(time_of_day_menu(std::nullopt)))item->SetClass("selected",false);
     for(const auto p:lighting::presets)if(auto* item=kept_element(time_of_day_menu(p)))item->SetClass("selected",false);
@@ -6220,21 +6312,30 @@ void Ui::set_day_position(std::optional<float> position)
 void Ui::show_day_time(float position,float fine)
 {
     const int seconds=int(std::lround(position*86400))%86400;
+    // Written only when it reads differently: any text set lays out the whole interface.
+    const auto show=[&](std::size_t which,const char* id,const char* text) {if(day_labels_[which]!=text){day_labels_[which]=text;kept_element(id)->SetInnerRML(text);}};
     char text[32];std::snprintf(text,sizeof text,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
-    kept_element("day-time-value")->SetInnerRML(text);
+    show(0,"day-time-value",text);
     std::snprintf(text,sizeof text,"%+.1f min",fine);
-    kept_element("day-time-fine-value")->SetInnerRML(text);
+    show(1,"day-time-fine-value",text);
 }
 // The sky's place in the day, each frame (main.cpp): while no time of its own is chosen, the window's sliders
-// follow it, the fine one back at zero.
+// follow it, the fine one back at zero. They move by the slider's own steps, the clock beside them twice a second.
 void Ui::follow_day_position(float position)
 {
     follow_photo_day(position);
-    if(day_position_ || !time_visible_)return;
-    const bool restoring=restoring_preferences_;restoring_preferences_=true;
-    static_cast<Rml::ElementFormControlInput*>(kept_element("day-time"))->SetValue(std::to_string(position));
-    static_cast<Rml::ElementFormControlInput*>(kept_element("day-time-fine"))->SetValue("0");
-    restoring_preferences_=restoring;
+    if(day_position_ || !environment_window_->showing_time())return;
+    const auto now=std::chrono::steady_clock::now();
+    const bool moved=std::abs(position-day_slider_)>=.0005f || day_fine_!=0;
+    if(!moved && now<day_labels_at_)return;
+    if(moved) {
+        const bool restoring=restoring_preferences_;restoring_preferences_=true;
+        static_cast<Rml::ElementFormControlInput*>(kept_element("day-time"))->SetValue(std::to_string(position));
+        static_cast<Rml::ElementFormControlInput*>(kept_element("day-time-fine"))->SetValue("0");
+        restoring_preferences_=restoring;
+        day_slider_=position;day_fine_=0;
+    }
+    day_labels_at_=now+std::chrono::milliseconds(500);
     show_day_time(position,0);
 }
 
@@ -6286,6 +6387,50 @@ void Ui::close_teleport_error()
     if (ui_sound_) ui_sound_(UiSound::window_close);
     teleport_error_document_->Close(); teleport_error_document_=nullptr; notice_folder_.clear();
     document_->Focus();
+    if(graphics_notice_waiting_) {graphics_notice_waiting_=false;offer_graphics_reset();}
+}
+
+void Ui::offer_graphics_reset()
+{
+    if(UserPrefs::Get(graphics_notice_seen_key,0)>=graphics_notice)return;
+    // Nothing of the person's to reset: the new defaults are already what they see.
+    if(!UserPrefs::Any("graphics.")) {UserPrefs::Save(graphics_notice_seen_key,graphics_notice);return;}
+    if(teleport_error_document_) {graphics_notice_waiting_=true;return;}
+    show_graphics_notice();
+    UserPrefs::Save(graphics_notice_seen_key,graphics_notice);
+}
+
+void Ui::show_graphics_notice()
+{
+    if(graphics_notice_document_)return;
+    auto* modal=context_->LoadDocument((document_path_.parent_path()/"graphics-notice.rml").generic_string());
+    check(modal!=nullptr,"graphics notice could not be loaded");
+    graphics_notice_document_=modal;
+    if (ui_sound_) ui_sound_(UiSound::window_open);
+    modal->SetClass("opaque",document_->IsClassSet("opaque"));
+    for(const char* id:{"graphics-notice-no","graphics-notice-yes"})modal->GetElementById(id)->AddEventListener("click",this);
+    modal->GetElementById("graphics-notice-dialog")->AddEventListener("windowclose",this);
+    text(modal->GetElementById("graphics-notice-message"),graphics_notice_message);
+    modal->Show(Rml::ModalFlag::Modal);
+    context_->Update();
+    modal->GetElementById("graphics-notice-no")->Focus();
+}
+
+void Ui::close_graphics_notice()
+{
+    if(!graphics_notice_document_)return;
+    if (ui_sound_) ui_sound_(UiSound::window_close);
+    graphics_notice_document_->Close();graphics_notice_document_=nullptr;
+    document_->Focus();
+}
+
+void Ui::reset_graphics_preferences()
+{
+    if(!UserPrefs::Remove("graphics."))return;
+    restore_preferences();
+    // Resolution scaling follows DLSS again, as on a first run.
+    if(const auto support=graphics_support_) {graphics_support_.reset();set_graphics_support(*support);}
+    apply_settings();
 }
 
 void Ui::open_friend_request(const session::Uuid& peer,const std::string& name)
@@ -6769,9 +6914,6 @@ void Ui::ProcessEvent(Rml::Event& event)
         if(event.GetType()!="click" && !(event.GetType()=="keydown" && event.GetParameter<int>("key_identifier",0)==Rml::Input::KI_RETURN))return;
         const auto url=current->GetAttribute<Rml::String>("href","");
         event.StopPropagation();
-        const auto show_location=[&](const std::string& target) {
-            auto* location=static_cast<Rml::ElementFormControlInput*>(kept_element("location-input"));location->Focus();location->SetValue(target);location->SetSelectionRange(0,int(target.size()));
-        };
         if(auto app=strings::parse_app_link(url)) {
             using Kind=strings::AppLink::Kind;
             if(app->kind==Kind::agent) {
@@ -6786,9 +6928,8 @@ void Ui::ProcessEvent(Rml::Event& event)
                 const std::string name=label?label->GetText():std::string{};
                 open_group_profile(app->id,name.starts_with("secondlife:")?std::string{}:name);
             }
-            // A place named in a notification opens the place window; elsewhere it goes to the location bar.
-            else if((app->kind==Kind::location || app->kind==Kind::object) && !app->location.empty() && current->Closest(".notification-row"))open_place_info(app->location);
-            else if((app->kind==Kind::location || app->kind==Kind::object) && !app->location.empty())show_location(app->location);
+            // A place opens the place window (where it is, and Teleport).
+            else if((app->kind==Kind::location || app->kind==Kind::object) && !app->location.empty())open_place_info(app->location);
             else if(app->kind==Kind::window) {
                 // A landmark in the user's inventory opens the landmark window (place details and Teleport), not the inventory.
                 if(app->action=="inventory" && app->id!=session::Uuid{} && landmark_names() && landmark_names()(app->id)){inventory_action(session::inventory_uuid(app->id));return;}
@@ -6798,9 +6939,7 @@ void Ui::ProcessEvent(Rml::Event& event)
                 if(app->action=="settings")open_settings();else apply_settings();
             }
         }
-        else if(session::parse_slurl(url)) {
-            auto* location=static_cast<Rml::ElementFormControlInput*>(kept_element("location-input"));location->Focus();location->SetValue(url);location->SetSelectionRange(0,int(url.size()));
-        }
+        else if(session::parse_slurl(url))open_place_info(url);
         else if(strings::web_url(url)) {
             // No built-in browser yet, so web links go to the system's default browser.
             const int length=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,url.data(),int(url.size()),nullptr,0);
@@ -6888,8 +7027,12 @@ void Ui::ProcessEvent(Rml::Event& event)
         run_dev_action(action.name);return;
     }
     if(current->GetId()=="menu-landmark") {kept_element("menu-world-popup")->SetClass("gone",true);open_landmark();return;}
-    if(current->GetId()=="menu-time-of-day") {kept_element("menu-world-popup")->SetClass("gone",true);time_visible_=true;apply_settings();return;}
-    if(current->GetId()=="time-of-day" && event.GetType()=="windowclose") {time_visible_=false;apply_settings();return;}
+    if(current->GetId()=="menu-time-of-day") {kept_element("menu-world-popup")->SetClass("gone",true);open_environment(int(EnvironmentWindow::Tab::now));return;}
+    if(current->GetId()=="menu-my-environments") {kept_element("menu-world-popup")->SetClass("gone",true);open_environment(int(EnvironmentWindow::Tab::inventory));return;}
+    if(current->GetId()=="menu-personal-lighting") {kept_element("menu-world-popup")->SetClass("gone",true);open_environment(int(EnvironmentWindow::Tab::adjust));return;}
+    if(current->GetId()=="menu-midday-legacy") {kept_element("menu-world-popup")->SetClass("gone",true);environment_control_->apply_local_asset(std::string(environment::Control::legacy_midday_asset),environment::Kind::sky,"Midday (Legacy)");return;}
+    if(current->GetId()=="menu-pause-clouds") {environment_control_->set_clouds_paused(!environment_control_->clouds_paused());return;}
+    if(current->GetId()=="environment" && event.GetType()=="windowclose") {time_visible_=false;apply_settings();return;}
     if(current->GetId()==time_of_day_menu(std::nullopt)) {kept_element("menu-world-popup")->SetClass("gone",true);set_time_of_day(std::nullopt,true);return;}
     for(const auto preset:lighting::presets)if(current->GetId()==time_of_day_menu(preset)) {
         kept_element("menu-world-popup")->SetClass("gone",true);set_time_of_day(preset,true);return;
@@ -7689,6 +7832,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         // The fine slider moves the time by up to an hour either way of the coarse one.
         const float coarse=std::clamp(value("day-time",.5f),0.f,1.f),fine=std::clamp(value("day-time-fine",0.f),-60.f,60.f);
         float position=coarse+fine/1440;position-=std::floor(position);
+        day_slider_=coarse;day_fine_=fine;
         set_day_position(position);show_day_time(position,fine);
         return;
     }
@@ -7895,6 +8039,10 @@ void Ui::ProcessEvent(Rml::Event& event)
         gestures_changed(); return;
     }
     // Open does what a double-click does (a landmark shows its place floater); Teleport goes straight to the landmark.
+    if (id=="inventory-menu-env-use" || id=="inventory-menu-env-apply-parcel" || id=="inventory-menu-env-apply-region") {
+        kept_element("inventory-item-menu")->SetClass("gone",true);
+        environment_item_action(id,inventory_context_item_);return;
+    }
     if (id=="inventory-menu-open" || id=="inventory-menu-teleport") {
         kept_element("inventory-item-menu")->SetClass("gone",true);
         const auto target=inventory_context_item_;
@@ -7962,6 +8110,11 @@ void Ui::ProcessEvent(Rml::Event& event)
         Rml::ScrollIntoViewOptions options;options.behavior=Rml::ScrollBehavior::Instant;
         options.vertical=Rml::ScrollAlignment::Nearest;options.horizontal=Rml::ScrollAlignment::Nearest;
         current->ScrollIntoView(options);return;
+    }
+    if (id=="graphics-notice-yes" || id=="graphics-notice-no" || (id=="graphics-notice-dialog" && event.GetType()=="windowclose")) {
+        close_graphics_notice();
+        if(id=="graphics-notice-yes")reset_graphics_preferences();
+        return;
     }
     if (id=="teleport-error-open") { if (!notice_folder_.empty()) ShellExecuteW(window_,L"open",notice_folder_.c_str(),nullptr,nullptr,SW_SHOWNORMAL); close_teleport_error(); return; }
     if (id=="teleport-error-ok" || (id=="teleport-error-dialog" && event.GetType()=="windowclose")) { close_teleport_error(); return; }
@@ -8131,17 +8284,46 @@ std::vector<std::string> Ui::dev_actions() {
     std::vector<std::string> names;
     for(const auto& action:dev_action_items)names.emplace_back(action.name);
     // Not on the Dev menu, which the login screen does not have (ui_login.cpp).
-    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample"})names.emplace_back(name);
+    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample","layout_reuse","dm_sample","update_sample"})names.emplace_back(name);
     return names;
 }
+namespace {bool layout_reuse_on=true;}
+Ui::LayoutReuse Ui::layout_reuse() {
+    std::size_t formatted=0,reused=0;Rml::Element::GetLayoutReuseCounts(formatted,reused);
+    return {layout_reuse_on,formatted,reused};
+}
 bool Ui::run_dev_action(std::string_view name) {
+    if(name=="layout_reuse") {layout_reuse_on=!layout_reuse_on;Rml::Element::SetLayoutReuse(layout_reuse_on);return true;}
+    // A long conversation without a login, to measure layout with: 300 lines from both sides, then one more a run, as a
+    // message arriving adds one.
+    if(name=="dm_sample") {
+        const auto peer=*session::parse_uuid("5b0e7c1a-2d4f-4e6a-9b3c-8f1d2e3a4b5d");
+        auto& conversation=direct_messages_[peer];
+        if(conversation.name.empty())conversation.name="Long conversation sample";
+        for(std::size_t left=conversation.messages.empty() ? 300 : 1;left;--left) {
+            const auto n=conversation.messages.size();
+            std::string line="Line "+std::to_string(n+1);
+            for(std::size_t words=n*7%40;words;--words)line+=" and some more words";
+            conversation.messages.emplace_back(n%3==0,std::move(line));
+        }
+        open_direct_message(peer,conversation.name);render_direct_messages();return true;
+    }
     if(name=="friend_toast_online" || name=="friend_toast_offline") {test_friend_toast(name=="friend_toast_online");return true;}
     if(name=="delivery_toast") {test_delivery_toast();return true;}
     if(name=="link_preview_sample") {test_link_previews();return true;}
     if(name=="object_notification") {test_object_notification();return true;}
     if(name=="rebuild_shaders" && rebuild_shaders_) {rebuild_shaders_();return true;}
+    if(name=="graphics_notice") {show_graphics_notice();return true;}
+    if(name=="clear_window_geometry") {
+        for(const auto& [id,key]:window_geometry_preferences) {
+            UserPrefs::Save(key,nullptr);
+            if(auto* window=dynamic_cast<UiWindow*>(kept_element(id)))window->ResetGeometry();
+        }
+        return true;
+    }
     if(name=="vram_limit") {memory::simulate_vram(next_dev_limit(dev_vram_limits,memory::simulated_vram()));update_agent_control();return true;}
     if(name=="ram_limit") {memory::simulate_ram(next_dev_limit(dev_ram_limits,memory::simulated_ram()));update_agent_control();return true;}
+    if(name=="update_sample") {update_version_=update_version_.empty() ? "9.9.9" : "";render_release_check();return true;}
     if(name=="login_sample") {set_login_sample(!login_sample_);return true;}
     if(name=="login_transit") {set_login_transit_preview(!login_transit_preview_);return true;}
     // The fade into the world on arrival, held for a few seconds over the scene, then back to the entry form.
@@ -8153,9 +8335,14 @@ void Ui::set_preparing(std::optional<std::pair<std::size_t,std::size_t>> progres
     const bool on=progress && progress->second;
     if(on!=preparing_) {
         preparing_=on;
-        if(on) {if(auto* focus=context_->GetFocusElement())focus->Blur();}
+        if(on) {if(auto* focus=context_->GetFocusElement())focus->Blur();prepare_since_=std::chrono::steady_clock::now();}
         apply_session();
         if(!on)focus_login();
+    }
+    // Black alone for the first second: a build from the driver's cache is over by then, and its panel would flash by.
+    if(on) {
+        const bool early=std::chrono::steady_clock::now()-prepare_since_<std::chrono::seconds(1);
+        if(auto* panel=kept_element("prepare-panel");panel->IsClassSet("gone")!=early)panel->SetClass("gone",early);
     }
     const int percent=on ? int(100*progress->first/progress->second) : -1;
     if(percent==prepare_percent_)return;

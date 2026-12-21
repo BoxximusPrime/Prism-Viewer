@@ -39,8 +39,9 @@ struct AssetSummary {
     }
 };
 
-// Reservations cover encoded payloads through decode completion. Decoder scratch
-// and decoded caches have separate limits; they are not included in this number.
+// Reserved bytes are the payloads fetched and not yet decoded (queued for a decoder or in one). A fetch
+// in flight is not charged, and no fetch starts while the backlog is at its limit. Decoder scratch and
+// decoded caches have separate limits; they are not included in this number.
 class Pipeline {
 public:
     struct Control { std::stop_source cancel; std::atomic_int priority{0}; std::atomic_size_t retained_bytes{SIZE_MAX}; };
@@ -80,8 +81,6 @@ private:
     // Requests cancelled since a worker last dropped the cancelled jobs from the queues (cancel).
     std::atomic_size_t cancel_pending_{0};
     std::vector<std::shared_ptr<Job>> fetch_,decode_;
-    // No queued fetch reserves less than this: with less room left, a worker has nothing to look for in the queue.
-    std::size_t fetch_floor_=SIZE_MAX;
     PipelineStats stats_;
     std::size_t byte_limit_;
     std::size_t queue_limit_=16384; // Explicit test budgets retain their independent queue bound.

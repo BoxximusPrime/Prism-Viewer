@@ -1,5 +1,5 @@
 /* The physics editor follows the shape editor's look (shape-editor.rcss), with plain slider rows. */
-#physics-editor { left: 60vw; top: 12vh; width: 460dp; height: 520dp; min-width: 400dp; min-height: 320dp; padding: 10dp; }
+#physics-editor { left: 60vw; top: 10vh; width: 460dp; height: 80vh; min-width: 400dp; min-height: 320dp; padding: 10dp; }
 #physics-editor .window-content { overflow: hidden; display: flex; flex-direction: column; gap: 8dp; }
 #physics-parts { display: flex; flex-wrap: wrap; flex: 0 0 auto; gap: 3dp; }
 .physics-part { flex: 1 1 auto; min-width: 0; text-align: center; padding: 5dp 6dp; }

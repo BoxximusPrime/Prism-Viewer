@@ -4,6 +4,7 @@
 #include "texture_layout.h"
 #include "asset_priority.h"
 #include "texture_bc7.h"
+#include "texture_bc1.h"
 #include <chrono>
 #include <algorithm>
 #include <cstring>
@@ -11,22 +12,23 @@
 namespace prism::texture {
 namespace {
 constexpr std::size_t encoded_limit=16*1024*1024, chunk=1024*1024;
-// Decoded images on disk (AssetDiskCache::write_record): the BC7 levels and what was learned of the image, 24
+// Decoded images on disk (AssetDiskCache::write_record): the block levels and what was learned of the image, 24
 // bytes and then the blocks. With the cache holding a crowded venue whole, what a login there waited for was
 // the decoders: 1,200 to 2,500 images queued through its first minute (2026-11-23). The base level's RGBA is
-// four times the size of every BC7 level together and is not kept: it is made again from the blocks. The tag
+// four times the size of every BC7 level together (eight times BC1's) and is not kept: it is made again from the blocks. The tag
 // names the size asked for and the sampling; a change to what a decode produces (the encoder, the mip
 // filter, sizing) takes a new format, and the old records are passed over until they are evicted.
-constexpr std::uint64_t stored_format=2; // 2: mode 5 for blocks that are not solid (texture_bc7.cpp)
+constexpr std::uint64_t stored_format=3; // 2: mode 5 for blocks that are not solid (texture_bc7.cpp); 3: BC1 for opaque colour
 constexpr std::uint32_t stored_magic=0x31445450,stored_header=24;
 std::uint64_t stored_tag(unsigned detail,unsigned variant) {return stored_format<<40 | std::uint64_t(variant)<<32 | detail;}
 void put32(std::vector<std::uint8_t>& out,std::uint32_t value) {for(unsigned n=0;n<4;++n) out.push_back(std::uint8_t(value>>(n*8)));}
 std::uint32_t get32(const std::uint8_t* at) {return at[0] | std::uint32_t(at[1])<<8 | std::uint32_t(at[2])<<16 | std::uint32_t(at[3])<<24;}
 std::vector<std::uint8_t> pack(const Image& image) {
-    std::vector<std::uint8_t> out;out.reserve(stored_header+image.bc7.size());
+    std::vector<std::uint8_t> out;out.reserve(stored_header+image.blocks.size());
     put32(out,stored_magic);put32(out,image.width);put32(out,image.height);put32(out,image.source_width);put32(out,image.source_height);
-    put32(out,std::uint32_t(image.mips.size()) | std::uint32_t(image.opaque)<<8 | std::uint32_t(image.alpha_mask)<<9);
-    out.insert(out.end(),image.bc7.begin(),image.bc7.end());return out;
+    put32(out,std::uint32_t(image.mips.size()) | std::uint32_t(image.opaque)<<8 | std::uint32_t(image.alpha_mask)<<9 |
+          std::uint32_t(image.block_format==Blocks::bc1)<<10);
+    out.insert(out.end(),image.blocks.begin(),image.blocks.end());return out;
 }
 // The image a record holds, without its base RGBA (unpack_base); nothing when the record is not a whole one.
 std::optional<Image> unpack(std::span<const std::uint8_t> in) {
@@ -34,24 +36,26 @@ std::optional<Image> unpack(std::span<const std::uint8_t> in) {
     Image image;image.width=get32(in.data()+4);image.height=get32(in.data()+8);
     image.source_width=get32(in.data()+12);image.source_height=get32(in.data()+16);
     const auto flags=get32(in.data()+20);image.opaque=flags>>8&1;image.alpha_mask=flags>>9&1;
+    image.block_format=flags>>10&1 ? Blocks::bc1 : Blocks::bc7;
     if(!image.width || !image.height || image.width>2048 || image.height>2048 || image.width%4 || image.height%4) return {};
     unsigned levels=1;for(auto size=std::max(image.width,image.height);size>1;size/=2) ++levels;
     if((flags&255)+1!=levels) return {};
-    std::size_t total=bc7_level_bytes(image.width,image.height);
+    std::size_t total=level_bytes(image.block_format,image.width,image.height);
     for(auto width=image.width,height=image.height;image.mips.size()+1<levels;) {
         width=std::max(1u,width/2);height=std::max(1u,height/2);
-        image.mips.push_back({width,height,{}});total+=bc7_level_bytes(width,height);
+        image.mips.push_back({width,height,{}});total+=level_bytes(image.block_format,width,height);
     }
     if(in.size()-stored_header!=total) return {};
-    image.bc7.assign(in.begin()+stored_header,in.end());return image;
+    image.blocks.assign(in.begin()+stored_header,in.end());return image;
 }
 // The base level's RGBA from its blocks, for what reads an image on the CPU (the interface's pictures): what
 // the GPU shows of it, not what was decoded.
 void unpack_base(Image& image) {
     image.rgba.resize(std::size_t(image.width)*image.height*4);
-    const std::size_t across=image.width/4;std::uint8_t block[64];
+    const std::size_t across=image.width/4,size=block_bytes(image.block_format);std::uint8_t block[64];
     for(std::size_t by=0;by<image.height/4;++by)for(std::size_t bx=0;bx<across;++bx) {
-        decode_bc7_block(image.bc7.data()+(by*across+bx)*bc7_block_bytes,block);
+        const auto* at=image.blocks.data()+(by*across+bx)*size;
+        if(image.block_format==Blocks::bc1) decode_bc1_block(at,block); else decode_bc7_block(at,block);
         for(std::size_t row=0;row<4;++row) std::memcpy(image.rgba.data()+((by*4+row)*image.width+bx*4)*4,block+row*16,16);
     }
 }
@@ -69,11 +73,12 @@ bool Assets::compress(const Cache::Job& job,Image& image,std::stop_token stop) {
     if(job.control->priority.load()>=streaming::self_priority || !compressible(image,Sampling(job.variant))) return true;
     const auto begin=std::chrono::steady_clock::now();
     const auto before=image_bytes(image);
-    if(!compress_image(image,stop)) return false;
+    if(!compress_image(image,Sampling(job.variant),stop)) return false;
     const auto elapsed=std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-begin).count());
     const auto rgba=before-image.morph_mask.size(); // every RGBA level the GPU would have held
     cache_.update_stats([&](auto& stats) {
-        ++stats.compressed;stats.compress_us+=elapsed;stats.compressed_saved_bytes+=rgba>image.bc7.size() ? rgba-image.bc7.size() : 0;
+        ++stats.compressed;stats.compress_us+=elapsed;stats.compressed_saved_bytes+=rgba>image.blocks.size() ? rgba-image.blocks.size() : 0;
+        if(image.block_format==Blocks::bc1)++stats.compressed_bc1;
     });
     return true;
 }
@@ -137,6 +142,7 @@ session::HttpResult Assets::fetch(const Cache::Job& job,std::uint64_t offset,std
 streaming::Pipeline::Decode Assets::load(const Cache::Job& job,std::stop_token stop) {
     if(job.id.baked ? bool(baked_lookup_) : bool(lookup_)) {
         auto asset=job.id.baked ? baked_lookup_(*job.id.baked,stop) : lookup_(job.id.image,stop);
+        job.control->retained_bytes=asset.image ? image_bytes(*asset.image) : 0;
         return [this,job,asset=std::move(asset)](auto stop) mutable {
             if(asset.image && (job.detail<2048 || job.variant)) {
                 auto image=std::make_shared<Image>(*asset.image);
@@ -150,10 +156,13 @@ streaming::Pipeline::Decode Assets::load(const Cache::Job& job,std::stop_token s
     // An image kept decoded on disk is read in place of its encoded ranges, and is neither decoded nor
     // compressed again. Its base RGBA is made on a decode worker, as the decode was.
     if(stored(job)) if(auto record=store_->read_record(streaming::AssetKind::decoded_texture,job.id.image,stored_tag(job.detail,job.variant),stop))
-        if(auto kept=unpack(*record)) return [this,job,image=std::make_shared<Image>(std::move(*kept))](std::stop_token decode_stop) {
-            unpack_base(*image);
-            if(!decode_stop.stop_requested()) publish(job,{State::ready,image});
-        };
+        if(auto kept=unpack(*record)) {
+            job.control->retained_bytes=kept->blocks.size();
+            return [this,job,image=std::make_shared<Image>(std::move(*kept))](std::stop_token decode_stop) {
+                unpack_base(*image);
+                if(!decode_stop.stop_requested()) publish(job,{State::ready,image});
+            };
+        }
     // Injected decoders (tests, benchmarks) take whole payloads only.
     const auto need_for=[&](std::span<const std::uint8_t> prefix,std::uint64_t total) {
         return decode_ ? total : needed_bytes(codestream_layout(prefix),total,job.detail);
@@ -270,7 +279,7 @@ streaming::Pipeline::Decode Assets::decode(const Cache::Job& job,std::shared_ptr
         if(!prepare_image(result.image,job.detail,Sampling(job.variant),decode_stop)) {if(!decode_stop.stop_requested()) publish(job,{State::invalid}); return;}
         if(!compress(job,result.image,decode_stop)) return;
         // Kept for the next session (load). Not an image pieced together from an incomplete download.
-        if(!result.recovered && !result.image.bc7.empty() && stored(job))
+        if(!result.recovered && !result.image.blocks.empty() && stored(job))
             store_->write_record(streaming::AssetKind::decoded_texture,job.id.image,stored_tag(job.detail,job.variant),pack(result.image),decode_stop);
         Asset asset{State::ready,std::make_shared<Image>(std::move(result.image))};
         asset.recovered=result.recovered;asset.diagnostic=std::move(result.diagnostic);

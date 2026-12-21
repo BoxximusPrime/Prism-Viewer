@@ -199,12 +199,15 @@ button.primary:focus, button.button-accent:focus { border-color: #b9ebc6; }
 button.flat { background-color: transparent; border-color: transparent; }
 button.flat:hover { background-color: #383838; }
 button.flat:focus { border-color: var(--accent); }
-button.selected { color: var(--accent); background-color: #21382a; border-color: #446e50; }
+button.selected { color: #f5f5f5; background-color: #21382a; border-color: #446e50; }
+/* A selected button is green: a clicked one keeps a green focus ring, not the red accent. */
+button.selected:focus { border-color: #6fae80; }
 /* A menu item that is on: a check before its label, not a highlighted row. */
 .menu-check { display: block; padding-left: 22dp; pointer-events: none; }
 button.selected > .menu-check, button.on > .menu-check { decorator: image(inventory-icons/check.png contain left center); image-color: var(--accent); }
 .flat.check-item.selected, .flat.check-item.on { color: var(--text); background-color: transparent; border-color: transparent; }
 .flat.check-item.selected:hover, .flat.check-item.on:hover { background-color: #383838; }
+button.flat.check-item.selected:focus { border-color: transparent; }
 .toolbar button.selected { border-bottom-color: var(--accent); }
 button:disabled, button.primary:disabled, button.button-accent:disabled, button.flat:disabled {
     color: #898989; background-color: #282828; border-color: #3e3e3e; cursor: default;
@@ -247,6 +250,8 @@ input[type=range] slidertrack { height: 6dp; margin-top: 10dp; background-color:
 input[type=range] sliderbar { width: 12dp; height: 18dp; margin-top: 4dp; background-color: #BABABA; border: 1dp #292929; border-radius: 4dp; }
 input[type=range] sliderbar:hover, input[type=range]:focus sliderbar { background-color: #E0E0E0; }
 input[type=range] sliderarrowdec, input[type=range] sliderarrowinc { display: none; }
+/* The day cycle timeline (src/ui_day_timeline.cpp): color is its markers and ticks, image-color the selected marker and the time. */
+prism-day-timeline { display: block; height: 28dp; drag: drag; tab-index: auto; focus: auto; pointer-events: auto; color: #BABABA; image-color: var(--accent); }
 /* Dropdowns: every <select>. Windows set only their layout (width, flex). */
 select { box-sizing: border-box; padding: 4dp 8dp; background-color: #1f1f1f; border: 1dp var(--edge); border-radius: var(--control-radius); }
 select:hover { border-color: #7a7a7a; }

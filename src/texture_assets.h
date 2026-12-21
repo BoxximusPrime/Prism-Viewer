@@ -44,8 +44,8 @@ struct Stats {
     std::uint64_t recovered=0;
     // Reduced-resolution decodes from a codestream prefix, and the bytes they left unfetched.
     std::uint64_t partial_decodes=0, partial_saved_bytes=0;
-    // BC7-compressed results, encode time, and GPU texture bytes saved against RGBA (all levels).
-    std::uint64_t compressed=0, compress_us=0, compressed_saved_bytes=0;
+    // Block-compressed results (those of them BC1), encode time, and GPU texture bytes saved against RGBA (all levels).
+    std::uint64_t compressed=0, compressed_bc1=0, compress_us=0, compressed_saved_bytes=0;
     std::size_t queued = 0, cached_bytes = 0;
     bool failed = false;
 };
@@ -93,7 +93,7 @@ private:
     streaming::Pipeline::Decode decode(const Cache::Job&,std::shared_ptr<const std::vector<std::uint8_t>>,bool partial=false);
     void remember(const Source&,std::shared_ptr<const std::vector<std::uint8_t>>,std::uint64_t total);
     void publish(const Cache::Job&,Asset);
-    // BC7-encodes a prepared scene texture on the decode worker; false when stopped.
+    // Block-compresses a prepared scene texture on the decode worker; false when stopped.
     bool compress(const Cache::Job&,Image&,std::stop_token);
     // Whether this job's image is one kept decoded on disk: a compressed scene texture, not the player's own
     // (never compressed), a server bake, or anything while a recording wants whole images.

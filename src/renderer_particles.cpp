@@ -130,6 +130,7 @@ void Renderer::draw_particles(nvrhi::ICommandList* commands,nvrhi::IBindingSet* 
         if(!slot.set) {
             auto* texture=textures_[std::uint32_t(handle)].texture->texture.Get();
             const auto format=texture->getDesc().format==nvrhi::Format::BC7_UNORM ? nvrhi::Format::BC7_UNORM_SRGB :
+                texture->getDesc().format==nvrhi::Format::BC1_UNORM ? nvrhi::Format::BC1_UNORM_SRGB :
                 texture->getDesc().format==nvrhi::Format::RGBA16_FLOAT ? nvrhi::Format::RGBA16_FLOAT : nvrhi::Format::SRGBA8_UNORM;
             slot.set=device_->createBindingSet(nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::PushConstants(0,sizeof(ParticleView)))
                 .addItem(nvrhi::BindingSetItem::Texture_SRV(0,texture,format)).addItem(nvrhi::BindingSetItem::Sampler(0,state.sampler)),state.layout);

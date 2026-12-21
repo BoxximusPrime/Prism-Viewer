@@ -1,4 +1,4 @@
-#shape-editor { left: 56vw; top: 8vh; width: 500dp; height: 700dp; min-width: 440dp; min-height: 360dp; padding: 10dp; }
+#shape-editor { left: 56vw; top: 10vh; width: 500dp; height: 80vh; min-width: 440dp; min-height: 360dp; padding: 10dp; }
 #shape-editor .window-content { overflow: hidden; display: flex; flex-direction: column; gap: 8dp; }
 .shape-top { display: flex; align-items: center; gap: 10dp; flex: 0 0 auto; }
 .shape-sex { display: flex; gap: 0; }

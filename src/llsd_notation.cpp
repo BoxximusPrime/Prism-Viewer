@@ -42,6 +42,24 @@ private:
         }
         valid_=false; return {};
     }
+    Value::Binary base64() {
+        Value::Binary out;
+        if (text_.substr(at_,3)!="64\"") { valid_=false; return out; }
+        at_+=3; std::uint32_t bits=0; int count=0,padding=0;
+        while (at_<text_.size() && text_[at_]!='"') {
+            const auto c=text_[at_++]; int n=-1;
+            if (c>='A' && c<='Z') n=c-'A'; else if (c>='a' && c<='z') n=c-'a'+26; else if (c>='0' && c<='9') n=c-'0'+52;
+            else if (c=='+') n=62; else if (c=='/') n=63; else if (c=='=') { ++padding; n=0; }
+            if (n<0 || (padding && c!='=') || padding>2) { valid_=false; return {}; }
+            bits=(bits<<6)|std::uint32_t(n);
+            if (++count==4) {
+                out.push_back(std::uint8_t(bits>>16)); if (padding<2) out.push_back(std::uint8_t(bits>>8)); if (!padding) out.push_back(std::uint8_t(bits));
+                bits=0; count=0;
+            }
+        }
+        if (at_>=text_.size() || count) { valid_=false; return {}; }
+        ++at_; return out;
+    }
     std::string token() {
         const auto start=at_;
         while (at_<text_.size() && text_[at_]!=',' && text_[at_]!=']' && text_[at_]!='}' &&
@@ -76,6 +94,7 @@ private:
             }
             if (j!=id.size()) valid_=false; else out.data=id; return out;
         }
+        if (type=='b') { out.data=base64(); return out; } // b64"...", as format_notation writes binary
         if (type=='[') {
             Value::Array array; space();
             if (at_<text_.size() && text_[at_]==']') { ++at_; out.data=std::move(array); return out; }

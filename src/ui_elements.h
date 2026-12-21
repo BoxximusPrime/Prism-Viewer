@@ -66,6 +66,11 @@ public:
     // Left, top, width and height in density-independent pixels.
     std::array<float,4> Geometry();
     void RestoreGeometry(const std::array<float,4>& geometry);
+    // Back to where and how big its style sheet puts it.
+    void ResetGeometry();
+    // Goes up each time the window is laid out. What is placed over a layout (a selection's boxes over the text) is
+    // placed again when this has moved, and not otherwise.
+    unsigned LayoutSerial() const { return layout_serial_; }
     void SetInnerRML(const Rml::String& rml) override;
     void GetInnerRML(Rml::String& rml) const override;
     void ProcessEvent(Rml::Event& event) override;
@@ -75,6 +80,7 @@ protected:
     void OnUpdate() override;
 private:
     void BringToFront();
+    unsigned layout_serial_ = 0;
     std::function<void(bool)> sound_callback_;
     Rml::Element *content_ = nullptr, *move_ = nullptr, *close_ = nullptr, *resize_ = nullptr, *entrance_ = nullptr, *title_icon_ = nullptr, *action_ = nullptr, *action_icon_ = nullptr;
     Rml::ElementText* title_ = nullptr;

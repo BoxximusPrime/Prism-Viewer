@@ -44,9 +44,6 @@ void SceneStreaming::submit(Input input) {
 std::optional<SceneStreaming::Output> SceneStreaming::poll() {
     std::lock_guard lock(mutex_);auto out=std::move(completed_);completed_.reset();return out;
 }
-void SceneStreaming::retire(Output output) {
-    std::lock_guard lock(mutex_);retired_.push_back(std::move(output));wake_.notify_all();
-}
 void SceneStreaming::clear() {
     std::lock_guard lock(mutex_);++generation_;pending_.reset();completed_.reset();dependencies_.clear();
 }
@@ -90,29 +87,11 @@ SceneStreaming::Output SceneStreaming::evaluate(Input input,std::stop_token stop
                 demand.dimension=std::max(demand.dimension,unsigned(std::clamp(dimension*std::clamp(use.repeat<1 ? 1/use.repeat : use.repeat,1.f,64.f),0.f,2048.f)));
         }
     }
-    for(std::size_t i=0;i<input.textures.size();++i) {
-        if(stop.stop_requested())return {};
-        const auto& source=input.textures[i];auto& demand=output.textures[i];
-        demand.sampling=source.sampling;
-        demand.requested=source.requested;
-        demand.revision=source.revision;
-        unsigned rounded=input.adaptive && !source.sculpt ? 128 : 2048;
+    for(auto& demand:output.textures) {
+        unsigned rounded=input.adaptive ? 128 : 2048;
         while(rounded<demand.dimension && rounded<2048)rounded*=2;
-        if(!source.sculpt)rounded=std::min(rounded,std::max(128u,input.detail_cap));
-        demand.dimension=std::max(rounded,source.minimum);
-        // The player's own textures are always full resolution, whatever their
-        // repeat; a smaller request here would fight the scene's 2048 request.
-        if(demand.self)demand.dimension=2048;
-        demand.request=source.request;
-        if(source.sculpt)demand.priority=std::max(demand.priority,100);
-        // A texture that is not enabled waits for room it has not been given: it may ask for less, not more.
-        if((source.enabled || (source.request && demand.dimension<source.requested)) && input.client &&
-           (!source.request || demand.dimension!=source.requested)) {
-            const TextureDemand wanted{demand.priority,demand.dimension,source.sampling};
-            demand.request=source.bake ? input.client.request_baked_texture(source.avatar,source.id,*source.bake,wanted) : input.client.request_texture(source.id,wanted);
-            demand.requested=demand.dimension;
-        }
-        demand.request.set_priority(demand.priority);
+        // The player's own textures are always full resolution, whatever their repeat.
+        demand.dimension=demand.self ? 2048 : rounded;
     }
     return output;
 }
@@ -120,11 +99,9 @@ void SceneStreaming::run(std::stop_token stop) {
     while(!stop.stop_requested()) {
         std::optional<Input> input;std::vector<std::shared_ptr<Dependency>> dependencies;std::uint64_t generation;
         {
-            std::vector<Output> retired; // let go after the lock, before the next scan
             std::unique_lock lock(mutex_);
-            wake_.wait_for(lock,stop,std::chrono::milliseconds(50),[&]{return pending_.has_value() || !retired_.empty();});
+            wake_.wait_for(lock,stop,std::chrono::milliseconds(50),[&]{return pending_.has_value();});
             if(stop.stop_requested())break;
-            retired.swap(retired_);
             generation=generation_;input=std::move(pending_);pending_.reset();
             std::erase_if(dependencies_,[](const auto& item){return item.expired();});
             for(const auto& item:dependencies_)if(auto owned=item.lock())dependencies.push_back(std::move(owned));

@@ -170,7 +170,8 @@ public:
     struct TextureStep { std::uint64_t handle=0, freed=0; };
     std::optional<TextureStep> step_down_texture(std::uint64_t handle);
     bool texture_ready(std::uint64_t handle) const;
-    void resize(unsigned width, unsigned height);
+    // False when it is put off: behind the loading screen the swap chain is left alone. Ask again next frame.
+    bool resize(unsigned width, unsigned height);
     // Settings > Graphics > Resolution > Frame generation: AMD's swap chain in place of DXGI's, which shows a frame it
     // generates between each two drawn (frame_generation.h), or with dlss_frames 1 to 3, NVIDIA's (streamline.h), which
     // shows that many. A change makes the swap chain again. DLSS falls back to AMD's where Streamline cannot run it; both
@@ -273,7 +274,7 @@ public:
     struct HudPick {SceneId id=0;unsigned face=0;};
     std::optional<HudPick> pick_hud(int x,int y);
     bool hover_hud(int x,int y);
-    enum class WorldHover { none, touch, commerce };
+    enum class WorldHover { none, touch, commerce, sit };
     struct WorldTouchPick {
         SceneId id=0;
         std::uint64_t identity=0;
@@ -472,8 +473,8 @@ public:
     std::uint64_t retired_texture_bytes() const { return retired_texture_bytes_; }
     std::uint64_t live_texture_allocation_bytes() const { std::lock_guard lock(resources_); return live_texture_allocation_bytes_; }
     std::uint64_t retired_texture_allocation_bytes() const { return retired_texture_allocation_bytes_; }
-    // `compressed`: BC7 storage (see texture::compress_image) instead of RGBA8.
-    std::uint64_t texture_allocation_bytes(unsigned width, unsigned height,unsigned mip_levels=1,bool compressed=false) const;
+    // `blocks`: BC1 or BC7 storage (see texture::compress_image) instead of RGBA8.
+    std::uint64_t texture_allocation_bytes(unsigned width, unsigned height,unsigned mip_levels=1,texture::Blocks blocks=texture::Blocks::none) const;
     std::uint64_t queued_texture_bytes() const { std::lock_guard lock(resources_); return queued_texture_bytes_; }
     std::uint64_t texture_uploaded_bytes() const { return texture_uploaded_bytes_; }
     std::uint64_t last_texture_staging_reserved() const { return last_texture_staging_reserved_; }
@@ -507,6 +508,9 @@ public:
     nvrhi::FramebufferInfo framebuffer_info() const { return framebuffers_[0]->getFramebufferInfo(); }
     // Pipelines being built on the workers: how many of how many are done. Any thread.
     std::optional<std::pair<std::size_t,std::size_t>> pipeline_progress() const;
+    // The workers start on the pipelines the constructor queued. Called once the interface has made its own, which
+    // would otherwise wait behind them (ShaderReload::hold_build); the first draw starts them if nothing else has.
+    void start_pipelines();
     // Meanwhile draw shows the loading screen (interactive sessions) instead of waiting for them.
     void set_loading_screen(bool on) {loading_screen_=on;}
     // Dev > Rebuild shaders: every pipeline built again, from the next draw.
@@ -514,6 +518,9 @@ public:
 
 private:
     bool finish_pipelines(bool wait);
+    // Remaking the swap chain waits for every pipeline being built. Behind the loading screen that wait would be a
+    // window with nothing drawn in it, so resize, frame generation and HDR leave it until the build is done.
+    bool swap_chain_held() const;
     void start_rebuild();
     void draw_loading(Ui& ui,bool vsync);
     std::atomic<bool> rebuild_requested_{false};

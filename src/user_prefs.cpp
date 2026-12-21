@@ -39,6 +39,29 @@ bool set_aside_unreadable() {
     std::cerr << "User preferences: the saved file could not be read; it was set aside and defaults are in use.\n";
     return true;
 }
+// Replaces the file, then the values in memory; on failure both stay as they were. `mutex` is held.
+bool store(nlohmann::json next) {
+    auto temporary = file;
+    temporary += L".tmp." + std::to_wstring(GetCurrentProcessId());
+    try {
+        if (!file.empty()) {
+            const auto contents = next.dump(2) + '\n';
+            if (contents.size() > max_bytes) return failure("save (size limit)");
+            if (!file.parent_path().empty()) std::filesystem::create_directories(file.parent_path());
+            std::ofstream output(temporary,std::ios::binary | std::ios::trunc);
+            output << contents;
+            output.close();
+            if (!output || !MoveFileExW(temporary.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                throw std::runtime_error("Preference file replacement failed");
+        }
+        values = std::move(next);
+        return true;
+    } catch (const std::exception&) {
+        std::error_code ignored;
+        std::filesystem::remove(temporary,ignored);
+        return failure("save");
+    }
+}
 }
 
 std::filesystem::path UserPrefs::DefaultPath()
@@ -91,36 +114,31 @@ bool UserPrefs::Save(const std::string& key, const nlohmann::json& value) {retur
 bool UserPrefs::SaveForAccount(const std::string& account,const std::string& key,const nlohmann::json& value) {
     return !account.empty() && Write(key,value,account);
 }
+bool UserPrefs::Any(std::string_view prefix) {
+    std::lock_guard lock(mutex);
+    for(const auto& item:values.items())if(item.key().starts_with(prefix))return true;
+    return false;
+}
+bool UserPrefs::Remove(std::string_view prefix) {
+    std::lock_guard lock(mutex);
+    if (!writable) return failure("save (store unavailable)");
+    refresh_from_disk();
+    auto next=nlohmann::json::object();
+    for(const auto& item:values.items())if(!item.key().starts_with(prefix))next[item.key()]=item.value();
+    return next.size()==values.size() || store(std::move(next));
+}
 bool UserPrefs::Write(const std::string& key, const nlohmann::json& value, const std::string& account)
 {
     std::lock_guard lock(mutex);
     if (!writable) return failure("save (store unavailable)");
-
-    auto temporary = file;
-    temporary += L".tmp." + std::to_wstring(GetCurrentProcessId());
     try {
         refresh_from_disk();
         auto next = values;
         auto& scope=account.empty()?next:next["accounts"][account];
         if(scope.contains(key) && scope[key]==value)return true;
         scope[key]=value;
-        if (!file.empty()) {
-            const auto contents = next.dump(2) + '\n';
-            if (contents.size() > max_bytes) return failure("save (size limit)");
-            if (!file.parent_path().empty()) std::filesystem::create_directories(file.parent_path());
-            std::ofstream output(temporary,std::ios::binary | std::ios::trunc);
-            output << contents;
-            output.close();
-            if (!output || !MoveFileExW(temporary.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                throw std::runtime_error("Preference file replacement failed");
-        }
-        values = std::move(next);
-        return true;
-    } catch (const std::exception&) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary,ignored);
-        return failure("save");
-    }
+        return store(std::move(next));
+    } catch (const std::exception&) { return failure("save"); }
 }
 
 }

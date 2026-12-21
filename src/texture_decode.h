@@ -11,6 +11,13 @@ namespace prism::texture {
 enum class DecodeError { none, invalid, unsupported, too_large, unavailable, cancelled, memory_pressure };
 enum class Sampling : unsigned { exact=0, linear_mips=1, srgb_mips=2 };
 struct Mip { std::uint32_t width=0,height=0; std::vector<std::uint8_t> rgba; };
+// GPU block storage of a compressed image: BC1 (8 bytes a 4x4 block, no alpha) for opaque colour, BC7 (16) for
+// the rest. Data maps (normals, roughness and metal) stay BC7, as BC1's 565 endpoints band their lighting.
+enum class Blocks : std::uint8_t { none, bc7, bc1 };
+inline std::size_t block_bytes(Blocks format) {return format==Blocks::bc1 ? 8 : format==Blocks::bc7 ? 16 : 0;}
+inline std::size_t level_bytes(Blocks format,std::uint32_t width,std::uint32_t height) {
+    return std::size_t((width+3)/4)*((height+3)/4)*block_bytes(format);
+}
 struct Image {
     std::uint32_t width = 0, height = 0;
     std::vector<std::uint8_t> rgba;
@@ -18,10 +25,11 @@ struct Image {
     std::vector<Mip> mips;
     // Server-baked J2C component 4, separate from opacity and color sampling.
     std::vector<std::uint8_t> morph_mask;
-    // BC7 blocks for every level (base, then each mip) once compress_image ran.
+    // Blocks for every level (base, then each mip) once compress_image ran, in `block_format`.
     // The base RGBA stays for CPU users (opacity, captures); mip RGBA is dropped
     // because only the GPU upload read it.
-    std::vector<std::uint8_t> bc7;
+    std::vector<std::uint8_t> blocks;
+    Blocks block_format = Blocks::none;
     // Not opaque, but its alpha is close enough to on/off to draw as a cutout (alpha_is_mask).
     bool alpha_mask = false;
     // The size of the encoded image this was decoded from, which a reduced decode is smaller than;
@@ -36,10 +44,10 @@ bool alpha_is_mask(std::span<const std::uint8_t> rgba,std::uint32_t width,std::u
 // Reads a grid of at most 64 x 64 points.
 bool strands_across(std::span<const std::uint8_t> rgba,std::uint32_t width,std::uint32_t height);
 inline std::size_t image_bytes(const Image& image) {
-    auto size=image.rgba.size()+image.morph_mask.size()+image.bc7.size(); for(const auto& mip:image.mips) size+=mip.rgba.size(); return size;
+    auto size=image.rgba.size()+image.morph_mask.size()+image.blocks.size(); for(const auto& mip:image.mips) size+=mip.rgba.size(); return size;
 }
-// Bytes a GPU upload copies: the BC7 levels, or the RGBA levels.
-inline std::size_t upload_bytes(const Image& image) {return image.bc7.empty() ? image_bytes(image) : image.bc7.size();}
+// Bytes a GPU upload copies: the block levels, or the RGBA levels.
+inline std::size_t upload_bytes(const Image& image) {return image.blocks.empty() ? image_bytes(image) : image.blocks.size();}
 bool prepare_image(Image& image,unsigned max_dimension,Sampling sampling,std::stop_token stop={});
 // Block compression for mipmapped scene textures. Process-wide switch, off by
 // default; the viewer turns it on for live sessions.
@@ -48,11 +56,12 @@ bool block_compression();
 // True for a prepared, mipmapped image larger than a preview whose base level is
 // a whole number of 4x4 blocks (a D3D12 requirement for BC formats).
 bool compressible(const Image& image,Sampling sampling);
-// Encodes every level to BC7 and drops the mip RGBA. Unchanged when stopped.
-bool compress_image(Image& image,std::stop_token stop={});
+// Encodes every level and drops the mip RGBA: BC1 for an opaque colour image, else BC7. Unchanged when stopped.
+bool compress_image(Image& image,Sampling sampling,std::stop_token stop={});
 // JPEG2000 decodes (and the mip/BC7 work that follows) allowed at once: half the
 // logical cores, between 2 and 8, leaving the rest for the main, render and
-// avatar threads. Codec scratch memory is bounded separately (memory::Pool::codec).
+// avatar threads. Short of memory fewer run at once: each is admitted by the size
+// of its image against memory::Pool::codec, and one alone whatever its size.
 unsigned codec_concurrency();
 struct CodecStats {std::uint64_t wait_us=0,work_us=0,completed=0;};
 CodecStats codec_stats();

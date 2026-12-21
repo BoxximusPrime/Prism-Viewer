@@ -1,5 +1,5 @@
 Original Second Life camera and commerce cursors, copied unchanged from:
-E:/BoxxyViewer/indra/newview/res/{lltoolzoomin,lltoolcamera,lltoolpan,toolbuy}.cur
+E:/BoxxyViewer/indra/newview/res/{lltoolzoomin,lltoolcamera,lltoolpan,toolbuy,toolsit}.cur
 
 Copyright Linden Research, Inc. Distributed with the Second Life viewer under
 the GNU Lesser General Public License, version 2.1. See

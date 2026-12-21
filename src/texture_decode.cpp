@@ -3,6 +3,7 @@
 #endif
 #include "texture_decode.h"
 #include "texture_bc7.h"
+#include "texture_bc1.h"
 #include <openjpeg.h>
 #include <cstring>
 #include <algorithm>
@@ -13,7 +14,9 @@
 #include <condition_variable>
 #include <atomic>
 #include <chrono>
+#include <deque>
 
+extern "C" std::size_t prism_codec_memory_limit();
 namespace prism::texture {
 namespace {
 std::atomic_uint64_t codec_wait_us=0,codec_work_us=0,codec_completed=0;
@@ -21,8 +24,13 @@ constexpr std::size_t max_encoded=16*1024*1024;
 std::mutex codec_mutex;
 std::condition_variable_any codec_available;
 unsigned active_codecs=0;
+// What the decodes now running were admitted for (CodecPermit::reserve), and the ones waiting to be, in order.
+std::size_t active_bytes=0;
+std::deque<std::uint64_t> codec_waiting;
+std::uint64_t codec_ticket=0;
 struct CodecPermit {
     bool acquired=false;
+    std::size_t bytes=0;
     using Clock=std::chrono::steady_clock;
     Clock::time_point started=Clock::now(),entered;
     explicit CodecPermit(std::stop_token stop) {
@@ -32,11 +40,30 @@ struct CodecPermit {
         codec_wait_us.fetch_add(std::chrono::duration_cast<std::chrono::microseconds>(entered-started).count(),std::memory_order_relaxed);
         if(acquired) ++active_codecs;
     }
+    // Room for what a decode of this size allocates, asked for once the image's size is known. Short of memory, a
+    // decode waits here instead of failing part way (texture_codec_memory.cpp): in order, so that a large image is
+    // not passed for ever by small ones, and alone when it is more than the whole allowance. False: stopped.
+    bool reserve(std::size_t need,std::stop_token stop) {
+        std::unique_lock lock(codec_mutex);
+        const auto ticket=++codec_ticket;codec_waiting.push_back(ticket);
+        const auto begin=Clock::now();
+        const bool admitted=codec_available.wait(lock,stop,[&] {
+            if(codec_waiting.front()!=ticket) return false;
+            const auto limit=prism_codec_memory_limit();
+            return !active_bytes || (need<=limit && active_bytes<=limit-need);
+        });
+        std::erase(codec_waiting,ticket);
+        if(admitted) {active_bytes+=need;bytes=need;}
+        const auto waited=Clock::now()-begin;entered+=waited;
+        codec_wait_us.fetch_add(std::chrono::duration_cast<std::chrono::microseconds>(waited).count(),std::memory_order_relaxed);
+        codec_available.notify_all();
+        return admitted;
+    }
     ~CodecPermit() {
         if(acquired) {
             codec_work_us.fetch_add(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-entered).count(),std::memory_order_relaxed);
             codec_completed.fetch_add(1,std::memory_order_relaxed);
-            std::lock_guard lock(codec_mutex); --active_codecs; codec_available.notify_one();}
+            std::lock_guard lock(codec_mutex); --active_codecs; active_bytes-=bytes; codec_available.notify_all();}
     }
 };
 constexpr unsigned max_dimension = 2048;
@@ -198,6 +225,10 @@ DecodeResult Decoder::decode_impl(std::span<const std::uint8_t> bytes,std::stop_
         reduction=std::min(reduction,levels-1);
     }
     opj_destroy_cstr_info(&info);
+    // What the decoder allocates for it: 32 bits a sample for each component at the size decoded, counted twice
+    // (the tile's buffers and the image's), and its copy of the encoded data.
+    const auto side=[&](std::uint32_t full) {return std::size_t((full+(1u<<reduction)-1)>>reduction);};
+    if(!permit.reserve(side(width)*side(height)*channels*8+bytes.size(),stop)) {result.error=DecodeError::cancelled;return result;}
     if(!opj_set_decoded_resolution_factor(codec.get(),reduction) || !opj_decode(codec.get(),stream.get(),image.get()) ||
        (!partial && !opj_end_decompress(codec.get(),stream.get()))) {
         if(stop.stop_requested()) result.error=DecodeError::cancelled;return result;
@@ -265,7 +296,7 @@ bool prepare_image(Image& image,unsigned maximum,Sampling sampling,std::stop_tok
     if(!image.width || !image.height || image.width>2048 || image.height>2048 ||
        image.rgba.size()!=std::uint64_t(image.width)*image.height*4 ||
        (!image.morph_mask.empty() && image.morph_mask.size()!=std::uint64_t(image.width)*image.height) || unsigned(sampling)>2) return false;
-    maximum=std::clamp(maximum,1u,2048u); image.mips.clear(); image.bc7.clear();
+    maximum=std::clamp(maximum,1u,2048u); image.mips.clear(); image.blocks.clear(); image.block_format=Blocks::none;
     const bool color=sampling==Sampling::srgb_mips;
     static const auto linear=[] {std::array<float,256> table{}; for(unsigned i=0;i<256;++i) {
         const auto x=i/255.f; table[i]=x<=.04045f ? x/12.92f : std::pow((x+.055f)/1.055f,2.4f);
@@ -327,25 +358,27 @@ std::atomic_bool compression_enabled{false};
 void set_block_compression(bool enabled) {compression_enabled.store(enabled,std::memory_order_relaxed);}
 bool block_compression() {return compression_enabled.load(std::memory_order_relaxed);}
 bool compressible(const Image& image,Sampling sampling) {
-    if(sampling==Sampling::exact || !block_compression() || !image.bc7.empty() || !image.morph_mask.empty()) return false;
+    if(sampling==Sampling::exact || !block_compression() || !image.blocks.empty() || !image.morph_mask.empty()) return false;
     if(image.width%4 || image.height%4 || std::uint64_t(image.width)*image.height<=128ull*128) return false;
     unsigned levels=1; for(auto size=std::max(image.width,image.height);size>1;size/=2) ++levels;
     return image.mips.size()+1==levels && image.rgba.size()==std::uint64_t(image.width)*image.height*4;
 }
-bool compress_image(Image& image,std::stop_token stop) {
-    std::size_t total=bc7_level_bytes(image.width,image.height);
+bool compress_image(Image& image,Sampling sampling,std::stop_token stop) {
+    const auto format=image.opaque && sampling==Sampling::srgb_mips ? Blocks::bc1 : Blocks::bc7;
+    const auto encode=format==Blocks::bc1 ? &encode_bc1 : &encode_bc7;
+    std::size_t total=level_bytes(format,image.width,image.height);
     for(const auto& mip:image.mips) {
         if(mip.rgba.size()!=std::uint64_t(mip.width)*mip.height*4) return false;
-        total+=bc7_level_bytes(mip.width,mip.height);
+        total+=level_bytes(format,mip.width,mip.height);
     }
     std::vector<std::uint8_t> blocks,level; blocks.reserve(total);
-    if(!encode_bc7(image.rgba,image.width,image.height,level,stop)) return false;
+    if(!encode(image.rgba,image.width,image.height,level,stop)) return false;
     blocks.insert(blocks.end(),level.begin(),level.end());
     for(const auto& mip:image.mips) {
-        if(!encode_bc7(mip.rgba,mip.width,mip.height,level,stop)) return false;
+        if(!encode(mip.rgba,mip.width,mip.height,level,stop)) return false;
         blocks.insert(blocks.end(),level.begin(),level.end());
     }
-    image.bc7=std::move(blocks);
+    image.blocks=std::move(blocks);image.block_format=format;
     for(auto& mip:image.mips) std::vector<std::uint8_t>().swap(mip.rgba);
     return true;
 }

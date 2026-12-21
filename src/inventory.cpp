@@ -8,6 +8,7 @@
 #include <bcrypt.h>
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <ctime>
 #include <fstream>
 #include <unordered_set>
@@ -960,29 +961,15 @@ bool Inventory::editable_locked(std::string_view id) const {
     const auto item=items_.find(id);
     return item!=items_.end() && !placeholders_.contains(id) && owned_folder_locked(item->second.parent) && (item->second.owner.empty() || item->second.owner==agent_);
 }
-bool Inventory::can_create(std::string_view parent) const {
-    std::lock_guard lock(mutex_);
+bool Inventory::can_create(std::string_view parent) const { std::lock_guard lock(mutex_); return can_create_locked(parent); }
+bool Inventory::can_create_locked(std::string_view parent) const {
     // New content never goes into the outfit system folder or anywhere under Trash.
     const auto folder=folders_.find(parent);
     return owned_folder_locked(parent) && folder->second.preferred_type!=46 && folder->second.preferred_type!=14 && !in_trash_locked(parent);
 }
-bool Inventory::create_item(std::string_view parent,NewItem kind) {
-    if (!can_create(parent)) return false;
-    const auto folder=parse_uuid(parent); if (!folder) return false;
-    struct Kind { std::int8_t type,inventory_type; const char* name; };
-    constexpr Kind kinds[]{{10,10,"New Script"},{7,7,"New Note"},{21,20,"New Gesture"},{57,26,"New Material"}};
-    const auto& value=kinds[static_cast<unsigned>(kind)];
-    std::lock_guard lock(mutex_);
-    Op op; op.kind=Op::Kind::create_item; op.destination=std::string(parent); op.name=value.name; op.type=value.type; op.inventory_type=value.inventory_type;
-    op.callback=next_callback_++; op.expected=1; op.failure="Could not make "+op.name;
-    // Shown until the region's own item arrives: its kind, name and the agent's full rights; it cannot be edited.
-    InventoryItem item; item.id=make_id(); item.parent=op.destination; item.name=op.name; item.sort_key=folded(op.name);
-    item.type=std::to_string(value.type); item.inventory_type=std::to_string(value.inventory_type);
-    item.creator=item.owner=agent_; item.base_mask=item.owner_mask=0x7fffffffu; item.next_owner_mask=0x82000u;
-    item.created_at=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    Change change; change.kind=Change::add_item; change.id=item.id; change.item=std::move(item);
-    op.changes.push_back(std::move(change)); op.folders={op.destination}; op.uses={op.destination};
-    return queue_op_locked(std::move(op))!=0;
+std::string Inventory::system_folder_locked(std::int64_t type) const {
+    for (const auto& [id,folder]:folders_) if (folder.owner==agent_ && folder.preferred_type==type) return id;
+    return root_;
 }
 std::vector<std::string> Inventory::copy_plan_locked(const std::set<std::string>& ids,std::string_view destination) const {
     const auto target=folders_.find(destination); const auto agent=parse_uuid(agent_);
@@ -1005,7 +992,7 @@ std::size_t Inventory::copy(const std::set<std::string>& ids,std::string_view de
     std::lock_guard lock(mutex_);
     auto plan=copy_plan_locked(ids,destination);
     if (plan.empty()) return 0;
-    Op op; op.kind=Op::Kind::copy; op.destination=std::string(destination); op.callback=next_callback_++; op.expected=plan.size();
+    Op op; op.kind=Op::Kind::copy; op.destination=std::string(destination); op.callback=make_callback_locked(); op.expected=plan.size();
     op.failure=plan.size()==1?"Could not copy it":"Could not copy them";
     op.folders={op.destination}; op.uses={op.destination};
     // Each copy shows as its original under a new id until the region's own arrives.
@@ -1027,10 +1014,11 @@ std::optional<InventoryRequest> Inventory::take_request() {
     if (!folder || !agent || placeholders_.contains(head.destination)) {fail_head_locked("");return {};}
     // The region names its answers with the callback (count_arrival_locked); they have up to 20 seconds to come.
     head.phase=Op::Phase::sent; head.deadline=std::chrono::steady_clock::now()+std::chrono::seconds(20);
-    if (head.kind==Op::Kind::create_item) // next owners may move and transfer, the usual default for new content
-        return InventoryCreate{*folder,head.callback,head.type,head.inventory_type,0,0x82000u,head.name,{}};
-    InventoryCopy copy; copy.folder=*folder; copy.callback=head.callback;
-    for (const auto& id:head.items) if (const auto item=parse_uuid(id)) copy.items.push_back({*agent,*item});
+    if (head.kind==Op::Kind::create_item)
+        return InventoryCreate{*folder,head.callback,head.type,head.inventory_type,head.subtype,head.next_owner,head.name,{}};
+    InventoryCopy copy; copy.folder=*folder; copy.callback=head.callback; copy.name=head.name; // a name only from copy_named_item
+    const auto owner=parse_uuid(head.owner).value_or(*agent);
+    for (const auto& id:head.items) if (const auto item=parse_uuid(id)) copy.items.push_back({owner,*item});
     return copy;
 }
 bool Inventory::can_rename(std::string_view id) const { std::lock_guard lock(mutex_); return editable_locked(id); }
@@ -1047,6 +1035,80 @@ std::string clean_text(std::string text) {
     const auto first=text.find_first_not_of(' '),last=text.find_last_not_of(' ');
     return first==text.npos ? std::string{} : text.substr(first,last-first+1);
 }
+// A name for a new item: at most 63 bytes, cut where a character starts; `usual` when nothing is left of it.
+std::string new_item_name(std::string name,std::string_view usual) {
+    name=clean_text(std::move(name));
+    if (name.empty()) name=usual;
+    if (name.size()>63) {std::size_t end=63;while (end && (static_cast<unsigned char>(name[end])&0xc0)==0x80) --end;name.resize(end);}
+    return name;
+}
+}
+bool Inventory::create_item(std::string_view parent,NewItem kind) {
+    std::lock_guard lock(mutex_); return queue_create_locked(parent,kind,{},0)!=0;
+}
+std::uint64_t Inventory::create_named_item(std::string_view parent,NewItem kind,std::string name,std::uint32_t next_owner_mask) {
+    std::lock_guard lock(mutex_);
+    constexpr std::int64_t system_folders[]{10,7,21,57,56,56,56}; // by NewItem
+    const auto folder=parent.empty() ? system_folder_locked(system_folders[static_cast<unsigned>(kind)]) : std::string(parent);
+    return name_ticket_locked(queue_create_locked(folder,kind,std::move(name),next_owner_mask));
+}
+std::uint64_t Inventory::copy_named_item(std::string_view id,std::string_view destination,std::string name) {
+    std::lock_guard lock(mutex_);
+    const auto item=items_.find(id); if (item==items_.end() || !parse_uuid(id) || placeholders_.contains(id)) return 0;
+    const auto& source=item->second; const auto from=folders_.find(source.parent);
+    if (from==folders_.end() || source.type=="link" || source.type=="24" || source.type=="link_f" || source.type=="25") return 0;
+    // The agent's own needs copy permission; anything in the Library may be copied.
+    const bool own=from->second.owner==agent_;
+    if (own && ((!source.owner.empty() && source.owner!=agent_) || !(source.owner_mask & 0x8000u))) return 0;
+    std::int64_t type=-1; const auto key=inventory_type_key(source);
+    std::from_chars(key.data(),key.data()+key.size(),type);
+    const auto folder=destination.empty() ? system_folder_locked(type) : std::string(destination);
+    if (!parse_uuid(folder) || !can_create_locked(folder)) return 0;
+    Op op; op.kind=Op::Kind::copy; op.destination=folder; op.name=new_item_name(std::move(name),source.name); op.items={source.id};
+    if (!own) op.owner=parse_uuid(source.owner).value_or(Uuid{})!=Uuid{} ? source.owner : from->second.owner;
+    op.callback=make_callback_locked(); op.expected=1; op.failure="Could not copy \""+source.name+"\"";
+    op.folders={folder}; op.uses={folder};
+    // Shown as its original under the new name until the region's own arrives.
+    auto copy=source; copy.id=make_id(); copy.parent=folder; copy.owner=agent_; copy.name=op.name; copy.sort_key=folded(op.name); copy.favorite=false;
+    copy.created_at=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    Change change; change.kind=Change::add_item; change.id=copy.id; change.item=std::move(copy); op.changes.push_back(std::move(change));
+    return name_ticket_locked(queue_op_locked(std::move(op)));
+}
+// The ticket is one created_item() answers.
+std::uint64_t Inventory::name_ticket_locked(std::uint64_t ticket) {
+    if (ticket) {named_items_.insert(ticket);while (named_items_.size()>64) named_items_.erase(named_items_.begin());}
+    return ticket;
+}
+std::optional<std::string> Inventory::created_item(std::uint64_t ticket) {
+    std::lock_guard lock(mutex_);
+    if (const auto found=created_items_.find(ticket);found!=created_items_.end()) {
+        if (!items_.contains(found->second.id) && std::chrono::steady_clock::now()<found->second.until) return std::nullopt;
+        auto id=std::move(found->second.id);created_items_.erase(found);return id;
+    }
+    // Gone from the queue with no item: it failed, or was undone with an edit before it.
+    if (!named_items_.contains(ticket) || std::any_of(ops_.begin(),ops_.end(),[&](const Op& op){return op.ticket==ticket;})) return std::nullopt;
+    named_items_.erase(ticket); return std::string{};
+}
+std::uint64_t Inventory::queue_create_locked(std::string_view parent,NewItem kind,std::string name,std::uint32_t next_owner) {
+    if (!parse_uuid(parent) || !can_create_locked(parent)) return 0;
+    // Asset and inventory type, CreateInventoryItem's WearableType byte (a settings item's kind: 0 sky, 1 water, 2 day),
+    // the next owner's rights and the usual name. Next owners may move and transfer new content, the usual default;
+    // settings as the old viewer makes them (its SettingsNextOwnerModify and ...Transfer on, copy always added).
+    struct Kind { std::int8_t type,inventory_type; std::uint8_t subtype; std::uint32_t next_owner; const char* name; };
+    constexpr Kind kinds[]{{10,10,0,0x82000u,"New Script"},{7,7,0,0x82000u,"New Note"},{21,20,0,0x82000u,"New Gesture"},{57,26,0,0x82000u,"New Material"},
+                           {56,25,0,0x8e000u,"New Sky"},{56,25,1,0x8e000u,"New Water"},{56,25,2,0x8e000u,"New Day"}};
+    const auto& value=kinds[static_cast<unsigned>(kind)];
+    Op op; op.kind=Op::Kind::create_item; op.destination=std::string(parent); op.name=new_item_name(std::move(name),value.name); op.type=value.type; op.inventory_type=value.inventory_type;
+    op.subtype=value.subtype; op.next_owner=next_owner ? next_owner : value.next_owner;
+    op.callback=make_callback_locked(); op.expected=1; op.failure="Could not make "+op.name;
+    // Shown until the region's own item arrives: its kind, name and the agent's full rights; it cannot be edited.
+    InventoryItem item; item.id=make_id(); item.parent=op.destination; item.name=op.name; item.sort_key=folded(op.name);
+    item.type=std::to_string(value.type); item.inventory_type=std::to_string(value.inventory_type); item.flags=value.subtype;
+    item.creator=item.owner=agent_; item.base_mask=item.owner_mask=0x7fffffffu; item.next_owner_mask=op.next_owner;
+    item.created_at=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    Change change; change.kind=Change::add_item; change.id=item.id; change.item=std::move(item);
+    op.changes.push_back(std::move(change)); op.folders={op.destination}; op.uses={op.destination};
+    return queue_op_locked(std::move(op));
 }
 bool Inventory::rename(std::string_view id,std::string name) {
     std::lock_guard lock(mutex_);
@@ -1102,6 +1164,50 @@ bool Inventory::set_properties(std::string_view id,ItemProperties properties) {
     terms.terms_after.sale_type=edit.sale_type; terms.terms_after.sale_price=edit.sale_price;
     op.changes.push_back(std::move(terms)); op.edit=std::move(edit);
     return queue_op_locked(std::move(op))!=0;
+}
+std::optional<std::uint64_t> Inventory::restrict_item(std::string_view id,std::uint32_t clear_mask) { std::lock_guard lock(mutex_); return queue_masks_locked(id,clear_mask,{}); }
+bool Inventory::set_everyone_mask(std::string_view id,std::uint32_t mask) { std::lock_guard lock(mutex_); return queue_masks_locked(id,0,mask).has_value(); }
+std::optional<bool> Inventory::rights_taken(std::uint64_t ticket) const {
+    std::lock_guard lock(mutex_);
+    if (taken_rights_.contains(ticket)) return true;
+    // Gone from the queue without being taken: it failed.
+    if (std::any_of(ops_.begin(),ops_.end(),[&](const Op& op){return op.ticket==ticket;})) return std::nullopt;
+    return false;
+}
+// One item's masks with `clear` taken from its base and owner masks, or a new everyone mask, sent in a request of their
+// own (run): set_properties' leaves the base and owner masks out. Nothing when refused, 0 when there is nothing to do,
+// else the edit's ticket.
+std::optional<std::uint64_t> Inventory::queue_masks_locked(std::string_view id,std::uint32_t clear,std::optional<std::uint32_t> everyone) {
+    const auto found=items_.find(id);
+    if (found==items_.end() || !editable_locked(id)) return {};
+    auto& record=found->second;
+    if (record.type=="link" || record.type=="24" || record.type=="link_f" || record.type=="25") return {};
+    constexpr std::uint32_t transfer=0x2000u,modify=0x4000u,copy=0x8000u;
+    auto after=record;
+    if (everyone) after.everyone_mask=*everyone;
+    // What follows from them, as LLPermissions::fix keeps it: the owner and the next owner within the base, group and
+    // everyone within the owner; everyone never modifies, and nobody but the owner copies what can't be transferred.
+    if (clear) {
+        after.base_mask&=~clear; after.owner_mask&=after.base_mask; after.next_owner_mask&=after.base_mask; after.group_mask&=after.owner_mask;
+        if (!(after.base_mask & transfer)) after.group_mask&=~copy;
+    }
+    after.everyone_mask&=after.owner_mask & ~modify;
+    if (!(after.base_mask & transfer)) after.everyone_mask&=~copy;
+    const auto masks=[](const InventoryItem& i){return std::tie(i.base_mask,i.owner_mask,i.group_mask,i.everyone_mask,i.next_owner_mask);};
+    if (masks(after)==masks(record) || (clear && !(record.owner_mask & clear))) {
+        // Shown already, but the server may not have answered yet: an edit on its way that takes the same answers for it.
+        if (clear) for (const auto& op:ops_) if (op.kind==Op::Kind::masks && op.phase!=Op::Phase::verifying && (op.clear & clear)==clear && op.uses.contains(record.id)) return op.ticket;
+        return 0;
+    }
+    const auto base=after.base_mask,owner=after.owner_mask;
+    Op op; op.kind=Op::Kind::masks; op.clear=clear; op.failure="Could not change the permissions of \""+record.name+"\""; op.folders={record.parent}; op.uses={record.id};
+    Change terms; terms.kind=Change::terms; terms.id=record.id; terms.item=record; terms.terms_after=std::move(after);
+    op.changes.push_back(std::move(terms));
+    const auto ticket=queue_op_locked(std::move(op));
+    if (!ticket) return {};
+    // The step itself shows the other masks; undoing it puts these two back too.
+    record.base_mask=base; record.owner_mask=owner;
+    return ticket;
 }
 std::optional<ao::Edit> Inventory::link_plan_locked(const std::set<std::string>& ids,std::string_view destination) const {
     const auto target=folders_.find(destination);
@@ -1467,6 +1573,11 @@ void Inventory::refresh_item_parent(const Uuid& item) {
 void Inventory::refresh(std::string_view id) {
     std::lock_guard lock(mutex_); refresh_locked(id);
 }
+void Inventory::refresh_item_folder(std::string_view id) {
+    std::lock_guard lock(mutex_);
+    if (const auto item=items_.find(id);item!=items_.end()) refresh_locked(item->second.parent);
+    else if (const auto found=created_parents_.find(id);found!=created_parents_.end()) refresh_locked(found->second);
+}
 void Inventory::refresh_locked(std::string_view id) {
     auto it=folders_.find(id);if(it==folders_.end() || placeholders_.contains(it->first))return;
     // A folder with edits waiting keeps what it shows; it is fetched once they are done (release_locked).
@@ -1512,6 +1623,18 @@ void Inventory::observe_update(const InventoryUpdate& update) {
         const auto old=items_.find(key);
         if (old==items_.end()) recent_items_.insert(key);
         if (!inbox.empty() && old==items_.end() && item.callback==0 && parent==inbox) note_delivery_locked(key,false);
+        // The item a create_named_item or copy_named_item ticket waits for: in the folder it asked for, with its callback
+        // or (when the answer carries none) new.
+        if (!ops_.empty()) if (const auto& head=ops_.front();(head.kind==Op::Kind::create_item || head.kind==Op::Kind::copy) && head.phase==Op::Phase::sent &&
+                head.destination==parent && (item.callback ? item.callback==head.callback : old==items_.end())) {
+            if (named_items_.erase(head.ticket)) {
+                created_items_[head.ticket]={key,std::chrono::steady_clock::now()+std::chrono::seconds(30)};
+                while (created_items_.size()>64) created_items_.erase(created_items_.begin());
+                if (created_parents_.size()>=64) created_parents_.clear();
+                created_parents_[key]=parent;
+            }
+            if (head.kind==Op::Kind::create_item && head.type==56) {if (shared_items_.size()>=64) shared_items_.clear();shared_items_.insert(key);}
+        }
         count_arrival_locked(key,parent,item.callback,old!=items_.end());
         // An item that moved: the folder it left changed too.
         if (old!=items_.end() && old->second.parent!=parent) refresh.insert(old->second.parent);
@@ -1922,7 +2045,7 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
     // The edits this thread sends (AIS requests); the circuit sends moves, copies and new items.
     const auto head_runs_here=[&] {
         if (ops_.empty() || ops_.front().phase!=Op::Phase::queued) return false;
-        const auto kind=ops_.front().kind; return kind==Op::Kind::edit || kind==Op::Kind::favorites || kind==Op::Kind::create_folder;
+        const auto kind=ops_.front().kind; return kind==Op::Kind::edit || kind==Op::Kind::favorites || kind==Op::Kind::create_folder || kind==Op::Kind::masks;
     };
     while (!stop.stop_requested()) {
         InventoryFolder request;
@@ -1930,10 +2053,17 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
         {
             std::unique_lock lock(mutex_);
             expire_ops_locked(std::chrono::steady_clock::now());
+            // Everyone may copy a new settings item, as the old viewer makes them.
+            for (auto it=shared_items_.begin();it!=shared_items_.end();) {
+                if (!items_.contains(*it)) {++it;continue;}
+                const auto id=*it; it=shared_items_.erase(it); queue_masks_locked(id,0,0x8000u);
+            }
             if (prepare_head_locked() && head_runs_here()) {
                 auto& head=ops_.front(); head.phase=Op::Phase::sent;
                 const auto ticket=head.ticket; const auto kind=head.kind; const auto edit=head.edit; const auto favorites=head.favorites;
                 const auto parent=head.destination, name=head.name;
+                const auto terms=kind==Op::Kind::masks ? head.changes.front() : Change{};
+                const auto clear=head.clear;
                 lock.unlock();
                 ao::EditResult result;
                 if (kind==Op::Kind::favorites) {
@@ -1951,6 +2081,25 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                 } else if (kind==Op::Kind::create_folder) {
                     if (auto created=create_category(parent,name)) {result.success=true;result.selected=*created;}
                     else result.message="the server did not take it";
+                } else if (kind==Op::Kind::masks) {
+                    const auto& after=terms.terms_after;
+                    std::string body="<llsd><map><key>permissions</key><map>";
+                    const auto mask_key=[&](const char* key,std::uint32_t value){body+="<key>"+std::string(key)+"</key><integer>"+std::to_string(std::int32_t(value))+"</integer>";};
+                    if (clear) {mask_key("base_mask",after.base_mask);mask_key("owner_mask",after.owner_mask);}
+                    mask_key("group_mask",after.group_mask);mask_key("everyone_mask",after.everyone_mask);mask_key("next_owner_mask",after.next_owner_mask);
+                    body+="</map></map></llsd>";
+                    const auto url=personal_v3 ? inventory_record_url(*personal_v3,terms.id,false) : std::nullopt;
+                    if (!url) result.message="inventory cannot be changed in this region";
+                    else {
+                        const auto reply=patch(*url,{reinterpret_cast<const std::uint8_t*>(body.data()),body.size()},HttpContent::llsd,stop,std::chrono::seconds(20));
+                        const std::string_view text(reinterpret_cast<const char*>(reply.body.data()),reply.body.size());
+                        result.success=reply.error==HttpError::none;
+                        if (!result.success) result.message="the server did not take it";
+                        // The answer is the item as it is now, where the server sends it: what its owner may do is what counts.
+                        else if (const auto answer=clear ? parse_inventory_llsd(text) : std::nullopt) if (const auto* item=object(&*answer)) if (const auto* now=object(field(*item,"permissions")))
+                            if (const auto* owner=field(*now,"owner_mask");owner && (mask(owner) & clear)) {result.success=false;result.message="the server kept them";}
+                        if (!result.success) log_failure(cache_,"permissions of "+terms.id+" failed: "+result.message+" ("+std::to_string(reply.status)+")\n    sent: "+body+"\n    got: "+std::string(text.substr(0,2048)));
+                    }
                 } else {
                     // Reads and patches go through the same injected transports as fetches and favorites.
                     ao::InventoryTransport edits; edits.get=get; edits.patch=patch;
@@ -1968,6 +2117,7 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                 if (!result.success) {fail_head_locked(result.message);rebuild_locked();continue;}
                 auto& done=ops_.front();
                 if (done.outfit) outfit_results_.push_back({ticket,edit.kind,true,result.message,result.selected});
+                if (clear) {taken_rights_.insert(ticket);while (taken_rights_.size()>64) taken_rights_.erase(taken_rights_.begin());}
                 std::set<std::string> check;
                 for (const auto& id:result.refresh) if (folders_.contains(id)) check.insert(id);
                 if (!done.created.empty() && parse_uuid(result.selected)) {rekey_locked(done.created,result.selected);check.insert(result.selected);}

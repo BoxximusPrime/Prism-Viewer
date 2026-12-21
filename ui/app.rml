@@ -34,7 +34,8 @@
     <link type="text/rcss" href="pose-studio.rcss" />
     <link type="text/rcss" href="radar.rcss" />
     <link type="text/rcss" href="minimap.rcss" />
-    <link type="text/rcss" href="time-of-day.rcss" />
+    <link type="text/rcss" href="environment.rcss" />
+    <link type="text/rcss" href="environment-editor.rcss" />
     <link type="text/rcss" href="camera-controls.rcss" />
     <link type="text/rcss" href="build.rcss" />
     <link type="text/rcss" href="script-editor.rcss" />

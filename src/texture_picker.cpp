@@ -162,7 +162,7 @@ std::vector<QuickPick> quick_picks(Target target) {
     case Target::diffuse: return {{"Default",default_texture},{"Blank",blank_texture},{"Transparent",transparent_texture}};
     case Target::sculpt: return {{"Default",default_sculpt_texture}};
     case Target::projector: return {{"None",""},{"Blank",blank_texture}};
-    case Target::profile: case Target::parcel_snapshot: case Target::parcel_media: return {{"None",""}};
+    case Target::profile: case Target::parcel_snapshot: case Target::parcel_media: case Target::environment: return {{"None",""}};
     case Target::outfit_photo: return {{"None",""}};
     case Target::wearable: return {{"Default",""},{"Blank",blank_texture}};
     case Target::wearable_alpha: return {{"Default",""},{"Invisible","3a367d1c-bef1-6d43-7595-e88c1e3aadb3"}};

@@ -62,6 +62,9 @@
                 <button id="inventory-menu-teleport" class="flat">Teleport</button>
                 <button id="inventory-menu-play" class="flat">Play</button>
                 <button id="inventory-menu-gesture" class="flat gone">Activate</button>
+                <button id="inventory-menu-env-use" class="flat gone">Use</button>
+                <button id="inventory-menu-env-apply-parcel" class="flat gone">Apply to Parcel</button>
+                <button id="inventory-menu-env-apply-region" class="flat gone">Apply to Region</button>
                 <button id="inventory-menu-edit" class="flat">Edit</button>
                 <button id="inventory-menu-compare" class="flat gone">Compare Items</button>
                 <button id="inventory-menu-share" class="flat">Share</button>
@@ -161,6 +164,10 @@
                         <button id="inventory-new-notecard" class="flat" data-new="notecard">Notecard</button>
                         <button id="inventory-new-gesture" class="flat" data-new="gesture">Gesture</button>
                         <button id="inventory-new-material" class="flat" data-new="material">Material</button>
+                        <div class="inventory-new-heading">Environment</div>
+                        <button id="inventory-new-sky" class="flat" data-new="sky">Sky</button>
+                        <button id="inventory-new-water" class="flat" data-new="water">Water</button>
+                        <button id="inventory-new-day" class="flat" data-new="day">Day Cycle</button>
                         <div class="inventory-new-heading">Body parts</div>
                         <button id="inventory-new-shape" class="flat" data-new="shape">Shape</button>
                         <button id="inventory-new-skin" class="flat" data-new="skin">Skin</button>

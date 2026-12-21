@@ -1,4 +1,4 @@
-.groups-window { left: auto; right: 434dp; top: 72dp; width: 360dp; height: 560dp; min-width: 300dp; min-height: 300dp; padding: 12dp; }
+.groups-window { left: auto; right: 434dp; top: 10vh; width: 360dp; height: 80vh; min-width: 300dp; min-height: 300dp; padding: 12dp; }
 .groups-window .window-content { display: flex; flex-direction: column; overflow: hidden; }
 /* Each level takes its height from the window, not from what it holds (height 0, then grown): the lists inside scroll. */
 .groups-view { display: flex; flex-direction: column; flex: 1 1 0dp; height: 0dp; min-height: 0; }

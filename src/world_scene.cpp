@@ -13,28 +13,37 @@
 
 namespace prism::world {
 namespace {
-// A texture's floor: what it shows with no room for more (reduced_image), and what trim_textures neither
-// steps below nor gives up in view. Renderer::can_admit_texture admits one this small over a full budget.
+// A texture's floor: the least it shows while something in the scene uses it. Pressure steps an image down to
+// this and no further, and one that arrives with no room for it is shown at this (reduced_image).
+// Renderer::can_admit_texture admits one this small over a full budget.
 constexpr unsigned floor_side=64;
+// The first image asked for of every texture, the player's own included: a 32 KiB fetch that shows something
+// while the image the scene wants is on its way, as the old viewer starts every texture at its smallest levels.
+constexpr unsigned first_side=128;
+// texture_pressure_'s ceiling: at it a texture in view is four or five levels under what the scan wants of it.
+constexpr float max_texture_pressure=6;
+// Holds a bake preview's texture while it loads, without being an object (advance_bake_previews).
+constexpr SceneId bake_holder=UINT64_MAX;
 // The largest of an image's own levels no larger than `side`, as an image of its own: nothing is fetched or
-// decoded again. BC7 levels stay whole blocks. None for an image already that small, or one with a morph mask
+// decoded again. Block levels stay whole blocks. None for an image already that small, or one with a morph mask
 // (a bake's, which is read whole).
 std::shared_ptr<const texture::Image> reduced_image(const texture::Image& image,unsigned side) {
     if(!image.morph_mask.empty())return nullptr;
-    const bool compressed=!image.bc7.empty();
+    const auto blocks=image.blocks.empty() ? texture::Blocks::none : image.block_format;
+    const bool compressed=blocks!=texture::Blocks::none;
     unsigned level=0,width=image.width,height=image.height;std::size_t offset=0;
     while(std::max(width,height)>side && level<image.mips.size()) {
         const auto w=std::max(1u,width/2),h=std::max(1u,height/2);
         if(compressed && (w%4 || h%4))break;
-        offset+=texture::bc7_level_bytes(width,height);width=w;height=h;++level;
+        offset+=texture::level_bytes(blocks,width,height);width=w;height=h;++level;
     }
     if(!level)return nullptr;
     auto out=std::make_shared<texture::Image>();
-    out->width=width;out->height=height;out->opaque=image.opaque;out->alpha_mask=image.alpha_mask;
+    out->width=width;out->height=height;out->opaque=image.opaque;out->alpha_mask=image.alpha_mask;out->block_format=image.block_format;
     out->source_width=image.source_width;out->source_height=image.source_height;
     out->mips.assign(image.mips.begin()+level,image.mips.end());
     if(compressed) {
-        out->bc7.assign(image.bc7.begin()+std::ptrdiff_t(offset),image.bc7.end());
+        out->blocks.assign(image.blocks.begin()+std::ptrdiff_t(offset),image.blocks.end());
         // Compressed mips keep no RGBA: the base's is averaged down for the CPU's readers (opacity, captures).
         const auto fx=image.width/width,fy=image.height/height;out->rgba.resize(std::size_t(width)*height*4);
         for(unsigned y=0;y<height;++y)for(unsigned x=0;x<width;++x)for(unsigned c=0;c<4;++c) {
@@ -123,6 +132,7 @@ void WorldScene::discard_texture_if_unused(const TextureKey& key,bool linger) {
         return;
     }
     lingering_textures_.erase(key);
+    forget_request(found->second);
     if (found->second.queued) texture_work_.erase(found->second.work);
     if (found->second.downloading) texture_downloads_.erase(key);
     if (found->second.uploading) texture_uploads_.erase(key);
@@ -247,8 +257,8 @@ void WorldScene::clear(Camera& camera) {
         if((item.self || item.lingering) && item.handle!=no_texture) {
             // The request was the asset service's before the teleport; one is made again when it is used.
             item.dependents.clear();item.sculpt_dependents.clear();item.projector_dependents.clear();
-            item.pending_handle=no_texture;item.request={};item.first_paint={};item.image.reset();item.retry={};
-            item.queued=item.downloading=item.uploading=false;item.required_bytes=0;
+            item.pending_handle=no_texture;item.stepping=false;item.request={};item.asked=0;item.reserved=0;item.status={};item.retry={};
+            item.queued=item.downloading=item.uploading=false;item.starved=false;item.stale=false;item.limit=0;
             if(!item.lingering)linger_texture(it->first,item,linger_until);
             ++it;continue;
         }
@@ -263,7 +273,8 @@ void WorldScene::clear(Camera& camera) {
     legacy_materials_.clear(); legacy_work_.clear(); legacy_waiting_objects_.clear(); legacy_retry_cursor_=0;
     objects_.clear();++object_topology_; terrain_.clear(); probes_.clear(); active_ = false; failed_ = false; texture_retry_cursor_=0; sculpt_retry_cursor_=0;
     next_visibility_={}; visibility_clock_=0; texture_evictions_=0; texture_step_downs_=0; visibility_scanning_=false;visibility_building_=visibility_listing_=false;visibility_input_={};visibility_result_.reset();visibility_demands_.clear();
-    texture_detail_cap_=2048;texture_cap_changed_={};texture_cap_hold_=std::chrono::seconds(30);next_texture_trim_={};texture_pressed_=false;
+    texture_inflight_=0;texture_pressure_=0;texture_pressure_hold_=std::chrono::seconds(10);texture_pressure_fell_=false;
+    texture_pressure_at_={};texture_pressure_rose_={};texture_starved_={};texture_self_starved_={};next_texture_trim_={};texture_step_cursor_.reset();
 }
 void WorldScene::schedule_material(const session::Uuid& id) {
     const auto found=materials_.find(id);
@@ -473,14 +484,12 @@ void WorldScene::schedule_texture(const TextureKey& key) {
     if (found==textures_.end() || found->second.queued) return;
     if (found->second.downloading) {texture_downloads_.erase(key);found->second.downloading=false;}
     if (found->second.uploading) {texture_uploads_.erase(key);found->second.uploading=false;}
-    const bool sculpt=sculpt_work(found->second);
-    const bool upgrade=found->second.handle!=no_texture && found->second.requested_variant==found->second.variant &&
-        found->second.detail>found->second.requested_detail;
-    if (!sculpt && ((found->second.handle!=no_texture && !found->second.refining && found->second.pending_handle==no_texture && !upgrade) ||
-        (found->second.dependents.empty() && found->second.projector_dependents.empty()) ||
-        (found->second.evicted && !found->second.visible))) return;
     // The player's avatar/HUD go ahead of scene work in the per-frame budget.
     found->second.work=texture_work_.insert(found->second.self ? texture_work_.begin() : texture_work_.end(),key); found->second.queued=true;
+}
+void WorldScene::forget_request(TextureResource& resource) {
+    texture_inflight_-=std::min(texture_inflight_,resource.reserved);
+    resource.reserved=0;resource.asked=0;resource.request={};
 }
 void WorldScene::park_texture(const TextureKey& key,bool upload) {
     const auto found=textures_.find(key);
@@ -528,26 +537,27 @@ bool WorldScene::attach_texture(const TextureKey& key,SceneId object_id) {
         if (textures_.size()>=texture_limit_) return false;
         found=textures_.emplace(key,TextureResource{}).first;
         found->second.variant=unsigned(key.role==TextureRole::color ? texture::Sampling::srgb_mips : texture::Sampling::linear_mips);
-        // New textures start with a preview and join the next scheduled scan.
-        // Resetting the deadline here made continuous arrivals rescan every frame.
-        if(adaptive_)found->second.detail=128;
+        // Until a scan has measured it, its first image is all that is wanted.
+        // Resetting the scan's deadline here made continuous arrivals rescan every frame.
+        if(adaptive_)found->second.wanted=first_side;
     }
     const bool inserted=found->second.dependents.insert(object_id).second;
     if(found->second.lingering) {found->second.lingering=false;lingering_textures_.erase(key);}
     const auto entry=objects_.find(object_id);
     if(inserted && entry!=objects_.end())entry->second.streaming_uses.reset();
-    // The player's avatar/HUD skip the 128-pixel start and the first visibility
-    // scan: request full resolution in the self tier right away.
+    // The player's avatar/HUD do not wait for the first visibility scan: full resolution in the self tier, by way
+    // of the first image like any other. Asked for at 2048 alone, with memory short, the avatar stood untextured
+    // until that one decode got its turn (2026-12-19).
     bool promoted=false;
     if(entry!=objects_.end() && entry->second.instance.avatar_self) {
         auto& resource=found->second;
-        promoted=!resource.self || resource.detail<2048;
+        promoted=!resource.self || resource.wanted<2048;
         resource.self=true;resource.visible=true;resource.evicted=false;
-        resource.priority=streaming::self_priority;resource.detail=2048;
-        if(resource.request)resource.request.set_priority(streaming::self_priority);
+        resource.priority=streaming::self_priority;resource.wanted=2048;
+        if(resource.asked)resource.request.set_priority(streaming::self_priority);
     }
     if (found->second.handle!=no_texture) bind_texture_to(object_id,key,found->second);
-    if ((found->second.handle==no_texture && inserted) || promoted) schedule_texture(key);
+    if (inserted || promoted) schedule_texture(key);
     return true;
 }
 void WorldScene::bind_texture_to(SceneId object_id,const TextureKey& key,const TextureResource& texture) {
@@ -577,68 +587,36 @@ void WorldScene::update_texture_visibility(Renderer& renderer,const Camera& came
         ++visibility_clock_;
     }
     if(visibility_result_) {
-        // What trim_textures calls room. A texture given up out of view came back as soon as it fit in whatever
-        // was free, so a full budget stayed full to the last 64 KiB and the next texture in view to want room
-        // had the one just decoded and uploaded again given up for it (2026-12-06). It comes back to room, or to view.
-        const auto spare=std::max<std::uint64_t>(renderer.texture_budget()/16,256ull<<20);
+        // The scan says what each texture is wanted at and how much it matters, and asks for nothing. What a
+        // texture then has to do, a larger image or a step down, is found here and queued (wake_texture,
+        // service_texture). Until 2026-12-19 the scan made a request for every size it wanted, on its own thread,
+        // and this took them in: which request a texture held, which it had asked for and which was resident were
+        // three things kept apart by a dozen flags, and most of the faults of 2026-11-14 to 2026-12-13 were two of
+        // them disagreeing. Room is asked of the renderer once a slice, not once a texture: each takes its lock.
+        const bool room=renderer.can_admit_texture(texture_inflight_+(std::uint64_t(1)<<20));
+        const bool spare=renderer.can_admit_texture(texture_inflight_+renderer.texture_budget()/4);
         for(auto it=visibility_adopt_cursor_ ? textures_.upper_bound(*visibility_adopt_cursor_) : textures_.begin();it!=textures_.end();++it) {
             if(spent())return;
             auto& [key,resource]=*it;visibility_adopt_cursor_=key;
-            const auto found=visibility_demands_.find(resource.serial);if(found==visibility_demands_.end())continue;
-            const auto& demand=*found->second;
-            // A newer main-thread request makes this result stale, except that a
-            // higher resolution is never stale: adopt it instead of waiting a scan.
-            const bool current=demand.revision==resource.request_revision;
-            const bool upgrade=demand.request && demand.requested>resource.requested_detail;
-            if(!current && !upgrade)continue;
-            // A scan built before a self attachment must not demote it; clearing is
-            // rare, so confirm it against the current dependents.
-            if(current && resource.self!=demand.self)
-                resource.self=demand.self || std::any_of(resource.dependents.begin(),resource.dependents.end(),[&](SceneId id) {
-                    const auto object=objects_.find(id);return object!=objects_.end() && object->second.instance.avatar_self;
-                });
-            resource.visible=demand.visible || resource.self;
-            resource.priority=resource.self ? streaming::self_priority : demand.priority;
-            if(resource.visible)resource.last_visible=visibility_clock_;
-            resource.detail=resource.self ? std::max(demand.dimension,2048u) : demand.dimension;
-            // Never adopt a scan request below a self texture's resolution: the two
-            // requests would replace each other on the GPU every scan.
-            if(resource.pending_handle==no_texture && demand.request && unsigned(demand.sampling)==resource.variant &&
-               (!resource.self || demand.requested>=resource.detail) &&
-               (demand.requested!=resource.requested_detail || !resource.request) &&
-               (!resource.stepped || (resource.visible && renderer.can_admit_texture(spare)))) {
-                resource.stepped=false;
-                // First paint. Nothing of this texture is shown and a large image is now asked for in place of
-                // the 128-pixel one asked for when the texture arrived. That one was cancelled, or its image
-                // never looked at, and the texture stayed blank until the large one was fetched, decoded and
-                // compressed. It is kept on its way (or asked for) beside the large one and shown first, as a
-                // download's preview is (update). It goes a step ahead of the large images, as a world mesh
-                // does: it is 32 KiB, and where the fetch workers are what limits loading (a crowded venue:
-                // thousands queued for minutes, 2026-11-23) a large image of the same standing was fetched
-                // right behind it, and the small one showed little sooner.
-                const auto first_priority=std::min(streaming::max_scene_priority,demand.priority+10);
-                if(adaptive_ && !resource.self && !resource.first_paint && resource.handle==no_texture && demand.requested>=512) {
-                    if(resource.request && resource.requested_variant==resource.variant && resource.requested_detail<=128)
-                        resource.first_paint=std::move(resource.request);
-                    else if(streaming_assets_) {
-                        const streaming::TextureDemand first{first_priority,128,texture::Sampling(resource.variant)};
-                        resource.first_paint=key.bake ? streaming_assets_.request_baked_texture(key.avatar,key.id,*key.bake,first) : streaming_assets_.request_texture(key.id,first);
-                    }
+            if(const auto found=visibility_demands_.find(resource.serial);found!=visibility_demands_.end()) {
+                const auto& demand=*found->second;
+                // A scan built before a self attachment must not demote it; clearing is
+                // rare, so confirm it against the current dependents.
+                if(resource.self!=demand.self)
+                    resource.self=demand.self || std::any_of(resource.dependents.begin(),resource.dependents.end(),[&](SceneId id) {
+                        const auto object=objects_.find(id);return id==bake_holder || (object!=objects_.end() && object->second.instance.avatar_self);
+                    });
+                resource.visible=demand.visible || resource.self;
+                if(resource.visible)resource.last_visible=visibility_clock_;
+                resource.wanted=resource.self ? 2048u : demand.dimension;
+                if(const auto priority=resource.self ? streaming::self_priority : demand.priority;priority!=resource.priority) {
+                    resource.priority=priority;
+                    if(resource.asked)resource.request.set_priority(texture_priority(resource));
                 }
-                if(resource.first_paint)resource.first_paint.set_priority(first_priority);
-                ++resource.request_revision;
-                resource.request=demand.request;resource.requested_detail=demand.requested;
-                resource.requested_variant=resource.variant;resource.requested_at=now;
-                resource.image.reset();resource.required_bytes=0;resource.refining=true;
-                schedule_texture(key);
+                ++texture_visibility_textures_;
             }
-            if(resource.evicted && (resource.visible || (resource.required_bytes && now>=resource.retry && renderer.can_admit_texture(resource.required_bytes+spare)))) {
-                resource.evicted=false;schedule_texture(key);
-            }
-            ++texture_visibility_textures_;
+            if(wake_texture(resource,now,room,spare))schedule_texture(key);
         }
-        // The requests in it that were not adopted are let go on the scan's thread, not in this frame (retire).
-        streaming_.retire(std::move(*visibility_result_));
         visibility_result_.reset();visibility_demands_.clear();visibility_scanning_=false;
     }
     // The scan's input is every texture and every object that uses one: 23,000 objects in a crowd, and built in
@@ -651,41 +629,18 @@ void WorldScene::update_texture_visibility(Renderer& renderer,const Camera& came
             if(textures_.empty()) {visibility_scanning_=false;return;}
             visibility_input_={};visibility_listing_=true;visibility_list_cursor_.reset();
             auto& input=visibility_input_;
-            input.client=streaming_assets_;input.epoch=epoch_;input.adaptive=adaptive_;input.detail_cap=texture_detail_cap_;
+            input.epoch=epoch_;input.adaptive=adaptive_;
             input.camera={camera.position.x,camera.position.y,camera.position.z};input.yaw=camera.yaw;input.pitch=camera.pitch;
             input.draw_distance=camera.draw_distance;
             input.width=renderer.width();input.height=renderer.height();input.textures.reserve(textures_.size());input.objects.reserve(objects_.size()+lights_.size());
             visibility_occluded_=renderer.occluded_objects();
         }
         auto& input=visibility_input_;
-        // Room to grow into, as the adoption above has it.
-        const bool spare_room=renderer.can_admit_texture(std::max<std::uint64_t>(renderer.texture_budget()/16,256ull<<20));
         for(auto it=visibility_list_cursor_ ? textures_.upper_bound(*visibility_list_cursor_) : textures_.begin();it!=textures_.end();++it) {
             if(spent())return;
             auto& [key,resource]=*it;visibility_list_cursor_=key;
             if(!resource.serial)resource.serial=++texture_serial_;
-            // A local file is never fetched: streaming would ask the asset service for an id only this viewer knows.
-            if(!key.bake && local_images_.contains(key.id))continue;
-            const bool sculpt=sculpt_work(resource);
-            // Stepped down for room, or shown at its floor: it grows in view and into room to spare, and the adoption
-            // above takes nothing larger for it until then. Left enabled, the scan asked for its larger image on every
-            // pass all the same, and the request was let go unadopted with the result: at a full budget 1,200 textures
-            // in view were read from the disk cache again and again, 950 a second, the decoders busy without end and
-            // what had really to load waiting behind them (2026-12-13).
-            const bool blocked=!sculpt && !resource.self && ((resource.residency_full && resource.required_bytes && !renderer.can_admit_texture(resource.required_bytes)) ||
-                (resource.stepped && !(resource.visible && spare_room)));
-            const bool retain=resource.handle!=no_texture || resource.pending_handle!=no_texture ||
-                (resource.request && resource.status.phase==streaming::Phase::pending && !resource.evicted);
-            // What is asked for is not asked for again smaller, or every zoom out and in would decode twice.
-            // But a larger image that waits for room it is not given kept its request and the texture its
-            // small image for as long as the budget stayed full, whatever the cap came down to: there the
-            // floor is what is resident, and the scan may ask for less than was asked (it does so even
-            // while blocked, see SceneStreaming::evaluate).
-            const auto floor=blocked ? resource.resident_dimension : resource.requested_detail;
-            input.textures.push_back({resource.serial,key.id,key.avatar,key.bake,texture::Sampling(sculpt ? 0 : resource.variant),
-                resource.requested_variant==resource.variant ? resource.requested_detail : 0,sculpt,!blocked,
-                resource.requested_variant==resource.variant ? resource.request : texture::Assets::Handle{},
-                retain && resource.requested_variant==resource.variant ? floor : 0,resource.request_revision});
+            input.textures.push_back({resource.serial});
         }
         visibility_listing_=false;visibility_building_=true;visibility_cursor_.reset();
     }
@@ -732,10 +687,7 @@ void WorldScene::set_local_textures(std::span<const LocalImage> images) {
         if(held.image && held.revision==image.revision)continue;
         held=image;
         // Faces already showing it take the new picture: each texture made from it uploads again.
-        for(auto& [key,resource]:textures_)if(!key.bake && key.id==image.id) {
-            ++resource.request_revision;resource.image.reset();resource.required_bytes=0;resource.refining=true;resource.retry={};
-            schedule_texture(key);
-        }
+        for(auto& [key,resource]:textures_)if(!key.bake && key.id==image.id) {resource.stale=true;resource.retry={};schedule_texture(key);}
     }
 }
 void WorldScene::set_bake_previews(const session::Uuid& avatar,const std::array<session::Uuid,11>& images) {
@@ -747,7 +699,7 @@ void WorldScene::set_bake_previews(const session::Uuid& avatar,const std::array<
 }
 void WorldScene::advance_bake_previews(const streaming::AssetClient& assets) {
     if(bake_previews_wanted_==bake_previews_)return;
-    constexpr SceneId holder=UINT64_MAX; // depends on a texture without being an object
+    constexpr SceneId holder=bake_holder;
     const auto now=std::chrono::steady_clock::now();
     const auto drop=[&](std::optional<TextureKey>& held) {
         if(!held)return;
@@ -775,11 +727,13 @@ void WorldScene::advance_bake_previews(const streaming::AssetClient& assets) {
                 drop(held);
                 if(attach_texture(*target,holder)) {
                     held=target;auto& resource=textures_.find(*target)->second;
-                    resource.self=true;resource.visible=true;resource.evicted=false;resource.priority=streaming::self_priority;resource.detail=2048;
+                    resource.self=true;resource.visible=true;resource.evicted=false;resource.priority=streaming::self_priority;resource.wanted=2048;
                     schedule_texture(*target);
                 } else ready=true;
             }
-            if(held){const auto found=textures_.find(*held);ready=found==textures_.end() || found->second.handle!=no_texture;}
+            // Shown whole, not at its first image: the slot would switch to a blurred skin and sharpen after.
+            if(held){const auto found=textures_.find(*held);ready=found==textures_.end() || (found->second.handle!=no_texture &&
+                (found->second.held>=found->second.wanted || (found->second.source && found->second.held>=found->second.source)));}
         }
         if(!ready)continue;
         bake_previews_[slot]=bake_previews_wanted_[slot];since={};switched=true;
@@ -791,126 +745,275 @@ void WorldScene::advance_bake_previews(const streaming::AssetClient& assets) {
     // The avatar's own parts hold the textures now.
     for(unsigned slot=0;slot<11;++slot)if(bake_previews_wanted_[slot]==bake_previews_[slot])drop(bake_preview_held_[slot]);
 }
-void WorldScene::trim_textures(Renderer& renderer,std::chrono::steady_clock::time_point now) {
-    bool pressed=texture_pressed_; // a texture in view was given up, or could not be given room (as the last pass found)
-    // With room for any one texture and a slot free, nothing is given up: the walks below find what waits for room and
-    // what to give up, every texture each, and ran on every frame (7.6% of the application thread at a furniture store,
-    // 2026-11-28). What follows them, the cap coming back up, still runs.
-    const auto live_bytes=renderer.live_texture_allocation_bytes(),budget_bytes=renderer.texture_budget();
-    const bool room=live_bytes<=budget_bytes && budget_bytes-live_bytes>=std::max<std::uint64_t>(budget_bytes/16,256ull<<20) &&
-        renderer.live_texture_count()+1<renderer.texture_capacity();
-    // At a full budget the walks still ran on every frame, and the second of them once for each texture given
-    // up, sixteen a frame (11% of the application thread in a crowd, 2026-12-06). A pass that gives nothing up
-    // is not made again for a tenth of a second, and what may be given up is listed once a pass.
-    if (room) pressed=texture_pressed_=false;
-    else if (now>=next_texture_trim_) {
-    pressed=false;unsigned given=0;
-    std::uint64_t needed=0,self_needed=0,stepping=0;bool waiting=false;
-    for (const auto& [id,resource]:textures_) {
-        if (resource.pending_handle!=no_texture) stepping+=resource.stepping_bytes;
-        // In view below what is wanted of it, stepped there for room or shown at its floor. It asks for nothing
-        // until there is room to spare, so it counted for nothing here: nothing out of view was given up for it
-        // and it pressed nothing. With a scene's worth in view over the budget, what came last stayed at 64
-        // pixels beside textures holding 2048 (1,187 of 17,600 in view, avatars among them, 2026-12-13).
-        waiting|=resource.visible && resource.stepped && !resource.self && resource.handle!=no_texture && resource.pending_handle==no_texture &&
-            resource.resident_dimension<std::min(resource.detail,texture_detail_cap_);
-        // A texture in view that holds a small image and waits for room for a larger one needs room as
-        // much as one that holds none. Left out, it gave up nothing out of view and pressed nothing, so
-        // the cap stayed up and it stayed small until the budget happened to empty (2026-11-15).
-        if (!resource.visible || !resource.residency_full || !resource.required_bytes ||
-            resource.required_bytes>renderer.texture_budget()) continue;
-        auto& target=resource.self ? self_needed : needed;
-        if (!target || resource.required_bytes<target) target=resource.required_bytes;
+int WorldScene::texture_priority(const TextureResource& resource) const {
+    if(resource.self)return streaming::self_priority;
+    if(sculpt_work(resource))return std::max(100,resource.priority);
+    // The first image goes a step ahead of the large ones, as a world mesh does: it is 32 KiB, and where the fetch
+    // workers are what limits loading (a crowded venue: thousands queued for minutes, 2026-11-23) a large image of
+    // the same standing was fetched right behind it, and the small one showed little sooner.
+    return resource.handle==no_texture ? std::min(streaming::max_scene_priority,resource.priority+10) : resource.priority;
+}
+// What a texture should hold now: what the scan wants of it, less the levels pressure takes off (texture_pressure_).
+// Out of view every level of pressure is a level off. In view the first level of pressure takes nothing, and what
+// matters most on screen gives up a level a whole point of pressure after what matters least; the player's own
+// give up nothing. The old viewer's discard bias, which also spares what is in view until the bias is high.
+unsigned WorldScene::texture_goal(const TextureResource& resource,std::chrono::steady_clock::time_point now) const {
+    unsigned goal=std::clamp(resource.wanted,floor_side,2048u);
+    if(!resource.self && texture_pressure_>0) {
+        // Out of view for under two seconds is still in view: a turn of the camera and back is not a step down
+        // and a fetch.
+        const bool seen=resource.visible || visibility_clock_-resource.last_visible<8;
+        const float off=seen ? texture_pressure_-1-std::clamp(resource.priority/90.f,0.f,1.f) : std::ceil(texture_pressure_);
+        for(int levels=int(std::max(0.f,off));levels>0 && goal>floor_side;--levels)goal/=2;
     }
-    // The player's avatar/HUD may displace visible scene textures; others only invisible ones.
-    if (self_needed) needed=self_needed;
-    // What waits in view wants the room it may grow into (update_texture_visibility).
-    else if (waiting) needed=std::max(needed,std::max<std::uint64_t>(budget_bytes/16,256ull<<20));
-    // The cap holds for what is resident in view as well as for what is asked for: once it has come down, an image
-    // above it is stepped to it, the least important first and only while room is needed. The old viewer's bias
-    // takes a level off everything in view alike; here the cap fell and the images that had filled the budget
-    // kept their size, so it made room for nothing.
-    const auto above_cap=[cap=texture_detail_cap_](const TextureResource& resource) {
-        return resource.visible && resource.resident_dimension>cap && resource.pending_handle==no_texture && !resource.refining;
-    };
-    // Out of view first, then in view above the cap, then the least important in view, then the longest out of
-    // view, then the map's order.
-    std::vector<std::map<TextureKey,TextureResource>::iterator> candidates;bool listed=false;std::size_t next=0;
-    for (unsigned count=0;count<16;++count) {
-        // Steps not yet swapped in count as freed, or every pass until they were stepped another sixteen down.
-        const auto held=renderer.live_texture_allocation_bytes(), budget=renderer.texture_budget();
-        const auto live=held>stepping ? held-stepping : 0;
-        const bool over_budget=live>budget;
-        const bool need_room=needed && live>budget-needed;
-        const bool need_slot=needed && renderer.live_texture_count()>=renderer.texture_capacity();
-        if (!over_budget && !need_room && !need_slot) break;
-        if (!std::exchange(listed,true)) {
-            for (auto it=textures_.begin();it!=textures_.end();++it)
-                if (it->second.handle!=no_texture && !it->second.self && !(it->second.pending_handle!=no_texture && it->second.stepping_bytes) &&
-                    !(it->second.visible && it->second.resident_dimension && it->second.resident_dimension<=floor_side)) candidates.push_back(it);
-            std::partial_sort(candidates.begin(),candidates.begin()+std::min<std::size_t>(16,candidates.size()),candidates.end(),[&](const auto& a,const auto& b) {
-                const auto& left=a->second;const auto& right=b->second;
-                if (left.visible!=right.visible) return right.visible;
-                if (left.visible) {
-                    if (const bool first=above_cap(left);first!=above_cap(right)) return first;
-                    if (left.priority!=right.priority) return left.priority<right.priority;
-                }
-                if (left.last_visible!=right.last_visible) return left.last_visible<right.last_visible;
-                return a->first<b->first;
-            });
+    // A size that could not be had a moment ago (service_texture) is not asked for again until then.
+    if(resource.limit && now<resource.limit_until)goal=std::min(goal,resource.limit);
+    return goal;
+}
+// What to ask for next on the way to the goal: the first image before anything else, and nothing past an image
+// that is held whole (the encoded image is no larger).
+unsigned WorldScene::texture_aim(const TextureResource& resource,std::chrono::steady_clock::time_point now) const {
+    if(sculpt_work(resource))return 2048;
+    auto aim=texture_goal(resource,now);
+    if(resource.source && resource.held>=resource.source && !resource.held_preview)aim=std::min(aim,resource.held);
+    if(adaptive_ && resource.handle==no_texture)aim=std::min(aim,first_side);
+    return aim;
+}
+// Whether a texture at rest has something to do, which service_texture then does: asked of every texture as a scan's
+// result is taken in. `room`: the budget has room for more than is on its way; `spare`: a quarter of it is free.
+// A texture in view that wants a larger image with no room for one does not ask: it presses (press_textures), and
+// what matters less gives up levels until there is room. Asking anyway, a full budget had 1,200 textures read from
+// the disk cache again and again, 950 a second, to be refused each time (2026-12-13).
+bool WorldScene::wake_texture(TextureResource& resource,std::chrono::steady_clock::time_point now,bool room,bool spare) {
+    if(resource.queued || resource.downloading || resource.uploading || resource.retry>now)return false;
+    if(sculpt_work(resource))return true;
+    if(resource.dependents.empty() && resource.projector_dependents.empty())return false;
+    if(resource.stale)return true;
+    const auto aim=texture_aim(resource,now);
+    if(aim<=resource.held) {resource.starved=false;return resource.asked!=0;}
+    // Asked for at this size and failed for good: not again until what is wanted of it changes.
+    if(resource.asked==aim && !resource.status.usable() && !resource.status.needs_poll())return false;
+    // A request left out with nothing watching it is looked at again.
+    if(resource.asked || resource.self)return true;
+    const bool seen=resource.visible || visibility_clock_-resource.last_visible<8;
+    // Given up out of view at the last resort: it comes back in view, or to room to spare.
+    if(resource.evicted && !seen && !spare)return false;
+    // The first image is always had: it is admitted over a full budget.
+    if(aim<=first_side || (seen ? room : spare))return true;
+    resource.starved=true;if(resource.visible)texture_starved_=now;
+    return false;
+}
+// One texture's next step. A copy the GPU has finished is shown; an image that has arrived is uploaded; the next
+// one is asked for. One request is out at a time, for one size, and it is let go when its image is taken, as the
+// old viewer frees its decoded image once it is on the GPU: held on, a request was read again on every pass, and
+// a read starts the decode over once the decoded cache has dropped the image. Levels are given up to pressure
+// elsewhere (press_textures), so that a scene stepping down does not stand in the queue arrivals wait in.
+void WorldScene::service_texture(const TextureKey& key,TextureResource& resource,WorldWorker& worker,Renderer& renderer,
+                                 const streaming::AssetClient& assets,std::chrono::steady_clock::time_point now) {
+    if(resource.pending_handle!=no_texture) {
+        if(!renderer.texture_ready(resource.pending_handle)) {park_texture(key,true);return;}
+        if(resource.handle!=no_texture)retiring_textures_.push_back(resource.handle);
+        resource.handle=resource.pending_handle;resource.pending_handle=no_texture;
+        resource.held=resource.pending;resource.source=resource.pending_source;resource.held_preview=resource.pending_preview;resource.evicted=false;
+        bind_texture(key,resource);
+        if(!std::exchange(resource.stepping,false)) {
+            const auto elapsed=std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(now-resource.requested_at).count());
+            texture_ready_us_+=elapsed;max_texture_ready_us_=std::max(max_texture_ready_us_,elapsed);
         }
-        // One in view is given up only over budget or for the player's own, or stepped down to the cap, and those
-        // out of view are all ahead of it.
-        const bool displace=over_budget || self_needed;
-        if (next==candidates.size() || (candidates[next]->second.visible && !displace && !above_cap(candidates[next]->second))) {pressed=true;break;}
-        const auto victim=candidates[next++];
-        // Taken only for being above the cap: stepped to it, never given up, and it presses nothing.
-        const bool capped=victim->second.visible && !displace;
-        // As the old viewer does under pressure: a level down in place, the image shown until its half is copied.
-        // At the floor, or with an image of its own on the way, it is given up as before; in view, the floor is kept.
-        if (auto& resource=victim->second;resource.resident_dimension>floor_side && resource.pending_handle==no_texture && !resource.refining) {
-            if (const auto step=renderer.step_down_texture(resource.handle)) {
-                ++given;pressed|=resource.visible && !capped;stepping+=step->freed;
-                resource.pending_handle=step->handle;resource.stepping_bytes=std::max<std::uint64_t>(1,step->freed);resource.stepped=true;
-                resource.pending_dimension=resource.resident_dimension/2;resource.pending_source=resource.resident_source;
-                resource.pending_variant=resource.resident_variant;resource.pending_preview=false;resource.pending_revision=resource.request_revision;
-                resource.requested_detail=resource.pending_dimension;
-                ++texture_step_downs_;park_texture(victim->first,true);
-                continue;
+    }
+    if(resource.retry>now)return; // the next scan's result looks again (wake_texture)
+    const bool sculpt=sculpt_work(resource),shown=!resource.dependents.empty() || !resource.projector_dependents.empty();
+    if(!sculpt && !shown) {forget_request(resource);return;}
+    const auto aim=texture_aim(resource,now);
+    if(!sculpt && !resource.stale && aim<=resource.held) {forget_request(resource);resource.starved=false;return;}
+    const auto local=key.bake ? local_images_.end() : local_images_.find(key.id);
+    const bool is_local=local!=local_images_.end();
+    std::shared_ptr<const texture::Image> image;bool preview=false;
+    if(is_local) {
+        // A local file's picture, given mips here (it changes only when the file is saved again). It is never
+        // fetched: the asset service knows nothing of an id only this viewer has.
+        forget_request(resource);
+        if(!local->second.image)return;
+        auto copy=std::make_shared<texture::Image>(*local->second.image);
+        if(!texture::prepare_image(*copy,aim,texture::Sampling(sculpt ? 0 : resource.variant)))return;
+        copy->alpha_mask=!copy->opaque && texture::alpha_is_mask(copy->rgba,copy->width,copy->height);
+        // Whole at the file's own size: it is not prepared again for a goal above that.
+        if(!copy->source_width) {copy->source_width=local->second.image->width;copy->source_height=local->second.image->height;}
+        resource.status=texture::Asset{texture::State::ready,copy}.status();image=std::move(copy);resource.requested_at=now;
+    } else {
+        texture::Asset asset;
+        if(resource.asked) {asset=resource.request.snapshot();resource.status=asset.status();}
+        // Another size is wanted than was asked for. A larger one replaces the request, and so does any size once
+        // the request has failed; a smaller one otherwise only under pressure, or every zoom out and in would
+        // fetch and decode twice. One that has arrived is taken first.
+        if(resource.asked && resource.asked!=aim && !resource.status.final() &&
+           (aim>resource.asked || texture_pressure_>0 || !resource.status.needs_poll()))forget_request(resource);
+        if(!resource.asked) {
+            const bool seen=resource.visible || visibility_clock_-resource.last_visible<8;
+            const auto estimate=std::max<std::uint64_t>(std::uint64_t(aim)*aim*4/3,65536);
+            // Room for it, with what is already on its way, before it is fetched and decoded (wake_texture has
+            // the reasons). The first image needs none, nor the player's own, which press for theirs below.
+            const bool admitted=sculpt || resource.self || (aim<=first_side && !(resource.evicted && !seen));
+            if(!admitted && !renderer.can_admit_texture(texture_inflight_+estimate+(seen ? 0 : renderer.texture_budget()/4))) {
+                resource.starved=true;if(resource.visible)texture_starved_=now;
+                return;
             }
+            const streaming::TextureDemand demand{texture_priority(resource),aim,texture::Sampling(sculpt ? 0 : resource.variant)};
+            resource.request=key.bake ? assets.request_baked_texture(key.avatar,key.id,*key.bake,demand) : assets.request_texture(key.id,demand);
+            resource.asked=aim;resource.requested_at=now;resource.starved=false;
+            resource.reserved=sculpt ? 0 : estimate;texture_inflight_+=resource.reserved;
+            asset=resource.request.snapshot();resource.status=asset.status();
         }
-        if (capped) continue;
-        if (!renderer.try_remove_texture(victim->second.handle)) {eviction_refused_=true;break;}
-        ++given;
-        auto& resource=victim->second; resource.handle=no_texture; resource.image.reset();
-        resource.resident_dimension=0;resource.resident_source=0;
-        pressed|=resource.visible;
-        ++resource.request_revision;
-        resource.evicted=true; resource.residency_full=true; resource.retry=now+std::chrono::seconds(1); resource.stepped=false;
-        ++texture_evictions_; bind_texture(victim->first,resource);
-        if (resource.visible) schedule_texture(victim->first);
-    }
-    texture_pressed_=pressed;
-    next_texture_trim_=given || eviction_refused_ ? now : now+std::chrono::milliseconds(100);
-    }
-    // What is in view does not fit. A texture given up while in view was asked for again at once and at
-    // the same size, decoded, uploaded and given up again: eight decoders busy without end, a fifth of
-    // the textures in view replaced every twelve seconds (2026-11-14). So what is asked for from here on
-    // is smaller: the textures given up, the least important first, come back at the cap and fit.
-    if(!adaptive_)return;
-    if(pressed) {
-        if(texture_detail_cap_>256 && now-texture_cap_changed_>=std::chrono::seconds(3)) {
-            texture_detail_cap_/=2;texture_cap_changed_=now;texture_cap_hold_=std::min(texture_cap_hold_*2,std::chrono::seconds(600));
+        // Nothing to do until the streamer announces it (poll_texture_completions).
+        if(resource.status.phase==streaming::Phase::pending) {park_texture(key,false);return;}
+        if(!resource.status.usable()) {
+            if(resource.status.failure==streaming::Failure::capacity) {
+                // No memory for it at this size: the decoder's, or the decoded cache's. The cache tries the same
+                // size again every five seconds, and with memory short for an hour the texture was blank for an
+                // hour (2026-12-19). The old viewer marks such a texture missing for the session. Here the next
+                // size down is asked for now, and the larger one again in half a minute.
+                forget_request(resource);
+                if(aim>first_side && !sculpt) {resource.limit=aim/2;resource.limit_until=now+std::chrono::seconds(30);schedule_texture(key);}
+                else resource.retry=now+std::chrono::seconds(2);
+                return;
+            }
+            // The request was the asset service's before a reset: one is made again.
+            if(resource.status.failure==streaming::Failure::context_reset) {forget_request(resource);resource.retry=now+std::chrono::milliseconds(250);return;}
+            // To be tried again: the asset service does that, and says when it has.
+            if(resource.status.needs_poll()) {park_texture(key,false);return;}
+            // Failed for good. What is held stays, and the request with it, so that the same size is not asked
+            // for again (wake_texture). Its sculpts fail with it; the last of them takes this record away.
+            const auto failures=resource.sculpt_dependents;
+            for(const auto object_id:failures)drop_sculpt(object_id,false);
+            return;
         }
-    } else if(now-texture_cap_changed_>=texture_cap_hold_) {
-        // The cap went back up only with the budget half empty. A budget held just above what is
-        // resident (free commit near its reserve) is never half empty, nor is a healthy one in a busy
-        // scene: once down, the cap stayed down until the scene was cleared, and everything newly asked
-        // for near the camera stayed small (2026-11-15). A quarter free is room to try; if it does not
-        // fit the cap comes down again and waits twice as long.
-        const auto live=renderer.live_texture_allocation_bytes(),budget=renderer.texture_budget();
-        if(texture_detail_cap_==2048)texture_cap_hold_=std::chrono::seconds(30);
-        else if(budget>live && budget-live>=budget/4) {texture_detail_cap_*=2;texture_cap_changed_=now;}
+        // A download's own preview is for a texture with nothing to show. Over an image already held it was a
+        // step down, shown until the whole of the larger one arrived.
+        preview=resource.status.phase==streaming::Phase::preview;
+        if(preview && (sculpt || resource.handle!=no_texture)) {park_texture(key,false);return;}
+        image=std::move(asset.image);
+        if(!image) {forget_request(resource);resource.retry=now+std::chrono::milliseconds(250);return;}
+    }
+    for(const auto object_id:resource.sculpt_dependents) {
+        auto wait=sculpt_waits_.find(object_id);
+        if(wait==sculpt_waits_.end() || wait->second.submitted || wait->second.failed)continue;
+        if(!avatar_scene_id(object_id) && worker.submit_sculpt(wait->second.epoch,object_id,wait->second.lifetime,key.id,wait->second.type,image))
+            wait->second.submitted=true;
+    }
+    // The world worker had no room for one of them: the image is read again shortly.
+    if(sculpt_work(resource)) {resource.retry=now+std::chrono::milliseconds(250);return;}
+    if(!shown) {forget_request(resource);return;}
+    auto side=std::max(image->width,image->height),full=std::max(image->source_width,image->source_height);
+    // An image smaller than was asked for is all there is of it, whether or not it says how large the encoded one
+    // is (a test scene's colour textures and a replay's do not).
+    if(!full && !preview && resource.asked && side<resource.asked)full=side;
+    // An image no larger than the one held brings nothing: the encoded image is smaller than was asked for and
+    // all of it is held already. If that cannot be told, it is asked again in a minute rather than never.
+    if(!preview && !resource.stale && !resource.held_preview && resource.handle!=no_texture && side<=resource.held) {
+        if(full && full<=resource.held)resource.source=full;
+        else {resource.limit=resource.held;resource.limit_until=now+std::chrono::minutes(1);}
+        forget_request(resource);return;
+    }
+    const auto storage=[](const texture::Image& image) {return image.blocks.empty() ? texture::Blocks::none : image.block_format;};
+    auto bytes=renderer.texture_allocation_bytes(image->width,image->height,unsigned(image->mips.size()+1),storage(*image));
+    bool fitted=true;
+    if(!is_local && !resource.self && !renderer.can_admit_texture(bytes)) {
+        // No room for the image after all. The largest of its own levels that fits and is more than is held is
+        // shown, down to the floor, which always fits: the old viewer always shows a texture at some level,
+        // and Prism showed grey until room was made. The rest waits on pressure.
+        fitted=false;unsigned fit=0;
+        for(auto smaller=side/2;smaller>=floor_side && smaller>resource.held && !fit;smaller/=2)
+            if(renderer.can_admit_texture(std::max<std::uint64_t>(bytes/side*smaller/side*smaller,65536)))fit=smaller;
+        auto reduced=fit ? reduced_image(*image,fit) : nullptr;
+        resource.starved=true;if(resource.visible)texture_starved_=now;
+        resource.limit=std::max(reduced ? std::max(reduced->width,reduced->height) : resource.held,floor_side);
+        resource.limit_until=now+std::chrono::seconds(10);
+        if(!reduced) {forget_request(resource);return;}
+        image=std::move(reduced);side=std::max(image->width,image->height);
+        bytes=renderer.texture_allocation_bytes(image->width,image->height,unsigned(image->mips.size()+1),storage(*image));
+    }
+    Renderer::Admission admission;
+    const auto handle=renderer.add_texture(image,&admission,resource.self,resource.handle!=no_texture);
+    if(!handle) {
+        // The upload queue is full: again next frame, the request kept and the image not. Or the budget is, or its
+        // slots: the player's own press hard for room and ask every frame; the rest wait on pressure and ask again.
+        if(admission==Renderer::Admission::upload_busy) {schedule_texture(key);return;}
+        resource.starved=true;
+        if(resource.self) {texture_self_starved_=now;schedule_texture(key);}
+        else {if(resource.visible)texture_starved_=now;forget_request(resource);resource.retry=now+std::chrono::seconds(1);}
+        return;
+    }
+    resource.pending_handle=*handle;resource.pending=side;resource.pending_source=full;resource.pending_preview=preview;resource.stepping=false;
+    resource.opaque=image->opaque;resource.mask=image->alpha_mask;
+    resource.strands_across=!resource.opaque && texture::strands_across(image->rgba,image->width,image->height);
+    resource.stale=false;resource.evicted=false;if(fitted)resource.starved=false;
+    // A preview's request goes on to the whole image.
+    if(!preview)forget_request(resource);
+    park_texture(key,true);
+}
+// How short of room textures are, in levels: the one thing that lowers resolution, as the old viewer's discard bias
+// is. It rises while what is resident is over the budget (faster the further over), while something in view wants
+// a larger image there is no room for, and fastest while that something is the player's own. It falls, slowly,
+// once an eighth of the budget is free and it has held for texture_pressure_hold_; having to rise again after a fall doubles
+// that wait, up to a minute, so a scene that does not fit settles rather than breathes. The budget already follows
+// free commit (Renderer::update_texture_budget), so a machine short of memory presses through it.
+// This replaces trim_textures and the detail cap (2026-11-14 to 2026-12-13): those gave textures up whole, capped
+// only what was newly asked for, and let an avatar in view sit at 64 pixels beside walls holding 2048.
+void WorldScene::press_textures(Renderer& renderer,std::chrono::steady_clock::time_point now) {
+    const std::chrono::steady_clock::time_point never{};
+    const auto dt=texture_pressure_at_==never ? 0.f : std::min(std::chrono::duration<float>(now-texture_pressure_at_).count(),.25f);
+    texture_pressure_at_=now;
+    const auto used=renderer.live_texture_allocation_bytes(),budget=renderer.texture_budget();
+    const float over=budget && used>budget ? float(used-budget)/float(budget) : 0.f;
+    const auto recent=[&](std::chrono::steady_clock::time_point at) {return at!=never && now-at<std::chrono::milliseconds(500);};
+    const bool own=recent(texture_self_starved_);
+    if(over>0 || own || recent(texture_starved_)) {
+        if(std::exchange(texture_pressure_fell_,false))texture_pressure_hold_=std::min(texture_pressure_hold_*2,std::chrono::seconds(60));
+        texture_pressure_=std::min(max_texture_pressure,texture_pressure_+(.25f+4*over+(own ? 1.f : 0.f))*dt);texture_pressure_rose_=now;
+    } else if(texture_pressure_>0 && budget>used && budget-used>=budget/8 && now-texture_pressure_rose_>=texture_pressure_hold_) {
+        texture_pressure_=std::max(0.f,texture_pressure_-.1f*dt);texture_pressure_fell_=true;
+        if(texture_pressure_==0) {texture_pressure_hold_=std::chrono::seconds(10);texture_pressure_fell_=false;}
+    }
+    // What holds a level or more above its goal gives one up: a level down in place, the image shown until its half
+    // is copied, as the old viewer lowers a texture's resolution (scaleDown) rather than dropping it and asking
+    // again. Whether or not anything uses it (the player's own of a moment ago linger), never below the floor, and
+    // only under pressure: zooming out gives nothing up. 512 textures are looked at a frame and sixteen stepped, from
+    // where the frame before stopped: a scene's worth queued with the arrivals kept them waiting behind it.
+    if(texture_pressure_>0) {
+        unsigned steps=0;auto it=texture_step_cursor_ ? textures_.upper_bound(*texture_step_cursor_) : textures_.begin();
+        for(unsigned looked=0;looked<512 && steps<16;++looked,++it) {
+            if(it==textures_.end()) {texture_step_cursor_.reset();break;}
+            texture_step_cursor_=it->first;auto& resource=it->second;
+            if(resource.self || resource.handle==no_texture || resource.pending_handle!=no_texture || resource.held<=floor_side ||
+               resource.held<texture_goal(resource,now)*2 || sculpt_work(resource))continue;
+            // None for one with no smaller level, or no slot for the copy: it keeps what it holds.
+            const auto step=renderer.step_down_texture(resource.handle);if(!step)continue;
+            ++steps;++texture_step_downs_;forget_request(resource);
+            resource.pending_handle=step->handle;resource.pending=resource.held/2;resource.pending_source=resource.source;
+            resource.pending_preview=false;resource.stepping=true;
+            // Its fence is watched from here; one already queued finds the copy when it is serviced.
+            if(resource.downloading) {texture_downloads_.erase(it->first);resource.downloading=false;}
+            park_texture(it->first,true);
+        }
+    }
+    // The last resort: every level pressure can take is taken and the budget is still over, which is a scene whose
+    // floors alone do not fit (a floor is 64 KiB of video memory; 17,000 of them are a gigabyte). What is out of
+    // view, the longest out first, is given up whole, sixteen a pass; wake_texture brings it back in view or to room.
+    // Nothing in view is ever given up.
+    if(over<=0 || texture_pressure_<max_texture_pressure || now<next_texture_trim_)return;
+    next_texture_trim_=now+std::chrono::milliseconds(100);
+    std::vector<std::map<TextureKey,TextureResource>::iterator> candidates;
+    for(auto it=textures_.begin();it!=textures_.end();++it)
+        if(it->second.handle!=no_texture && it->second.pending_handle==no_texture && !it->second.self && !it->second.visible && !it->second.queued)candidates.push_back(it);
+    const auto count=std::min<std::size_t>(16,candidates.size());
+    std::partial_sort(candidates.begin(),candidates.begin()+std::ptrdiff_t(count),candidates.end(),[](const auto& a,const auto& b) {
+        return a->second.last_visible!=b->second.last_visible ? a->second.last_visible<b->second.last_visible : a->first<b->first;
+    });
+    for(std::size_t i=0;i<count;++i) {
+        auto& resource=candidates[i]->second;
+        retiring_textures_.push_back(resource.handle);forget_request(resource);
+        resource.handle=no_texture;resource.held=0;resource.held_preview=false;resource.evicted=true;
+        ++texture_evictions_;bind_texture(candidates[i]->first,resource);
     }
 }
 bool WorldScene::install_avatar(const SceneChange& change,Renderer& renderer,const streaming::AssetClient& assets) {
@@ -1516,6 +1619,7 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
        change.selection.root==change.id && created_.size()<16)created_.push_back(change.selection);
     instance.commerce_click=entry.commerce.click_action==session::click_buy ||
         (entry.commerce.click_action==session::click_pay && entry.commerce.takes_money);
+    instance.sit_click=entry.commerce.click_action==session::click_sit;
     // Per prim, as in the reference viewer: a root set to ignore leaves its other prims clickable.
     instance.click_ignore=entry.commerce.part_click==session::click_ignore;
     if(instance.click_ignore)instance.touchable=false;
@@ -1630,7 +1734,6 @@ void WorldScene::retire(Renderer& renderer) {
         if (!renderer.try_remove_texture(retiring_textures_.front())) break;
         retiring_textures_.pop_front();
     }
-    if(std::exchange(eviction_refused_,false))trim_textures(renderer,std::chrono::steady_clock::now());
 }
 void WorldScene::erase_pending(PendingChanges::iterator it) {
     auto key=pending_keys_.find(it->second.key);
@@ -1667,11 +1770,11 @@ void WorldScene::update(WorldWorker& worker, Renderer& renderer, Camera& camera,
         const auto again=[](streaming::Failure failure) {return failure==streaming::Failure::access_denied || failure==streaming::Failure::unavailable;};
         for(auto& [id,resource]:materials_)if(again(resource.asset.status().failure)) {resource.retry={};schedule_material(id);}
         for(auto& [id,resource]:legacy_materials_)if(again(resource.asset.status().failure)) {resource.retry={};schedule_legacy(id);}
-        for(auto& [key,resource]:textures_)if(again(resource.status.failure)) {resource.retry={};resource.refining=true;schedule_texture(key);}
+        for(auto& [key,resource]:textures_)if(again(resource.status.failure)) {forget_request(resource);resource.status={};resource.retry={};schedule_texture(key);}
     }
     trim_mesh_cache(renderer);sweep_lingering(std::chrono::steady_clock::now());
     texture_visibility_ms_=0; texture_visibility_objects_=0; texture_visibility_textures_=0; texture_visibility_lights_=0;
-    eviction_refused_=false;retire(renderer);
+    retire(renderer);
     // Membership (see membership_cadence): open on the frames that take arrivals and departures.
     const auto membership_now=std::chrono::steady_clock::now();
     const bool membership_open=membership_interval_.count()==0 || pending_.size()>membership_backlog || membership_draining_ ||
@@ -1849,8 +1952,10 @@ void WorldScene::update(WorldWorker& worker, Renderer& renderer, Camera& camera,
     poll_texture_completions(assets,renderer);
     // Take this frame's batch first, so work rescheduled to the front (self
     // textures) waits for the next frame instead of repeating within this one.
-    std::vector<TextureKey> batch;batch.reserve(64);
-    while (batch.size()<64 && !texture_work_.empty()) {
+    // 256 a frame, within the time below. It was 64, and a region's 17,000 textures took 4.6 seconds of frames
+    // only to be asked for; an upload is what costs, and the time bounds those.
+    std::vector<TextureKey> batch;batch.reserve(256);
+    while (batch.size()<256 && !texture_work_.empty()) {
         batch.push_back(texture_work_.front());texture_work_.pop_front();
         if (const auto found=textures_.find(batch.back());found!=textures_.end()) found->second.queued=false;
     }
@@ -1864,162 +1969,11 @@ void WorldScene::update(WorldWorker& worker, Renderer& renderer, Camera& camera,
             }
             break;
         }
-        const auto& key=batch[index];
-        auto found=textures_.find(key);
+        const auto found=textures_.find(batch[index]);
         if (found==textures_.end() || found->second.queued) continue;
-        auto& resource=found->second;
-        const bool needs_sculpt=sculpt_work(resource);
-        if(resource.pending_handle!=no_texture) {
-            if(!renderer.texture_ready(resource.pending_handle)) {park_texture(key,true); continue;}
-            if(resource.handle!=no_texture) retiring_textures_.push_back(resource.handle);
-            // Still refining if what was uploaded is a preview, or if another image was asked for while it
-            // uploaded: that one's arrival is passed over unless the texture is marked (schedule_texture).
-            resource.handle=resource.pending_handle; resource.pending_handle=no_texture;
-            resource.refining=resource.preview || resource.request_revision!=resource.pending_revision;
-            resource.first_paint={};
-            resource.resident_dimension=resource.pending_dimension;resource.resident_source=resource.pending_source;
-            resource.resident_variant=resource.pending_variant;resource.resident_preview=resource.pending_preview;
-            bind_texture(key,resource);
-            // A step down asked for nothing: what it was smaller than is not asked for again here.
-            if(std::exchange(resource.stepping_bytes,0))continue;
-            const auto elapsed=std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(now-resource.requested_at).count());
-            texture_ready_us_+=elapsed; max_texture_ready_us_=std::max(max_texture_ready_us_,elapsed);
-        }
-        if(resource.stepped && !needs_sculpt) {
-            if(!resource.visible || !renderer.can_admit_texture(std::max<std::uint64_t>(renderer.texture_budget()/16,256ull<<20)))continue;
-            resource.stepped=false;
-        }
-        // Keep adequate resident mip chains. Pressure eviction, not zooming out,
-        // releases them; otherwise every zoom round trip decodes/uploads twice.
-        const auto detail=needs_sculpt ? 2048u : resource.handle!=no_texture && resource.requested_variant==resource.variant
-            ? std::max(resource.detail,resource.requested_detail) : resource.detail;
-        const auto variant=needs_sculpt ? 0u : resource.variant;
-        const bool changed=resource.requested_detail!=detail || resource.requested_variant!=variant;
-        if (!needs_sculpt && ((resource.handle!=no_texture && !resource.refining && !changed) ||
-            (resource.dependents.empty() && resource.projector_dependents.empty()) || (resource.evicted && !resource.visible))) continue;
-        if (resource.retry>now) { schedule_texture(key); continue; }
-        const auto local=key.bake ? local_images_.end() : local_images_.find(key.id);
-        const bool is_local=local!=local_images_.end();
-        if(is_local && changed) {
-            resource.requested_detail=detail; resource.requested_variant=variant; resource.requested_at=now;
-            resource.image.reset(); resource.required_bytes=0;
-        }
-        if(!is_local && (changed || !resource.request)) {
-            ++resource.request_revision;
-            const streaming::TextureDemand demand{needs_sculpt ? std::max(100,resource.priority) : resource.priority,detail,texture::Sampling(variant)};
-            auto request=key.bake ? assets.request_baked_texture(key.avatar,key.id,*key.bake,demand) : assets.request_texture(key.id,demand);
-            resource.request=std::move(request); resource.image.reset(); resource.required_bytes=0;
-            resource.requested_at=now;
-            resource.requested_detail=detail; resource.requested_variant=variant;
-            // The image now on its way is not the one resident. Unmarked, its arrival was passed over
-            // (schedule_texture drops a resident texture that is not refining) and the texture kept the
-            // 128-pixel image it had: a scan's result that came while that image was uploading left the
-            // larger request to this path (captures: short.image_smaller_than_request, 2026-11-23).
-            resource.refining=true;
-        }
-        // A snapshot may restart an evicted CPU decode. Apply GPU backpressure
-        // first, so blocked textures do not churn through the decoded cache.
-        // Self textures retry quickly: trim_textures makes room for them this frame.
-        const auto backoff=resource.self ? std::chrono::milliseconds(50) : std::chrono::milliseconds(250);
-        if (!needs_sculpt && (resource.handle!=no_texture || resource.self) && resource.residency_full && resource.required_bytes && !renderer.can_admit_texture(resource.required_bytes)) {
-            resource.image.reset();
-            if (!resource.visible) resource.evicted=true;
-            if (resource.self) next_texture_trim_={};
-            resource.retry=now+backoff; schedule_texture(key); continue;
-        }
-        if (!resource.image && is_local) {
-            // A local file's picture, given mips here (it changes only when the file is saved again).
-            if (!local->second.image) continue;
-            auto image=std::make_shared<texture::Image>(*local->second.image);
-            if (!texture::prepare_image(*image,detail,texture::Sampling(variant))) continue;
-            image->alpha_mask=!image->opaque && texture::alpha_is_mask(image->rgba,image->width,image->height);
-            resource.status=texture::Asset{texture::State::ready,image}.status(); resource.preview=false;
-            resource.image=std::move(image); resource.opaque=resource.image->opaque; resource.mask=resource.image->alpha_mask;
-            resource.strands_across=!resource.opaque && texture::strands_across(resource.image->rgba,resource.image->width,resource.image->height);
-            resource.required_bytes=0;
-        }
-        if (!resource.image) {
-            // The visibility worker owns reprioritization; a render tick must not restore an older score.
-            auto asset=resource.request.snapshot(); resource.status=asset.status();
-            // First paint (see the scan's adoption): until the image asked for can be used, the small one
-            // stands in for it as a download's own preview does, and the texture goes on refining.
-            if(resource.first_paint) {
-                if(resource.handle!=no_texture || resource.self || needs_sculpt || resource.status.usable()) resource.first_paint={};
-                else if(auto first=resource.first_paint.snapshot();first.status().usable() && first.image) {
-                    asset=std::move(first);asset.preview=true;resource.status=asset.status();resource.first_paint={};
-                } else if(!first.status().needs_poll()) resource.first_paint={};
-            }
-            // Nothing to do until the streamer announces this representation.
-            if (resource.status.phase==streaming::Phase::pending) { park_texture(key,false); continue; }
-            if (!resource.status.usable() && resource.status.needs_poll()) { resource.retry=now+std::chrono::milliseconds(250); schedule_texture(key); continue; }
-            // The request was the asset service's before a reset: one is made again on the next pass.
-            if (resource.status.failure==streaming::Failure::context_reset) { resource.request={}; resource.retry=now+std::chrono::milliseconds(250); schedule_texture(key); continue; }
-            if (!resource.status.usable()) {
-                // A failed final/refinement may leave a usable previous GPU image.
-                // Retain it, but report the requested representation as failed.
-                resource.refining=false; resource.preview=false; resource.residency_full=false;
-                const auto failures=resource.sculpt_dependents;
-                for (const auto object_id:failures) drop_sculpt(object_id,false);
-                continue;
-            }
-            // A preview is for a texture with nothing to show. Over an image already resident it was a step
-            // down: a larger image asked for after the encoded prefix had left memory came first as its
-            // 128-pixel preview and replaced what was held until the whole of it arrived.
-            if(resource.status.phase==streaming::Phase::preview && (needs_sculpt || resource.handle!=no_texture)) {park_texture(key,false);continue;}
-            resource.preview=resource.status.phase==streaming::Phase::preview;
-            resource.image=std::move(asset.image); resource.opaque=resource.image->opaque;resource.mask=resource.image->alpha_mask;
-            resource.strands_across=!resource.opaque && texture::strands_across(resource.image->rgba,resource.image->width,resource.image->height);
-            resource.required_bytes=0;
-        }
-        for (const auto object_id:resource.sculpt_dependents) {
-            auto wait=sculpt_waits_.find(object_id);
-            if (wait==sculpt_waits_.end() || wait->second.submitted || wait->second.failed) continue;
-            if (!avatar_scene_id(object_id) && worker.submit_sculpt(wait->second.epoch,object_id,wait->second.lifetime,key.id,wait->second.type,resource.image))
-                wait->second.submitted=true;
-        }
-        if (sculpt_work(resource)) {
-            resource.image.reset(); resource.retry=now+std::chrono::milliseconds(250); schedule_texture(key); continue;
-        }
-        if ((resource.dependents.empty() && resource.projector_dependents.empty()) ||
-            (resource.handle!=no_texture && !resource.refining && !changed)) { resource.image.reset(); continue; }
-        // An image no larger than the one resident brings nothing: the whole image is already held, or
-        // the cap came down while a larger one waited for room and the smaller request is what it has.
-        // Uploading it would hold both for a while, and waiting for room to do so would press the cap.
-        // The player's own are left alone: theirs may be the same size again, uncompressed.
-        if (!is_local && !resource.self && resource.handle!=no_texture && !resource.resident_preview && !resource.preview &&
-            resource.resident_variant==resource.requested_variant &&
-            std::max(resource.image->width,resource.image->height)<=resource.resident_dimension) {
-            resource.image.reset(); resource.refining=false; resource.residency_full=false; resource.required_bytes=0; continue;
-        }
-        if (!resource.required_bytes) resource.required_bytes=renderer.texture_allocation_bytes(resource.image->width,resource.image->height,
-                                                                                                unsigned(resource.image->mips.size()+1),!resource.image->bc7.empty());
-        // Nothing of it shown, and no room for the image: its smallest levels are, as the old viewer always shows a
-        // texture at some level and Prism showed grey until room was made. It grows again as a step down does.
-        if (!is_local && !needs_sculpt && !resource.self && resource.handle==no_texture && !renderer.can_admit_texture(resource.required_bytes))
-            if (auto reduced=reduced_image(*resource.image,floor_side)) {
-                resource.image=std::move(reduced);resource.stepped=true;
-                resource.requested_detail=std::max(resource.image->width,resource.image->height);
-                resource.required_bytes=renderer.texture_allocation_bytes(resource.image->width,resource.image->height,
-                                                                          unsigned(resource.image->mips.size()+1),!resource.image->bc7.empty());
-            }
-        resource.evicted=false;
-        Renderer::Admission admission; auto handle=renderer.add_texture(resource.image,&admission,resource.self,resource.handle!=no_texture);
-        if (!handle) {
-            resource.residency_full=admission==Renderer::Admission::residency_full;
-            // Never pin the decoded cache while waiting for GPU space or upload slots.
-            resource.image.reset();
-            if (resource.residency_full && !resource.visible) resource.evicted=true;
-            if (resource.residency_full && resource.self) next_texture_trim_={};
-            resource.retry=now+backoff; schedule_texture(key); continue;
-        }
-        resource.residency_full=false; resource.pending_handle=*handle; resource.stepping_bytes=0;
-        resource.pending_dimension=std::max(resource.image->width,resource.image->height);
-        resource.pending_source=std::max(resource.image->source_width,resource.image->source_height);
-        resource.pending_variant=resource.requested_variant;resource.pending_preview=resource.preview;
-        resource.pending_revision=resource.request_revision;
-        resource.image.reset(); park_texture(key,true);
+        service_texture(batch[index],found->second,worker,renderer,assets,now);
     }
-    trim_textures(renderer,now);
+    press_textures(renderer,now);
 }
 std::map<std::string,std::uint64_t> WorldScene::alpha_report() const {
     using material::SurfaceAlpha;using material::SurfaceModel;
@@ -2108,9 +2062,11 @@ WorldScene::TextureCounts WorldScene::texture_counts(const Renderer& renderer) c
             finish(); group=key; pending=failed=evicted=visible_pending=false;
         }
         ++result.representations;
-        result.limit |= texture.residency_full;
+        // Wants a larger image and has no room for one: pressure is making it (press_textures).
+        result.limit |= texture.starved;
         evicted|=texture.evicted;
-        if (texture.preview || texture.refining || texture.pending_handle!=no_texture) {
+        // On its way: queued, asked for, or an image uploading. A step down is not.
+        if (texture.queued || texture.downloading || (texture.pending_handle!=no_texture && !texture.stepping)) {
             ++result.representation_pending; pending=true; visible_pending|=texture.visible;
         } else if (!texture.status.usable() && !texture.status.needs_poll()) { ++result.representation_failed; failed=true; }
         else if (texture.handle!=no_texture && renderer.texture_ready(texture.handle)) ++result.representation_ready;
@@ -2129,25 +2085,26 @@ WorldScene::TextureCounts WorldScene::texture_counts(const Renderer& renderer) c
     return result;
 }
 std::map<std::string,std::uint64_t> WorldScene::texture_report(const Renderer& renderer) const {
-    std::map<std::string,std::uint64_t> result;
-    result["detail_cap"]=texture_detail_cap_;
+    std::map<std::string,std::uint64_t> result;const auto now=std::chrono::steady_clock::now();
+    result["pressure_x100"]=std::uint64_t(texture_pressure_*100);
     for(const auto& [key,texture]:textures_) {
         if(!texture.visible || (texture.dependents.empty() && texture.projector_dependents.empty()))continue;
         ++result["visible"];
-        ++result["wanted."+std::to_string(texture.detail)];
+        ++result["wanted."+std::to_string(texture.wanted)];
         if(!renderer.texture_ready(texture.handle)) {++result["not_resident"];continue;}
-        const auto held=texture.resident_dimension;
+        const auto held=texture.held;
         ++result["held."+std::to_string(held)];
-        if(held>=texture.detail)continue;
-        // Short of what the scene wants. The whole image may be held (it is smaller than was asked for);
-        // otherwise, in this order: a larger one is decoded and waits for room, its request failed, it is
-        // still on its way, or none of these, which is a fault to look for.
-        if(texture.resident_source && held>=texture.resident_source)++result["whole_image"];
-        else if(texture.residency_full && texture.required_bytes)++result["short.no_room"];
+        if(held>=texture.wanted)continue;
+        // Short of what the scan wants. In this order: the whole image is held (it is smaller than was wanted);
+        // a size that could not be had is being waited out; pressure has it there; there is no room for more; its
+        // request failed; a larger one is on its way; or none of these, which is a fault to look for.
+        const auto goal=texture_goal(texture,now);
+        if(texture.source && held>=texture.source)++result["whole_image"];
+        else if(held>=goal)++result[texture.limit && now<texture.limit_until && texture.limit<=held ? "short.limited" : "short.pressure"];
+        else if(texture.starved)++result["short.no_room"];
         else if(texture.status.phase==streaming::Phase::failed)++result["short.request_failed"];
-        else if(texture.stepped && !texture.refining && texture.pending_handle==no_texture)++result["short.stepped_for_room"];
-        else if(texture.requested_detail<texture.detail || texture.refining || texture.pending_handle!=no_texture)++result["short.awaiting_request"];
-        else ++result["short.image_smaller_than_request."+std::to_string(held)+"_of_"+std::to_string(texture.requested_detail)];
+        else if(texture.asked || texture.pending_handle!=no_texture || texture.queued || texture.retry>now)++result["short.awaiting_request"];
+        else ++result["short.idle."+std::to_string(held)+"_of_"+std::to_string(goal)];
     }
     return result;
 }
@@ -2156,7 +2113,7 @@ void WorldScene::write_texture_issues(std::ostream& out,const Renderer& renderer
     for(const auto& [key,texture]:textures_) {
         if(texture.dependents.empty() && texture.projector_dependents.empty())continue;
         const bool resident=renderer.texture_ready(texture.handle);
-        if(resident && !texture.refining && texture.pending_handle==no_texture && texture.status.usable())continue;
+        if(resident && !texture.asked && texture.pending_handle==no_texture && !texture.starved && texture.status.usable())continue;
         if(written==128)break;
         if(written++)out << ',';
         out << "{\"id\":\"" << session::inventory_uuid(key.id) << "\",\"baked\":" << unsigned(key.bake.has_value())
@@ -2165,8 +2122,8 @@ void WorldScene::write_texture_issues(std::ostream& out,const Renderer& renderer
             << ",\"resident\":" << unsigned(resident) << ",\"upload_pending\":" << unsigned(texture.pending_handle!=no_texture)
             << ",\"upload_ready\":" << unsigned(renderer.texture_ready(texture.pending_handle))
             << ",\"queued\":" << unsigned(texture.queued) << ",\"visible\":" << unsigned(texture.visible)
-            << ",\"refining\":" << unsigned(texture.refining) << ",\"residency_full\":" << unsigned(texture.residency_full)
-            << ",\"requested_detail\":" << texture.requested_detail << ",\"desired_detail\":" << texture.detail << ",\"objects\":[";
+            << ",\"no_room\":" << unsigned(texture.starved) << ",\"held\":" << texture.held
+            << ",\"asked\":" << texture.asked << ",\"wanted\":" << texture.wanted << ",\"objects\":[";
         unsigned objects=0;
         for(const auto id:texture.dependents) {if(objects==16)break;if(objects++)out << ',';out << id;}
         out << "]}";

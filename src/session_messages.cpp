@@ -1333,14 +1333,16 @@ std::vector<Packet> inventory_request_packets(const CircuitIdentity& id,const In
     std::vector<Packet> packets;
     if (const auto* create=std::get_if<InventoryCreate>(&request)) {if (auto packet=create_item(id,*create)) packets.push_back(std::move(*packet)); return packets;}
     const auto& copy=std::get<InventoryCopy>(request);
-    if (copy.folder==Uuid{} || copy.items.empty() || copy.items.size()>256) return packets;
+    if (copy.folder==Uuid{} || copy.items.empty() || copy.items.size()>256 || copy.name.size()>254 || copy.name.find('\0')!=std::string::npos) return packets;
     // CopyInventoryItem: an empty new name keeps each item's own name.
     for (std::size_t start=0;start<copy.items.size();start+=24) {
         const auto count=std::min<std::size_t>(24,copy.items.size()-start);
         Writer w; identity(w,id); w.u8(std::uint8_t(count));
         for (std::size_t n=start;n<start+count;++n) {
             if (copy.items[n].item==Uuid{} || copy.items[n].owner==Uuid{}) return {};
-            w.u32(copy.callback); w.uuid(copy.items[n].owner); w.uuid(copy.items[n].item); w.uuid(copy.folder); w.u8(0);
+            w.u32(copy.callback); w.uuid(copy.items[n].owner); w.uuid(copy.items[n].item); w.uuid(copy.folder);
+            w.u8(std::uint8_t(copy.name.empty() ? 0 : copy.name.size()+1));
+            if (!copy.name.empty()) { w.bytes.insert(w.bytes.end(),copy.name.begin(),copy.name.end()); w.u8(0); }
         }
         packets.push_back(packet({Frequency::low,269},true,std::move(w)));
     }

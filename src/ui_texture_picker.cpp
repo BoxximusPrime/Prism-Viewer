@@ -30,6 +30,7 @@ const char* target_name(Target target) {
     case Target::material: return "PBR material";
     case Target::parcel_snapshot: return "Snapshot";
     case Target::parcel_media: return "Media texture";
+    case Target::environment: return "Texture";
     }
     return "";
 }
@@ -175,6 +176,7 @@ picker::Reply Ui::texture_picker_request(picker::Request::Action action,const se
     if(texture_picker_.target==Target::profile)return profile_edit_picker(action,texture);
     if(texture_picker_.target==Target::outfit_photo)return outfit_photo_picker(action,texture);
     if(texture_picker_.target==Target::parcel_snapshot || texture_picker_.target==Target::parcel_media)return parcel_texture_picker(action,texture);
+    if(texture_picker_.target==Target::environment)return environment_texture_picker(action,texture);
     if(texture_picker_.target==Target::wearable || texture_picker_.target==Target::wearable_alpha)return wearable_editor_picker(action,texture);
     if(!texture_picker_handler_)return {"Textures can't be changed right now."};
     picker::Request request;request.action=action;request.target=texture_picker_.target;request.texture=texture;request.local=local;
@@ -338,7 +340,13 @@ bool Ui::texture_picker_event(Rml::Event& event) {
         if(!button || !button->HasAttribute("data-texture"))return true;
         const auto texture=button->GetAttribute<Rml::String>("data-texture","");
         if(texture.empty()){select_texture_entry(none_entry());return true;}
-        if(const auto parsed=session::parse_uuid(texture))if(auto entry=picker::held_entry(tp.held(),*parsed,Source::recent))select_texture_entry(*entry);
+        const auto parsed=session::parse_uuid(texture);
+        // What a sky or water uses by default is everyone's, and in no inventory.
+        if(parsed && tp.target==Target::environment)for(const auto& [label,id]:environment_texture_.quick)if(id==*parsed) {
+            Entry entry;entry.source=Source::recent;entry.asset=id;entry.key=session::inventory_uuid(id);entry.name=label;entry.detail="Built in";entry.full=true;
+            select_texture_entry(entry);return true;
+        }
+        if(parsed)if(auto entry=picker::held_entry(tp.held(),*parsed,Source::recent))select_texture_entry(*entry);
         return true;
     }
     if(type!="click")return false;
@@ -513,10 +521,12 @@ void Ui::render_texture_picker(bool rebuild) {
         // Quick picks for this target.
         auto* quick=get("picker-quick");
         while(auto* child=quick->GetFirstChild())quick->RemoveChild(child);
-        for(const auto& pick:picker::quick_picks(tp.target)) {
-            auto button=document_->CreateElement("button");button->SetAttribute("data-texture",std::string(pick.texture));
-            button->AppendChild(document_->CreateTextNode(pick.name));quick->AppendChild(std::move(button));
-        }
+        const auto offer=[&](const std::string& name,const std::string& texture) {
+            auto button=document_->CreateElement("button");button->SetAttribute("data-texture",texture);
+            button->AppendChild(document_->CreateTextNode(name));quick->AppendChild(std::move(button));
+        };
+        for(const auto& pick:picker::quick_picks(tp.target))offer(pick.name,pick.texture);
+        if(tp.target==Target::environment)for(const auto& [label,id]:environment_texture_.quick)offer(label,session::inventory_uuid(id));
     }
     // Selection marks.
     if(auto* grid=get("picker-grid"))for(int i=0;i<grid->GetNumChildren();++i) {
@@ -526,6 +536,7 @@ void Ui::render_texture_picker(bool rebuild) {
     auto* note=get("picker-note");text(note,tp.note);note->SetClass("gone",tp.note.empty());note->SetClass("ok",tp.note_ok);
     std::string was;
     if(tp.was_known)was=tp.was ? "Was: "+picker::texture_label(tp.held(),*tp.was) : tp.material() ? "Was: several materials" : "Was: several textures";
+    if(tp.was && tp.target==Target::environment)for(const auto& [label,id]:environment_texture_.quick)if(id==*tp.was){was="Was: "+label;break;}
     text("picker-was",was);
     enable(get("picker-use"),tp.selected && tp.selected->usable);
     enable(get("picker-revert"),tp.applied);

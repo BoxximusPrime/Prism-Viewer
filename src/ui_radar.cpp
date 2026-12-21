@@ -29,6 +29,7 @@ struct Entry {
     double meters=0;
     radar::Category category=radar::Category::distant;
     bool matched=true; // by the Radar window's search
+    bool typing=false; // in local chat: the mini radar marks the line
 };
 std::string meters_text(double meters) {char text[24];std::snprintf(text,sizeof(text),meters<100?"%.1f m":"%.0f m",meters);return text;}
 std::string mini_meters(double meters) {return std::to_string(int(std::lround(meters)))+"m";}
@@ -70,7 +71,7 @@ void Ui::place_radar_mini(float left,float bottom) {
     mini->SetProperty("left",std::format("{:.0f}dp",left));mini->SetProperty("bottom",std::format("{:.0f}dp",bottom));
 }
 
-void Ui::set_radar(std::span<const avatar::NameplateAnchor> anchors,const Camera& camera,const session::Uuid& self) {
+void Ui::set_radar(std::span<const avatar::NameplateAnchor> anchors,const Camera& camera,const session::Uuid& self,std::span<const session::Uuid> typing) {
     radar_avatars_.clear();
     radar_yaw_=camera.yaw;radar_camera_={camera.position.x,-camera.position.z};
     if(!radar_visible_ && !radar_mini_visible_ && !friends_visible_ && !minimap_.open && share_items_.empty())return; // the Friends window shows how far friends are
@@ -78,7 +79,7 @@ void Ui::set_radar(std::span<const avatar::NameplateAnchor> anchors,const Camera
     radar_origin_={camera.position.x,-camera.position.z,camera.position.y};
     for(const auto& anchor:anchors) {
         if(anchor.id==self){radar_origin_={anchor.position.x,anchor.position.y,anchor.position.z};continue;}
-        radar_avatars_.push_back({anchor.id,anchor.position.x,anchor.position.y,anchor.position.z,anchor.first,anchor.last});
+        radar_avatars_.push_back({anchor.id,anchor.position.x,anchor.position.y,anchor.position.z,anchor.first,anchor.last,std::ranges::find(typing,anchor.id)!=typing.end()});
     }
     // The Share picker lists who is nearby: looked at twice a second while it is open.
     if(static std::chrono::steady_clock::time_point next{};!share_items_.empty() && std::chrono::steady_clock::now()>=next){next=std::chrono::steady_clock::now()+std::chrono::milliseconds(500);render_share_picker();}
@@ -122,7 +123,7 @@ void Ui::render_radar() {
     std::vector<Entry> entries;
     for(const auto& avatar:radar_avatars_) {
         const double dx=avatar.x-radar_origin_[0],dy=avatar.y-radar_origin_[1],dz=avatar.z-radar_origin_[2];
-        Entry entry;entry.id=avatar.id;entry.meters=std::sqrt(dx*dx+dy*dy+dz*dz);
+        Entry entry;entry.id=avatar.id;entry.meters=std::sqrt(dx*dx+dy*dy+dz*dz);entry.typing=avatar.typing;
         std::string username;
         entry.name=radar_name(avatar,&username);
         entry.matched=radar_query_.empty() || radar::matches_search(entry.name,username,radar_query_);
@@ -205,7 +206,7 @@ void Ui::render_radar() {
         std::sort(closer_by.begin(),closer_by.end(),closer);std::sort(further.begin(),further.end(),closer);
         std::string signature;
         for(const auto* column:{&closer_by,&further}) {
-            for(std::size_t i=0;i<column->size() && i<mini_limit;++i)signature+=(*column)[i]->name+'|'+category_class((*column)[i]->category)+'|'+mini_meters((*column)[i]->meters)+'\n';
+            for(std::size_t i=0;i<column->size() && i<mini_limit;++i)signature+=(*column)[i]->name+'|'+category_class((*column)[i]->category)+'|'+mini_meters((*column)[i]->meters)+((*column)[i]->typing ? "|t\n" : "\n");
             signature+=std::to_string(column->size())+"/\n";
         }
         if(signature!=radar_mini_shown_) {
@@ -217,6 +218,7 @@ void Ui::render_radar() {
                     const auto* entry=column[i];
                     auto row=document_->CreateElement("div");row->SetClass("radar-mini-row",true);row->SetClass(category_class(entry->category),true);
                     auto name=document_->CreateElement("span");name->SetClass("radar-mini-name",true);name->AppendChild(document_->CreateTextNode(entry->name));row->AppendChild(std::move(name));
+                    if(entry->typing){auto bubble=document_->CreateElement("img");bubble->SetClass("radar-mini-typing",true);bubble->SetAttribute("src","chat-bubble.png");row->AppendChild(std::move(bubble));}
                     auto distance=document_->CreateElement("span");distance->SetClass("radar-mini-distance",true);distance->AppendChild(document_->CreateTextNode(mini_meters(entry->meters)));row->AppendChild(std::move(distance));
                     element->AppendChild(std::move(row));
                 }

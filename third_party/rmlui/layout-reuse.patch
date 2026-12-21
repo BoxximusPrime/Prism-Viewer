@@ -1,0 +1,149 @@
+diff --git a/Include/RmlUi/Core/Element.h b/Include/RmlUi/Core/Element.h
+index e0e95724..27403137 100644
+--- a/Include/RmlUi/Core/Element.h
++++ b/Include/RmlUi/Core/Element.h
+@@ -29,6 +29,7 @@ class ElementScroll;
+ class ElementStyle;
+ class LayoutEngine;
+ class ContainerBox;
++class FormattingContext;
+ class InlineLevelBox;
+ class ReplacedBox;
+ class PropertiesIteratorView;
+@@ -318,6 +319,13 @@ public:
+ 	/// @return Outermost focus element.
+ 	Element* GetFocusLeafNode();
+ 
++	/// [Prism] Layout reuse: an absolutely positioned element is not formatted again while nothing inside it has
++	/// dirtied the layout and its containing block keeps its size. On by default; off formats every element on every
++	/// layout, as stock RmlUi does.
++	static void SetLayoutReuse(bool enabled);
++	/// [Prism] The number of absolutely positioned elements formatted, and left as they were, since startup.
++	static void GetLayoutReuseCounts(size_t& formatted, size_t& reused);
++
+ 	/// Returns the element's context.
+ 	/// @return The context this element's document exists within.
+ 	Context* GetContext() const;
+@@ -632,6 +640,7 @@ protected:
+ 	virtual void OnChildRemove(Element* child);
+ 
+ 	/// Forces a re-layout of this element, and any other elements required.
++	/// [Prism] Also marks this element and every element holding it as changed, see SetLayoutReuse.
+ 	virtual void DirtyLayout();
+ 	/// Returns true if the element has been marked as needing a re-layout.
+ 	virtual bool IsLayoutDirty();
+@@ -752,6 +761,15 @@ private:
+ 	// Attributes on this element.
+ 	ElementAttributes attributes;
+ 
++	// [Prism] Layout reuse. Set once the element has been formatted as an absolutely positioned box against a
++	// containing block of the stored size; cleared by any layout change inside it (DirtyLayout) and by any other
++	// formatting of it (FormattingContext::FormatIndependent). See ContainerBox::ClosePositionedElements.
++	bool absolute_layout_current = false;
++	Vector2f absolute_layout_containing_block;
++	static bool layout_reuse_enabled;
++	static size_t layout_reuse_formatted;
++	static size_t layout_reuse_skipped;
++
+ 	// The offset of the element, and the element it is offset from.
+ 	Element* offset_parent;
+ 	Vector2f relative_offset_base;     // the base offset from the parent
+@@ -789,6 +807,7 @@ private:
+ 	friend class Rml::Context;
+ 	friend class Rml::ElementStyle;
+ 	friend class Rml::ContainerBox;
++	friend class Rml::FormattingContext;
+ 	friend class Rml::InlineLevelBox;
+ 	friend class Rml::ReplacedBox;
+ 	friend class Rml::LayoutEngine;
+diff --git a/Source/Core/Element.cpp b/Source/Core/Element.cpp
+index fa087f95..54bc7176 100644
+--- a/Source/Core/Element.cpp
++++ b/Source/Core/Element.cpp
+@@ -69,6 +69,22 @@ static float GetScrollOffsetDelta(ScrollAlignment alignment, float begin_offset,
+ 
+ RMLUI_RTTI_Define(Element)
+ 
++// [Prism] Layout reuse, see Element::SetLayoutReuse.
++bool Element::layout_reuse_enabled = true;
++size_t Element::layout_reuse_formatted = 0;
++size_t Element::layout_reuse_skipped = 0;
++
++void Element::SetLayoutReuse(bool enabled)
++{
++	layout_reuse_enabled = enabled;
++}
++
++void Element::GetLayoutReuseCounts(size_t& formatted, size_t& reused)
++{
++	formatted = layout_reuse_formatted;
++	reused = layout_reuse_skipped;
++}
++
+ Element::Element(const String& tag) :
+ 	local_stacking_context(false), local_stacking_context_forced(false), stacking_context_dirty(false), computed_values_are_default_initialized(true),
+ 	visible(true), offset_fixed(false), absolute_offset_dirty(true), rounded_main_padding_size_dirty(true), dirty_definition(false),
+@@ -1817,7 +1833,8 @@ void Element::OnPropertyChange(const PropertyIdSet& changed_properties)
+ 	);
+ 
+ 	// See if the document layout needs to be updated.
+-	if (!IsLayoutDirty())
++	// [Prism] Checked even when the document is already dirty: each element has to mark the elements holding it as
++	// changed for layout reuse, see DirtyLayout.
+ 	{
+ 		// Force a relayout if any of the changed properties require it.
+ 		const PropertyIdSet changed_properties_forcing_layout =
+@@ -1984,6 +2001,10 @@ void Element::OnChildRemove(Element* /*child*/) {}
+ 
+ void Element::DirtyLayout()
+ {
++	// [Prism] No layout made before this change may be reused for this element or for any element holding it.
++	for (Element* element = this; element; element = element->parent)
++		element->absolute_layout_current = false;
++
+ 	if (Element* document = GetOwnerDocument())
+ 		document->DirtyLayout();
+ }
+diff --git a/Source/Core/Layout/ContainerBox.cpp b/Source/Core/Layout/ContainerBox.cpp
+index db670ef8..270f4fc5 100644
+--- a/Source/Core/Layout/ContainerBox.cpp
++++ b/Source/Core/Layout/ContainerBox.cpp
+@@ -77,7 +77,22 @@ void ContainerBox::ClosePositionedElements()
+ 			Vector2f offset = relative_position + static_position;
+ 
+ 			// Lay out the element.
+-			FormattingContext::FormatIndependent(this, absolute_element, nullptr, FormattingContextType::Block);
++			// [Prism] Unless nothing inside it has changed since it was last laid out here against a containing block
++			// of this size: its box and everything in it then already hold the result. The containing block's size is
++			// the only thing outside the element that its formatting reads; its position is set below either way.
++			const Vector2f containing_block = LayoutDetails::GetContainingBlock(this, absolute_element->GetPosition()).size;
++			if (Element::layout_reuse_enabled && absolute_element->absolute_layout_current &&
++				absolute_element->absolute_layout_containing_block == containing_block)
++			{
++				Element::layout_reuse_skipped += 1;
++			}
++			else
++			{
++				FormattingContext::FormatIndependent(this, absolute_element, nullptr, FormattingContextType::Block);
++				absolute_element->absolute_layout_current = true;
++				absolute_element->absolute_layout_containing_block = containing_block;
++				Element::layout_reuse_formatted += 1;
++			}
+ 
+ 			// Now that the element's box has been built, we can offset the position we determined was appropriate for
+ 			// it by the element's margin. This is necessary because the coordinate system for the box begins at the
+diff --git a/Source/Core/Layout/FormattingContext.cpp b/Source/Core/Layout/FormattingContext.cpp
+index bc80967b..e035ec01 100644
+--- a/Source/Core/Layout/FormattingContext.cpp
++++ b/Source/Core/Layout/FormattingContext.cpp
+@@ -16,6 +16,10 @@ UniquePtr<LayoutBox> FormattingContext::FormatIndependent(ContainerBox* parent_c
+ 	RMLUI_ZoneScopedC(0xAFAFAF);
+ 	using namespace Style;
+ 
++	// [Prism] Whatever formats the element replaces the layout it held, so that layout cannot be reused; the
++	// caller that reuses layouts marks it current again afterwards (ContainerBox::ClosePositionedElements).
++	element->absolute_layout_current = false;
++
+ 	if (element->IsReplaced())
+ 		return ReplacedFormattingContext::Format(parent_container, element, override_initial_box);
+ 

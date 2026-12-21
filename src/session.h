@@ -7,16 +7,19 @@
 #include "appearance_bootstrap.h"
 #include "avatar_names.h"
 #include "wearable_save.h"
+#include <array>
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <thread>
 
 namespace prism::environment { struct RegionEnvironment; }
+namespace prism::llsd { struct Value; }
 
 namespace prism::session {
 
@@ -221,6 +224,35 @@ public:
     struct ParcelEnvironmentChange { std::int32_t local_id=0; bool reset=false; Uuid day_asset{}; std::string day_name; bool no_modify=false,no_transfer=false; std::int32_t day_length=0,day_offset=0; };
     bool change_parcel_environment(ParcelEnvironmentChange);
     bool can_change_parcel_environment();
+    // Environment settings items and the shared environment (doc/environment-ui.md). Whether the region takes settings
+    // saves (UpdateSettingsAgentInventory).
+    bool can_save_settings();
+    // Saves a settings asset (environment::format_asset) for an item in the agent's inventory (null object), or one in a
+    // prim (UpdateSettingsTaskInventory). Sent as the old viewer sends it: notation after its "<? llsd/notation ?>" line,
+    // and a closing NUL (each added when `asset` lacks it). A failed upload is tried twice more. On success the item's
+    // folder is fetched again so its new asset shows. Blocks for the HTTP requests: call it off the UI thread.
+    ScriptSave save_settings(const Uuid& object,const Uuid& item,std::string_view asset,std::stop_token stop);
+    // A change to the shared environment through ExtEnvironment: a parcel's (parcel >= 0) or the region's (-1). Runs in
+    // the background and asks for the environment again when it is made; the result comes once through
+    // environment_change_result. It is for the region the agent is in now: when that changes before it is sent, it fails.
+    // 0 when it can't be sent.
+    struct EnvironmentChange {
+        std::int32_t parcel=-1;
+        int track=-1;                   // with a sky or water asset, the track it fills (0 water, 1-4 sky); -1 a whole day
+        bool reset=false;               // DELETE: a parcel goes back to the region's, the region to the default day
+        Uuid asset{}; std::string name; // a settings item's asset and name
+        std::shared_ptr<const llsd::Value> day_cycle; // or a day sent inline (environment::write_day)
+        bool no_modify=false,no_transfer=false;
+        std::optional<std::int32_t> day_length,day_offset; // whole days only; an offset of 0 is sent, a negative one plus 24 h
+        std::optional<std::array<float,3>> altitudes; // region only, whole days only
+    };
+    std::uint64_t change_environment(EnvironmentChange);
+    // Nothing while it runs; then an empty string when it was made, else why not. Answered once.
+    std::optional<std::string> environment_change_result(std::uint64_t ticket);
+    // The agent may change the region's environment: an estate manager or the region's owner.
+    bool can_change_region_environment();
+    // The local id of the parcel the agent is in, -1 while unknown.
+    std::int32_t agent_parcel();
     // Experience names (GetExperienceInfo), asked for the first time one is wanted; none until known.
     std::optional<std::string> experience_name(const Uuid&);
     // Experience search by name (FindExperienceByName): the last search's results. 0 when it can't search.
@@ -397,6 +429,9 @@ public:
     struct VoiceRegion { std::uint64_t handle=0; std::shared_ptr<const VoiceCapabilities> caps; };
     std::pair<std::uint64_t,std::vector<VoiceRegion>> voice_regions();
     bool teleporting();
+    // Teleports that ended with the agent arriving, within the region too (a script's included). Not the ones that failed
+    // or timed out, and not walking into another region. Never goes back; it counts across logins.
+    std::uint64_t teleport_arrivals();
     // While a teleport is under way: what to call where it goes ("Cedar Cove", "home"; empty when unknown).
     std::optional<std::string> teleport_status();
     // Whether a region (by handle) and the agent's parcel allow voice; true while either is not yet known.
@@ -425,6 +460,7 @@ private:
     bool awaiting_ = false, answered_ = false, accepted_ = false, circuit_active_ = false;
     bool chat_ready_ = false;
     bool teleporting_ = false;
+    std::uint64_t teleport_arrivals_ = 0;
     std::string teleport_label_;
     std::deque<CircuitCallbacks::MapRequest> map_out_;
     std::map<std::uint64_t,MapRegion> map_regions_;
@@ -452,6 +488,7 @@ private:
     std::deque<TaskRequest> tasks_out_;
     std::deque<TaskReply> tasks_in_;
     std::shared_ptr<const HttpsUrl> update_script_endpoint_,update_agent_script_endpoint_,update_notecard_task_endpoint_,update_notecard_agent_endpoint_,new_file_endpoint_;
+    std::shared_ptr<const HttpsUrl> update_settings_task_endpoint_,update_settings_agent_endpoint_; // UpdateSettings{Task,Agent}Inventory
     std::shared_ptr<const HttpsUrl> modify_material_endpoint_,object_media_endpoint_,parcel_properties_endpoint_,experience_info_endpoint_,find_experience_endpoint_;
     std::shared_ptr<const HttpsUrl> remote_parcel_endpoint_,land_resources_endpoint_; // the agent's region's
     std::shared_ptr<const HttpsUrl> simulator_features_endpoint_,script_definitions_endpoint_; // likewise
@@ -601,6 +638,16 @@ private:
     std::shared_ptr<const environment::RegionEnvironment> region_environment_,parcel_environment_;
     std::string region_environment_source_;
     std::uint64_t region_environment_revision_=0;
+    // The agent's region's owner and whether the agent manages its estate, from its RegionHandshake; mutex_ held.
+    struct RegionRights { Uuid owner{}; bool manager=false; };
+    std::optional<RegionRights> region_rights_;
+    // ExtEnvironment changes: results by ticket until environment_change_result takes them (About Land's go to
+    // parcel_update_error_ instead). environment_refresh_ is set by run() while its environment worker lives and asks
+    // it for the region's and parcel's environment again. All guarded by mutex_.
+    std::map<std::uint64_t,std::string> environment_results_;
+    std::uint64_t environment_tickets_=0;
+    std::function<void()> environment_refresh_;
+    std::uint64_t queue_environment_change(EnvironmentChange change,bool about_land);
     HttpResult asset_range(const Uuid& id, std::uint64_t offset, std::size_t length, std::stop_token stop, AssetKind kind);
     bool emit(Event event, std::stop_token stop = {});
     void run(std::stop_token stop, LoginInput input, std::uint64_t generation);

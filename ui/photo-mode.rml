@@ -75,6 +75,10 @@
                         <div class="photo-row"><span>Time</span><span id="photo-time-value" class="photo-value">12:00</span></div>
                         <input id="photo-time" type="range" min="0" max="1" step="0.0005" value="0.5" />
                     </div>
+                    <div class="photo-pick"><button id="photo-sky-prev" class="photo-step">&#8249;</button><button id="photo-sky-name" class="photo-name none">Sky</button><button id="photo-sky-next" class="photo-step">&#8250;</button></div>
+                    <div class="photo-pick"><button id="photo-water-prev" class="photo-step">&#8249;</button><button id="photo-water-name" class="photo-name none">Water</button><button id="photo-water-next" class="photo-step">&#8250;</button></div>
+                    <div class="photo-pick"><button id="photo-day-prev" class="photo-step">&#8249;</button><button id="photo-day-name" class="photo-name none">Day</button><button id="photo-day-next" class="photo-step">&#8250;</button></div>
+                    <div class="photo-chips"><button id="photo-clouds" class="photo-chip">Pause clouds</button></div>
                 </div>
             </div>
             <div id="photo-tool-look" class="photo-tool">
@@ -110,6 +114,7 @@
         <div class="photo-strip photo-glass">
             <button id="photo-freeze" class="photo-icon"><img src="photo/freeze.png" /></button>
             <button id="photo-aspect" class="photo-chip">Window</button>
+            <button id="photo-full" class="photo-chip">Full resolution</button>
             <button id="photo-guides" class="photo-icon"><img src="photo/guides.png" /></button>
             <button id="photo-shutter"><div></div></button>
             <button id="photo-backdrop" class="photo-icon"><img src="photo/backdrop.png" /></button>

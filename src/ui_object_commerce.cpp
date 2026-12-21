@@ -134,9 +134,12 @@ void Ui::update_object_commerce()
             } else {commerce_properties_=std::move(quote);changed=true;}
         } else if(quote.kind==session::CommerceKind::prices && quote.id==commerce_target_->part.id &&
                   commerce_dialog_==session::CommerceKind::pay && !commerce_prices_) {
-            if(quote.amount>0) {
+            // With no amount field and a single preset, that preset is the only choice: take it, so Pay is one click.
+            std::int32_t only=0;int offered=0;
+            if(quote.amount==hidden_amount)for(unsigned i=0;i<quote.buttons.size();++i)if(const auto v=preset(quote,i);v>0) {only=v;++offered;}
+            if(const auto chosen=quote.amount>0 ? quote.amount : offered==1 ? only : 0;chosen>0) {
                 auto* amount=static_cast<Rml::ElementFormControlInput*>(kept_element("object-commerce-amount"));
-                amount->SetValue(std::to_string(quote.amount));
+                amount->SetValue(std::to_string(chosen));
             }
             commerce_prices_=std::move(quote);changed=true;
         }

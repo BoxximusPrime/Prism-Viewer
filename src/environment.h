@@ -45,6 +45,9 @@ struct Sky {
     SkyTextures textures;
     SkyTextures next; // destination textures while blending
     float texture_blend=0;
+    // The settings map this sky was read from (keys Prism does not keep stay in it), so writing it back loses
+    // nothing. Null for a sky made here.
+    std::shared_ptr<const llsd::Value> source;
 };
 
 // Section 4.
@@ -56,6 +59,7 @@ struct Water {
     Vec2 wave1_direction{1.04999f,-.42f},wave2_direction{1.10999f,-1.16f};
     WaterTextures textures,next;
     float texture_blend=0;
+    std::shared_ptr<const llsd::Value> source; // as Sky::source
 };
 
 template<class T> struct Keyframe { float position=0; std::shared_ptr<const T> value; };
@@ -66,6 +70,7 @@ struct DayCycle {
     std::string name;
     Track<Water> water;
     std::array<Track<Sky>,4> skies;
+    std::shared_ptr<const llsd::Value> source; // as Sky::source
 };
 
 // Section 12.3: what a region or parcel reply carries.
@@ -93,8 +98,35 @@ std::optional<Sky> read_sky(const llsd::Value&);
 std::optional<Water> read_water(const llsd::Value&);
 std::optional<DayCycle> read_day(const llsd::Value&);
 // A settings asset of any kind, keyed by its "type".
-struct Settings { std::shared_ptr<const Sky> sky; std::shared_ptr<const Water> water; std::shared_ptr<const DayCycle> day; };
+struct Settings { std::shared_ptr<const Sky> sky; std::shared_ptr<const Water> water; std::shared_ptr<const DayCycle> day; std::string name; };
 std::optional<Settings> read_settings(const llsd::Value&);
+// The permission bits a settings map carries in "flags", 0 when it has none.
+inline constexpr std::uint32_t no_copy_flag=1,no_modify_flag=2,no_transfer_flag=4,no_save_flag=8;
+std::uint32_t settings_flags(const llsd::Value&);
+
+// Section 15, the other way: a settings map Second Life accepts, with every key section 2 requires. A value read
+// from an asset starts from its source map, so keys Prism does not keep survive; one made here starts from the
+// default day's frames for those keys. name goes in the map's "name". asset_id (and hash) stay only while the
+// values still read as the source map did; skies and water always carry "flags" (0 unless the source had some).
+// A day's frames are named by a hash of their content, so keyframes sharing a value share one frame.
+// A sky made here (no source) with no probe ambiance is written with 0, as Second Life's defaults and its converted
+// legacy skies have it: without the key other viewers would adjust it as a pre-PBR sky. kept is for settings Prism reads
+// back itself (the kept personal environment): such a sky is then read back, and drawn, as it is now.
+llsd::Value write_sky(const Sky&,std::string_view name,bool kept=false);
+llsd::Value write_water(const Water&,std::string_view name);
+llsd::Value write_day(const DayCycle&,std::string_view name,bool kept=false);
+// A settings asset's bytes as the old viewer uploads them (section 15): "<? llsd/notation ?>\n", the notation, and
+// the trailing NUL it sends. Send them as they are; decode_llsd reads them back.
+std::string format_asset(const llsd::Value&);
+// Second Life's defaults for a sky and water with nothing set, default textures included (what the legacy readers
+// start from). No source: written, they take the template keys.
+Sky default_sky();
+Water default_water();
+// The old viewer's sun and moon controls, in degrees: azimuth 0-360 and elevation -90..90 for a body's rotation,
+// and back. An elevation of exactly 0 is nudged off the horizon as it does. Azimuth runs clockwise seen from above
+// (0 east, 90 south, 180 west, 270 north); elevation 90 is straight up (+Z): rotate_x of the result points there.
+Vec2 azimuth_elevation(const Quat&);
+Quat from_azimuth_elevation(float azimuth,float elevation);
 
 // Section 7: pre-2020 WindLight formats.
 std::optional<Sky> read_legacy_sky(const llsd::Value&);

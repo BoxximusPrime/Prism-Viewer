@@ -7,3 +7,4 @@ fixtures/** -text
 third_party/sl/upstream/** -text
 fixtures/*.layer binary
 fixtures/*.reference.txt -text
+third_party/rmlui/*.patch -text

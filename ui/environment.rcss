@@ -1,0 +1,89 @@
+/* Environment window (src/ui_environment.cpp): what is drawn, presets and time, settings items, personal lighting and the land's environment. */
+#environment { left: 38vw; top: 14vh; width: 430dp; height: 580dp; min-width: 360dp; min-height: 360dp; max-width: 94vw; max-height: 90vh; padding: 12dp; font-size: 13dp; }
+#environment .window-content { display: flex; flex-direction: column; overflow: hidden; }
+#environment .gone { display: none; }
+.env-tabs { display: flex; flex-shrink: 0; margin-bottom: 8dp; border-bottom: 1dp #3e3e3e; }
+#environment .env-tabs button { flex: 1 1 0; min-width: 0; height: 30dp; padding: 4dp 2dp; border-radius: 0; border: 0dp transparent; border-bottom: 2dp transparent; background-color: transparent; color: var(--muted); }
+#environment .env-tabs button:hover { color: var(--text); background-color: #2d2d2d; }
+#environment .env-tabs button.selected { color: #f5f5f5; background-color: transparent; border-bottom: 2dp var(--accent); }
+.env-page { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; padding-right: 4dp; }
+.env-page-fill { overflow-y: hidden; }
+#env-adjust-rows { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-right: 4dp; }
+.env-page scrollbarvertical, .env-list scrollbarvertical, .env-picker-list scrollbarvertical, #env-adjust-rows scrollbarvertical { width: 8dp; margin-left: 4dp; }
+.env-page scrollbarvertical slidertrack, .env-list scrollbarvertical slidertrack, .env-picker-list scrollbarvertical slidertrack, #env-adjust-rows scrollbarvertical slidertrack { background-color: #1D1D1D; border-radius: 4dp; }
+.env-page scrollbarvertical sliderbar, .env-list scrollbarvertical sliderbar, .env-picker-list scrollbarvertical sliderbar, #env-adjust-rows scrollbarvertical sliderbar { width: 8dp; min-height: 20dp; background-color: var(--edge); border-radius: 4dp; }
+.env-page sliderarrowdec, .env-page sliderarrowinc, .env-list sliderarrowdec, .env-list sliderarrowinc, .env-picker-list sliderarrowdec, .env-picker-list sliderarrowinc { display: none; }
+.env-divider { flex-shrink: 0; height: 1dp; margin: 8dp 0; background-color: #333333; }
+.env-spacer { flex: 1 1 0; }
+
+/* Now */
+.env-source { display: flex; align-items: center; gap: 8dp; min-height: 34dp; flex-shrink: 0; }
+.env-source-kind { flex-shrink: 0; padding: 2dp 8dp; font-size: 12dp; color: #cfe6d6; background-color: #21382a; border-radius: 4dp; }
+.env-source-name { flex: 1 1 0; min-width: 0; font-size: 15dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#environment .env-source button { flex-shrink: 0; padding: 4dp 10dp; }
+.env-chips, .env-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4dp; flex-shrink: 0; }
+.env-chips { margin-top: 6dp; }
+#environment button.env-chip { height: 28dp; padding: 0 10dp; line-height: 26dp; white-space: nowrap; }
+.env-time-row { display: flex; align-items: center; gap: 10dp; min-height: 30dp; flex-shrink: 0; }
+#day-time, #day-time-fine { flex: 1 1 0; min-width: 0; }
+#day-time-value, #day-time-fine-value { flex-shrink: 0; width: 72dp; text-align: right; color: var(--muted); }
+#environment.custom #day-time-value { color: var(--accent); }
+.env-off { opacity: 0.45; }
+.env-time-actions { display: flex; justify-content: flex-end; flex-shrink: 0; }
+#environment .env-time-actions button { padding: 4dp 10dp; margin-top: 2dp; }
+.env-pick { display: flex; align-items: center; gap: 4dp; min-height: 32dp; flex-shrink: 0; }
+#environment button.env-step { width: 28dp; height: 28dp; padding: 0; line-height: 24dp; font-size: 17dp; flex-shrink: 0; }
+#environment button.env-pick-name { flex: 1 1 0; min-width: 0; height: 28dp; padding: 0 8dp; line-height: 26dp; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.env-check { display: flex; align-items: center; gap: 8dp; min-height: 28dp; flex-shrink: 0; }
+.env-check input { flex-shrink: 0; }
+.env-check label { margin: 0; }
+
+/* Inventory */
+#env-search { flex-shrink: 0; margin: 6dp 0; }
+.env-list { flex: 1 1 0; min-height: 100dp; overflow-y: auto; padding: 4dp 0; }
+.env-group, .env-item, .env-pick-row { display: flex; align-items: center; height: 24dp; padding: 0 8dp; white-space: nowrap; cursor: pointer; }
+.env-group > *, .env-item > *, .env-pick-row > * { pointer-events: none; }
+.env-group { color: #cfcfcf; font-size: 12dp; }
+.env-group img { width: 12dp; height: 12dp; margin-right: 6dp; flex-shrink: 0; }
+.env-item { padding-left: 26dp; }
+.env-item img, .env-pick-row img { width: 16dp; height: 16dp; margin-right: 8dp; flex-shrink: 0; }
+.env-item span, .env-pick-row span, .env-group-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.env-count { flex-shrink: 0; margin-left: 6dp; font-size: 11dp; color: var(--muted); }
+.env-group:hover, .env-item:hover, .env-pick-row:hover { background-color: #262626; }
+.env-item.selected, .env-item.selected:hover { background-color: #21382a; }
+.env-rows-more { padding: 4dp 8dp; color: var(--muted); }
+.env-actions { display: flex; align-items: center; gap: 6dp; flex-shrink: 0; padding-top: 8dp; }
+#environment .env-actions button { padding: 5dp 12dp; }
+.env-anchor { position: relative; flex-shrink: 0; }
+#environment button.env-icon { display: flex; align-items: center; justify-content: center; width: 34dp; height: 30dp; padding: 0; }
+#environment button.env-icon-text { display: flex; align-items: center; gap: 6dp; height: 30dp; padding: 0 12dp; }
+.env-icon img, .env-icon-text img { width: 16dp; height: 16dp; flex-shrink: 0; pointer-events: none; }
+.env-menu { position: absolute; left: 0; bottom: 36dp; width: 150dp; padding: 4dp; z-index: 10; background-color: #222222; border: 1dp #575757; border-radius: 7dp; }
+.env-menu-right { left: auto; right: 0; }
+#environment .env-menu button { display: block; width: 100%; height: 30dp; padding: 4dp 8dp; text-align: left; }
+
+/* Adjust and Land rows */
+.env-group-title { flex-shrink: 0; padding: 10dp 0 4dp; font-size: 12dp; font-weight: bold; color: #cfcfcf; }
+.env-group-title.first { padding-top: 0; }
+.env-subtitle { flex-shrink: 0; padding: 6dp 0 2dp; font-size: 12dp; color: var(--muted); }
+.env-row { display: flex; align-items: center; gap: 6dp; min-height: 30dp; flex-shrink: 0; }
+.env-label { flex: 0 0 96dp; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.env-pick .env-label { flex-basis: 52dp; }
+#environment .env-row input.env-slider { flex: 1 1 0; min-width: 0; }
+.env-readout { flex: 0 0 60dp; text-align: right; color: var(--muted); white-space: nowrap; }
+.env-value { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.env-value.inherited { color: var(--muted); }
+.env-value.staged, .env-readout.staged { color: #8fd3a5; }
+#environment .env-row button { flex-shrink: 0; padding: 4dp 10dp; }
+#environment .env-row button.env-swatch { width: 46dp; height: 24dp; padding: 3dp; }
+.env-swatch-fill { width: 100%; height: 100%; background-color: #ffffff; border-radius: 3dp; pointer-events: none; }
+.env-switch { display: flex; flex-shrink: 0; margin-bottom: 8dp; padding: 2dp; border: 1dp #4d4d4d; border-radius: 6dp; }
+#environment .env-switch button { flex: 1 1 0; min-width: 0; height: 28dp; padding: 0; line-height: 26dp; border-radius: 5dp; }
+#environment .env-switch button.selected { color: #f5f5f5; background-color: #285b38; border-color: transparent; }
+.env-picker { position: absolute; right: 4dp; top: 40dp; width: 260dp; padding: 6dp; z-index: 10; background-color: #1b1b1b; border: 1dp #494949; border-radius: 6dp; }
+#env-land-picker-search { display: block; margin-bottom: 4dp; }
+.env-picker-list { max-height: 240dp; overflow-y: auto; }
+
+.env-status { flex-shrink: 0; padding: 6dp 2dp 0; font-size: 12dp; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.env-status.env-good { color: #7fcf8f; }
+.env-status.env-bad { color: #f08a8a; }

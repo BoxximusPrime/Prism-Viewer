@@ -207,7 +207,8 @@ cbuffer Lighting : register(b0,space1)
     float4 hairShading,hairLight,hairMore;
     // Styled hair (src/hair_settings.h, `styled`; hair_streaks, hair_light): hairStyle x 1 when on, y how far each
     // strand shifts the highlights, z strands across the base map; hairRim x the rim's strength, y the power its falloff
-    // away from the light takes, z the power of the hair's colour it takes. Zero (off) from older code.
+    // away from the light takes, z the power of the hair's colour it takes, w the surroundings' light through hair
+    // (hair_through) less 1, so that older code gives it at 1. Zero (off) from older code.
     float4 hairStyle,hairRim;
 };
 StructuredBuffer<uint4> lightGrid : register(t36,space1);
@@ -1244,9 +1245,14 @@ struct HairSurface {
     float jitter;     // this strand's own shift of the highlights, along it
     float blur;       // strands' shifts too fine for the pixel to show, as the variance they add to the lobes (styled)
     float glint;      // this strand's share of the second highlight (styled; 1 otherwise)
+    float gleam;      // and of the first
     float part;       // how far the second highlight shifts the other way from the first, in jitters (styled; 0 otherwise)
     float rim;        // the rim's strength at this texel (styled; 0 otherwise)
     float thin;       // how few strands the texel holds, 0 (covered) to 1 (a wisp)
+    float wisp;       // how much light from behind the texel's own strands let through (styled; 0 otherwise)
+    float clear;      // how clear the far side of the strand from the eye is of its head and body (hair_way),
+    float outline;    // and how little hair lies there: 1 where the eye sees the outline of the hair
+    int head;         // the head it is on (hair_volume's; -1: none)
     float3 rimTint;   // the rim's colour where hair is thin,
     float3 rimDeep;   // and where it is dense
     float beta;       // the highlights' longitudinal spread, radians
@@ -1300,10 +1306,10 @@ float hair_noise(float2 p)
     float2 mixed=lerp(low,high,part.y);
     return 2*lerp(mixed.x,mixed.y,part.x)-1;
 }
-// x: this strand's shift of the highlights, -1 to 1; y: its share of the second highlight, 1 on average; z: the variance
-// of the shifts too fine for the pixel to show, which widen the lobes instead of flickering. Read before any lane of
-// the quad leaves.
-float3 hair_streaks(float2 uv,bool across)
+// x: this strand's shift of the highlights, -1 to 1; y: its share of the second highlight and w: of the first, each 1
+// on average; z: the variance of the shifts too fine for the pixel to show, which widen the lobes instead of
+// flickering. Read before any lane of the quad leaves.
+float4 hair_streaks(float2 uv,bool across)
 {
     // x across the strands, in strands; y along them, forty times as slowly.
     float2 p=(across ? uv.yx : uv)*float2(hairStyle.z,.025*hairStyle.z);
@@ -1312,17 +1318,22 @@ float3 hair_streaks(float2 uv,bool across)
     float3 keep=saturate(1.5-span*size);
     float3 n=float3(hair_noise(p),hair_noise(p*float2(.2,.5)+float2(37.5,11.25)),hair_noise(p*float2(.04,.25)+float2(71.25,53.5)))*keep;
     // One size of the noise has a variance of .18.
-    return float3(dot(n,weight),clamp(1+.8*n.x+.6*n.y,.1,2.4),.18*dot(weight*weight,1-keep*keep));
+    // The first highlight's share goes by the lock, which a distant pixel still shows, and against the second's by the
+    // strand: a strand bright in one is dim in the other.
+    return float4(dot(n,weight),clamp(1+.8*n.x+.6*n.y,.1,2.4),.18*dot(weight*weight,1-keep*keep),clamp(1-.6*n.x+.9*n.z,.1,2.4));
 }
-static const float hairStyledShine=2.5; // Shine 1, styled, in a lone fibre's highlights (.35 otherwise, hair_surface)
+// Styled, the highlight off the strands rises no further toward the light than three times what it is square on. A
+// lone fibre's rises twenty times, and on a card, one smooth face, that was a sheen over all of the hair from any eye
+// that looked toward a light: plastic, at any Shine (2026-12-19). The rim has that side.
+static const float hairStyledGlance=.14;
 // How much more a fibre takes from light scattered on than hair_fibre says, by Light depth (hairLight.y): 1 at its
 // default 3 cm. The maps and the guess count fibres per Light depth instead. Without it, Light depth left the subject's
 // own hair, which has tiles, as it was, and light carried through it had no control (2026-12-05).
 float hair_carry() {return .03/max(hairLight.y,.005);}
 // `strand` is the texel's brightness over that of the texture around it: strands brighter than their neighbours
-// catch more of the highlight, and each shifts it a little. `streak` is hair_streaks' (0, 1, 0 when not styled) and
+// catch more of the highlight, and each shifts it a little. `streak` is hair_streaks' (0, 1, 0, 1 when not styled) and
 // `cover` how much of the texel its strands cover, the base map's alpha.
-HairSurface hair_surface(float3 t,float3 n,float3 albedo,float fade,float strand,bool near,float3 world,float3 face,bool subject,float3 streak,float cover)
+HairSurface hair_surface(float3 t,float3 n,float3 albedo,float fade,float strand,bool near,float3 world,float3 face,bool subject,float4 streak,float cover)
 {
     HairSurface h;
     h.t=t;h.n=n;h.albedo=saturate(albedo);h.logAlbedo=log2(max(h.albedo,1e-3));
@@ -1347,18 +1358,18 @@ HairSurface hair_surface(float3 t,float3 n,float3 albedo,float fade,float strand
     h.sheen=.35*hairShading.z*lerp(1,strand*strand,hairLight.z);
     h.jitter=(strand-1)*.3*hairLight.z;
     h.beta=max(hairShading.w*hairShading.w,.02);
-    h.spec=h.sheen;h.blur=0;h.glint=1;h.part=0;h.rim=0;h.thin=0;h.rimTint=1;h.rimDeep=1;
+    h.spec=h.sheen;h.blur=0;h.glint=1;h.gleam=1;h.part=0;h.rim=0;h.thin=0;h.wisp=0;h.clear=1;h.outline=0;h.head=-1;h.rimTint=1;h.rimDeep=1;
     [branch] if(hairStyle.x!=0) {
         // Styled. The highlights are half as wide, and the strands' shifts spread wider than that (1.4 times at
         // Streaks .6: hair_streaks' x has a deviation of .25), so a card shows them strand by strand over about the
-        // band it had; the second, tinted one shifts the other way and half as far again, and glints strand by strand
-        // (`glint`), so the two part on some strands and meet on others. A streak is far brighter than the sheet was
-        // and the strands beside it stay dark, so the highlights can be near a fibre's own (hairStyledShine) without
-        // the grey veil the sheet laid over dark hair at a third of that.
-        float shift=.8*hairStyle.y;
-        h.spec=h.sheen*(hairStyledShine/.35);
+        // band it had; the second, tinted one shifts the other way and half as far again, and each takes its own share
+        // strand by strand (`gleam`, `glint`), so the two part on some strands and meet on others. Shine is what it is
+        // otherwise, the same light in narrower highlights: at seven times that, near a fibre's own, the shifts did
+        // not break it up enough (a pixel that spans several strands shows none, hair_streaks) and the hair was
+        // plastic at any Shine (2026-12-19).
+        float shift=.8*hairStyle.y,shares=saturate(2*hairStyle.y);
         h.jitter=(strand-1)*.8*hairLight.z+streak.x*shift;
-        h.blur=streak.z*shift*shift;h.glint=lerp(1,streak.y,saturate(2*hairStyle.y));h.part=2.5;
+        h.blur=streak.z*shift*shift;h.gleam=lerp(1,streak.w,shares);h.glint=lerp(1,streak.y,shares);h.part=2.5;
         h.beta*=.5;
         // The rim (hair_light): brighter where the texel's own strands are few, which let light from behind through
         // and stand clear of the rest (wisps and tips). Thin hair takes the hair's colour raised toward white, as
@@ -1366,7 +1377,7 @@ HairSurface hair_surface(float3 t,float3 n,float3 albedo,float fade,float strand
         // none. Dense hair takes it two and a half times as deep, as light through many: a blonde lock glows through,
         // a black one stays dark but for its edge.
         cover=saturate(cover);
-        h.rim=hairRim.x*(2-cover)*pow(max(1-.85*cover,1e-3),.5*hair_carry());
+        h.wisp=(2-cover)*pow(max(1-.85*cover,1e-3),.5*hair_carry());h.rim=hairRim.x*h.wisp;
         h.thin=1-cover;
         h.rimTint=pow(max(h.albedo,1e-3),hairRim.z);h.rimDeep=h.rimTint*h.rimTint*sqrt(h.rimTint);
     }
@@ -1430,7 +1441,7 @@ float3 hair_light(HairSurface h,float3 v,float3 l,HairFibre fibre,HairReach ligh
     bool styled=hairStyle.x!=0;
     // R: off the surface, white. `blur` (styled) is the spread of the strands' shifts the pixel cannot show.
     float glance=hair_fresnel(sqrt(saturate(.5+.5*dot(v,l)))),rSpread=h.beta*1.4142*max(cosHalfPhi,.05);
-    float r=hair_gaussian(sqrt(rSpread*rSpread+h.blur),s+2*hairShift)*.25*cosHalfPhi*glance;
+    float r=hair_gaussian(sqrt(rSpread*rSpread+h.blur),s+2*hairShift)*.25*cosHalfPhi*(styled ? min(glance,hairStyledGlance) : glance)*h.gleam;
     // TRT: in, off the far wall and out, tinted twice over. One fibre sends it back within some 25 degrees about the
     // strand of where the light came from, so on a card, whose strands all face one way, it showed only with the light
     // almost behind the eye. Styled, it has the same energy spread over some 70 degrees, as strands that each face
@@ -1466,13 +1477,13 @@ float3 hair_light(HairSurface h,float3 v,float3 l,HairFibre fibre,HairReach ligh
     // Styled: the rim in place of the fibre's beam through (TT), which lit a card from one angle only, many times
     // brighter than its lit side, and dark hair not at all. Light from behind shows wherever the eye looks toward the
     // light, falling off to the side by a power (hairRim.y); as much as reaches the strand through the hair between,
-    // twice as deep as its direct light (light.rim). Hair is thin where the texel holds few strands or at the outline
-    // of the head's round, where the eye looks along the layer: there in the hair's colour raised toward white
+    // four times as deep as its direct light (light.rim). Hair is thin where the texel holds few strands or at the
+    // outline of the hair (the normal edge-on to the eye, or hair_way's): there in the hair's colour raised toward white
     // (rimTint), and white looking straight into the light, where what glances off the fibres is all there is; where
     // it is dense, in the colour light takes through many fibres (rimDeep). At most hairRim.x of a white matt face lit
     // square on, twice that on a wisp: it cannot blow out as the beam did.
     [branch] if(h.rim>0) {
-        float edge=1-abs(dot(h.n,v)),thin=max(h.thin,edge*edge);
+        float edge=1-abs(dot(h.n,v)),thin=max(h.thin,max(edge*edge,h.outline));
         result+=h.rim*pow(saturate(.5-.5*dot(v,l)),hairRim.y)*light.rim*lerp(lerp(h.rimDeep,h.rimTint,thin),1,glance*thin);
     }
     [branch] if(h.scattering>0) {
@@ -1578,6 +1589,35 @@ int hair_volume(float3 world,out float3 outward)
 #endif
     return found;
 }
+// Styled: the way of light that comes to a strand from `d` (from the strand toward where it comes from), on the head
+// the strand is on. x: how clear that way is of the head and the body below it, taken as a ball about the middle of
+// the skull and, about the line down from it, a neck 6 cm about and a trunk 15: 0 through them, 1 clear. y: how
+// little hair lies on it, the hair taken as a round about that line with the strand on its outside: 1 where the way
+// only grazes it, which is the outline of the hair to an eye on the other side, falling with the length of the way
+// through it, by four times Light depth. Without a head: clear, and as little hair as the strand's normal is turned
+// from the way.
+float2 hair_way(HairSurface h,float3 d)
+{
+    float edge=1-abs(dot(h.n,d));
+    if(h.head<0)return float2(1,edge*edge);
+    float3 down=hairHeads[2*h.head+1].xyz,from=h.world-hairHeads[2*h.head].xyz;
+    float f=dot(from,d),e=dot(from,down),b=dot(d,down);
+    float clear=smoothstep(.07,.11,length(from+d*max(-f,0)));
+    // Where the way and the line down come nearest each other, below the skull.
+    float t=max((b*e-f)/max(1-b*b,1e-3),0),s=clamp(e+b*t,.12,.7);
+    t=max(b*s-f,0);
+    float about=lerp(.06,.15,smoothstep(.14,.28,s));
+    clear*=smoothstep(about-.02,about+.03,length(from+d*t-down*s));
+    float3 away=from-down*clamp(e,0,.7);
+    return float2(clear,exp(-.5*max(-dot(away,d),0)/hairLight.y));
+}
+// Which head a strand is on (hair_volume's) and, styled, the way on from it for an eye at `v`: what shows through it
+// from behind (hair_through), and where the eye sees the outline of the hair (hair_light's rim).
+void hair_place(inout HairSurface h,int head,float3 v)
+{
+    h.head=head;
+    [branch] if(hairStyle.x!=0) {float2 way=hair_way(h,-v);h.clear=way.x;h.outline=way.y;}
+}
 // How much of tile `t`'s light comes through to `world` past the subject's hair and body: per texel, the layers'
 // opacity up to the receiver's depth past the nearest surface, lerped between the knots; then over the four by four
 // texels about it, bilinear moving to a gaussian a texel wide by the softness (hairCounts.z), as the previous viewer's
@@ -1641,15 +1681,32 @@ uint hair_tile(uint light)
 // The colour light takes from the fibres it passed on the way to a strand that `share` of it reaches (hairMore.z): the
 // deeper in, the deeper the colour, a power of the fibre's own.
 float3 hair_tone(HairSurface h,float share) {return exp2(h.logAlbedo*(.5*hairMore.z*min(-log(max(share,1e-3)),4)));}
+// Styled: the surroundings' light through hair from behind it (Sky rim: hairRim.w less 1). What the probes and the sky
+// hold on the far side of the strand from the eye, blurred about as wide as hair spreads the light it passes on. A low
+// sun's own light is dim and the sky about it is not: hair against a bright sunset showed none of it, the rim having
+// only the sun's (2026-12-20). One and a half times what the texel's own strands let through (`wisp`), none where
+// its head or body is behind it (`clear`), in the rim's colours: thin hair's where the eye sees the outline of the
+// hair or the texel holds few strands, dense hair's elsewhere, less the more hair lies behind.
+static const float hairThroughGain=1.5;
+float3 hair_through(HairSurface h,float3 v)
+{
+    float amount=hairThroughGain*(1+hairRim.w)*h.wisp*h.clear*h.fade;
+    [branch] if(!(amount>0))return 0;
+    float3 unused=0,behind;float skyShare;
+    probe_lighting(h.world,-v,-v,.5,unused,behind,skyShare);
+    [branch] if(skyShare>0)behind+=filtered_sky(-v,.5)*skyShare;
+    return amount*min(behind,10)*lerp(h.rimDeep*(.4+.6*h.outline),h.rimTint,max(h.thin,h.outline));
+}
 // The strands' highlights of their surroundings (hairMore.x): what the probes and sky hold along the strand's mirror
-// direction, the peak of the cone its highlights reflect into, blurred about as wide as they are.
+// direction, the peak of the cone its highlights reflect into, blurred about as wide as they are. With it, styled, the
+// surroundings' light through the hair (hair_through).
 float3 hair_surroundings(HairSurface h,float3 v,float skyVisibility)
 {
     float3 l=v-2*dot(h.t,v)*h.t,unused=0,reflected;float skyShare;
     float roughness=lerp(.45,.8,saturate(hairShading.w));
     probe_lighting(h.world,h.n,l,roughness,unused,reflected,skyShare);
     [branch] if(skyShare>0)reflected+=filtered_sky(l,roughness)*skyShare;
-    return min(reflected,10)*skyVisibility*h.sheen*h.fade*hairMore.x*(.15*h.shine+.08*exp(-h.sigma*3.2));
+    return min(reflected,10)*skyVisibility*h.sheen*h.fade*hairMore.x*(.15*h.shine+.08*exp(-h.sigma*3.2))+hair_through(h,v);
 }
 // Where no map says, light from behind a strand that faces away from it has the head to pass.
 float hair_behind(HairSurface h,float3 l) {return saturate(1.2+1.4*dot(h.n,l));}
@@ -1660,19 +1717,26 @@ float hair_behind(HairSurface h,float3 l) {return saturate(1.2+1.4*dot(h.n,l));}
 // is taken to have hair between, more the further it turns (`Light depth` scaling it as it does the maps).
 HairReach hair_shares(HairSurface h,float3 l,float3 absorbed,float visibility,float2 mapped,float3 mappedGlobal,float mappedFibres,HairPath path)
 {
-    // `rim` (styled): light for the rim goes twice as deep into hair as direct light does, the root of its share, and
-    // as little through a head or a body: from a shadow map, more than 6 to 12 cm between is one.
+    // `rim` (styled): light for the rim goes four times as deep into hair as direct light does, the fourth root of its
+    // share. At twice, the root, a ponytail's few cards passed none of it, and a low sun behind hair lit a little of
+    // the bottom of its outline and no more (2026-12-20). None through a head or a body: where the strand is on a
+    // head, by where that head and its body are (hair_way), a shadow map's more than 20 to 40 cm between being
+    // something else's shadow; elsewhere a map's more than 6 to 12 cm between is one. Without a map or a tile, on a
+    // head, by the hair on the way as hair_way has it.
     float reach,behind,direct,fibres,rim;float3 global;
+    bool headed=hairStyle.x!=0 && h.head>=0;float2 way=1;
+    [branch] if(headed)way=hair_way(h,l);
     if(mapped.x<0) {
         reach=visibility;behind=visibility*hair_behind(h,l);
         fibres=3*saturate(.3-dot(h.n,l))*hair_carry();
-        direct=behind*exp(-fibres);global=behind*exp(-fibres*absorbed);rim=behind*exp(-.5*fibres);
+        direct=behind*exp(-fibres);global=behind*exp(-fibres*absorbed);rim=headed ? visibility*way.x*way.y : behind*exp(-.5*fibres);
     } else {
         reach=max(visibility,mapped.x);behind=mapped.x;direct=reach;global=max(mappedGlobal,reach);fibres=mappedFibres;
-        rim=max(visibility,sqrt(mapped.x)*(1-smoothstep(.06,.12,mappedFibres*hairLight.y)));
+        float between=mappedFibres*hairLight.y;
+        rim=max(visibility,sqrt(sqrt(mapped.x))*(headed ? way.x*(1-smoothstep(.2,.4,between)) : 1-smoothstep(.06,.12,between)));
     }
     float foreign=mapped.x<0 ? 1 : mapped.y,measured=path.direct*foreign;
-    HairReach r;r.rim=lerp(rim,sqrt(max(measured,0)),path.coverage);
+    HairReach r;r.rim=lerp(rim,sqrt(sqrt(max(path.direct,0))*foreign)*way.x,path.coverage);
     r.lit=lerp(reach,measured,path.coverage);r.through=lerp(behind,measured,path.coverage);
     r.direct=lerp(direct,measured,path.coverage);r.global=lerp(global,path.global*foreign,path.coverage);r.fibres=lerp(fibres,path.fibres,path.coverage);
     return r;
@@ -1858,7 +1922,7 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
     if (pbr && !terrain && !front) n=-n;
     // Hair (hair_surface): which way its strands run, and how much brighter this texel is than the texture around it.
     bool hair=(materialFlags.w & 8192u)!=0 && hairShading.x!=0 && !terrain && (materialFlags.w & 64u)==0;
-    float3 hairDirection=0,hairStreak=float3(0,1,0);float hairStrand=1;int hairHead=-1;
+    float3 hairDirection=0;float4 hairStreak=float4(0,1,0,1);float hairStrand=1;int hairHead=-1;
     if (hair) {
         float2 baseUv=map_uv(input.uv,0,material);
         hairDirection=hair_direction(relative,baseUv,n,safe_normalize(input.normal,n),(materialFlags.w & 16384u)!=0);
@@ -1919,8 +1983,11 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
         // colour, the face's tint and all, and `hairAdd` is divided by that tint so the colour's multiply below keeps it.
         float hairFade=hair ? saturate((hairShading.y-length(relative))/max(.25*hairShading.y,1e-3)) : 0;
         HairSurface hairSurface=(HairSurface)0;float3 hairAdd=0;
-        if(hairFade>0)hairSurface=hair_surface(hairDirection,n,albedo.rgb*tint.rgb,hairFade,hairStrand,length(relative)<.5*hairShading.y,
-                                               input.world,faceNormal,hairHead>=0 && hairHead==int(hairCounts.y),hairStreak,tex.a);
+        if(hairFade>0) {
+            hairSurface=hair_surface(hairDirection,n,albedo.rgb*tint.rgb,hairFade,hairStrand,length(relative)<.5*hairShading.y,
+                                     input.world,faceNormal,hairHead>=0 && hairHead==int(hairCounts.y),hairStreak,tex.a);
+            hair_place(hairSurface,hairHead,view);
+        }
         // The share of a light's diffuse light on the face that hair keeps: dual scattering is the rest (hair_light).
         float3 hairTone=1;float hairKeep=1-hairSurface.scattering*hairFade;
         if (pbr) {

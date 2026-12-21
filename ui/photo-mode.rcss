@@ -82,8 +82,16 @@ body.near-bottom #photo-bottom .photo-strip, #photo-bottom:hover .photo-strip { 
 .photo-reset img { display: block; width: 14dp; height: 14dp; margin: 4dp; image-color: #ffffffc0; pointer-events: none; }
 #photo-mode button.photo-reset.idle { pointer-events: none; }
 .photo-reset.idle img { image-color: #ffffff38; }
-#photo-eyes { margin: 0 2dp; }
+#photo-eyes, #photo-full { margin: 0 2dp; }
 .photo-chips { display: flex; flex-wrap: wrap; margin: 0 -4dp 2dp -4dp; }
+/* Sky, water and day: the item shown, which opens the Environment window's list of them, between arrows that step through
+   the person's settings items. */
+.photo-pick { display: flex; align-items: center; margin-top: 6dp; }
+#photo-mode button.photo-name { flex: 1 1 0; min-width: 0; height: 24dp; padding: 0 6dp; line-height: 24dp; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 4dp; }
+#photo-mode button.photo-name.none { color: #ffffff80; }
+#photo-mode button.photo-name:hover { color: #ffffff; background-color: #ffffff16; }
+#photo-mode button.photo-step { flex: 0 0 auto; width: 24dp; height: 24dp; padding: 0; line-height: 22dp; text-align: center; font-size: 18dp; border-radius: 4dp; }
+#photo-mode button.photo-step:hover { background-color: #ffffff16; }
 #photo-mode input[type=range] { display: block; width: 100%; height: 20dp; }
 #photo-mode input[type=range] slidertrack { height: 2dp; margin-top: 9dp; background-color: #ffffff58; border: 0dp transparent; border-radius: 1dp; }
 #photo-mode input[type=range] sliderbar { width: 12dp; height: 12dp; margin-top: 4dp; background-color: #ffffff; border: 0dp transparent; border-radius: 6dp; }

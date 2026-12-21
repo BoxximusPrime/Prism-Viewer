@@ -36,7 +36,8 @@
 #parcel-music-mixer { width: 28dp; height: 26dp; padding: 5dp 6dp; }
 #parcel-music-mixer img { width: 16dp; height: 16dp; pointer-events: none; image-color: var(--text); }
 #money-balance { flex: 0 0 auto; white-space: nowrap; }
-#top-fps { flex: 0 0 auto; min-width: 52dp; padding-right: 12dp; white-space: nowrap; text-align: right; color: var(--muted); }
+#top-fps { flex: 0 0 auto; min-width: 52dp; padding-right: 12dp; white-space: nowrap; text-align: right; color: var(--muted); cursor: pointer; }
+#top-fps:hover { color: var(--text); }
 #sl-time { position: relative; flex-shrink: 0; height: 34dp; display: flex; align-items: center; padding: 0 4dp; white-space: nowrap; }
 .sl-time-suffix { margin-left: 4dp; color: var(--muted); font-size: 12dp; }
 #sl-time-popup { display: none; z-index: 100; position: absolute; top: 38dp; right: -8dp; width: 300dp; padding: 6dp; background-color: #1c1c1c; pointer-events: none; }
@@ -53,6 +54,16 @@
 body.interface-hidden * { visibility: hidden; pointer-events: none; }
 /* Photo mode (photo-mode.rml) stands in for all of it, hover texts and name tags included. */
 body.photo-mode * { visibility: hidden; pointer-events: none; }
+/* The Environment window opened from it (ui_photo.cpp), with the editor, pickers and question it can open, shows over the picture. */
+body.photo-environment #hud-page { visibility: visible; }
+body.photo-environment .over-photo, body.photo-environment .over-photo * { visibility: visible; pointer-events: auto; }
+body.photo-environment .over-photo.opening .window-titlebar *, body.photo-environment .over-photo.opening .window-content * { visibility: hidden; }
+body.photo-environment .over-photo.opening.revealing .window-titlebar *, body.photo-environment .over-photo.opening.revealing .window-content * { visibility: visible; }
+body.photo-environment .over-photo .window-title, body.photo-environment .over-photo .window-title-icon, body.photo-environment .over-photo .window-extra-icon,
+body.photo-environment .over-photo .window-entrance, body.photo-environment .over-photo .window-entrance *, body.photo-environment .over-photo .window-veil,
+body.photo-environment .over-photo button *, body.photo-environment .over-photo .env-group > *, body.photo-environment .over-photo .env-item > *,
+body.photo-environment .over-photo .env-pick-row > *, body.photo-environment .over-photo .env-swatch-fill, body.photo-environment .over-photo .enve-swatch-fill,
+body.photo-environment .over-photo .enve-pick span, body.photo-environment .over-photo .color-compare span { pointer-events: none; }
 body.interface-hidden #hud-page, body.interface-hidden #hover-texts, body.interface-hidden #hover-texts * { visibility: visible; }
 body.interface-hidden .dm-typing.visible, body.interface-hidden .window-animated.opening.revealing .window-titlebar,
 body.interface-hidden .window-animated.opening.revealing .window-content, body.interface-hidden .window-animated.opening.revealing .window-resize { visibility: hidden; }

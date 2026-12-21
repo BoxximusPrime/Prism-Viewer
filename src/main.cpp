@@ -15,6 +15,7 @@
 #include "renderer_benchmark.h"
 #include "world_scene.h"
 #include "environment.h"
+#include "environment_control.h"
 #include "sky_lighting.h"
 #include "sky_textures.h"
 #include "layer_composites.h"
@@ -102,7 +103,8 @@ struct Window {
     std::vector<CameraMotion> free_pending_motion;
     RECT free_previous_clip{};
     float free_accum_x=0,free_accum_y=0;
-    HCURSOR zoom_cursor=nullptr,orbit_cursor=nullptr,pan_cursor=nullptr,buy_cursor=nullptr,create_cursor=nullptr;
+    HCURSOR zoom_cursor=nullptr,orbit_cursor=nullptr,pan_cursor=nullptr,buy_cursor=nullptr,create_cursor=nullptr,sit_cursor=nullptr;
+    bool seated=false; // the agent sits on something: no sit cursor, as in the reference viewer
     // A click with the Create tool waits a frame for the surface under it.
     bool create_pick_pending=false;
     // The texture picker's eyedropper: when its click was sent to the renderer's pick.
@@ -495,6 +497,7 @@ bool choose_camera_cursor(Window& window)
             (!window.ui || !window.ui->object_commerce_open())) {
         const auto action=window.renderer->hover_world_action(point.x,point.y);
         if (action==Renderer::WorldHover::commerce) cursor=window.buy_cursor;
+        else if (action==Renderer::WorldHover::sit) cursor=!window.seated && window.sit_cursor ? window.sit_cursor : LoadCursor(nullptr,IDC_ARROW);
         else if (action==Renderer::WorldHover::touch) cursor=LoadCursor(nullptr,IDC_HAND);
     }
     SetCursor(cursor);return true;
@@ -1425,6 +1428,7 @@ int main(int argc, char** argv)
             std::cerr << "Could not load flying sound.\n";
         bool vsync = true, fixed_tick = false, permit_tearing = true, background = false;
         bool no_ui = false, no_blur = false, hidden = false, indexed_indirect = false, direct_renderer = false;
+        bool default_settings = false; // --default-settings: a first run's settings, and nothing saved (for reproducing a tester's)
         bool agent_control_on = false; // --agent-control: the pipe of doc/mcp-server.md, open from the start
         bool no_activate = false; // --no-activate (the MCP bridge's launches): the keyboard stays where it was
         bool occlusion=true,shadow_benchmark=false,page_bound_indirect=false,cpu_visibility=false;
@@ -1460,6 +1464,9 @@ int main(int argc, char** argv)
         std::optional<bool> scene_ahead_option;
         // Benchmark overrides for settings the UI otherwise owns.
         std::optional<unsigned> max_full_avatars_override;std::optional<bool> temporal_aa_override,ambient_occlusion_override,screen_gi_override,screen_reflections_override;std::optional<std::optional<lighting::Preset>> time_of_day_override;std::shared_ptr<const environment::RegionEnvironment> environment_reply;std::optional<float> day_position_override,resolution_scale_override,fog_density_override,fog_start_override,projector_shadows_override;std::optional<bool> physical_sky_override;std::optional<bool> planar_reflections_override;bool wake_test=false;std::optional<float> water_height_override;bool exact_transparency=true,transparency_cover=true,show_transparent=false;bool frame_generation_override=false,dlss_override=false,no_hdr_override=false;std::optional<float> frame_generator_override;
+        // --environment-local: a sky, water or day from a file, drawn as the person's own environment (environment_control.h).
+        std::optional<environment::Layer> environment_local;
+        std::optional<std::filesystem::path> environment_edit; // --environment-edit: a settings file opened in the environment editor
         // Clouds for this run (--clouds, --cloud-quality, and each slider of the Clouds page by its id).
         std::optional<CloudMode> clouds_override;std::optional<CloudQuality> cloud_quality_override;std::vector<std::pair<float CloudSettings::*,float>> cloud_value_overrides;
         std::optional<RezStyle> rez_override; // --rez: the rez effect's style for this run
@@ -1518,6 +1525,7 @@ int main(int argc, char** argv)
             // Occlusion culling on every frame, as before it could rest where it hides nothing; for comparisons.
             else if (arg == "--occlusion-always") occlusion_always = true;
             else if (arg == "--background") background = true;
+            else if (arg == "--default-settings") default_settings = true;
             else if (arg == "--no-ui") no_ui = true;
             else if (arg == "--no-blur") no_blur = true;
             else if (arg == "--ui-style-sample") ui_style_sample = true;
@@ -1553,6 +1561,30 @@ int main(int argc, char** argv)
                 check(region.has_value(),"--environment-reply needs a captured ExtEnvironment reply with a usable day cycle");
                 environment_reply=std::make_shared<const environment::RegionEnvironment>(std::move(*region));
             }
+            else if (arg == "--environment-local" && i+1 < argc) {
+                // A settings asset file (or a WindLight sky or water .xml) as the person's own environment, so the layers
+                // can be checked offline with --world-replay or --test-scene. Not fatal: one line says what came of it.
+                const std::filesystem::path path=argv[++i];
+                std::ifstream file(path,std::ios::binary);const std::string text{std::istreambuf_iterator<char>(file),{}};
+                const auto value=environment::decode_llsd({reinterpret_cast<const std::uint8_t*>(text.data()),text.size()});
+                auto settings=value ? environment::read_settings(*value) : std::nullopt;
+                if (value && !settings) {
+                    if (auto sky=environment::read_legacy_sky(*value)) {settings.emplace();settings->sky=std::make_shared<const environment::Sky>(std::move(*sky));}
+                    else if (auto water=environment::read_legacy_water(*value)) {settings.emplace();settings->water=std::make_shared<const environment::Water>(std::move(*water));}
+                }
+                if (!settings) std::cout << "--environment-local: " << path.string() << (!file.is_open() ? " could not be opened" : !value ? " is not LLSD" : " is not a sky, water or day cycle") << '\n';
+                else {
+                    environment::Layer layer;layer.name=settings->name.empty() ? path.stem().string() : settings->name;layer.revision=1;
+                    if (settings->day) layer.day=settings->day;
+                    else {
+                        layer.sky=settings->sky ? settings->sky : std::make_shared<const environment::Sky>(environment::default_sky());
+                        layer.water=settings->water ? settings->water : std::make_shared<const environment::Water>(environment::default_water());
+                    }
+                    std::cout << "Personal environment: " << (settings->day ? "day" : settings->sky ? "sky" : "water") << " '" << layer.name << "' from " << path.string() << '\n';
+                    environment_local=std::move(layer);
+                }
+            }
+            else if (arg == "--environment-edit" && i+1 < argc) environment_edit=std::filesystem::path(argv[++i]);
             else if (arg == "--day-position" && i+1 < argc) {
                 day_position_override=number<float>(argv[++i]);
                 check(*day_position_override>=0 && *day_position_override<=1,"--day-position expects 0 to 1");
@@ -1731,6 +1763,7 @@ int main(int argc, char** argv)
         wc.lpfnWndProc = window_proc;
         wc.hInstance = GetModuleHandle(nullptr);
         wc.hCursor = LoadCursor(nullptr,IDC_ARROW);
+        wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)); // what shows until the first frame
         wc.hIcon = static_cast<HICON>(LoadImage(wc.hInstance,MAKEINTRESOURCE(101),IMAGE_ICON,GetSystemMetrics(SM_CXICON),GetSystemMetrics(SM_CYICON),LR_SHARED));
         wc.hIconSm = static_cast<HICON>(LoadImage(wc.hInstance,MAKEINTRESOURCE(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED));
         check(wc.hIcon && wc.hIconSm,"application icons unavailable");
@@ -1742,6 +1775,7 @@ int main(int argc, char** argv)
         window.pan_cursor=LoadCursor(wc.hInstance,L"TOOLPAN");
         window.buy_cursor=LoadCursor(wc.hInstance,L"TOOLBUY");
         window.create_cursor=LoadCursor(wc.hInstance,L"TOOLCREATE");
+        window.sit_cursor=LoadCursor(wc.hInstance,L"TOOLSIT");
         check(window.zoom_cursor && window.orbit_cursor && window.pan_cursor && window.buy_cursor,"viewer cursors unavailable");
         window.width=requested_width; window.height=requested_height;
         RECT rect{0,0,LONG(window.width),LONG(window.height)};
@@ -1755,7 +1789,7 @@ int main(int argc, char** argv)
          DwmSetWindowAttribute(window.handle,34,&caption,sizeof(caption));DwmSetWindowAttribute(window.handle,36,&caption_text,sizeof(caption_text));}
         const RAWINPUTDEVICE mouse{1,2,0,window.handle}; // Generic Desktop mouse, foreground only.
         window.raw_mouse=RegisterRawInputDevices(&mouse,1,sizeof(mouse))!=FALSE;
-        window.remember_placement=!hidden && !shadow_benchmark && !no_ui && !frame_limit && !background && !view_size_given && (world_replay.empty() || test_scene.has_value());
+        window.remember_placement=!hidden && !shadow_benchmark && !no_ui && !frame_limit && !background && !view_size_given && !default_settings && (world_replay.empty() || test_scene.has_value());
         add_window_keys(window);
         // Preferences load again with the interface below; read here so the window opens where it was left.
         if (window.remember_placement) UserPrefs::Load(UserPrefs::DefaultPath());
@@ -1781,7 +1815,21 @@ int main(int argc, char** argv)
             ShowWindow(window.handle,background || no_activate ? SW_SHOWNOACTIVATE : SW_SHOW);
         if (previous_foreground && previous_foreground!=window.handle && IsWindow(previous_foreground) && GetForegroundWindow()==window.handle)
             SetForegroundWindow(previous_foreground);
+        // Black until the first frame: the pump validates paint requests, so Windows would leave the window white.
+        if (!hidden && !shadow_benchmark) {
+            RECT client{};GetClientRect(window.handle,&client);
+            if (const HDC dc=GetDC(window.handle)) {FillRect(dc,&client,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));ReleaseDC(window.handle,dc);}
+        }
         pump_messages();
+        // Seconds since the process was made, for the line the first frame prints.
+        const auto since_launch=[] {
+            FILETIME made{},ended{},kernel{},user{},now{};
+            if(!GetProcessTimes(GetCurrentProcess(),&made,&ended,&kernel,&user))return 0.;
+            GetSystemTimeAsFileTime(&now);
+            const auto ticks=[](const FILETIME& t) {return (std::uint64_t(t.dwHighDateTime)<<32)|t.dwLowDateTime;};
+            return double(ticks(now)-ticks(made))*1e-7;
+        };
+        const double window_shown=since_launch();
         Scene scene{};
         if(shadow_benchmark) {
             ShadingBenchmark shading{{},shading_off};
@@ -1793,6 +1841,7 @@ int main(int argc, char** argv)
         }
         else {
             Renderer renderer(window.handle,window.width,window.height,scene,metrics,permit_tearing,0,indexed_indirect || !direct_renderer,shader_reload);
+            const double renderer_made=since_launch();
             window.renderer=&renderer;
             renderer.set_loading_screen(!frame_limit);
             renderer.set_occlusion_enabled(occlusion);
@@ -1819,7 +1868,7 @@ int main(int argc, char** argv)
                 check(bundle->good(),"asset bundle could not be created");
             }
             const bool adaptive=adaptive_streaming.value_or(world_replay.empty() && world_record.empty() && !frame_limit);
-            // BC7 for scene textures in live sessions; replays and smokes keep exact RGBA
+            // BC1/BC7 for scene textures in live sessions; replays and smokes keep exact RGBA
             // unless asked, so their pixel checks stay deterministic.
             texture::set_block_compression(texture_compression.value_or(world_replay.empty() && !frame_limit));
             world::WorldWorker world_worker(world_record,std::chrono::seconds(record_seconds.value_or(bundle?310u:15u)),bundle,!adaptive || bool(bundle));
@@ -2099,6 +2148,17 @@ int main(int argc, char** argv)
                 const auto state=object_state(*target,build::describe_general(general_input(*target)).self_owned);
                 const auto model=build::describe_object(state);
                 using Kind=build::ObjectEditRequest::Kind;
+                // The other objects selected (Shift+click) take the edit too, each keeping its own values for the rest.
+                std::vector<world::WorldScene::EditTarget> others;
+                for(const auto& s:more_selected) {
+                    if(s.key==target->key)continue;
+                    auto other=world_scene.edit_target(s.key,ui && ui->build_edit_parts() ? s.part : 0);
+                    if(other && editable_target(*other))others.push_back(std::move(*other));
+                }
+                if(request.kind!=Kind::surface) {
+                bool any=false;
+                const auto send_to=[&](const world::WorldScene::EditTarget& one,const build::ObjectEditRequest& request,const build::ObjectState& state,const build::ObjectModel& model) {
+                const auto* target=&one;
                 std::vector<build::Step> steps;
                 if(request.kind==Kind::flag) {
                     const bool allowed=request.flag==build::ObjectFlag::locked ? model.locked.enabled : request.flag==build::ObjectFlag::physical ? model.physical.enabled :
@@ -2118,7 +2178,50 @@ int main(int argc, char** argv)
                     case Section::light_paste: allowed=model.light.enabled;break;
                     }
                     if(allowed)steps=build::feature_steps(request.feature,v,state);
-                } else if(request.kind==Kind::surface) {
+                } else if(model.shape_enabled) steps=build::object_steps(request.shape,request.values,state);
+                const auto property_edit=[&](const session::CommerceObject& object,const session::PropertyChange& change) {
+                    session::ObjectEdit edit;edit.kind=session::ObjectEdit::Kind::property;edit.object=object;edit.property=change;
+                    return online->edit_object(edit);
+                };
+                for(const auto& step:steps) {
+                    if(step.uniform_scale) {
+                        // A probe's sphere is the same size on all three axes.
+                        session::ObjectEdit edit;edit.kind=session::ObjectEdit::Kind::transform;edit.object=target->root;
+                        edit.type=(target->part ? 0 : session::update_linked)|session::update_scale|session::update_position;
+                        const auto local=target->parent ? build::local_placement(*target->parent,target->placement) : target->placement;
+                        for(unsigned i=0;i<3;++i)edit.position[i]=local.position[i]-(target->parent ? 0.f : target->region_origin[i]);
+                        const float size=std::clamp(target->placement.scale[0],build::min_prim_size,build::max_prim_size);
+                        edit.scale={size,size,size};
+                        online->edit_object(edit);
+                    } else if(step.flags) {
+                        const auto make=[&](std::uint32_t own) {
+                            session::PropertyChange change;change.field=session::PropertyChange::Field::flags;
+                            change.physical=step.flags->physical.value_or((own&world::object_use_physics_flag)!=0);
+                            change.temporary=step.flags->temporary.value_or((own&world::object_temporary_flag)!=0);
+                            change.phantom=step.flags->phantom.value_or((own&world::object_phantom_flag)!=0);
+                            change.physics=step.flags->physics;
+                            return change;
+                        };
+                        if(step.every_prim && !target->members.empty())for(const auto& member:target->members)property_edit(member.object,make(member.flags));
+                        else property_edit(target->root,make(target->flags));
+                    } else if(step.change) {
+                        if(step.every_prim && !target->members.empty())for(const auto& member:target->members)property_edit(member.object,*step.change);
+                        else property_edit(target->root,*step.change);
+                    }
+                }
+                any=any || !steps.empty();
+                };
+                send_to(*target,request,state,model);
+                for(const auto& other:others) {
+                    const auto other_state=object_state(other,build::describe_general(general_input(other)).self_owned);
+                    const auto other_model=build::describe_object(other_state);
+                    send_to(other,build::edit_for_other(request,other_model),other_state,other_model);
+                }
+                // As after a General tab change: ask for the object again, then show what the simulator reports.
+                if(any){general_reselect=Clock::now()+std::chrono::milliseconds(400);general_refresh=Clock::now()+std::chrono::milliseconds(1500);}
+                return;
+                }
+                {
                     // Every prim the agent may modify, whose faces carry no media, gets its faces rewritten; while a colour
                     // is being picked the faces remembered at the start are the base, so Cancel restores each face exactly.
                     using Action=build::SurfaceEdit::Action;
@@ -2137,8 +2240,11 @@ int main(int argc, char** argv)
                     }
                     if(edit.action==Action::begin) {
                         std::vector<std::pair<session::CommerceObject,world::TextureEntry>> faces;
-                        for(const auto& member:target->members)
-                            if(member.appearance && (member.flags&world::object_modify_flag) && !world::has_media(*member.appearance))faces.emplace_back(member.object,*member.appearance);
+                        const auto remember=[&](const world::WorldScene::EditTarget& one) {
+                            for(const auto& member:one.members)
+                                if(member.appearance && (member.flags&world::object_modify_flag) && !world::has_media(*member.appearance))faces.emplace_back(member.object,*member.appearance);
+                        };
+                        remember(*target);for(const auto& other:others)remember(other);
                         surface_snapshot.emplace(target->key,std::move(faces));
                         return;
                     }
@@ -2230,13 +2336,9 @@ int main(int argc, char** argv)
                         }
                     };
                     for(const auto& member:target->members)edit_prim(member,picked_of(*target,member.object),false);
-                    // Align: the other objects selected (Shift+click) line their planar faces up too.
-                    if(reference && edit.align_others)for(const auto& s:more_selected) {
-                        if(s.key==target->key)continue;
-                        const auto other=world_scene.edit_target(s.key,ui && ui->build_edit_parts() ? s.part : 0);
-                        if(!other || !editable_target(*other))continue;
-                        for(const auto& member:other->members)edit_prim(member,{},true);
-                    }
+                    // The other objects selected (Shift+click) take the edit too; Align planar faces lines up only the object
+                    // shown, Align the others as well.
+                    if(!edit.align_planar || edit.align_others)for(const auto& other:others)for(const auto& member:other.members)edit_prim(member,{},false);
                     if(!pbr.empty())sent=online->apply_pbr_materials(std::move(pbr)) || sent;
                     for(std::size_t i=0;i<puts.size();i+=prism::legacy::put_limit)
                         if(const auto body=prism::legacy::make_put(std::span(puts).subspan(i,std::min(prism::legacy::put_limit,puts.size()-i))))sent=online->put_legacy_materials(*body) || sent;
@@ -2250,40 +2352,6 @@ int main(int argc, char** argv)
                     }
                     if(sent){general_reselect=Clock::now()+std::chrono::milliseconds(400);general_refresh=Clock::now()+std::chrono::milliseconds(1500);}
                     return;
-                } else if(model.shape_enabled) steps=build::object_steps(request.shape,request.values,state);
-                const auto property_edit=[&](const session::CommerceObject& object,const session::PropertyChange& change) {
-                    session::ObjectEdit edit;edit.kind=session::ObjectEdit::Kind::property;edit.object=object;edit.property=change;
-                    return online->edit_object(edit);
-                };
-                for(const auto& step:steps) {
-                    if(step.uniform_scale) {
-                        // A probe's sphere is the same size on all three axes.
-                        session::ObjectEdit edit;edit.kind=session::ObjectEdit::Kind::transform;edit.object=target->root;
-                        edit.type=(target->part ? 0 : session::update_linked)|session::update_scale|session::update_position;
-                        const auto local=target->parent ? build::local_placement(*target->parent,target->placement) : target->placement;
-                        for(unsigned i=0;i<3;++i)edit.position[i]=local.position[i]-(target->parent ? 0.f : target->region_origin[i]);
-                        const float size=std::clamp(target->placement.scale[0],build::min_prim_size,build::max_prim_size);
-                        edit.scale={size,size,size};
-                        online->edit_object(edit);
-                    } else if(step.flags) {
-                        const auto make=[&](std::uint32_t own) {
-                            session::PropertyChange change;change.field=session::PropertyChange::Field::flags;
-                            change.physical=step.flags->physical.value_or((own&world::object_use_physics_flag)!=0);
-                            change.temporary=step.flags->temporary.value_or((own&world::object_temporary_flag)!=0);
-                            change.phantom=step.flags->phantom.value_or((own&world::object_phantom_flag)!=0);
-                            change.physics=step.flags->physics;
-                            return change;
-                        };
-                        if(step.every_prim && !target->members.empty())for(const auto& member:target->members)property_edit(member.object,make(member.flags));
-                        else property_edit(target->root,make(target->flags));
-                    } else if(step.change) {
-                        if(step.every_prim && !target->members.empty())for(const auto& member:target->members)property_edit(member.object,*step.change);
-                        else property_edit(target->root,*step.change);
-                    }
-                }
-                if(!steps.empty()) {
-                    // As after a General tab change: ask for the object again, then show what the simulator reports.
-                    general_reselect=Clock::now()+std::chrono::milliseconds(400);general_refresh=Clock::now()+std::chrono::milliseconds(1500);
                 }
             };
             // Stretch textures: prims whose size is changing (a stretch let go, a size typed), with their size before. Once
@@ -2511,6 +2579,13 @@ int main(int argc, char** argv)
                         if(!model.texture_enabled)return {"You can't change this object's textures."};
                         for(const auto& member:target->members)
                             if(member.appearance && (member.flags&world::object_modify_flag))s.faces.emplace_back(member.object,*member.appearance);
+                        // The other objects selected (Shift+click) take the texture too.
+                        for(const auto& o:more_selected) {
+                            if(o.key==key)continue;
+                            const auto other=world_scene.edit_target(o.key,ui->build_edit_parts() ? o.part : 0);
+                            if(other && editable_target(*other))for(const auto& member:other->members)
+                                if(member.appearance && (member.flags&world::object_modify_flag))s.faces.emplace_back(member.object,*member.appearance);
+                        }
                         if(s.faces.empty())return {"You can't change this object's textures."};
                         reply.current=state.diffuse;
                         break;
@@ -2808,6 +2883,7 @@ int main(int argc, char** argv)
             bool local_typing_animation=false;
             std::uint64_t typing_epoch=0;
             std::map<session::Uuid,bool> remote_typing;
+            std::vector<session::Uuid> typing_avatars; // everyone typing in local chat now, for the mini radar
             const auto update_audio=[&](const Camera& camera) {
                 const bool local_typing=online && locomotion_online && ui && ui->typing() &&
                     GetForegroundWindow()==window.handle && controller_frame && !controller_frame->failed && controller_frame->find(self_id);
@@ -2833,6 +2909,7 @@ int main(int argc, char** argv)
                 const std::array<float,3> listener{camera.position.x,camera.position.y,camera.position.z};
                 const std::array<float,3> forward{std::sin(camera.yaw)*cp,std::sin(camera.pitch),std::cos(camera.yaw)*cp};
                 std::vector<Audio::Emitter> emitters;
+                typing_avatars.clear();
                 if (online && locomotion_online && controller_frame && !controller_frame->failed) {
                     const auto typing_id=ao::Controller::stock(20);
                     for (const auto& actor : controller_frame->avatars) {
@@ -2842,6 +2919,7 @@ int main(int argc, char** argv)
                             actor->animations && std::any_of(actor->animations->playing.begin(),actor->animations->playing.end(),
                                 [&](const auto& animation) { return animation.id==typing_id; });
                         if (!typing) continue;
+                        typing_avatars.push_back(actor->id);
                         const auto pose=actor->motion.valid ? avatar::evaluate_root(actor->motion,root_target,avatar_target) : *actor->pose;
                         const std::array<float,3> p{pose.position[0],pose.position[2],-pose.position[1]};
                         const float dx=p[0]-listener[0],dy=p[1]-listener[1],dz=p[2]-listener[2];
@@ -3103,7 +3181,7 @@ int main(int argc, char** argv)
                 // Movement waits until the camera is back on the avatar; keys still held then start it, released ones never do.
                 if(window.free_camera.active() || window.free_camera.returning())
                     input.forward=input.back=input.left=input.right=input.turn_left=input.turn_right=input.jump=input.crouch=input.fly=input.stop=false;
-                const bool seated=self->root->description.parent_id!=0;
+                const bool seated=self->root->description.parent_id!=0;window.seated=seated;
                 const auto script_controls=online->script_controls();
                 window.character.set_script_controls(script_controls.held(),script_controls.taken,window.script_camera.following() || window.script_camera.seat_camera());
                 auto state=window.character.update(physical,input,seated,movement_delta);
@@ -3414,8 +3492,10 @@ int main(int argc, char** argv)
                 std::cout << "Test scene: " << scene.name << (view ? ", view "+view->name : std::string()) << '\n';
                 return true;
             };
+            double interface_made=0;
+            if (no_ui) renderer.start_pipelines();
             if (!no_ui) {
-                UserPrefs::Load(frame_limit ? std::filesystem::path{} : UserPrefs::DefaultPath());
+                UserPrefs::Load(frame_limit || default_settings ? std::filesystem::path{} : UserPrefs::DefaultPath());
                 window.keymap.load();
                 if (!ui_style_sample && world_replay.empty()) online = std::make_unique<session::Session>(frame_limit ? std::filesystem::path{} : prism::session_evidence_path());
                 if (online && !frame_limit) online->set_mfa_tokens(load_mfa_token,save_mfa_token);
@@ -3430,6 +3510,8 @@ int main(int argc, char** argv)
                 }
                 if (online && !frame_limit) credentials = std::make_unique<WindowsCredentialStore>(L"Prism.SecondLife.Login.v1");
                 ui = std::make_unique<Ui>(window.handle,renderer.device(),renderer.framebuffer_info(),window.width,window.height,PRISM_UI_DOCUMENT,online.get(),credentials.get());
+                // The interface has made its own pipelines; the workers start on the renderer's (Renderer::start_pipelines).
+                renderer.start_pipelines();interface_made=since_launch();
                 ui->bind_keys(window.keymap);
                 // Voice opens the microphone, so only in a live session someone is at, not in tests or timed runs.
                 if(online && !frame_limit)voice_chat=std::make_unique<voice::Voice>();
@@ -3526,13 +3608,17 @@ int main(int argc, char** argv)
                     },
                     [&] {if(test_scenes::relaunch({}))PostMessageW(window.handle,WM_CLOSE,0,0);});
                 if (shadow_mode==shadows::Mode::off) ui->set_sun_shadows(false);
+                // Before the settings are read: what the GPU runs decides the resolution scaling nobody has chosen. A
+                // bounded run is a comparison, not somebody's first run, and keeps the window's own size.
+                ui->set_graphics_support(renderer.graphics_support(),!frame_limit);
                 graphics=ui->graphics_settings();
                 if(!vsync)graphics.vsync=false;
                 if(!automatic_exposure)graphics.automatic_exposure=false;
-                ui->set_graphics_support(renderer.graphics_support());
                 ui->set_graphics_settings(graphics);
                 if (!frame_limit)
                     if (const auto crashed=crash::take_unseen()) ui->show_crash_notice(*crashed);
+                // For the person at the login screen, not a test scene or a viewer an agent started.
+                if (online && !frame_limit && !default_settings && !agent_control_on) ui->offer_graphics_reset();
                 if (!frame_limit) ui->set_session_sink([&](const session::Event& event) {
                     submit_world(event);
                     if (!event.world && !event.counters && !event.capability_update && !event.teleport_error) {
@@ -3650,7 +3736,7 @@ int main(int argc, char** argv)
                 for(const auto& control:screen_gi_controls)metadata[std::string("ssgi_")+(control.key+std::string_view("graphics.ssgi.").size())]=graphics.screen_gi.*control.member;
                 for(const auto& control:screen_reflection_controls)metadata[std::string("ssr_")+(control.key+std::string_view("graphics.ssr.").size())]=graphics.screen_reflections.*control.member;
                 metadata["ambient_occlusion_radius"]=graphics.ambient_occlusion.radius;metadata["ambient_occlusion_falloff"]=graphics.ambient_occlusion.falloff;metadata["ambient_occlusion_contrast"]=graphics.ambient_occlusion.contrast;
-                metadata["taa_sharpen"]=graphics.taa_sharpen;metadata["resolution_scale"]=graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) ? graphics.resolution_scale : 1.f;metadata["frame_generation"]=renderer.frame_generation();metadata["frame_generator"]=renderer.frame_generator();metadata["dlss"]=renderer.dlss_active();metadata["variable_rate_shading"]=graphics.variable_rate_shading;metadata["shading_rate_threshold"]=graphics.shading_rate_threshold;metadata["shadow_softness"]=graphics.shadows.softness;metadata["contact_shadows"]=graphics.shadows.contact;
+                metadata["taa_sharpen"]=graphics.taa_sharpen;metadata["resolution_scale"]=graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) && !(ui && ui->photo_full_resolution()) ? graphics.resolution_scale : 1.f;metadata["frame_generation"]=renderer.frame_generation();metadata["frame_generator"]=renderer.frame_generator();metadata["dlss"]=renderer.dlss_active();metadata["variable_rate_shading"]=graphics.variable_rate_shading;metadata["shading_rate_threshold"]=graphics.shading_rate_threshold;metadata["shadow_softness"]=graphics.shadows.softness;metadata["contact_shadows"]=graphics.shadows.contact;
                 metadata["depth_of_field_samples"]=graphics.depth_of_field.samples;metadata["depth_of_field_reach"]=graphics.depth_of_field.reach;metadata["depth_of_field_crisp"]=graphics.depth_of_field.crisp;
                 metadata["depth_of_field_aperture"]=ui ? ui->photo_aperture() : 0.f; // photo mode's f-number as the capture starts; 0 with the lens off
                 metadata["bloom_glow"]=graphics.bloom.glow;metadata["bloom_spread"]=graphics.bloom.spread;metadata["bloom_automatic"]=graphics.bloom.automatic;
@@ -3708,6 +3794,8 @@ int main(int argc, char** argv)
             };
             window.ui = ui.get();
             if(ui)ui->set_pose_studio(&pose_studio);
+            if(ui && environment_local)ui->environment().set_local(*environment_local,false);
+            if(ui && environment_edit && !ui->edit_environment_file(*environment_edit))std::cout << "--environment-edit: " << environment_edit->string() << " is not a sky, water or day cycle\n";
             if(ui && opened_url)window.opened_urls.push_back(*opened_url);
             if(ui) {
                 ui->set_build_change_handler(send_property);ui->set_build_transform_handler(send_transform);ui->set_build_object_handler(send_object);
@@ -4054,6 +4142,7 @@ int main(int argc, char** argv)
                 json out{{"frames",{{"count",f.count},{"seconds",f.seconds},{"fps",f.fps},{"median_ms",f.median_ms},{"p99_ms",f.p99_ms},{"max_ms",f.max_ms}}}};
                 const auto world=world_worker.stats();
                 out["scene"]={{"prims",world.prims},{"meshes",world.meshes},{"sculpts",world.sculpts},{"avatars",world.avatars},{"attachments",world.attachments}};
+                {const auto reuse=Ui::layout_reuse();out["ui"]={{"layout_reuse",reuse.on},{"layouts_formatted",reuse.formatted},{"layouts_reused",reuse.reused}};}
                 {
                     // Avatars not drawn, and why (the Asset streaming window's list).
                     const auto& a=avatars.stats();json held=json::array();
@@ -4280,6 +4369,7 @@ int main(int argc, char** argv)
             if(ui)ui->set_agent_control(&agent);
             agent.set_enabled(agent_control_on);
             const auto start = Clock::now();
+            const double loop_started=since_launch();
             auto previous = start, last_camera_snapshot = start, last_asset_diagnostics = start;
             unsigned frame = 0;
             // An avatar frame was begun ahead of the draw and is waiting for its finish.
@@ -4353,6 +4443,12 @@ int main(int argc, char** argv)
             std::optional<environment::Sky> shown_sky,blend_from_sky;Clock::time_point blend_start{};
             // Its water the same way (phase 7): what the renderer gets this frame, Prism's own water when none.
             std::optional<environment::Water> shown_water,blend_from_water;std::optional<RegionWater> region_water;
+            // The person's own layers (environment_control.h) draw over all of that. layer_key is the revision of the layer
+            // drawn last (0 for none): a change blends from what is on screen over the new layer's transition, or over the
+            // release transition when the layers go. blend_seconds is how long the blend under way takes.
+            std::uint64_t layer_key=0;float blend_seconds=5;
+            // What frame_environment drew, for the Environment window (kept, so reporting it each frame reuses its storage).
+            environment::Shown shown_report;
             // The sun, moon and star textures the sky drawn this frame names (frame_environment sets them).
             std::array<session::Uuid,SkyTextures::count> sky_images{};SkyTextures sky_textures;
             // The sky's clouds this frame (src/cloud_field.cpp): the sky drawn, the viewer's scroll offset (it
@@ -4365,7 +4461,7 @@ int main(int argc, char** argv)
             };
             const auto frame_clouds=[&](double seconds) {
                 if(!cloud_sky)return CloudFrame{};
-                if(cloud_seconds>=0 && !world_frozen)cloud_scroll.advance(std::clamp(seconds-cloud_seconds,0.,1.),cloud_sky->cloud_scroll_rate,graphics.clouds.drift);
+                if(cloud_seconds>=0 && !world_frozen && !(ui && ui->environment().clouds_paused()))cloud_scroll.advance(std::clamp(seconds-cloud_seconds,0.,1.),cloud_sky->cloud_scroll_rate,graphics.clouds.drift);
                 cloud_seconds=seconds;
                 // The render-space origin's corner of the grid: region handles hold global x and y in metres.
                 const std::array<double,2> origin{double(scene_origin>>32),-double(scene_origin&0xffffffffu)};
@@ -4388,6 +4484,54 @@ int main(int argc, char** argv)
                     const float altitude=std::clamp(window.camera.position.y-world_scene.water_height().value_or(20.f),1.f,50000.f);
                     return lighting::sky_environment(sky,{graphics.physical_sky,physical_sky_override.value_or(false) || !graphics.physical_sky_look.matched,altitude,graphics.physical_sky_look});
                 };
+                // Blends this frame's sky and water from what was on screen when the blend began, keeps them as what is
+                // shown, and gives the water to the renderer.
+                const auto settle=[&](std::optional<environment::Sky>& sky,std::optional<environment::Water>& water) {
+                    const float t=std::chrono::duration<float>(Clock::now()-blend_start).count()/blend_seconds;
+                    if (sky && blend_from_sky) {if (t<1) sky=environment::blend(*blend_from_sky,*sky,t); else blend_from_sky.reset();}
+                    if (water && blend_from_water) {if (t<1) water=environment::blend(*blend_from_water,*water,t); else blend_from_water.reset();}
+                    shown_sky=sky;shown_water=water;
+                    if (water) region_water=RegionWater{water->fog_color,water->fog_density,water->underwater_fog_mod,water->fresnel_scale,water->fresnel_offset,
+                        water->scale_above,water->scale_below,water->blur_multiplier,water->normal_scale,water->wave1_direction,water->wave2_direction};
+                };
+                using Source=environment::Shown::Source;
+                auto* const control=ui ? &ui->environment() : nullptr;
+                const auto report=[&](Source source,std::string_view name,std::optional<float> position,std::int32_t length,std::int32_t offset) {
+                    if (!control) return;
+                    shown_report.source=source;shown_report.name.assign(name);shown_report.sky=shown_sky;shown_report.water=shown_water;
+                    shown_report.day_position=position;shown_report.day_length=length;shown_report.day_offset=offset;
+                    control->set_shown(shown_report);
+                };
+                // The edit layer, else the local one (with no interface, --environment-local's).
+                const environment::Layer* const layer=control ? control->active() : environment_local ? &*environment_local : nullptr;
+                // The layers going this frame: a region or parcel change made under them blends in over their release
+                // transition, not its own 5 s.
+                bool released=false;
+                if (const std::uint64_t key=layer ? layer->revision : 0;key!=layer_key) {
+                    layer_key=key;released=!layer;
+                    const float seconds=layer ? layer->transition : control ? control->release_transition() : 0.f;
+                    if (seconds>0 && shown_sky) {blend_from_sky=shown_sky;blend_from_water=shown_water;blend_start=Clock::now();blend_seconds=seconds;}
+                    else {blend_from_sky.reset();blend_from_water.reset();}
+                }
+                if (layer) {
+                    // A day runs at its own length and offset (or shows the editor's scrubber, or a time chosen on a
+                    // slider); a fixed sky and water hold still and have no time to follow.
+                    std::optional<environment::Sky> sky;std::optional<environment::Water> water;std::optional<float> position;
+                    if (layer->day) {
+                        const double now=world_frozen ? frozen_day : std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+                        position=layer->position ? *layer->position : graphics.day_position ? *graphics.day_position :
+                            day_position_override ? *day_position_override : environment::day_position(now,layer->day_length,layer->day_offset);
+                        if(ui)ui->follow_day_position(*position);
+                        sky=environment::sample_sky(*layer->day,*position,1);water=environment::sample_water(*layer->day,*position);
+                    } else {
+                        if (layer->sky) sky=*layer->sky;
+                        if (layer->water) water=*layer->water;
+                    }
+                    settle(sky,water);
+                    report(control && control->edit() && layer==&*control->edit() ? Source::edit : Source::local,layer->name,position,
+                        layer->day ? layer->day_length : 0,layer->day ? layer->day_offset : 0);
+                    return sky ? drawn(*sky) : lighting::midday_environment();
+                }
                 if (preset) {
                     // A preset shows its keyframe of Second Life's default day, sky and all; a time chosen on a slider
                     // (Time of Day, photo mode) shows that time of the default day instead.
@@ -4396,6 +4540,8 @@ int main(int argc, char** argv)
                     const auto sky=default_day ? environment::sample_sky(*default_day,at,1) : std::nullopt;
                     // A region's environment arriving after it blends from what is drawn here.
                     shown_sky=sky;shown_water.reset();blend_from_sky.reset();blend_from_water.reset();
+                    constexpr std::array<std::string_view,4> preset_names{"Sunrise","Midday","Sunset","Midnight"};
+                    report(Source::preset,preset_names[std::size_t(*preset)%preset_names.size()],at,0,0);
                     return sky ? drawn(*sky) : lighting::preset_environment(*preset);
                 }
                 const auto region=environment_reply ? session::Session::RegionEnvironment{1,environment_reply,"captured reply"} :
@@ -4408,11 +4554,17 @@ int main(int argc, char** argv)
                     if (auto sky=environment::sample_sky(*default_day,graphics.day_position ? *graphics.day_position : scene_day.value_or(.5f),1)) {
                         if(!graphics.day_position && test_scene && test_scene->sun)sky->sun_rotation=compass_sun((*test_scene->sun)[0],(*test_scene->sun)[1]);
                         shown_sky=sky;shown_water.reset();blend_from_sky.reset();blend_from_water.reset();
+                        report(Source::default_day,default_day->name,graphics.day_position ? *graphics.day_position : scene_day.value_or(.5f),
+                            environment::default_day_length,environment::default_day_offset);
                         return drawn(*sky);
                     }
                 if (!region.value && ui) ui->follow_day_position(.5f);
                 // Plain midday is no sky to blend from: the next region's environment shows at once.
-                if (!region.value) {shown_sky.reset();shown_water.reset();blend_from_sky.reset();blend_from_water.reset();return lighting::midday_environment();}
+                if (!region.value) {
+                    shown_sky.reset();shown_water.reset();blend_from_sky.reset();blend_from_water.reset();
+                    report(Source::midday,{},std::nullopt,0,0);
+                    return lighting::midday_environment();
+                }
                 const auto& value=*region.value;
                 const double now=world_frozen ? frozen_day : std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
                 const float position=graphics.day_position ? *graphics.day_position : day_position_override ? *day_position_override : environment::day_position(now,value.day_length,value.day_offset);
@@ -4426,19 +4578,11 @@ int main(int argc, char** argv)
                               << " s, offset " << value.day_offset << " s, position " << position << '\n';
                     if (water) std::cout << "Region water: fog colour " << water->fog_color[0] << ' ' << water->fog_color[1] << ' ' << water->fog_color[2]
                                          << ", density " << water->fog_density << '\n';
-                    blend_from_sky=shown_sky;blend_from_water=shown_water;blend_start=now_steady;
+                    if (!released) {blend_from_sky=shown_sky;blend_from_water=shown_water;blend_start=now_steady;blend_seconds=5;}
                 }
-                if (sky && blend_from_sky) {
-                    const float t=std::chrono::duration<float>(now_steady-blend_start).count()/5.f;
-                    if (t<1) sky=environment::blend(*blend_from_sky,*sky,t); else blend_from_sky.reset();
-                }
-                if (water && blend_from_water) {
-                    const float t=std::chrono::duration<float>(now_steady-blend_start).count()/5.f;
-                    if (t<1) water=environment::blend(*blend_from_water,*water,t); else blend_from_water.reset();
-                }
-                shown_sky=sky;shown_water=water;
-                if (water) region_water=RegionWater{water->fog_color,water->fog_density,water->underwater_fog_mod,water->fresnel_scale,water->fresnel_offset,
-                    water->scale_above,water->scale_below,water->blur_multiplier,water->normal_scale,water->wave1_direction,water->wave2_direction};
+                settle(sky,water);
+                report(region.source=="parcel" ? Source::parcel : region.source=="default day" ? Source::default_day : Source::region,value.day.name,position,
+                    value.day_length,value.day_offset);
                 if (!sky) return lighting::midday_environment();
                 return drawn(*sky);
             };
@@ -4565,7 +4709,7 @@ int main(int argc, char** argv)
                     MsgWaitForMultipleObjectsEx(0,nullptr,100,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
                     previous = Clock::now(); continue;
                 }
-                if (window.resized) { renderer.resize(window.width,window.height); window.resized = false; }
+                if (window.resized && renderer.resize(window.width,window.height)) window.resized = false;
                 // Frame generation reads what temporal antialiasing leaves; it remakes the swap chain when it changes.
                 renderer.set_frame_generation(graphics.frame_generation && (graphics.temporal_aa || graphics.resolution_scaling || graphics.dlss),
                     graphics.frame_generator>=2 ? unsigned(graphics.frame_generator)-1 : 0);
@@ -4699,7 +4843,7 @@ int main(int argc, char** argv)
                         for(const auto& anchor:avatar_frame.nameplates)if(anchor.id!=self_id)others.push_back(anchor);
                         ui->set_nameplates(others,camera,window.width,window.height,self_id);
                     } else ui->set_nameplates(avatar_frame.nameplates,camera,window.width,window.height,self_id);
-                    ui->set_radar(avatar_frame.nameplates,camera,self_id);
+                    ui->set_radar(avatar_frame.nameplates,camera,self_id,typing_avatars);
                     // Area Search: the roots within its radius of the avatar (the camera until it has a nameplate), once a second.
                     if(ui->area_search_scan_due()) {
                         DirectX::XMFLOAT3 center=camera.position;
@@ -4735,10 +4879,11 @@ int main(int argc, char** argv)
                         app_metrics.app_hover_ms=elapsed_ms(hover_start);
                     }
                     app_metrics.app_view_ms=view_ms+elapsed_ms(feed_start);
-                    ui->set_graphics_support(renderer.graphics_support()); // DLSS can turn out unavailable once it is first tried
+                    ui->set_graphics_support(renderer.graphics_support(),!frame_limit); // DLSS can turn out unavailable once it is first tried
                     // With the render thread the layout part runs beside the draw (below).
                     for(const auto& url:std::exchange(window.opened_urls,{}))ui->open_url(url);
-                    ui->update(window.width,window.height,diagnostics,profile,!render_overlap);
+                    // A resize the renderer has put off (Renderer::resize): the interface keeps the size it is drawn at.
+                    ui->update(window.resized ? renderer.width() : window.width,window.resized ? renderer.height() : window.height,diagnostics,profile,!render_overlap);
                     renderer.set_shadow_mode(graphics.sun_shadows ?
                         (shadow_mode==shadows::Mode::depth_only ? shadows::Mode::depth_only : shadows::Mode::on) : shadows::Mode::off);
                 };
@@ -5169,7 +5314,7 @@ int main(int argc, char** argv)
                 const FrameLighting scene_lighting{frame_environment(graphics.time_of_day),scene_lights,scene_probes,world_scene.epoch(),world_scene.active(),world_scene.static_scene_revision(),graphics.automatic_exposure,graphics.reflection_probes,water_level,graphics.water,graphics.temporal_aa || graphics.resolution_scaling || graphics.dlss,graphics.taa_sharpen,graphics.bloom,graphics.ambient_occlusion,graphics.shadows.contact,
                     graphics.skin,graphics.volumetric_fog,sky_handles(sky_textures.update(sky_images,renderer,assets)),
                     probe_refresh_hold,frame_clouds(elapsed),
-                    graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) ? graphics.resolution_scale : 1.f,graphics.screen_gi,graphics.screen_reflections,graphics.rez,water_wakes,graphics.depth_of_field,region_water,graphics.hair,graphics.motion_blur};
+                    graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) && !(ui && ui->photo_full_resolution()) ? graphics.resolution_scale : 1.f,graphics.screen_gi,graphics.screen_reflections,graphics.rez,water_wakes,graphics.depth_of_field,region_water,graphics.hair,graphics.motion_blur};
                 app_metrics.app_lighting_ms=elapsed_ms(lighting_start);
                 if (profile) {
                     const auto collect_start=stamp();
@@ -5275,6 +5420,12 @@ int main(int argc, char** argv)
                     pixels=renderer.draw(render_instances,
                                          camera,elapsed,delta*1000.,take_capture,vsync,ui.get(),mesh_capture || (agent_picture && !*agent_picture) || parting || photo_shot,
                                          world_scene.active() ? &scene_lighting : nullptr,now);
+                    // Where a slow start went: the window, the renderer, everything up to the loop, and the first frame.
+                    if(!frame && !frame_limit) {
+                        const auto progress=renderer.pipeline_progress();
+                        std::cout << std::format("Startup: first frame {:.2f} s after launch (window {:.2f}, renderer {:.2f}, interface {:.2f}, loop {:.2f})",since_launch(),window_shown,renderer_made,interface_made,loop_started)
+                                  << (progress ? std::format(", pipelines {} of {} built",progress->first,progress->second) : std::string()) << std::endl;
+                    }
                 };
                 // The simulation step for the particles the next frame draws (see where they are placed, above).
                 const auto simulate_particles=[&] {
@@ -5580,7 +5731,7 @@ int main(int argc, char** argv)
                              << ",\"texture_too_large\":" << texture_stats.too_large << ",\"texture_unavailable\":" << texture_stats.unavailable
                              << ",\"texture_overflow\":" << texture_stats.overflow << ",\"texture_decode_us\":" << texture_stats.decode_us
                              << ",\"texture_max_decode_us\":" << texture_stats.max_decode_us
-                             << ",\"texture_compressed\":" << texture_stats.compressed << ",\"texture_compress_us\":" << texture_stats.compress_us
+                             << ",\"texture_compressed\":" << texture_stats.compressed << ",\"texture_compressed_bc1\":" << texture_stats.compressed_bc1 << ",\"texture_compress_us\":" << texture_stats.compress_us
                              << ",\"texture_compressed_saved_bytes\":" << texture_stats.compressed_saved_bytes
                              << ",\"asset_disk_hits\":" << disk.hits << ",\"asset_disk_misses\":" << disk.misses
                              << ",\"asset_shared_fetches\":" << disk.shared << ",\"asset_disk_writes\":" << disk.writes

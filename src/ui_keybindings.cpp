@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "ui_elements.h"
+#include "environment_control.h"
 #include <RmlUi/Core.h>
 #include <algorithm>
 #include <string>
@@ -72,9 +73,10 @@ void Ui::bind_keys(Keymap& keymap) {
 
     add("world.home","Teleport home","World",{'H',ctrl|shift},Scope::global,ready,[this]{teleport_home();});
     // Second Life's World > Environment shortcuts.
-    add("environment.region","Region","Environment",{'X',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(std::nullopt,true);});
+    add("environment.region","Shared","Environment",{'X',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(std::nullopt,true);});
     add("environment.sunrise","Sunrise","Environment",{'O',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::sunrise,true);});
     add("environment.midday","Midday","Environment",{'Y',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::midday,true);});
+    add("environment.midday_legacy","Midday (Legacy)","Environment",{'T',ctrl|shift},Scope::global,ready,[this]{environment().apply_local_asset(std::string(environment::Control::legacy_midday_asset),environment::Kind::sky,"Midday (Legacy)");});
     add("environment.sunset","Sunset","Environment",{'N',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::sunset,true);});
     add("environment.midnight","Midnight","Environment",{'Z',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::midnight,true);});
 

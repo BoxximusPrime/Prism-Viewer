@@ -171,7 +171,13 @@ void Inventory::undo_change_locked(const Change& c) {
         if (c.folder) {if (auto f=folders_.find(c.id);f!=folders_.end() && f->second.favorite==c.now) {f->second.favorite=c.was;index_favorite_locked(c.id,c.was);}}
         else if (auto i=items_.find(c.id);i!=items_.end() && i->second.favorite==c.now) {i->second.favorite=c.was;index_favorite_locked(c.id,c.was);}
         break;
-    case Change::terms: if (auto i=items_.find(c.id);i!=items_.end() && same_terms(i->second,c.terms_after)) copy_terms(c.item,i->second); break;
+    case Change::terms:
+        if (auto i=items_.find(c.id);i!=items_.end()) {
+            if (same_terms(i->second,c.terms_after)) copy_terms(c.item,i->second);
+            // The agent's own rights, which only a masks edit changes.
+            if (i->second.base_mask==c.terms_after.base_mask && i->second.owner_mask==c.terms_after.owner_mask) {i->second.base_mask=c.item.base_mask;i->second.owner_mask=c.item.owner_mask;}
+        }
+        break;
     case Change::remove_item:
         if (!items_.contains(c.id) && folders_.contains(c.item.parent)) {
             items_.emplace(c.id,c.item); child_items_[c.item.parent].push_back(c.id); invalidate_folder_date_locked(c.item.parent);
