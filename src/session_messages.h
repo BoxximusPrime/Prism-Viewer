@@ -301,7 +301,7 @@ struct DirectMessage {
     Kind kind=Kind::message;
     Uuid invitation{};   // inventory_offered: the offer's transaction id
     bool offline=false;
-    std::vector<std::uint8_t> bucket; // inventory_offered: the asset type, then the item's id
+    std::vector<std::uint8_t> bucket; // inventory_offered: per entry, the asset type, then the id; a folder comes first
     bool automatic=false; // a message the other viewer sent by itself (dialog 20); never answered by itself in turn
 };
 struct Notification {

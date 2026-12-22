@@ -623,7 +623,10 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
                 notification_acks.emplace(sequence,response->token);
             }
             if (callbacks.outgoing_dm) if (auto message=callbacks.outgoing_dm()) {
-                auto packet=direct_message(identity,*message); if (!packet || !send_packet(std::move(*packet))) co_return CircuitResult::network;
+                // One that can't be written is dropped: it is no fault of the connection.
+                auto packet=direct_message(identity,*message);
+                if (!packet) std::fprintf(stderr,"Direct message dropped: kind %u, %zu-byte text, %zu-byte bucket could not be written\n",unsigned(message->kind),message->message.size(),message->bucket.size());
+                else if (!send_packet(std::move(*packet))) co_return CircuitResult::network;
             }
             if (!teleport && callbacks.outgoing_friend_presence) if (auto peer=callbacks.outgoing_friend_presence())
                 if (!send_packet(friend_presence_request(identity,*peer))) co_return CircuitResult::network;

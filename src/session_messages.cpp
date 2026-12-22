@@ -756,7 +756,8 @@ std::optional<Packet> direct_message(const CircuitIdentity& id,const DirectMessa
     }
     const bool typing=message.kind==DirectMessage::Kind::typing_start || message.kind==DirectMessage::Kind::typing_stop;
     const bool offer=message.kind==DirectMessage::Kind::inventory_offered;
-    if(offer && (message.bucket.size()!=17 || message.invitation==Uuid{}))return {};
+    // An offer's bucket is a type byte and an id per entry: one for an item; a folder, then all it holds, for a folder.
+    if(offer && (message.bucket.empty() || message.bucket.size()%17 || message.bucket.size()>42*17 || message.invitation==Uuid{}))return {};
     if(!typing && !friendship && !offer && message.kind!=DirectMessage::Kind::message && message.kind!=DirectMessage::Kind::teleport_request && message.kind!=DirectMessage::Kind::teleport_declined)return {};
     Writer w; identity(w,id); w.u8(0); w.uuid(message.peer); w.u32(0); w.uuid({}); w.vec({});
     w.u8(0); w.u8(message.automatic && message.kind==DirectMessage::Kind::message ? 20 : std::uint8_t(message.kind));
@@ -765,7 +766,7 @@ std::optional<Packet> direct_message(const CircuitIdentity& id,const DirectMessa
     w.uuid((typing || message.kind==DirectMessage::Kind::message)?conversation:message.invitation); w.u32(0); w.u8(std::uint8_t(message.name.size()+1)); w.bytes.insert(w.bytes.end(),message.name.begin(),message.name.end()); w.u8(0);
     auto length=std::uint16_t(message.message.size()+1); w.u8(std::uint8_t(length)); w.u8(std::uint8_t(length>>8));
     w.bytes.insert(w.bytes.end(),message.message.begin(),message.message.end()); w.u8(0);
-    if(offer) {w.u8(std::uint8_t(message.bucket.size()));w.u8(0);w.bytes.insert(w.bytes.end(),message.bucket.begin(),message.bucket.end());}
+    if(offer) {const auto size=std::uint16_t(message.bucket.size());w.u8(std::uint8_t(size));w.u8(std::uint8_t(size>>8));w.bytes.insert(w.bytes.end(),message.bucket.begin(),message.bucket.end());}
     else {w.u8(1); w.u8(0); w.u8(0);}
     w.u32(0); w.u8(0);
     return packet({Frequency::low,254},true,std::move(w));
