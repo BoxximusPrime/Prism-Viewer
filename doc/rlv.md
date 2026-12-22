@@ -3,7 +3,8 @@
 Scripted objects the agent owns give the viewer commands with `llOwnerSay("@...")`. Prism follows RLVa, because that is
 what most people's viewers run and what scripts are tested on. What each command means is in
 [rlv-reference.md](rlv-reference.md) and [rlva-reference.md](rlva-reference.md), both written from public documentation.
-**No other viewer's source is read or copied for this feature.** The previous viewer (`E:\BoxxyViewer`) has no RLV.
+The second rests mostly on a site that was itself made by reading Firestorm's source: what commands do was taken from it,
+no code. **No other viewer's source is read or copied for this feature.** The previous viewer (`E:\BoxxyViewer`) has no RLV.
 
 Off by default: Settings > General > RLV. While it is off, commands are ordinary chat and nothing answers, so scripts
 see a viewer without RLV. Switching it off drops every restriction at once.
@@ -75,7 +76,9 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | Free text with a friend request | Left out when `sendim`, `startim` or `recvim` covers that person |
 | Offers while the agent was offline | Never accepted by `accepttp` or `accepttprequest` |
 | Teleport offers under `showloc` | To exceptions of `tplure`, and friends online who let the agent see them on the map (RLVa) |
-| `acceptpermission`, and an object the scene does not have yet | Its request to attach waits for it up to 10 s, then is shown: one just rezzed often asks first |
+| Whose requests `acceptpermission` grants | Only those of the agent's own objects that are not worn, for controls as for attaching (RLVa grants controls to any object). What is worn or sat on is granted by the region and never asks; a stranger's object that wants the movement keys is the person's to answer |
+| `acceptpermission`, and an object the scene does not have yet | Its request waits for it up to 10 s, then is shown: one just rezzed often asks first |
+| How much of a frame commands may take | 4 ms, one message at least; the rest waits in order. Switching RLV off drops what waits. An object with 512 messages waiting loses its next ones |
 | `accepttprequest` | One offer to a person in 10 s; more requests in that time are dropped. A request that no offer could be sent for is shown |
 | `denypermission` | Refuses a request that has controls or attaching in it, whole; any other is asked |
 | Too many listeners | `@notify` is held 16 times by an object and 64 in all, and one message causes at most 1024 lines |

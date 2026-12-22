@@ -10,6 +10,10 @@ namespace prism {
 namespace {
 // After a teleport, a crossing or a login, objects take a while to arrive: none is missed until then.
 constexpr auto arriving=std::chrono::seconds(10);
+// What scripts may take of a frame. A query over a large #RLV takes milliseconds, and a script can send thousands: the
+// rest waits, in order, so that the person can always switch it off.
+constexpr auto frame_share=std::chrono::milliseconds(4);
+constexpr auto redraw_every=std::chrono::milliseconds(250);
 }
 
 void Ui::set_rlv(rlv::Engine* engine,rlv::Parts* parts,RlvAccess access) {
@@ -41,9 +45,10 @@ void Ui::apply_rlv() {
     if(!rlv_ || on==rlv_->enabled())return;
     if(session_) {
         session_->set_script_commands(on);
-        // What was said while it was on is a command still.
-        if(!on)feed_rlv(std::chrono::steady_clock::now());
+        // What still waits is dropped: everything is let go of now, however much a script had to say.
+        if(!on)session_->poll_script_commands();
     }
+    rlv_lines_.clear();
     rlv_->set_enabled(on);
     if(!on && rlv_parts_)rlv_parts_->reset();
     if(!on){update_rlv_names(std::chrono::steady_clock::now());update_rlv_view();} // nothing asks for them again while it is off
@@ -52,7 +57,7 @@ void Ui::apply_rlv() {
 // A logout, a lost connection or a new login. Not a teleport: what is held stays held.
 void Ui::reset_rlv() {
     if(!rlv_)return;
-    rlv_unseen_.clear();
+    rlv_unseen_.clear();rlv_lines_.clear();
     rlv_->reset();
     if(rlv_parts_)rlv_parts_->reset();
 }
@@ -61,10 +66,13 @@ void Ui::reset_rlv() {
 // service_session shows any.
 void Ui::feed_rlv(std::chrono::steady_clock::time_point now) {
     bool chat=false;
-    for(auto& line:session_->poll_script_commands()) {
+    if(rlv_lines_.empty())rlv_lines_=session_->poll_script_commands();
+    const auto began=std::chrono::steady_clock::now();
+    while(!rlv_lines_.empty() && std::chrono::steady_clock::now()-began<frame_share) {
+        const auto line=std::move(rlv_lines_.front());rlv_lines_.pop_front(); // out first: running it may clear them
         if(rlv_->message(line.source,line.name,line.message))continue;
         if(chat_observer_)chat_observer_(line);
-        append_chat(std::move(line),now);chat=true;
+        append_chat(line,now);chat=true;
     }
     if(chat)render_chat();
 }
@@ -78,11 +86,12 @@ void Ui::update_rlv(std::chrono::steady_clock::time_point real_now) {
         if(!here || session_->teleporting())rlv_paused_until_=now+arriving;
         rlv_->set_presence_paused(now<rlv_paused_until_);
         // Once #RLV and the outfit are loaded (or have taken too long), what objects said at login is acted on.
-        if(!rlv_->ready() && here && (!rlv_parts_ || rlv_parts_->wardrobe.folders_ready(now)))rlv_->set_ready(true);
+        if(!rlv_->ready() && here && (!rlv_parts_ || rlv_parts_->wardrobe.folders_ready(now)))rlv_->set_ready(true,frame_share);
         feed_rlv(real_now);
         // What the person blocked can no longer let go of anything itself, so what it holds goes with it.
         if(const auto blocks=session_->block_revision();blocks!=rlv_blocks_) {
             rlv_blocks_=blocks;
+            std::erase_if(rlv_lines_,[this](const session::LocalChat& line) {return session_->blocked_object(line.source,line.name);});
             rlv_->forget([this](const session::Uuid& object,const std::string& name) {return session_->blocked_object(object,name);});
         }
     }
@@ -91,7 +100,7 @@ void Ui::update_rlv(std::chrono::steady_clock::time_point real_now) {
     update_rlv_chat();
     update_rlv_names(real_now);
     update_rlv_view();
-    if(restrictions_open_ && restrictions_shown_!=rlv_->revision())render_restrictions();
+    if(restrictions_open_ && restrictions_shown_!=rlv_->revision() && real_now-restrictions_drawn_>=redraw_every)render_restrictions();
 }
 
 void Ui::open_restrictions() {
@@ -103,7 +112,7 @@ void Ui::open_restrictions() {
 
 void Ui::render_restrictions() {
     const auto encode=[](const std::string& text) {return Rml::StringUtilities::EncodeRml(text);};
-    restrictions_shown_=rlv_ ? rlv_->revision() : 0;
+    restrictions_shown_=rlv_ ? rlv_->revision() : 0;restrictions_drawn_=std::chrono::steady_clock::now();
     std::map<session::Uuid,std::string> entries;
     if(rlv_)for(const auto& entry:rlv_->entries())entries[entry.object]+="<div class=\"restrictions-entry\">"+encode(entry.text())+"</div>";
     std::string rml;

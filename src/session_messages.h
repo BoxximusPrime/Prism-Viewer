@@ -152,8 +152,8 @@ std::vector<std::pair<Uuid,std::string>> read_group_names(const Packet&);
 struct AgentGroup {Uuid id{},insignia{};std::string name;std::uint64_t powers=0;std::int64_t contribution=0;bool accept_notices=true,list_in_profile=true;bool operator==(const AgentGroup&) const = default;};
 inline constexpr std::uint64_t group_power_deed=1ull<<36,group_power_manipulate=1ull<<38,group_power_set_sale=1ull<<39;
 std::optional<std::vector<AgentGroup>> read_agent_groups(const Value& body);
-// AgentDataUpdate: the agent's active group (null for none) and the title shown in it. AgentDataUpdateRequest asks for one.
-struct AgentData {Uuid active_group{};std::string title,group_name;std::uint64_t powers=0;};
+// AgentDataUpdate: the agent's active group (null for none; `known` once one has arrived) and the title shown in it. AgentDataUpdateRequest asks for one.
+struct AgentData {Uuid active_group{};std::string title,group_name;std::uint64_t powers=0;bool known=false;};
 std::optional<AgentData> read_agent_data(const Packet&,const CircuitIdentity&);
 Packet agent_data_request(const CircuitIdentity&);
 // DeRezObject destinations (EDeRezDestination) for ObjectEdit::Kind::remove.

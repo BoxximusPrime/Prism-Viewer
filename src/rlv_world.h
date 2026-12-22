@@ -134,6 +134,7 @@ private:
     void keep_group(Clock::time_point now);
     void sit_on_ground();
     Uuid active_group() const;
+    bool group_known() const; // "none" is the group, and not that the region has yet to say
     std::vector<session::AgentGroup> groups() const;
     bool activate(const Uuid& group);
     Engine& engine_;

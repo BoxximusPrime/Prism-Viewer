@@ -198,10 +198,11 @@ request bob
 request alice
 collar @clear
 
-# ---- Only controls, and attaching an object of the agent's that is not worn; never with anything else in the request.
+# ---- Only controls and attaching, for an object of the agent's that is not worn; never with anything else in the request.
 print -- permissions
 collar @acceptpermission=add
 permission controls
+permission controls own
 permission attach
 permission attach own
 permission controls,attach own

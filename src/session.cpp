@@ -3249,9 +3249,10 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         if (chat.source_type==1 && blocks_text(chat.source)) return;
         if (chat.source_type==2 && (blocks_text(chat.source,chat.name) || blocks_text(chat.owner))) return;
         // llOwnerSay("@..."): RLV's, while it is on. One that finds the queue full (the viewer stopped for long) is lost,
-        // never an older one: a @clear that was heard still counts.
+        // never an older one: a @clear that was heard still counts. An object that floods it loses its own, not the others'.
         if (chat.source_type==2 && chat.type==8 && script_commands_ && rlv::Engine::is_command(chat.message)) {
-            if (script_commands_in_.size()<4096) script_commands_in_.push_back(std::move(chat));
+            if (script_commands_in_.size()<4096 && (script_commands_in_.size()<512 || std::ranges::count(script_commands_in_,chat.source,&LocalChat::source)<512))
+                script_commands_in_.push_back(std::move(chat));
             return;
         }
         if (chat_in_.size()>=128) chat_in_.pop_front();
@@ -3595,7 +3596,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
     };
     callbacks.incoming_agent_data = [&](AgentData data) {
         std::lock_guard lock(mutex_);
-        agent_data_=std::move(data);
+        agent_data_=std::move(data);agent_data_.known=true;
     };
     callbacks.incoming_group_names = [&](std::vector<std::pair<Uuid,std::string>> names) {
         std::lock_guard lock(mutex_);

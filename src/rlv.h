@@ -174,8 +174,9 @@ public:
     // ready is off again and presence paused.
     void reset();
     // Commands wait until the viewer can act on them (login, inventory's folders), and run in the order they came.
-    // @version and its kin, @getblacklist and @getcommand are answered at once. Region changes do not need this.
-    void set_ready(bool);
+    // @version and its kin, @getblacklist and @getcommand are answered at once. Region changes do not need this. What waited
+    // runs for `limit` at most (one message always): where that is not all of it, it is not ready yet; ask again next frame.
+    void set_ready(bool,Clock::duration limit=Clock::duration::max());
     bool ready() const {return ready_;}
 
     // ---- Commands

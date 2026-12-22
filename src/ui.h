@@ -1114,6 +1114,8 @@ private:
     bool restrictions_open_=false;
     std::uint64_t rlv_blocks_=0; // the block list's revision the engine knows of
     std::uint64_t restrictions_shown_=0; // the engine's revision the window shows
+    std::chrono::steady_clock::time_point restrictions_drawn_{};
+    std::deque<session::LocalChat> rlv_lines_; // commands taken from the session that a frame had no time for
     std::chrono::steady_clock::time_point rlv_paused_until_{};
     void bind_restrictions(Rml::ElementDocument*);
     void apply_rlv();

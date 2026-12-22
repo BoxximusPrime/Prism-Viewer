@@ -436,6 +436,8 @@
   collar + acceptpermission
   collar acceptpermission=add -> ok
 > permission controls
+  ask
+> permission controls own
   accept
 > permission attach
   ask

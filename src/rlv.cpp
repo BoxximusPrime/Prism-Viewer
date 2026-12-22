@@ -344,11 +344,12 @@ void Engine::reset() {
     drop([](const Entry&) {return true;},false);
     speakers_.clear();kept_.clear();
 }
-void Engine::set_ready(bool ready) {
+void Engine::set_ready(bool ready,Clock::duration limit) {
     ready_=ready;
     if(!ready || waiting_.empty())return;
-    auto waiting=std::exchange(waiting_,{});const auto epoch=epoch_;
+    auto waiting=std::exchange(waiting_,{});const auto epoch=epoch_;const auto began=Clock::now();
     for(std::size_t i=0;i<waiting.size() && epoch==epoch_;++i) {
+        if(i && Clock::now()-began>=limit)ready_=false;
         if(!ready_) {waiting_.insert(waiting_.begin(),std::make_move_iterator(waiting.begin()+std::ptrdiff_t(i)),std::make_move_iterator(waiting.end()));return;}
         speakers_[waiting[i].object].name=waiting[i].name;
         run_message(waiting[i].object,waiting[i].text);

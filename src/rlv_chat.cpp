@@ -124,6 +124,6 @@ Answer permission_answer(const Engine& engine,const session::Notification& reque
     constexpr auto both=permission_controls|permission_attach;
     if(engine.held(B::denypermission))return request.questions&both ? Answer::refuse : Answer::ask;
     if(!engine.held(B::acceptpermission) || !request.questions || (request.questions&~both))return Answer::ask;
-    return request.questions&permission_attach && !own_unworn ? Answer::ask : Answer::accept;
+    return own_unworn ? Answer::accept : Answer::ask;
 }
 }

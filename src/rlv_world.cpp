@@ -67,7 +67,7 @@ WorldActions::WorldActions(Engine& engine,Access access):engine_(engine),access_
         if(!change.added || !change.entry.restricts())return;
         if(b==B::fly)land_=true;
         if(b==B::edit || ((b==B::rez || b==B::interact) && !may_build()))leave_build_=true;
-        if(b==B::setgroup && !kept_group_)kept_group_=active_group();
+        if(b==B::setgroup && !kept_group_ && group_known())kept_group_=active_group();
     });
     // What came of the whole message, before anything else of this frame: "@sit:<id>=force,unsit=n" sits first.
     engine_.on_message_end([this] {if(changed_)apply();});
@@ -404,6 +404,10 @@ Uuid WorldActions::active_group() const {
     if(offline_)return offline_->group;
     auto* session=online();return session ? session->agent_data().active_group : Uuid{};
 }
+bool WorldActions::group_known() const {
+    if(offline_)return true;
+    auto* session=online();return session && session->agent_data().known;
+}
 std::vector<session::AgentGroup> WorldActions::groups() const {
     if(offline_)return offline_->groups;
     auto* session=online();return session ? session->groups() : std::vector<session::AgentGroup>{};
@@ -464,6 +468,7 @@ bool WorldActions::group_reply(const session::GroupReply& reply) {
 }
 void WorldActions::keep_group(Clock::time_point now) {
     if(!engine_.present(B::setgroup)) {kept_group_.reset();return;}
+    if(!group_known())return;
     const auto active=active_group();
     if(!kept_group_)kept_group_=active;
     // Joining a group makes it the active one: the held one comes back.

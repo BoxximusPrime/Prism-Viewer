@@ -114,14 +114,13 @@ bool Ui::rlv_answers(Notice& request) {
     if((request.questions&rlv::permission_teleport) && rlv_->held(Behaviour::tploc) && !(request.questions&=~rlv::permission_teleport)) {
         response.notification=request;return session_->respond_notification(std::move(response));
     }
-    const bool attach=(request.questions&rlv::permission_attach)!=0;
-    const auto answer=rlv::permission_answer(*rlv_,request,attach && rlv_access_.own_unworn && rlv_access_.own_unworn(request.sender).value_or(false));
+    const auto answer=rlv::permission_answer(*rlv_,request,rlv_access_.own_unworn && rlv_access_.own_unworn(request.sender).value_or(false));
     if(answer==rlv::Answer::ask)return false;
     response.notification=request;response.accept=answer==rlv::Answer::accept;
     return session_->respond_notification(std::move(response));
 }
 bool Ui::rlv_unseen(const Notice& request) const {
-    return (request.questions&rlv::permission_attach) && rlv::permission_answer(*rlv_,request,true)==rlv::Answer::accept &&
+    return rlv::permission_answer(*rlv_,request,true)==rlv::Answer::accept &&
         rlv_access_.own_unworn && !rlv_access_.own_unworn(request.sender).has_value();
 }
 // Asks again about the requests of objects that were not in the scene: answered, still waiting, or the person's to answer.
