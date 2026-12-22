@@ -30,15 +30,17 @@ void Ui::bind_environment(Rml::ElementDocument* document) {
     services.confirm=[this](const std::string& title,const std::string& message,const std::string& label,std::function<void()> confirm) {confirm_action(title,message,label,std::move(confirm));};
     // In photo mode both are for its pictures only, like its own buttons: nothing is saved, and leaving puts the sky back.
     services.preset=[this](std::optional<lighting::Preset> preset) {
+        if(!choose_environment())return;
         if(!photo_document_) {set_time_of_day(preset,true);return;}
         hold_photo_environment();set_day_position(std::nullopt);photo_.shared=false;set_time_of_day(preset,false);show_photo_values();
     };
     services.use_shared=[this] {
+        if(!choose_environment())return;
         if(!photo_document_) {environment_control_->clear_local();set_time_of_day(std::nullopt,true);return;}
         hold_photo_environment();environment_control_->clear_local();
         set_day_position(std::nullopt);photo_.shared=true;set_time_of_day(std::nullopt,false);show_photo_values();
     };
-    services.real_time=[this] {set_day_position(std::nullopt);};
+    services.real_time=[this] {if(choose_environment())set_day_position(std::nullopt);};
     services.edit_item=[this](const environment::Item& item) {environment_editor_->open_item(item);};
     services.edit_new=[this](environment::Kind kind) {environment_editor_->open_new(kind);};
     services.edit_shared=[this](environment::SharedChange::Target target) {environment_editor_->open_shared(target);};
@@ -108,6 +110,7 @@ void Ui::update_environment() {
 }
 
 void Ui::open_environment(std::optional<int> tab) {
+    if(environment_control_ && environment_control_->locked()) {refuse_rlv("Environment");return;}
     time_visible_=true;apply_settings();
     environment_window_->open(tab ? std::optional(EnvironmentWindow::Tab(*tab)) : std::nullopt);
 }
@@ -120,7 +123,8 @@ bool Ui::open_environment_item(const std::string& inventory_id) {
     if(!environment_control_)return false;
     const auto* item=environment_control_->item(inventory_id);
     if(!item)return false;
-    environment_editor_->open_item(*item);
+    if(environment_control_->locked())refuse_rlv("Environment");
+    else environment_editor_->open_item(*item);
     return true;
 }
 
@@ -136,6 +140,7 @@ void Ui::environment_notice(std::string message) {
 
 void Ui::environment_item_action(const std::string& action,const std::string& inventory_id) {
     if(!environment_control_ || !inventory_model_)return;
+    if(environment_control_->locked()) {refuse_rlv("Environment");return;}
     const auto resolved=inventory_model_->resolve_item(inventory_id);
     const auto* item=resolved ? environment_control_->item(resolved->id) : nullptr;
     if(!item) {
@@ -148,6 +153,7 @@ void Ui::environment_item_action(const std::string& action,const std::string& in
     confirm_action(region ? "Apply to Region" : "Apply to Parcel",
         "Show \""+item->name+"\" to everyone on this "+(region ? "region" : "parcel")+"?",region ? "Apply to Region" : "Apply to Parcel",
         [this,copy,region,land=environment_land()] {
+            if(environment_control_->locked()) {refuse_rlv("Environment");return;} // since the question was asked
             if(!land.holds(region,environment_land())) {environment_notice(region ? "You left the region" : "You left the parcel");return;}
             // No track: a sky or water becomes the whole environment, as in the old viewer.
             environment::SharedChange change;change.target=region ? environment::SharedChange::Target::region : environment::SharedChange::Target::parcel;

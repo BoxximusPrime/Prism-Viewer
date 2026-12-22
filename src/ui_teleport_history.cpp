@@ -71,6 +71,7 @@ void Ui::render_teleport_history() {
 
 void Ui::open_teleport_history() {
     auto& h=teleport_history_;
+    if(place_hidden()){refuse_rlv("Teleport History");return;}
     h.open=true;h.status.clear();
     auto* window=static_cast<UiWindow*>(kept_element("teleport-history"));
     window->SetOpen(true);window->Activate();
@@ -104,6 +105,7 @@ void Ui::update_teleport_history() {
     if(teleporting && !h.was_teleporting){h.before_region=region_name_;h.before_position=region_position_;h.arrival.reset();}
     if(!teleporting && h.was_teleporting){h.arrival=now;h.arrival_teleport=true;}
     h.was_teleporting=teleporting;
+    if(place_hidden())h.arrival.reset(); // the history would tell afterwards where they were (RLV)
     if(h.arrival && !teleporting && !region_name_.empty() && region_position_ && now-*h.arrival>=std::chrono::seconds(1)) {
         const auto parcel=session_->parcel_name();
         if(!parcel.empty() || now-*h.arrival>=std::chrono::seconds(5)) {

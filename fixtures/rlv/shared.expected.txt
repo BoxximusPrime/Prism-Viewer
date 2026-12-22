@@ -1,0 +1,832 @@
+-- without a #RLV
+> shared collar getinv
+  no answer
+> shared collar attach:outfits
+  option
+> shared collar detachthis:outfits=n
+  option
+> folder
+> shared collar getinv
+  ""
+> shared collar getinvworn
+  "|00"
+-- the tree
+> item object stray (chest)
+> item object .secret/inside/hidden hat (skull)
+> item object ~gift/gift box (spine)
+> item object +Extras/Charms/charm (left hand)
+> item object Cuffs/cuff left (l forearm)
+> item object,nomod Cuffs/.(r forearm)/cuff right
+> item object Cuffs/.(chest)/plate one
+> item object Cuffs/.(chest)/plate two
+> item object Cuffs/.(nostrip)/seal (neck)
+> item object Cuffs/Chains/chain (spine)
+> item shirt Outfits/Blue/blue shirt
+> item pants Outfits/Blue/blue pants
+> item gesture Outfits/Blue/wave
+> item object Outfits/Blue/blue hat (skull)
+> item skirt Outfits/Blue Dress/dress
+> item shirt Outfits/Red/red shirt
+> item shirt Outfits/Red/red overshirt
+> item shape Outfits/Red/red shape
+> item object Outfits/Red/red shoe (left foot)
+> item object Outfits/Red/red thing
+> item object Outfits/Red/.old/old boot (right foot)
+> folder Shoes
+> item object a\b/slashed (nose)
+> folder a\b/under
+> item object /Toys/ball
+-- listing and paths
+> shared collar getinv
+  "+Extras,Cuffs,Outfits,Shoes,~gift"
+> shared collar getinv:
+  "+Extras,Cuffs,Outfits,Shoes,~gift"
+> shared collar getinv:outfits
+  "Blue,Blue Dress,Red"
+> shared collar getinv:OUTFITS//red/
+  ""
+> shared collar getinv:nowhere
+  no answer
+> shared collar getinv:shoe
+  ""
+> shared collar getinv:cuffs/chai
+  ""
+> shared collar getinv:gift
+  no answer
+> shared collar getinv:~gift
+  ""
+> shared collar getinv:secret
+  no answer
+> shared collar getinv:.secret
+  "inside"
+> shared collar getinv:a/b
+  no answer
+> shared collar getinv:#rlv/cuffs
+  no answer
+> shared collar getinvworn:outfits/dress
+  "|10"
+-- digits
+> shared collar getinvworn
+  "|01,+Extras|01,Cuffs|11,Outfits|01,Shoes|00,~gift|10"
+> shared collar getinvworn:cuffs
+  "|11,Chains|10"
+> wear cuff left (l forearm) = l forearm
+> wear cuff right = r forearm
+> shared collar getinvworn:cuffs
+  "|21,Chains|10"
+> wear plate one = chest
+> wear plate two = chest
+> wear seal (neck) = neck
+> shared collar getinvworn:cuffs
+  "|31,Chains|10"
+> wear chain (spine) = spine
+> shared collar getinvworn:cuffs
+  "|33,Chains|30"
+> shared collar getinvworn
+  "|02,+Extras|01,Cuffs|33,Outfits|01,Shoes|00,~gift|10"
+-- searching
+> shared collar findfolder:blue
+  "Outfits/Blue"
+> shared collar findfolder:blue&&dress
+  "Outfits/Blue Dress"
+> shared collar findfolder:dress&&&&BLUE
+  "Outfits/Blue Dress"
+> shared collar findfolder:s
+  "+Extras/Charms"
+> shared collar findfolder:nowhere
+  no answer
+> shared collar findfolder:cha;|
+  no answer
+> shared collar findfolder:gift
+  no answer
+> shared collar findfolder:secret
+  no answer
+> shared collar findfolder:under
+  no answer
+> shared collar findfolder:chest
+  no answer
+> shared collar findfolder:
+  no answer
+> shared collar findfolder
+  no answer
+> shared collar findfolders:&&
+  no answer
+> shared collar findfolders:blue
+  "Outfits/Blue,Outfits/Blue Dress"
+> shared collar findfolders:cha
+  "+Extras/Charms,Cuffs/Chains"
+> shared collar findfolders:cha;|
+  "+Extras/Charms|Cuffs/Chains"
+> shared collar findfolders:cha;
+  "+Extras/Charms,Cuffs/Chains"
+> shared collar findfolders:inside
+  ".secret/inside"
+-- the path of what is worn
+> from collar cuff right
+> root clasp collar
+> shared collar getpath
+  "Cuffs"
+> shared clasp getpath
+  "Cuffs"
+> shared stranger getpath
+  no answer
+> shared stranger getpath:{clasp}
+  "Cuffs"
+> shared collar getpath:
+  no answer
+> shared collar getpath:nonsense
+  no answer
+> shared collar getpath:skull
+  no answer
+> shared collar getpath:chest
+  "Cuffs"
+> shared collar getpathnew:chest
+  "Cuffs,Cuffs"
+> wear red shirt
+> shared collar getpath:shirt
+  "Outfits/Red"
+> wear stray (chest) = chest
+> shared collar getpathnew:chest
+  "Cuffs,Cuffs"
+> remove plate one
+> remove plate two
+> shared collar getpathnew:chest
+  no answer
+> wear hidden hat (skull) = skull
+> shared collar getpath:skull
+  no answer
+> wear ball = left hand
+> shared collar getpath:left hand
+  no answer
+-- taking off
+> wear plate one = chest
+> wear plate two = chest
+> wear red overshirt
+> wear red shape
+> wear red thing = mouth
+> shared collar detach:cuffs
+  take off cuff left (l forearm)
+  take off plate one
+  take off plate two
+  take off cuff right
+> shared collar detachall:cuffs
+  take off cuff left (l forearm)
+  take off plate one
+  take off plate two
+  take off cuff right
+  take off chain (spine)
+> shared collar detach
+  take off cuff left (l forearm)
+  take off cuff right
+  take off chain (spine)
+  take off stray (chest)
+  take off hidden hat (skull)
+  take off ball
+  take off plate one
+  take off plate two
+  take off red thing
+> shared collar remattach
+  take off cuff left (l forearm)
+  take off cuff right
+  take off chain (spine)
+  take off stray (chest)
+  take off hidden hat (skull)
+  take off ball
+  take off plate one
+  take off plate two
+  take off red thing
+> shared collar detach:chest
+  take off stray (chest)
+  take off plate one
+  take off plate two
+> shared collar detach:torso
+  take off chain (spine)
+  take off stray (chest)
+  take off plate one
+  take off plate two
+> shared collar detach:shirt
+  option
+> shared collar detach:{clasp}
+  take off cuff right
+> shared collar detach:{stranger}
+  nothing
+> shared collar detach:nowhere
+  option
+> shared collar detach:
+  option
+> shared collar detachall:
+  option
+> shared collar detachall
+  option
+> shared collar detachall:chest
+  option
+> shared collar detachthis
+  take off cuff left (l forearm)
+  take off plate one
+  take off plate two
+  take off cuff right
+> shared collar detachallthis:spine
+  take off chain (spine)
+> shared collar detachthis:shirt
+  take off red overshirt
+  take off red shirt
+  take off red thing
+> shared collar detachallthis:left hand
+  nothing
+> shared collar detachthis:nose
+  nothing
+> shared stranger detachthis
+  failed
+> shared collar detachthis:cuffs
+  option
+> shared collar detachall:outfits/blue
+  gesture wave
+-- putting on, with nothing worn
+> remove cuff left (l forearm)
+> remove cuff right
+> remove plate one
+> remove plate two
+> remove seal (neck)
+> remove chain (spine)
+> remove red shirt
+> remove red overshirt
+> remove red shape
+> remove red thing
+> remove stray (chest)
+> remove hidden hat (skull)
+> remove ball
+> shared collar attach:cuffs
+  wear cuff left (l forearm), l forearm, replace
+  wear seal (neck), neck, replace
+  wear cuff right, r forearm, replace
+> shared collar attachall:cuffs
+  wear cuff left (l forearm), l forearm, replace
+  wear seal (neck), neck, replace
+  wear cuff right, r forearm, replace
+  wear chain (spine), spine, replace
+> shared collar attach:extras
+  nothing
+> shared collar attachall:extras
+  wear charm (left hand), left hand, add
+> shared collar attach:extras/charms
+  wear charm (left hand), left hand, add
+> shared collar attach:outfits/red
+  wear red overshirt, shirt, replace
+  wear red shape, shape, replace
+  wear red shirt, shirt, replace
+  wear red shoe (left foot), left foot, replace
+  wear red thing, no point, add
+> shared collar attachover:outfits/red
+  wear red overshirt, shirt, add
+  wear red shape, shape, replace
+  wear red shirt, shirt, add
+  wear red shoe (left foot), left foot, add
+  wear red thing, no point, add
+> shared collar addoutfitover:outfits/blue
+  wear blue hat (skull), skull, add
+  wear blue pants, pants, add
+  wear blue shirt, shirt, add
+  gesture wave
+> shared collar attachallover:outfits
+  wear blue hat (skull), skull, add
+  wear blue pants, pants, add
+  wear blue shirt, shirt, add
+  wear dress, skirt, add
+  wear red overshirt, shirt, add
+  wear red shape, shape, replace
+  wear red shirt, shirt, add
+  wear red shoe (left foot), left foot, add
+  wear red thing, no point, add
+  gesture wave
+> shared collar attach:cuffs/.(chest)
+  wear plate one, chest, replace
+  wear plate two, chest, replace
+> shared collar attach:.secret/inside
+  wear hidden hat (skull), skull, replace
+> shared collar attachall:.secret
+  wear hidden hat (skull), skull, replace
+> shared collar attachall:~gift
+  wear gift box (spine), spine, replace
+> shared collar attach:shoes
+  option
+> shared collar attach:shoe
+  nothing
+> shared collar attach
+  option
+> shared collar attach:
+  option
+> shared collar attachall:
+  option
+> shared collar attachall
+  option
+> shared collar attachalloverorreplace://
+  option
+> shared collar attach:chest
+  option
+> shared collar attach:shirt
+  option
+> shared collar attach:head
+  option
+> shared collar attach:nowhere
+  option
+> shared collar attachthis
+  failed
+> shared collar attachallthis:chest
+  nothing
+> shared collar attachallthis:
+  option
+> shared collar attachthis:cuffs
+  option
+> shared collar remoutfit:shirt
+  no such command
+-- the folder of what is worn
+> wear cuff right = r forearm
+> shared collar attachthis
+  wear cuff left (l forearm), l forearm, replace
+  wear seal (neck), neck, replace
+  wear cuff right, r forearm, replace, worn
+> shared collar attachallthisover:{clasp}
+  wear cuff left (l forearm), l forearm, add
+  wear seal (neck), neck, add
+  wear cuff right, r forearm, add, worn
+  wear chain (spine), spine, add
+> wear stray (chest) = nose
+> shared collar attachallthis:nose
+  nothing
+> remove cuff right
+> remove stray (chest)
+-- making room
+> wear red shirt
+> wear red overshirt
+> wear red shape
+> wear red shoe (left foot) = right foot
+> wear ball = skull
+> shared collar attach:outfits/blue
+  wear blue hat (skull), skull, replace
+  wear blue pants, pants, replace
+  wear blue shirt, shirt, replace
+  makes room red shirt
+  makes room red overshirt
+  makes room ball
+  gesture wave
+> shared collar attachover:outfits/blue
+  wear blue hat (skull), skull, add
+  wear blue pants, pants, add
+  wear blue shirt, shirt, add
+  gesture wave
+> wear blue shirt
+> shared collar attach:outfits/blue
+  wear blue hat (skull), skull, replace
+  wear blue pants, pants, replace
+  wear blue shirt, shirt, replace, worn
+  makes room red shirt
+  makes room red overshirt
+  makes room ball
+  gesture wave
+> shared collar attach:outfits/red
+  wear red overshirt, shirt, replace, worn
+  wear red shape, shape, replace, worn
+  wear red shirt, shirt, replace, worn
+  wear red shoe (left foot), right foot, add, worn
+  wear red thing, no point, add
+  makes room blue shirt
+> one @detachthis:outfits/red=n,attachthis:outfits/blue=n
+  one + detachthis:outfits/red
+  one detachthis:outfits/red=n -> ok
+  one + attachthis:outfits/blue
+  one attachthis:outfits/blue=n -> ok
+> shared collar attach:outfits/blue
+  wear blue hat (skull), skull, replace, locked
+  wear blue pants, pants, replace, locked
+  wear blue shirt, shirt, replace, worn, locked
+  makes room ball
+  gesture wave
+> one @clear
+  one - detachthis:outfits/red
+  one - attachthis:outfits/blue
+  one clear -> ok
+> remove blue shirt
+> remove red shirt
+> remove red overshirt
+> remove red shape
+> remove red shoe (left foot)
+> remove ball
+-- the point a name means
+> item object Names (pelvis)/china (chin)
+> item object Names (pelvis)/ear (alt left ear)
+> item object Names (pelvis)/hands (left hand, worn loose)
+> item object Names (pelvis)/hat (Top Left)
+> item object Names (pelvis)/laptop (laptop)
+> item object Names (pelvis)/mixed (chest) (spine)
+> item object Names (pelvis)/plain chest
+> item object,nomod Names (pelvis)/sealed (chest)
+> item object Names (pelvis)/spine (new)
+> item object Names (pelvis)/view (center 2)
+> shared collar attach:names
+  wear china (chin), chin, replace
+  wear ear (alt left ear), alt left ear, replace
+  wear hands (left hand, worn loose), left hand, replace
+  wear hat (Top Left), top left, replace
+  wear laptop (laptop), pelvis, replace
+  wear mixed (chest) (spine), spine, replace
+  wear plain chest, pelvis, replace
+  wear sealed (chest), pelvis, replace
+  wear spine (new), pelvis, replace
+  wear view (center 2), center 2, replace
+-- whether a folder lock may be given
+> shared collar detachthis=n
+  ok
+> shared collar detachthis:=n
+  ok
+> shared collar detachthis:outfits=n
+  ok
+> shared collar detachthis:chest=n
+  ok
+> shared collar attachallthis:shirt=n
+  ok
+> shared collar detachthis:nowhere=n
+  option
+> shared collar attachthis_except:outfits/red=add
+  ok
+> shared collar detachthis_except:chest=add
+  option
+-- locks by path
+> locks
+  no folder locks
+> one @detachthis:outfits/red=n
+  one + detachthis:outfits/red
+  one detachthis:outfits/red=n -> ok
+> locks
+  red overshirt: not off
+  red shape: not off
+  red shirt: not off
+  red shoe (left foot): not off
+  red thing: not off
+  folder #RLV: above
+  folder Outfits/Red: locked
+  folder Outfits: above
+> one @detachthis:outfits/red=y,detachallthis:outfits/red=n
+  one - detachthis:outfits/red
+  one detachthis:outfits/red=y -> ok
+  one + detachallthis:outfits/red
+  one detachallthis:outfits/red=n -> ok
+> locks
+  old boot (right foot): not off
+  red overshirt: not off
+  red shape: not off
+  red shirt: not off
+  red shoe (left foot): not off
+  red thing: not off
+  folder #RLV: above
+  folder Outfits/Red/.old: locked
+  folder Outfits/Red: locked
+  folder Outfits: above
+> one @clear
+  one - detachallthis:outfits/red
+  one clear -> ok
+> one @attachthis:cuffs=n
+  one + attachthis:cuffs
+  one attachthis:cuffs=n -> ok
+> locks
+  cuff left (l forearm): not on
+  cuff right: not on
+  plate one: not on
+  plate two: not on
+  seal (neck): not on
+  folder #RLV: above
+  folder Cuffs/.(chest): locked
+  folder Cuffs/.(nostrip): locked
+  folder Cuffs/.(r forearm): locked
+  folder Cuffs: locked
+> one @detachthis:cuffs=n
+  one + detachthis:cuffs
+  one detachthis:cuffs=n -> ok
+> locks
+  cuff left (l forearm): neither on nor off
+  cuff right: neither on nor off
+  plate one: neither on nor off
+  plate two: neither on nor off
+  seal (neck): neither on nor off
+  folder #RLV: above
+  folder Cuffs/.(chest): locked
+  folder Cuffs/.(nostrip): locked
+  folder Cuffs/.(r forearm): locked
+  folder Cuffs: locked
+> one @clear
+  one - attachthis:cuffs
+  one - detachthis:cuffs
+  one clear -> ok
+-- exceptions, the nearest first
+> one @attachallthis:outfits=n
+  one + attachallthis:outfits
+  one attachallthis:outfits=n -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  dress: not on
+  old boot (right foot): not on
+  red overshirt: not on
+  red shape: not on
+  red shirt: not on
+  red shoe (left foot): not on
+  red thing: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue Dress: locked
+  folder Outfits/Blue: locked
+  folder Outfits/Red/.old: locked
+  folder Outfits/Red: locked
+  folder Outfits: locked
+> one @attachthis_except:outfits/red=add
+  one + attachthis_except:outfits/red
+  one attachthis_except:outfits/red=add -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  dress: not on
+  old boot (right foot): not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue Dress: locked
+  folder Outfits/Blue: locked
+  folder Outfits/Red/.old: locked
+  folder Outfits/Red: above
+  folder Outfits: locked
+> one @attachthis_except:outfits/red=rem,attachallthis_except:outfits/red=add
+  one - attachthis_except:outfits/red
+  one attachthis_except:outfits/red=rem -> ok
+  one + attachallthis_except:outfits/red
+  one attachallthis_except:outfits/red=add -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  dress: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue Dress: locked
+  folder Outfits/Blue: locked
+  folder Outfits: locked
+> one @attachthis:outfits/red=n
+  one + attachthis:outfits/red
+  one attachthis:outfits/red=n -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  dress: not on
+  red overshirt: not on
+  red shape: not on
+  red shirt: not on
+  red shoe (left foot): not on
+  red thing: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue Dress: locked
+  folder Outfits/Blue: locked
+  folder Outfits/Red: locked
+  folder Outfits: locked
+> one @clear
+  one - attachallthis:outfits
+  one - attachallthis_except:outfits/red
+  one - attachthis:outfits/red
+  one clear -> ok
+> one @attachallthis:outfits/blue=n
+  one + attachallthis:outfits/blue
+  one attachallthis:outfits/blue=n -> ok
+> two @attachallthis_except:outfits/blue=add
+  two + attachallthis_except:outfits/blue
+  two attachallthis_except:outfits/blue=add -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> two @attachallthis:outfits/blue=n
+  two + attachallthis:outfits/blue
+  two attachallthis:outfits/blue=n -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> one @clear
+  one - attachallthis:outfits/blue
+  one clear -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> two @clear
+  two - attachallthis_except:outfits/blue
+  two - attachallthis:outfits/blue
+  two clear -> ok
+> one @attachallthis_except:outfits=add,attachallthis:outfits/blue=n
+  one + attachallthis_except:outfits
+  one attachallthis_except:outfits=add -> ok
+  one + attachallthis:outfits/blue
+  one attachallthis:outfits/blue=n -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> one @clear
+  one - attachallthis_except:outfits
+  one - attachallthis:outfits/blue
+  one clear -> ok
+-- locks that follow what is worn
+> collar @detachthis=n
+  collar + detachthis
+  collar detachthis=n -> ok
+> locks
+  no folder locks
+> wear cuff right = r forearm
+> locks
+  cuff left (l forearm): not off
+  cuff right: not off
+  plate one: not off
+  plate two: not off
+  seal (neck): not off
+  folder #RLV: above
+  folder Cuffs/.(chest): locked
+  folder Cuffs/.(nostrip): locked
+  folder Cuffs/.(r forearm): locked
+  folder Cuffs: locked
+> remove cuff right
+> locks
+  no folder locks
+> collar @clear
+  collar - detachthis
+  collar clear -> ok
+> one @attachthis:shirt=n
+  one + attachthis:shirt
+  one attachthis:shirt=n -> ok
+> locks
+  no folder locks
+> wear blue shirt
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> one @attachthis_except:outfits/blue=add
+  one + attachthis_except:outfits/blue
+  one attachthis_except:outfits/blue=add -> ok
+> locks
+  no folder locks
+> one @attachthis_except:outfits/blue=rem,attachthis:outfits/blue dress=n
+  one - attachthis_except:outfits/blue
+  one attachthis_except:outfits/blue=rem -> ok
+  one + attachthis:outfits/blue dress
+  one attachthis:outfits/blue dress=n -> ok
+> locks
+  blue hat (skull): not on
+  blue pants: not on
+  blue shirt: not on
+  dress: not on
+  wave: not on
+  folder #RLV: above
+  folder Outfits/Blue Dress: locked
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> one @clear
+  one - attachthis:shirt
+  one - attachthis:outfits/blue dress
+  one clear -> ok
+> remove blue shirt
+-- all of #RLV
+> one @detachthis:=n
+  one + detachthis:
+  one detachthis:=n -> ok
+> locks
+  stray (chest): not off
+  folder #RLV: locked
+> one @detachthis:=y,detachallthis:=n,detachallthis_except:outfits=add,detachallthis_except:cuffs=add,detachallthis_except:names=add
+  one - detachthis:
+  one detachthis:=y -> ok
+  one + detachallthis:
+  one detachallthis:=n -> ok
+  one + detachallthis_except:outfits
+  one detachallthis_except:outfits=add -> ok
+  one + detachallthis_except:cuffs
+  one detachallthis_except:cuffs=add -> ok
+  one + detachallthis_except:names
+  one detachallthis_except:names=add -> ok
+> locks
+  charm (left hand): not off
+  gift box (spine): not off
+  hidden hat (skull): not off
+  slashed (nose): not off
+  stray (chest): not off
+  folder #RLV: locked
+  folder +Extras/Charms: locked
+  folder +Extras: locked
+  folder .secret/inside: locked
+  folder .secret: locked
+  folder Shoes: locked
+  folder a\b/under: locked
+  folder a\b: locked
+  folder ~gift: locked
+> one @clear
+  one - detachallthis:
+  one - detachallthis_except:outfits
+  one - detachallthis_except:cuffs
+  one - detachallthis_except:names
+  one clear -> ok
+-- links
+> link Outfits/Blue = ball
+> folder /Bodies/Main
+> item object /Bodies/Main/torso (pelvis)
+> folderlink Outfits/Blue/Body = /Bodies/Main
+> folderlink Outfits/Blue/Round = Outfits
+> shared collar getinv:outfits/blue
+  ""
+> shared collar getinvworn:outfits/blue
+  "|10"
+> shared collar findfolder:body
+  no answer
+> shared collar attach:outfits/blue/body
+  option
+> shared collar attach:outfits/blue
+  wear ball, no point, add
+  wear blue hat (skull), skull, replace
+  wear blue pants, pants, replace
+  wear blue shirt, shirt, replace
+  gesture wave
+> shared collar attachall:outfits/blue
+  wear ball, no point, add
+  wear blue hat (skull), skull, replace
+  wear blue pants, pants, replace
+  wear blue shirt, shirt, replace
+  wear torso (pelvis), pelvis, replace
+  gesture wave
+> wear ball = left hand
+> wear torso (pelvis) = pelvis
+> shared collar getinvworn:outfits/blue
+  "|20"
+> shared collar getpath:left hand
+  "Outfits/Blue"
+> shared collar getpath:pelvis
+  no answer
+> shared collar detach:outfits/blue
+  take off ball
+  gesture wave
+> shared collar detachall:outfits/blue
+  take off ball
+  take off torso (pelvis)
+  gesture wave
+> shared collar detachthis:pelvis
+  take off torso (pelvis)
+> one @detachthis:outfits/blue=n
+  one + detachthis:outfits/blue
+  one detachthis:outfits/blue=n -> ok
+> locks
+  ball: not off
+  blue hat (skull): not off
+  blue pants: not off
+  blue shirt: not off
+  wave: not off
+  folder #RLV: above
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> one @clear
+  one - detachthis:outfits/blue
+  one clear -> ok
+> one @detachallthis:outfits/blue=n
+  one + detachallthis:outfits/blue
+  one detachallthis:outfits/blue=n -> ok
+> locks
+  ball: not off
+  blue hat (skull): not off
+  blue pants: not off
+  blue shirt: not off
+  torso (pelvis): not off
+  wave: not off
+  folder #RLV: above
+  folder /Bodies/Main: locked
+  folder Outfits/Blue: locked
+  folder Outfits: above
+> one @clear
+  one - detachallthis:outfits/blue
+  one clear -> ok
+> locks
+  no folder locks

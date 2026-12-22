@@ -759,7 +759,7 @@ std::optional<Packet> direct_message(const CircuitIdentity& id,const DirectMessa
     if(offer && (message.bucket.size()!=17 || message.invitation==Uuid{}))return {};
     if(!typing && !friendship && !offer && message.kind!=DirectMessage::Kind::message && message.kind!=DirectMessage::Kind::teleport_request && message.kind!=DirectMessage::Kind::teleport_declined)return {};
     Writer w; identity(w,id); w.u8(0); w.uuid(message.peer); w.u32(0); w.uuid({}); w.vec({});
-    w.u8(0); w.u8(std::uint8_t(message.kind));
+    w.u8(0); w.u8(message.automatic && message.kind==DirectMessage::Kind::message ? 20 : std::uint8_t(message.kind));
     Uuid conversation{}; for (std::size_t i=0;i<conversation.size();++i) conversation[i]=id.agent[i]^message.peer[i];
     if (conversation==Uuid{}) conversation=id.agent;
     w.uuid((typing || message.kind==DirectMessage::Kind::message)?conversation:message.invitation); w.u32(0); w.u8(std::uint8_t(message.name.size()+1)); w.bytes.insert(w.bytes.end(),message.name.begin(),message.name.end()); w.u8(0);
@@ -779,7 +779,7 @@ std::optional<DirectMessage> read_direct_message(const Packet& p,const CircuitId
     if (r.remaining()) { r.u32(); const auto count=r.u8(); for (unsigned i=0;i<count && r.ok();++i) r.variable2(); }
     const auto valid=[](auto s) { return !s.empty() && s.back()==0 && std::find(s.begin(),s.end()-1,0)==s.end()-1; };
     if (!r.done() || group || (dialog!=0 && dialog!=20 && dialog!=22 && dialog!=24 && dialog!=25 && dialog!=26 && dialog!=41 && dialog!=42) || ((dialog==22 || dialog==25) && result.invitation==Uuid{}) || result.peer==Uuid{} || target!=id.agent || !valid(name) || (!valid(message) && !((dialog==41 || dialog==42) && message.empty())) || message.size()>4096) return {};
-    result.kind=DirectMessage::Kind(dialog==20?0:dialog==25?22:dialog);
+    result.kind=DirectMessage::Kind(dialog==20?0:dialog==25?22:dialog); result.automatic=dialog==20;
     result.name.assign(reinterpret_cast<const char*>(name.data()),name.size()-1);
     if (!message.empty()) result.message.assign(reinterpret_cast<const char*>(message.data()),message.size()-1);
     return result;

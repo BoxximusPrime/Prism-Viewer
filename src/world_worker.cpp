@@ -728,7 +728,7 @@ void WorldWorker::run(std::stop_token stop) {
         for(const auto id:dirty) {
             const auto* object=world.find(id);
             if(!object || object->description.text.empty() || object->description.pcode==0x2f) {if(texts.erase(id))texts_changed=true;continue;}
-            HoverText item{id,object->lifetime,object->description.text,object->description.text_color,object->description.scale,world.avatar_ancestor(id)};
+            HoverText item{id,object->lifetime,object->description.text,object->description.text_color,object->description.scale,world.avatar_ancestor(id),object->description.global_id};
             if(auto& slot=texts[id];slot!=item) {slot=std::move(item);texts_changed=true;}
         }
         if(texts_changed) {

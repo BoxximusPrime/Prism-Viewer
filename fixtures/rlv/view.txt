@@ -1,0 +1,160 @@
+# The camera, the sky and the debug settings (src/rlv_view.h) against doc/rlva-reference.md sections 4 and 12 and
+# doc/rlv-reference.md. The output expected is in view.expected.txt, worked out from those and doc/rlv.md. Run it with
+#   prism.exe --test-scene shadows --rlv-script fixtures/rlv/view.txt
+# "avatar" puts the middle of an avatar somewhere: the head is 0.75 m above it, and the camera's resting place 3 m behind
+# (it looks along x) and 1.75 m above. So a camera held to 0 m of the one or the other is a known distance from the middle.
+
+print -- nothing held
+collar @getcam_avdistmin=20,getcam_avdistmax=20,getcam_fovmin=20,getcam_fovmax=20,getcam_zoommin=20,getcam_zoommax=20
+avatar 128/128/25
+frames 3
+collar @getcam_fov=20,getcam_zoom=20
+# An option gives an empty reply.
+collar @getcam_fov:1=20
+
+# ---- Distance from the head, and from the resting place, which counts alone once there is a limit of it.
+print -- distance
+collar @setcam_avdistmax:0=n
+frames 2
+collar @getcam_avdist=20,getcam_avdistmax=20
+collar @setcam_origindistmax:0=n
+frames 2
+collar @getcam_avdist=20
+# The same least and greatest: held there, whatever the origin's limits.
+collar @setcam_avdistmin:0=n
+frames 2
+collar @getcam_avdist=20
+collar @clear
+# The strictest counts, and the old names are the same limits.
+collar @camdistmax:5=n,setcam_avdistmin:1=n
+cuffs @setcam_avdistmax:4=n,camdistmin:2=n
+collar @getcam_avdistmin=20,getcam_avdistmax=20
+# Whoever holds @setcam is the only one who counts, with nothing of its own too.
+cuffs @setcam=n
+collar @getcam_avdistmin=20,getcam_avdistmax=20
+cuffs @camdistmin:2=y
+collar @getcam_avdistmin=20
+cuffs @clear
+collar @getcam_avdistmin=20,getcam_avdistmax=20
+collar @clear
+
+# @camdraw...: within 0.75 of its first shell, at least 0.4 m, whatever the origin's limits.
+collar @setcam_origindistmin:9=n,camdrawmin:1=n
+frames 2
+collar @getcam_avdist=20,getcam_avdistmax=20
+collar @camdrawmin:1=y,setcam_origindistmin:9=y,setcam_avdistmax:1=n,camdrawmin:8=n
+frames 2
+collar @getcam_avdist=20
+collar @clear
+
+# ---- Offsets: seen in where the camera rests. Of several held the oldest counts, and forced ones give way to them.
+print -- offsets
+collar @setcam_origindistmax:0=n,setcam_eyeoffset:-2/0/0=force
+frames 2
+collar @getcam_avdist=20
+collar @setcam_eyeoffset=force,setcam_eyeoffsetscale:2=force
+frames 2
+collar @getcam_avdist=20
+collar @setcam_eyeoffsetscale=force
+frames 2
+collar @getcam_avdist=20
+cuffs @setcam_eyeoffset:-4/0/0=n
+collar @setcam_eyeoffset:-9/0/0=n
+frames 2
+collar @getcam_avdist=20
+cuffs @setcam_eyeoffset:-1/0/0=force,setcam_focusoffset:0/0/0=force,setcam_eyeoffsetscale:3=force
+cuffs @setcam_eyeoffset:-4/0/0=y
+collar @setcam_eyeoffset:-9/0/0=y
+collar @setcam_eyeoffset:1/2=force,setcam_eyeoffset:nan/0/0=force,setcam_eyeoffsetscale:big=force
+# What the holder of @setcam forced goes with it, and nobody else may force it.
+collar @setcam=n,setcam_eyeoffset:-2/0/0=force
+cuffs @setcam_eyeoffset:-5/0/0=force,setcam_fov:0.5=force
+frames 2
+collar @getcam_avdist=20
+collar @setcam=y
+frames 2
+collar @getcam_avdist=20
+collar @clear
+
+# ---- The view angle. Forced, it is held to the limits; from before the first limit, it is back after the last.
+print -- angle
+collar @setcam_fov:0.5=force,getcam_fov=20
+collar @setcam_fovmin:0.8=n,getcam_fov=20
+collar @setcam_fovmax:1.2=n,setcam_fov:1.5=force,getcam_fov=20,getcam_fovmin=20,getcam_fovmax=20
+collar @setcam_fovmin=y,setcam_fovmin:0.8=y,setcam_fovmax:1.2=y,getcam_fov=20
+collar @setcam_fov=force,getcam_fov=20
+collar @setcam_fov:0=force,setcam_fov:wide=force
+# RLV's zoom is 60 degrees by the angle: the most zoom is the least angle.
+collar @camzoommax:2=n,camzoommin:0.5=n
+collar @getcam_zoommax=20,getcam_zoommin=20,getcam_fovmin=20,getcam_fovmax=20
+collar @clear
+
+# ---- Pointing it. From 128/128/30, 10 m to the east: 11.180 m from the avatar.
+print -- focus and mode
+collar @setcam_focus:128/128/30;10;1/0/0=force
+frames 400
+collar @getcam_avdist=20
+collar @setcam_focus:{nobody}=force
+collar @setcam_focus=force,setcam_focus:1/2=force,setcam_focus:128/128/30;-1=force,setcam_focus:128/128/30;5;north=force
+# Out of reach is refused outright.
+collar @setcam_avdistmax:5=n,setcam_focus:128/128/30;10;1/0/0=force
+collar @setcam_avdistmax:5=y,setcam_unlock=n
+cuffs @setcam_focus:128/128/30;10;1/0/0=force
+collar @setcam_focus:128/128/30;10;1/0/0=force,setcam_unlock=y
+collar @setcam_mode:mouselook=force,setcam_mode:thirdperson=force,setcam_mode:reset=force,setcam_mode=force,setcam_mode:sideways=force
+collar @setcam_mouselook=n,setcam_mode:mouselook=force,setcam_mouselook=y
+
+# ---- The sky. A test scene's is a moving day's.
+print -- sky, nobody holding it
+frames 2
+collar @getenv_daytime=20
+collar @setenv_ambient:0.25/0.5/0.75=force,getenv_ambient=20,getenv_ambientr=20,getenv_ambienty=20,getenv_ambientd=20,getenv_ambienti=20
+collar @setenv_ambienti:0.375=force,getenv_ambient=20,setenv_ambientg:0.5=force,getenv_ambient=20,getenv_daytime=20
+# RLV writes vectors with ";".
+collar @setenv_bluehorizon:0.25;0.5;0.125=force,getenv_bluehorizon=20,setenv_cloudscroll:1.5/-2=force,getenv_cloudscroll=20,getenv_cloudscrolly=20
+collar @setenv_sunglowsize:1.5=force,getenv_sunglowsize=20,setenv_sunglowfocus:0.25=force,getenv_sunglowfocus=20,setenv_densitymultiplier:0.25=force,getenv_densitymultiplier=20
+collar @setenv_cloudcoverage:0.5=force,getenv_cloudcoverage=20,setenv_cloud:0.5/0.25/1=force,getenv_clouddensity=20
+collar @setenv_cloudtexture:aaaaaaaa-1111-2222-3333-444444444444=force,getenv_cloudimage=20
+# A quarter of a turn clockwise from east is south, and an eighth up is 45 degrees; the moon is opposite.
+collar @setenv_eastangle:0.25=force,setenv_sunmoonposition:0.125=force,getenv_eastangle=20,getenv_sunmoonposition=20
+collar @getenv_sunazimuth=20,getenv_sunelevation=20,getenv_moonazimuth=20,getenv_moonelevation=20
+collar @setenv_sunmoonposition:0.375=force,getenv_sunmoonposition=20,setenv_moonelevation:0.5=force,getenv_moonelevation=20
+# Out of range is brought in; what is no number is refused.
+collar @setenv_starbrightness:-5=force,getenv_starbrightness=20,setenv_hazedensity:1000000000=force,getenv_hazedensity=20
+collar @setenv_hazedensity:nan=force,setenv_hazedensity:thick=force,setenv_hazedensity=force,setenv_ambient:1/2=force,setenv_ambient:1/2/inf=force,setenv_cloudtexture:fluffy=force
+collar @setenv_nosuch:1=force,setenv_ambientq:1=force,setenv_daytime:2=force,setenv_daytime:noon=force,setenv_preset:Nosuch=force
+# Read, an unknown name is answered empty; a part there is not, and what can only be set, get no answer at all.
+collar @getenv_nosuch=20,getenv_ambientq=20,getenv_preset=20,getenv_asset=20,getenv_daycycle=20
+collar @setenv_daytime:0.5=force,getenv_daytime=20
+collar @setenv_daytime:-1=force
+frames 2
+collar @getenv_daytime=20
+
+print -- sky, held
+collar @setenv_ambient:0.5/0.5/0.5=force
+collar @setenv=n
+collar @setenv=n
+cuffs @setenv=n,setenv_ambient:1/1/1=force,getenv_ambient=20
+collar @setenv_ambient:0.125/0.125/0.125=force
+frames 2
+cuffs @getenv_ambient=20
+# Letting go puts back what was there.
+collar @setenv=y
+frames 2
+collar @getenv_ambient=20,getenv_daytime=20
+collar @setenv_daytime:-1=force,setenv=n
+collar @setenv_ambient:0.125/0.125/0.125=force
+enabled off
+enabled on
+frames 2
+collar @getenv_daytime=20
+
+# ---- The few debug settings.
+print -- debug
+collar @getdebug_avatarsex=20,getdebug_AspectRatio=20,getdebug_renderresolutiondivisor=20,getdebug_windlightuseatmosshaders=20
+collar @getdebug_restrainedloveforbidgivetorlv=20,getdebug_restrainedlovenosetenv=20,getdebug_renderfarclip=20
+collar @setdebug_avatarsex:1=force,getdebug_avatarsex=20,setdebug_renderresolutiondivisor:4=force,getdebug_renderresolutiondivisor=20
+collar @setdebug_renderresolutiondivisor:0=force,setdebug_renderresolutiondivisor:2.5=force,setdebug_aspectratio:1=force,setdebug_renderfarclip:1=force
+cuffs @setdebug=n
+collar @setdebug=n,setdebug_avatarsex:0=force,getdebug_avatarsex=20
+cuffs @setdebug_avatarsex:0=force,setdebug=y,getdebug_avatarsex=20

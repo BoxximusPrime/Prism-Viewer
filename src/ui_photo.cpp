@@ -119,6 +119,7 @@ void Ui::load_photo_document() {
 }
 void Ui::open_photo_mode() {
     if(photo_document_ || !hud_visible() || teleport_error_document_ || friend_request_document_)return;
+    if(!pictures_allowed()) {refuse_rlv("Photo mode");return;}
     // The picture's shape, guide and look are kept from the last visit; the lens starts as the view was.
     const int aspect=photo_.aspect,guide=photo_.guide;const auto grade=photo_.grade;
     photo_={};photo_.aspect=aspect;photo_.guide=guide;photo_.grade=grade;
@@ -261,7 +262,7 @@ bool Ui::photo_tools_event(Rml::Event& event) {
             photo_.grade.*control.member=control.logarithmic ? std::exp2(slider) : slider;
             photo_.grade=bounded_photo_grade(photo_.grade);
         }
-        else if(id=="photo-time") {photo_.day=std::clamp(number(element,.5f),0.f,1.f);set_day_position(photo_.day);}
+        else if(id=="photo-time" && choose_environment()) {photo_.day=std::clamp(number(element,.5f),0.f,1.f);set_day_position(photo_.day);}
         show_photo_values();
         return true;
     }
@@ -286,6 +287,8 @@ bool Ui::photo_tools_event(Rml::Event& event) {
     for(const auto& control:photo_grade_controls)if(id==Rml::String(control.id)+"-reset" || id==Rml::String(control.id)+"-value") {
         photo_.grade.*control.member=control.fallback;sync_photo_controls();return true;
     }
+    // The sky a script set without holding it gives way to one chosen here; held, this mode is closed.
+    if((id=="photo-time-value" || id.starts_with("photo-env-") || id.ends_with("-prev") || id.ends_with("-next")) && !choose_environment())return true;
     if(id=="photo-time-value") {set_day_position(std::nullopt);show_photo_values();return true;}
     if(id.starts_with("photo-env-")) {
         // A time of day for the pictures only: nothing is saved, and leaving puts the sky back.

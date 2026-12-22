@@ -1,0 +1,191 @@
+# Locks and forced wearing (src/rlv_wardrobe.h) against doc/rlv-reference.md 10 to 12, doc/rlva-reference.md 5 and 6 and
+# doc/rlv.md. The output expected was worked out from those, not taken from a run. "wear" and "remove" are the region's
+# doing, "wears" and "takes off" the viewer's.
+print -- a wardrobe
+folder
+item object Cuffs/cuff left (l forearm)
+item object Keep/ring nostrip (left ring finger)
+item object Things/box (chest)
+item shirt Outfits/Blue/blue shirt
+item gesture Outfits/Blue/wave
+item object Outfits/Blue/blue hat (skull)
+item shirt Outfits/Red/red shirt
+item shape Outfits/Red/red shape
+item object /Toys/ball
+item shirt /Clothes/plain shirt
+item pants /Clothes/plain pants
+item shape /Clothes/plain shape
+wear plain shape
+wear cuff left (l forearm) = l forearm
+
+print -- what is worn, asked
+collar @getattach=5
+collar @getattach:l forearm=5
+collar @getattach:skull=5
+collar @getattach:elbow=5
+collar @getoutfit=5
+collar @getoutfit:shape=5
+collar @getoutfit:hat=5
+collar @getattachnames=5
+collar @getattachnames:legs=5
+collar @getremattachnames:arms=5
+collar @getoutfitnames=5
+collar @getremoutfitnames=5
+collar @getaddoutfitnames=5
+collar @getinvworn:cuffs=5
+
+print -- locked by itself
+from collar cuff left (l forearm)
+may remove cuff left (l forearm)
+collar @detach=n
+may remove cuff left (l forearm)
+may remove plain shape
+may wear object box (chest)
+collar @getremattachnames=5
+stranger @detach:cuffs=force
+stranger @detach=force
+collar @detachme=force
+stranger @detachme=force
+collar @detach=y
+may remove cuff left (l forearm)
+
+print -- points
+collar @detach:chest=n
+may wear object box (chest) = chest
+may wear object box (chest) = skull
+stranger @attach:things=force
+collar @getaddattachnames:torso=5
+collar @clear
+collar @addattach=n
+may wear object box (chest)
+may wear shirt plain shirt
+may remove cuff left (l forearm)
+collar @getaddattachnames=5
+collar @clear
+collar @remattach:l forearm=n
+may remove cuff left (l forearm)
+may wear object box (chest) = l forearm
+collar @clear
+
+print -- clothes and body parts
+collar @addoutfit:shirt=n
+may wear shirt plain shirt
+may wear pants plain pants
+may wear shape red shape
+collar @clear
+collar @remoutfit=n
+may wear shape red shape
+may wear shirt plain shirt
+stranger @attach:outfits/red=force
+stranger @remoutfit=force
+collar @getremoutfitnames=5
+collar @clear
+collar @getremoutfitnames=5
+stranger @remoutfit:shape=force
+stranger @remoutfit:hat=force
+stranger @remoutfit:shirt=force
+stranger @attach:outfits/red=force
+
+print -- within one message
+stranger @attach:outfits/blue=force,addoutfit=n
+stranger @attach:outfits/red=force
+stranger @clear,detach:outfits/blue=force,attach:outfits/blue=force
+stranger @attach:outfits/blue=force,detach:outfits/blue=force
+stranger @attach:outfits/blue=force
+
+print -- nostrip
+wear ring nostrip (left ring finger) = left ring finger
+from gem ring nostrip (left ring finger)
+collar @getremattachnames=5
+stranger @detach=force
+gem @detachme=force
+
+print -- folders
+wear cuff left (l forearm) = l forearm
+collar @detachthis=n
+may remove cuff left (l forearm)
+may remove blue shirt
+collar @attachallthis:outfits=n
+may wear shirt red shirt
+may wear shirt plain shirt
+stranger @attachall:outfits/red=force
+collar @attachthis:nowhere=n
+collar @clear
+
+print -- shared and not
+collar @unsharedwear=n
+may wear shirt plain shirt
+may wear shirt red shirt
+collar @unsharedwear=y,sharedunwear=n
+may remove blue shirt
+may wear shirt plain shirt
+collar @clear
+
+print -- defaultwear
+collar @defaultwear=n
+may wear object ball
+collar @detach=n
+may wear object ball
+may wear object box (chest)
+may wear object ball = skull
+may wear shirt plain shirt
+collar @defaultwear=y
+
+print -- the region takes off and puts on
+hud @notify:5;tached=add
+wait 1
+remove cuff left (l forearm)
+wait 1
+wait 3
+wait 3
+collar @addattach:chest=n
+wear box (chest) = chest
+wait 1
+wear box (chest) = skull
+wait 1
+remove box (chest)
+wait 1
+remove cuff left (l forearm)
+wait 1
+collar @clear
+wait 10
+hud @notify:6;worn=add
+wear plain shirt
+wait 1
+remove plain shirt
+wait 1
+
+print -- nothing is judged while arriving
+wear cuff left (l forearm) = l forearm
+wait 1
+collar @detach=n
+wait 1
+paused on
+remove cuff left (l forearm)
+wait 10
+paused off
+wait 10
+wear cuff left (l forearm) = l forearm
+wait 40
+collar @clear
+
+print -- a folder not known yet
+absent late
+late @detachthis=force
+wait 1
+wear box (chest) = chest
+from late box (chest)
+wait 1
+stranger @detachthis=force
+
+print -- offers
+hud @notify:7;inv_offer=add
+offered no #RLV/~gift
+offered yes letter
+
+print -- switched off
+collar @detach=n
+enabled off
+may remove cuff left (l forearm)
+remove cuff left (l forearm)
+wait 10

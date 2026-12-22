@@ -432,9 +432,13 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
                     if(!release_touch())co_return CircuitResult::network;
                     sit_deadline={};
                     teleport_started=now;
-                    teleport_sent=teleport->lure.has_value() || teleport->landmark.has_value() || same_region_name(teleport->region,region_name);
-                    if (!send_packet(teleport->lure ? teleport_lure_request(identity,*teleport->lure) : teleport->landmark ? teleport_landmark_request(identity,*teleport->landmark) :
-                                     teleport_sent ? teleport_location_request(identity,region_handle,teleport->position) :
+                    // The region's handle, when it is not to be looked up by its name.
+                    const bool place=!teleport->lure && !teleport->landmark;
+                    const std::uint64_t handle=!place ? 0 : teleport->handle ? *teleport->handle : same_region_name(teleport->region,region_name) ? region_handle : 0;
+                    teleport_sent=!place || handle;
+                    if (auto refused=callbacks.teleport_refused ? callbacks.teleport_refused(handle,teleport->position) : std::string{}; !refused.empty()) finish_teleport(std::move(refused));
+                    else if (!send_packet(teleport->lure ? teleport_lure_request(identity,*teleport->lure) : teleport->landmark ? teleport_landmark_request(identity,*teleport->landmark) :
+                                     teleport_sent ? teleport_location_request(identity,handle,teleport->position,teleport->look_at) :
                                                      map_name_request(identity,teleport->region))) co_return CircuitResult::network;
                 }
             }
@@ -534,7 +538,7 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
         // A sit on a prim in a neighbouring region goes to that region's circuit, as the reference sends it; the agent's
         // own circuit sends its sits with its AgentUpdate below.
         if(!primary && entered && !logging_out && !teleport && callbacks.outgoing_seat && reliable.pending()<96)
-            if(const auto seat=callbacks.outgoing_seat(region_handle,false);seat && now>=sit_deadline) {
+            if(const auto seat=callbacks.outgoing_seat(region_handle,false,now>=sit_deadline);seat && now>=sit_deadline) {
                 const auto target=known.find(seat->target.local);
                 if(target!=known.end() && target->second.global==seat->target.id) {
                     if(!send_packet(request_sit(identity,seat->target.id)))co_return CircuitResult::network;
@@ -836,7 +840,7 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             }
             bool stand=false,sit_ground=false;
             if(entered && !teleport && callbacks.outgoing_seat && reliable.pending()<96) {
-                if(const auto seat=callbacks.outgoing_seat(region_handle,true);seat && seat->ground) {
+                if(const auto seat=callbacks.outgoing_seat(region_handle,true,now>=sit_deadline);seat && seat->ground) {
                     // On the ground the simulator needs no target: a one-off control flag sits or stands the avatar.
                     if(seat->stand){stand=true;sit_deadline={};}else sit_ground=true;
                 } else if(seat && seat->target.region==region_handle) {
@@ -872,8 +876,12 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
                 // A null stop clears scripted animation state overrides; revoking trigger and override permissions
                 // stops scripts restarting them, and a seat's sit is among them, so stand up too.
                 if(!send_packet(stop_animation(identity,Uuid{}))) co_return CircuitResult::network;
-                if(region_id && !send_packet(revoke_permissions(identity,*region_id,0x10u|0x8000u))) co_return CircuitResult::network;
-                if(const auto self=known.find(self_local);self!=known.end() && self->second.parent!=0)stand=true;
+                const auto self=known.find(self_local);
+                const bool seated=self!=known.end() && self->second.parent!=0;
+                // An avatar that may not stand up (RLV) keeps its seat, and the seat its hold on the pose.
+                const bool keep=seated && callbacks.keep_seat && callbacks.keep_seat();
+                if(region_id && !keep && !send_packet(revoke_permissions(identity,*region_id,0x10u|0x8000u))) co_return CircuitResult::network;
+                if(seated && !keep)stand=true;
                 stand_after_stops=true;
             }
             // Re-assert standing once the stops are out; viewers treat an avatar with no animations as broken.
@@ -1075,8 +1083,9 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             if (teleport && !teleport_sent && !logging_out) for (const auto& region:*regions) {
                 if (!same_region_name(region.name,teleport->region)) continue;
                 if (region.access==255 || region.access==254) finish_teleport("The destination region is unavailable.");
+                else if (auto refused=callbacks.teleport_refused ? callbacks.teleport_refused(region.handle,teleport->position) : std::string{}; !refused.empty()) finish_teleport(std::move(refused));
                 else {
-                    if (!send_packet(teleport_location_request(identity,region.handle,teleport->position))) co_return CircuitResult::network;
+                    if (!send_packet(teleport_location_request(identity,region.handle,teleport->position,teleport->look_at))) co_return CircuitResult::network;
                     teleport_sent=true; teleport_started=Clock::now();
                 }
                 break;

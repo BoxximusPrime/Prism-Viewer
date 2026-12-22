@@ -235,6 +235,7 @@ bool Ui::profile_edit_event(Rml::Event& event) {
         return true;
     }
     if(id=="pe-pick-add") {
+        if(place_hidden()){refuse_rlv("New Pick");return true;}
         // A new pick where the agent stands, named after the region, as the reference viewer does.
         ProfileEditPick pick;pick.fresh=pick.here=pick.loaded=pick.changed=true;
         std::random_device random;for(auto& byte:pick.id)byte=std::uint8_t(random());

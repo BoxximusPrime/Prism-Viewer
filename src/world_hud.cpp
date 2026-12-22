@@ -74,6 +74,60 @@ session::Uuid WorldScene::linkset_root(const session::Uuid& id) const {
             return entry->second.commerce.root.id;
     return {};
 }
+std::optional<WorldScene::ObjectFrame> WorldScene::prim_frame(const session::Uuid& id) const {
+    if(!active_ || id==session::Uuid{})return {};
+    for(auto it=prim_ids_.lower_bound({id,0});it!=prim_ids_.end() && it->first==id;++it) {
+        const auto entry=objects_.find(it->second);
+        if(entry==objects_.end() || entry->second.instance.avatar || entry->second.instance.hud)continue;
+        const auto& p=entry->second.instance.position;const auto& s=entry->second.instance.scale;
+        const float size=std::sqrt(s.x*s.x+s.y*s.y+s.z*s.z);
+        if(std::isfinite(p.x+p.y+p.z+size))return ObjectFrame{p,size,{it->second,entry->second.lifetime},p};
+    }
+    return {};
+}
+std::optional<WorldScene::PrimPlace> WorldScene::prim_place(const session::Uuid& id) const {
+    if(!active_ || id==session::Uuid{})return {};
+    for(auto it=prim_ids_.lower_bound({id,0});it!=prim_ids_.end() && it->first==id;++it) {
+        const auto found=objects_.find(it->second);if(found==objects_.end())continue;
+        const auto& entry=found->second;const auto& instance=entry.instance;
+        if(instance.avatar_preview || instance.shadow_only)continue;
+        PrimPlace out;out.root=entry.commerce.root.id;out.part=entry.commerce.part;out.hud=instance.hud;
+        const auto& p=instance.skin && instance.avatar && !instance.flexible ? instance.avatar_root : instance.position;
+        out.position={p.x,-p.z,p.y};
+        if(instance.avatar || instance.hud)if(const auto content=avatar_content_.find(it->second);content!=avatar_content_.end()) {
+            // Animesh is drawn on an avatar of its own, named by its root: worn when it names a wearer, else in the world.
+            const auto& source=*content->second.content;
+            out.wearer=source.wearer!=session::Uuid{} ? source.wearer : source.avatar_id==out.root ? session::Uuid{} : source.avatar_id;
+        }
+        return out;
+    }
+    return {};
+}
+session::CommerceObject WorldScene::prim_object(SceneId scene) const {
+    const auto found=objects_.find(scene);return active_ && found!=objects_.end() ? found->second.commerce.part : session::CommerceObject{};
+}
+std::optional<Vec3> WorldScene::prim_hit(SceneId scene,const DirectX::XMFLOAT3& origin,const DirectX::XMFLOAT3& direction) const {
+    using namespace DirectX;
+    const auto found=objects_.find(scene);
+    if(!active_ || found==objects_.end())return {};
+    const auto& instance=found->second.instance;
+    if(instance.hud || (instance.skin && !instance.flexible))return {};
+    // The ray in the prim's own axes, against its box.
+    const auto turn=instance.use_rotation ? XMQuaternionConjugate(XMLoadFloat4(&instance.rotation)) : XMQuaternionRotationRollPitchYaw(0,-instance.yaw,0);
+    XMFLOAT3 from,way;
+    XMStoreFloat3(&from,XMVector3Rotate(XMLoadFloat3(&origin)-XMLoadFloat3(&instance.position),turn));
+    XMStoreFloat3(&way,XMVector3Rotate(XMLoadFloat3(&direction),turn));
+    const float start[3]{from.x,from.y,from.z},step[3]{way.x,way.y,way.z},half[3]{instance.scale.x*.5f,instance.scale.y*.5f,instance.scale.z*.5f};
+    float enter=0,leave=INFINITY;
+    for(unsigned i=0;i<3;++i) {
+        if(std::abs(step[i])<1e-6f) {if(std::abs(start[i])>half[i]+.01f)return {};continue;}
+        const float a=(-half[i]-start[i])/step[i],b=(half[i]-start[i])/step[i];
+        enter=std::max(enter,std::min(a,b));leave=std::min(leave,std::max(a,b));
+    }
+    if(!(enter<=leave) || !std::isfinite(enter))return {};
+    const float x=origin.x+direction.x*enter,y=origin.y+direction.y*enter,z=origin.z+direction.z*enter;
+    return Vec3{x,-z,y};
+}
 // Changes what an entry of objects_ is on the grid, and prim_ids_ with it.
 void WorldScene::name_prim(SceneId scene,session::CommerceTarget& held,const session::CommerceTarget& now) {
     if(held.part.id!=now.part.id) {

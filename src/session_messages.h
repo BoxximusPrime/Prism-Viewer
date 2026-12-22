@@ -30,6 +30,7 @@ struct SeatCommand {
     CommerceObject target; // unused when `ground` is set
     bool stand=false;
     bool ground=false;     // sit on the ground where the avatar is (or, with `stand`, stand from it)
+    bool forced=false;     // a script asked (RLV): it waits for a sit under way to be answered, and later restrictions leave it
 };
 inline constexpr std::uint8_t click_buy=2,click_pay=3;
 struct CommerceTarget {
@@ -214,6 +215,7 @@ inline constexpr std::uint32_t control_fast_forward=0x400;
 // Set while the body turns in place (the reference viewer's AGENT_CONTROL_TURN_LEFT/RIGHT): the simulator plays its turn
 // animations, and an animation overrider its turn overrides, only then.
 inline constexpr std::uint32_t control_turn_left=0x2000000,control_turn_right=0x4000000;
+inline constexpr std::uint32_t control_away=0x8000000; // AGENT_CONTROL_AWAY: others and scripts see the agent as away
 // Sent only while a script holds controls (llTakeControls), as the reference viewer's keys: back, slide left and right,
 // and the turn keys (CONTROL_ROT_LEFT/RIGHT). Otherwise every walk is forward along the sent body rotation.
 inline constexpr std::uint32_t control_back=0x2,control_left=0x4,control_right=0x8,control_yaw_left=0x100,control_yaw_right=0x200;
@@ -300,6 +302,7 @@ struct DirectMessage {
     Uuid invitation{};   // inventory_offered: the offer's transaction id
     bool offline=false;
     std::vector<std::uint8_t> bucket; // inventory_offered: the asset type, then the item's id
+    bool automatic=false; // a message the other viewer sent by itself (dialog 20); never answered by itself in turn
 };
 struct Notification {
     enum class Category { system, transactions, invitations, group };

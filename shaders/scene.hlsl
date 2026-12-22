@@ -1818,7 +1818,7 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
         // Filter premultiplied linear HDR, then undo premultiplication for the scene blend state.
         if(rotationFlags.w>=0) clip(cached.a-.995);
         else {clip(cached.a-1e-5);if(cached.a>=.995)discard;}
-        return float4(cached.rgb/max(cached.a,1e-5),rotationFlags.w>=0 ? 1 : cached.a);
+        return float4(cached.rgb/max(cached.a,1e-5)*tint.rgb,rotationFlags.w>=0 ? 1 : cached.a); // black for RLV's silhouettes
     }
     if (materialFlags.x==3) {
         float2 uv=input.world.xz/12;

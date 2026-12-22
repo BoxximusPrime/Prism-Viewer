@@ -62,6 +62,8 @@ void Ui::update_friend_toasts() {
         if(names)if(const auto name=names->get(toast.id)){display=name->display;user=name->username;}
         if(display.empty())if(const auto found=friend_details_.find(toast.id);found!=friend_details_.end() && found->second.name!=session::inventory_uuid(toast.id))display=found->second.name;
         if(display.empty())display=user.empty() ? "A friend" : user;
+        const bool stranger=person_hidden(toast.id);
+        if(stranger){display=person_name(toast.id,display);user.clear();}
         if(user==display)user.clear();
         const auto shown=display+'\n'+user;
         if(toast.names!=shown) {
@@ -71,7 +73,7 @@ void Ui::update_friend_toasts() {
             if(!parts.empty()){parts[0]->SetInnerRML(encode(user));parts[0]->SetClass("gone",user.empty());}
         }
         // The picture, once the profile names it and it has loaded.
-        if(!toast.picture) {
+        if(!toast.picture && !stranger) {
             auto& detail=friend_details_[toast.id];
             if(detail.profile_image!=session::Uuid{} && !detail.portrait && !detail.portrait_set && assets_)detail.portrait=assets_.request_texture(detail.profile_image,{15,64,texture::Sampling::srgb_mips});
             if(detail.portrait && !detail.portrait_set)if(auto image=detail.portrait.snapshot();image.state==texture::State::ready && image.image) {

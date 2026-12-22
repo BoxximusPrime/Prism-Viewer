@@ -194,7 +194,7 @@ nlohmann::json Ui::agent_chat(std::uint64_t since,std::size_t limit) const {
     for(auto it=chat_history_.rbegin();it!=chat_history_.rend() && count<limit;++it,++count) {
         if(it->serial<=since)break;
         const auto& c=it->chat;
-        json line{{"serial",it->serial},{"name",c.name},{"message",c.message},
+        json line{{"serial",it->serial},{"name",c.source_type==1 ? person_name(c.source,c.name) : readable(c.name)},{"message",c.source_type==1 ? c.message : readable(c.message)},
             {"seconds_ago",std::chrono::duration<double>(now-it->received).count()}};
         if(c.channel)line["channel"]=c.channel;
         if(c.source_type==0)line["source"]="system";else if(c.source_type==2)line["source"]="object";

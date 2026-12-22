@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "rlv_parts.h"
 #include "ui_elements.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
@@ -44,7 +45,7 @@ void Ui::bind_object_commerce(Rml::ElementDocument* document)
 bool Ui::can_buy_object() const
 {
     constexpr unsigned transfer=0x2000,copy=0x8000;
-    if(!session_ || !commerce_properties_ || !commerce_properties_->sale_type)return false;
+    if(!session_ || !commerce_properties_ || !commerce_properties_->sale_type || (rlv_world() && !rlv_world()->may_buy()))return false;
     const auto& sale=*commerce_properties_;
     const auto owner=payee(sale);
     return owner!=session::Uuid{} && owner!=session_->hover_height().avatar &&
@@ -57,7 +58,7 @@ void Ui::inspect_object_commerce(session::CommerceTarget target,std::function<bo
     commerce_target_=target;commerce_target_live_=std::move(live);
     commerce_properties_.reset();
     session_->object_commerce({session::CommerceKind::properties,target.root});
-    kept_element("object-menu-pay")->SetClass("gone",!target.takes_money);
+    kept_element("object-menu-pay")->SetClass("gone",!target.takes_money || (rlv_world() && !rlv_world()->may_buy()));
     kept_element("object-menu-buy")->SetClass("gone",true);
     place_object_menu();
 }
@@ -66,6 +67,7 @@ void Ui::open_object_commerce(session::CommerceKind kind,session::CommerceTarget
 {
     const bool pay=kind==session::CommerceKind::pay;
     if(!session_ || !live() || (pay && !target.takes_money))return;
+    if(rlv_world() && !rlv_world()->may_buy()) {refuse_rlv(pay ? "Pay" : "Buy");return;}
     commerce_dialog_=kind;
     hide_object_menu();
     commerce_target_=target;commerce_target_live_=std::move(live);
@@ -87,6 +89,7 @@ void Ui::open_object_commerce(session::CommerceKind kind,session::CommerceTarget
 void Ui::open_pay_avatar(const session::Uuid& peer,const std::string& name)
 {
     if(!session_ || peer==session::Uuid{})return;
+    if(rlv_world() && !rlv_world()->may_pay()) {refuse_rlv("Pay");return;}
     hide_object_menu();
     commerce_target_.reset();commerce_target_live_={};
     pay_avatar_.emplace(peer,name.empty() ? session::inventory_uuid(peer) : name);
@@ -113,6 +116,8 @@ void Ui::update_object_commerce()
 {
     if(!session_)return;
     auto replies=session_->poll_commerce();
+    // A window open when paying or buying was forbidden closes.
+    if(commerce_dialog_ && rlv_world() && !(pay_avatar_ ? rlv_world()->may_pay() : rlv_world()->may_buy())) {close_object_commerce();return;}
     if(!commerce_target_)return;
     if(!hud_visible() || teleport_error_document_ || !commerce_target_live_()) {
         if(commerce_dialog_)close_object_commerce();
@@ -180,6 +185,7 @@ bool Ui::resolve_commerce_owner()
                 name->display+" ("+name->username+")";
         else if(pay_avatar_)commerce_owner_=pay_avatar_->second;
         else if(names && names->unresolved(person))commerce_owner_="Unknown";
+        if(!commerce_owner_.empty())commerce_owner_=listed_name(person,commerce_owner_);
     }
     return commerce_owner_known_=!commerce_owner_.empty();
 }
@@ -193,7 +199,7 @@ void Ui::render_object_commerce()
     text("object-commerce-owner",commerce_owner_known_ ? commerce_owner_ : known ? "Loading…" : "");
     auto* name=kept_element("object-commerce-name");
     name->SetClass("gone",!known || commerce_properties_->name.empty());
-    text(name,known ? commerce_properties_->name : std::string{});
+    text(name,known ? readable(commerce_properties_->name) : std::string{});
     auto* sale=kept_element("object-commerce-sale");
     sale->SetClass("gone",!buy_available);
     if(buy_available) {

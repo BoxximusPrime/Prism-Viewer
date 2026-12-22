@@ -1,0 +1,387 @@
+-- a sphere
+> lamp @setsphere_mode:1=force
+  lamp setsphere_mode:1=force -> failed
+> lamp @setsphere:5=n
+  lamp setsphere:5=n -> option
+> lamp @setsphere=n
+  lamp + setsphere
+  lamp setsphere=n -> ok
+> vision
+  sphere lamp mode 0 origin 0 param 0/0/0/0 from 0 to 0 extend 1 value 1 to 1 tween 0
+> other @setsphere_mode:1=force
+  other setsphere_mode:1=force -> failed
+> lamp @setsphere_mode:1=n
+  lamp setsphere_mode:1=n -> unknown
+> lamp @setsphere_color:0.5/0.25/1=force
+  lamp setsphere_color:0.5/0.25/1=force -> ok
+> lamp @setsphere_param:0.35/0.35/0.35/0=force
+  lamp setsphere_param:0.35/0.35/0.35/0=force -> ok
+> vision
+  sphere lamp mode 0 origin 0 param 0.35/0.35/0.35/0 from 0 to 0 extend 1 value 1 to 1 tween 0
+> lamp @setsphere_params:15/0/0/0=force,setsphere_mode:2=force,setsphere_origin:1=force,setsphere_distmin:2.5=force,setsphere_distmax:20=force
+  lamp setsphere_params:15/0/0/0=force -> ok
+  lamp setsphere_mode:2=force -> ok
+  lamp setsphere_origin:1=force -> ok
+  lamp setsphere_distmin:2.5=force -> ok
+  lamp setsphere_distmax:20=force -> ok
+> lamp @setsphere_distextend:3=force,setsphere_valuemin:-0.5=force,setsphere_valuemax:5=force,setsphere_tween:3=force
+  lamp setsphere_distextend:3=force -> ok
+  lamp setsphere_valuemin:-0.5=force -> ok
+  lamp setsphere_valuemax:5=force -> ok
+  lamp setsphere_tween:3=force -> ok
+> vision
+  sphere lamp mode 2 origin 1 param 15/0/0/0 from 2.5 to 20 extend 3 value -0.5 to 5 tween 3
+> lamp @setsphere_tween=force,setsphere_param=force,setsphere_mode:=force,setsphere_origin=force,setsphere_distmin=force
+  lamp setsphere_tween=force -> ok
+  lamp setsphere_param=force -> ok
+  lamp setsphere_mode:=force -> ok
+  lamp setsphere_origin=force -> ok
+  lamp setsphere_distmin=force -> ok
+> lamp @setsphere_distmax=force,setsphere_distextend=force,setsphere_valuemin=force,setsphere_valuemax=force
+  lamp setsphere_distmax=force -> ok
+  lamp setsphere_distextend=force -> ok
+  lamp setsphere_valuemin=force -> ok
+  lamp setsphere_valuemax=force -> ok
+> vision
+  sphere lamp mode 0 origin 0 param 0/0/0/0 from 0 to 0 extend 1 value 1 to 1 tween 0
+-- options
+> lamp @setsphere_param:1/2/3=force
+  lamp setsphere_param:1/2/3=force -> option
+> lamp @setsphere_param:1;2;3;4=force
+  lamp setsphere_param:1;2;3;4=force -> option
+> lamp @setsphere_param:1/2/3/x=force
+  lamp setsphere_param:1/2/3/x=force -> option
+> lamp @setsphere_color:1/2/3/4=force
+  lamp setsphere_color:1/2/3/4=force -> option
+> lamp @setsphere_color:1;2;3=force
+  lamp setsphere_color:1;2;3=force -> option
+> lamp @setsphere_distmin:near=force
+  lamp setsphere_distmin:near=force -> option
+> lamp @setsphere_distmin:nan=force
+  lamp setsphere_distmin:nan=force -> option
+> lamp @setsphere_origin:2=force
+  lamp setsphere_origin:2=force -> option
+> lamp @setsphere_distextend:4=force
+  lamp setsphere_distextend:4=force -> option
+> lamp @setsphere_mode:1.5=force
+  lamp setsphere_mode:1.5=force -> option
+> lamp @setsphere_mode:9=force
+  lamp setsphere_mode:9=force -> ok
+> vision
+  sphere lamp mode 9 origin 0 param 0/0/0/0 from 0 to 0 extend 1 value 1 to 1 tween 0
+> lamp @getstatus=7
+  7 <- "/setsphere"
+  lamp getstatus=7 -> ok
+> lamp @getcommand:setsphere=7
+  7 <- "setsphere"
+  lamp getcommand:setsphere=7 -> ok
+> lamp @getcommand:setoverlay=7
+  7 <- "setoverlay;setoverlay_touch"
+  lamp getcommand:setoverlay=7 -> ok
+-- forgotten
+> lamp @setsphere=y
+  lamp - setsphere
+  lamp setsphere=y -> ok
+> vision
+  nothing
+> lamp @setsphere=n
+  lamp + setsphere
+  lamp setsphere=n -> ok
+> vision
+  sphere lamp mode 0 origin 0 param 0/0/0/0 from 0 to 0 extend 1 value 1 to 1 tween 0
+> lamp @clear
+  lamp - setsphere
+  lamp clear -> ok
+> vision
+  nothing
+-- two
+> lamp @setsphere=n,setsphere_distmax:3=force
+  lamp + setsphere
+  lamp setsphere=n -> ok
+  lamp setsphere_distmax:3=force -> ok
+> other @setsphere=n,setsphere_distmax:4=force
+  other + setsphere
+  other setsphere=n -> ok
+  other setsphere_distmax:4=force -> ok
+> vision
+  sphere lamp mode 0 origin 0 param 0/0/0/0 from 0 to 3 extend 1 value 1 to 1 tween 0
+  sphere other mode 0 origin 0 param 0/0/0/0 from 0 to 4 extend 1 value 1 to 1 tween 0
+> lamp @clear
+  lamp - setsphere
+  lamp clear -> ok
+> vision
+  sphere other mode 0 origin 0 param 0/0/0/0 from 0 to 4 extend 1 value 1 to 1 tween 0
+> other @clear
+  other - setsphere
+  other clear -> ok
+-- tween
+> lamp @setsphere=n,setsphere_tween:100=force,setsphere_distmax:10=force,setsphere_tween=force
+  lamp + setsphere
+  lamp setsphere=n -> ok
+  lamp setsphere_tween:100=force -> ok
+  lamp setsphere_distmax:10=force -> ok
+  lamp setsphere_tween=force -> ok
+> vision
+  sphere lamp mode 0 origin 0 param 0/0/0/0 from 0 to 0 extend 1 value 1 to 1 tween 0
+> wait 50
+> vision
+  sphere lamp mode 0 origin 0 param 0/0/0/0 from 0 to 5 extend 1 value 1 to 1 tween 0
+> lamp @setsphere_color:1/0/0=force
+  lamp setsphere_color:1/0/0=force -> ok
+> vision
+  sphere lamp mode 0 origin 0 param 1/0/0/1 from 0 to 5 extend 1 value 1 to 1 tween 0
+> lamp @setsphere_tween:10=force,setsphere_distmax:0=force
+  lamp setsphere_tween:10=force -> ok
+  lamp setsphere_distmax:0=force -> ok
+> wait 5
+> vision
+  sphere lamp mode 0 origin 0 param 1/0/0/1 from 0 to 2.5 extend 1 value 1 to 1 tween 10
+> wait 100
+> vision
+  sphere lamp mode 0 origin 0 param 1/0/0/1 from 0 to 0 extend 1 value 1 to 1 tween 10
+> lamp @setsphere_tween:100=force,setsphere_valuemax:3=force
+  lamp setsphere_tween:100=force -> ok
+  lamp setsphere_valuemax:3=force -> ok
+> wait 25
+> lamp @setsphere_valuemax=force
+  lamp setsphere_valuemax=force -> ok
+> wait 50
+> vision
+  sphere lamp mode 0 origin 0 param 1/0/0/1 from 0 to 0 extend 1 value 1 to 1.25 tween 100
+> wait 60
+> vision
+  sphere lamp mode 0 origin 0 param 1/0/0/1 from 0 to 0 extend 1 value 1 to 1 tween 100
+> lamp @clear
+  lamp - setsphere
+  lamp clear -> ok
+-- overlay
+> hud @setoverlay_alpha:0.5=force
+  hud setoverlay_alpha:0.5=force -> failed
+> hud @setoverlay_tween:0;;3=force
+  hud setoverlay_tween:0;;3=force -> failed
+> hud @setoverlay=n
+  hud + setoverlay
+  hud setoverlay=n -> ok
+> vision
+  overlay hud texture none alpha 1 tint 1/1/1 layer 1 of 1
+> hud @setoverlay_texture:89556747-24cb-43ed-920b-47caed15465f=force,setoverlay_alpha:0.5=force,setoverlay_tint:1/0.5/0=force
+  hud setoverlay_texture:89556747-24cb-43ed-920b-47caed15465f=force -> ok
+  hud setoverlay_alpha:0.5=force -> ok
+  hud setoverlay_tint:1/0.5/0=force -> ok
+> vision
+  overlay hud texture 89556747-24cb-43ed-920b-47caed15465f alpha 0.5 tint 1/0.5/0 layer 1 of 1
+> hud @setoverlay_texture:door=force
+  hud setoverlay_texture:door=force -> option
+> hud @setoverlay_alpha:half=force
+  hud setoverlay_alpha:half=force -> option
+> hud @setoverlay_tint:1/1=force
+  hud setoverlay_tint:1/1=force -> option
+> hud @setoverlay_tween:0;3=force
+  hud setoverlay_tween:0;3=force -> option
+> hud @setoverlay_tween:0;;=force
+  hud setoverlay_tween:0;;=force -> option
+> hud @setoverlay_tween=force
+  hud setoverlay_tween=force -> option
+> vision
+  overlay hud texture 89556747-24cb-43ed-920b-47caed15465f alpha 0.5 tint 1/0.5/0 layer 1 of 1
+> hud @setoverlay_tween:1;;100=force
+  hud setoverlay_tween:1;;100=force -> ok
+> wait 50
+> vision
+  overlay hud texture 89556747-24cb-43ed-920b-47caed15465f alpha 0.75 tint 1/0.5/0 layer 1 of 1
+> hud @setoverlay_tween:none;0/0/0;0=force
+  hud setoverlay_tween:none;0/0/0;0=force -> ok
+> vision
+  overlay hud texture 89556747-24cb-43ed-920b-47caed15465f alpha 0.75 tint 0/0/0 layer 1 of 1
+> hud @setoverlay_alpha=force,setoverlay_tint=force,setoverlay_texture=force
+  hud setoverlay_alpha=force -> ok
+  hud setoverlay_tint=force -> ok
+  hud setoverlay_texture=force -> ok
+> vision
+  overlay hud texture none alpha 1 tint 1/1/1 layer 1 of 1
+> hud @setoverlay_touch=force
+  hud setoverlay_touch=force -> unknown
+> hud @setoverlay_touch=n
+  hud + setoverlay_touch
+  hud setoverlay_touch=n -> ok
+> hud @setoverlay_touch=y
+  hud - setoverlay_touch
+  hud setoverlay_touch=y -> ok
+> hud @clear
+  hud - setoverlay
+  hud clear -> ok
+-- linksets
+> root part hud
+> part @setoverlay=n
+  part + setoverlay
+  part setoverlay=n -> ok
+> hud @setoverlay=n
+  hud + setoverlay
+  hud setoverlay=n -> ok
+> sign @setoverlay=n
+  sign + setoverlay
+  sign setoverlay=n -> ok
+> vision
+  overlay part texture none alpha 1 tint 1/1/1 layer 1 of 2
+  overlay hud texture none alpha 1 tint 1/1/1 layer 2 of 2
+  overlay sign texture none alpha 1 tint 1/1/1 waiting
+> hud @setoverlay=y
+  hud - setoverlay
+  hud setoverlay=y -> ok
+> vision
+  overlay part texture none alpha 1 tint 1/1/1 layer 1 of 1
+  overlay sign texture none alpha 1 tint 1/1/1 waiting
+> part @setoverlay=y
+  part - setoverlay
+  part setoverlay=y -> ok
+> vision
+  overlay sign texture none alpha 1 tint 1/1/1 layer 1 of 1
+> hud @setoverlay=n
+  hud + setoverlay
+  hud setoverlay=n -> ok
+> vision
+  overlay sign texture none alpha 1 tint 1/1/1 layer 1 of 1
+  overlay hud texture none alpha 1 tint 1/1/1 waiting
+> sign @clear
+  sign - setoverlay
+  sign clear -> ok
+> vision
+  overlay hud texture none alpha 1 tint 1/1/1 layer 1 of 1
+> hud @clear
+  hud - setoverlay
+  hud clear -> ok
+-- camdraw
+> lamp @camdrawalphamax:0.75=n
+  lamp + camdrawalphamax:0.75
+  lamp camdrawalphamax:0.75=n -> ok
+> vision
+  nothing
+> lamp @camdrawmax:25=n
+  lamp + camdrawmax:25
+  lamp camdrawmax:25=n -> ok
+> vision
+  camdraw color 0/0/0 from 25 to 25 value 0.75 to 0.75
+  no transparent highlight
+> lamp @camdrawmin:0.1=n
+  lamp + camdrawmin:0.1
+  lamp camdrawmin:0.1=n -> ok
+> vision
+  camdraw color 0/0/0 from 25 to 25 value 0.75 to 0.75
+  no transparent highlight
+> lamp @camdrawalphamin:0=n
+  lamp + camdrawalphamin:0
+  lamp camdrawalphamin:0=n -> ok
+> vision
+  camdraw color 0/0/0 from 0.4 to 25 value 0 to 0.75 shells
+  no transparent highlight
+> other @camdrawmin:5=n,camdrawmax:40=n,camdrawalphamin:0.5=n,camdrawalphamax:1=n
+  other + camdrawmin:5
+  other camdrawmin:5=n -> ok
+  other + camdrawmax:40
+  other camdrawmax:40=n -> ok
+  other + camdrawalphamin:0.5
+  other camdrawalphamin:0.5=n -> ok
+  other + camdrawalphamax:1
+  other camdrawalphamax:1=n -> ok
+> lamp @camdrawcolor:0.5;1;1=n
+  lamp + camdrawcolor:0.5;1;1
+  lamp camdrawcolor:0.5;1;1=n -> ok
+> other @camdrawcolor:0.5/0.5/0=n
+  other + camdrawcolor:0.5/0.5/0
+  other camdrawcolor:0.5/0.5/0=n -> ok
+> vision
+  camdraw color 0.25/0.5/0 from 5 to 25 value 0.5 to 0.75 shells
+  no transparent highlight
+> other @clear
+  other - camdrawmin:5
+  other - camdrawmax:40
+  other - camdrawalphamin:0.5
+  other - camdrawalphamax:1
+  other - camdrawcolor:0.5/0.5/0
+  other clear -> ok
+> lamp @clear
+  lamp - camdrawalphamax:0.75
+  lamp - camdrawmax:25
+  lamp - camdrawmin:0.1
+  lamp - camdrawalphamin:0
+  lamp - camdrawcolor:0.5;1;1
+  lamp clear -> ok
+> lamp @camdrawalphamax:0=n,camdrawmin:3=n
+  lamp + camdrawalphamax:0
+  lamp camdrawalphamax:0=n -> ok
+  lamp + camdrawmin:3
+  lamp camdrawmin:3=n -> ok
+> vision
+  camdraw color 0/0/0 from 3 to 3 value 0 to 0
+> lamp @clear
+  lamp - camdrawalphamax:0
+  lamp - camdrawmin:3
+  lamp clear -> ok
+-- the rest
+> lamp @getcam_textures=7
+  7 <- ""
+  lamp getcam_textures=7 -> ok
+> lamp @setcam_textures=n
+  lamp + setcam_textures
+  lamp setcam_textures=n -> ok
+> lamp @getcam_textures=7
+  7 <- "d2114404-dd59-4a4d-8e6c-49359e91bbf0"
+  lamp getcam_textures=7 -> ok
+> other @camtextures:89556747-24cb-43ed-920b-47caed15465f=n
+  other + camtextures:89556747-24cb-43ed-920b-47caed15465f
+  other camtextures:89556747-24cb-43ed-920b-47caed15465f=n -> ok
+> other @getcam_textures=7
+  7 <- "d2114404-dd59-4a4d-8e6c-49359e91bbf0"
+  other getcam_textures=7 -> ok
+> vision
+  textures d2114404-dd59-4a4d-8e6c-49359e91bbf0
+> lamp @setcam_textures=y
+  lamp - setcam_textures
+  lamp setcam_textures=y -> ok
+> other @getcam_textures=7
+  7 <- "89556747-24cb-43ed-920b-47caed15465f"
+  other getcam_textures=7 -> ok
+> other @clear
+  other - camtextures:89556747-24cb-43ed-920b-47caed15465f
+  other clear -> ok
+> lamp @setcam_avdist:10=n
+  lamp + setcam_avdist:10
+  lamp setcam_avdist:10=n -> ok
+> other @camavdist:30=n
+  other + camavdist:30
+  other camavdist:30=n -> ok
+> vision
+  silhouettes beyond 30
+> other @clear
+  other - camavdist:30
+  other clear -> ok
+> lamp @clear
+  lamp - setcam_avdist:10
+  lamp clear -> ok
+> lamp @showselfhead=n
+  lamp + showselfhead
+  lamp showselfhead=n -> ok
+> vision
+  no own head
+> lamp @showself=n
+  lamp + showself
+  lamp showself=n -> ok
+> vision
+  no self
+> lamp @clear
+  lamp - showselfhead
+  lamp - showself
+  lamp clear -> ok
+> lamp @viewtransparent=n,viewwireframe=n
+  lamp + viewtransparent
+  lamp viewtransparent=n -> ok
+  lamp + viewwireframe
+  lamp viewwireframe=n -> ok
+> vision
+  no transparent highlight
+> lamp @clear
+  lamp - viewtransparent
+  lamp - viewwireframe
+  lamp clear -> ok
+> vision
+  nothing

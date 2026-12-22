@@ -87,6 +87,7 @@ public:
     // `signaled`: whether the simulator says the agent is playing that animation.
     void update(Clock::time_point now, const std::function<bool(const Uuid&)>& signaled);
     void clear() { playing_.clear(); }
+    void stop(); // clear, and the animations they started with them
     std::size_t playing() const { return playing_.size(); }
     bool waiting_for_key(std::uint8_t key, std::uint32_t mask) const;
 private:

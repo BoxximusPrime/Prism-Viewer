@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "rlv.h"
 #include "ui_elements.h"
 #include "layer_composites.h"
 #include "compare_items.h"
@@ -50,6 +51,7 @@ std::vector<Ui::CompareEntry> Ui::compare_selection(compare::Kind& kind,std::str
 }
 
 void Ui::open_compare_items() {
+    if(rlv_held(rlv::Behaviour::showinv)){refuse_rlv("Compare Items");return;}
     if(!composites_ || !session_ || !inventory_model_ || !shape_definition_ || !clothing_ready_)return;
     auto& state=compare_;
     if(state.open)close_compare_items(false);
@@ -124,7 +126,8 @@ void Ui::render_compare_items() {
 void Ui::update_compare_status() {
     const auto& state=compare_;
     std::string message;bool bad=false;
-    if(state.selected<0)message="Preparing the previews...";
+    if(state.refused) {message=session::gate_refusal;bad=true;}
+    else if(state.selected<0)message="Preparing the previews...";
     else if(state.selected==state.committed)message=state.wear_sent ? "Worn. Your outfit is updating and baking; you can keep comparing." : "On your avatar now.";
     else if(state.preview_failed)message="This one could not be previewed; Bake avatar still wears it.";
     else if(!state.preview_ready)message="Preparing the preview...";
@@ -136,7 +139,7 @@ void Ui::update_compare_status() {
 void Ui::select_compare_item(int index) {
     auto& state=compare_;
     if(!state.open || index<0 || std::size_t(index)>=state.entries.size() || index==state.selected)return;
-    state.selected=index;state.selected_at=Clock::now();state.preview_ready=state.preview_failed=false;state.applied.clear();
+    state.selected=index;state.selected_at=Clock::now();state.preview_ready=state.preview_failed=state.refused=false;state.applied.clear();
     render_compare_items();
     if(auto* list=kept_element("compare-list"))if(auto* row=list->GetChild(index))row->ScrollIntoView(false);
 }
@@ -159,6 +162,7 @@ void Ui::commit_compare_items(const std::set<std::size_t>& chosen) {
         if(entry.none)continue;
         const bool now=clothing_worn(entry.item.id),want=wear.contains(i);
         if(want==now || (!want && compare::single(state.kind)))continue;
+        if(want ? !may_wear(entry.item.id) : !may_take_off(entry.item.id)) {state.refused=true;continue;}
         (want ? change.wear : change.take_off).push_back(entry.item.id);
     }
     if(!change.wear.empty() || !change.take_off.empty())

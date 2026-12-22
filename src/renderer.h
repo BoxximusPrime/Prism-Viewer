@@ -32,6 +32,7 @@
 #include "manipulator.h"
 #include "particle_frame.h"
 #include "avatar_picture.h"
+#include "rlv_vision_frame.h"
 #include <nvrhi/d3d12.h>
 #include <d3d12.h>
 #include <dxgi1_6.h>
@@ -113,6 +114,8 @@ struct FrameLighting {
     HairSettings hair{.enabled=false};
     // Blur along the camera's and objects' movement (shaders/motion_blur.hlsl). Off by default and for fixtures.
     MotionBlurSettings motion_blur{};
+    // What RLV draws over the picture or leaves out of it (rlv_vision.h). Nothing as it stands.
+    VisionFrame vision{};
 };
 struct LightingCounts {
     std::size_t inputs=0,candidates=0,selected=0,projectors=0,maps=0,culled=0,inactive=0,invalid=0,missing_maps=0,dropped=0;
@@ -282,6 +285,9 @@ public:
         WorldHover action=WorldHover::touch;
     };
     WorldHover hover_world_action(int x,int y);
+    // What the last hover answer was for: its prim and surface, and the prim of a HUD. Nothing (id 0) when there was none.
+    const WorldTouchPick& hovered_world() const {return world_pointer_.hovered;}
+    SceneId hovered_hud() const {return attachment_hud_.hovered ? attachment_hud_.hovered_id : 0;}
     // `any_face`: the texture picker's eyedropper, which picks any face of a world object, touchable or not.
     // any_face picks any world face, touchable or not; worn adds the agent's own attachments (Select face).
     void queue_world_touch(int x,int y,bool any_face=false,bool worn=false) { world_pointer_.click_pixel=std::array{x,y}; world_pointer_.click_any=any_face; world_pointer_.click_worn=worn; }
@@ -859,6 +865,7 @@ private:
         // Advances when a camera pick is asked for or called off; the answer to an older one is dropped.
         std::uint64_t camera_serial=0,submitted_serial=0;
         WorldHover hover_action=WorldHover::none;
+        WorldTouchPick hovered;
         std::optional<WorldTouchPick> result;
         std::optional<CameraPick> focus;
         std::vector<WorldTouchPick> faces;
@@ -894,6 +901,26 @@ private:
     ParticleFrame particles_;
     struct Particles;
     std::shared_ptr<Particles> particle_state_; // shared_ptr: defined only in renderer_particles.cpp
+    // RLV's hold on the picture (renderer_rlv.cpp): the frame being drawn's values, and what draws them, made with the first.
+    VisionFrame vision_frame_;
+    struct Vision;
+    std::shared_ptr<Vision> vision_;
+    bool vision_blank_=false;std::uint64_t vision_blank_texture_=no_texture; // as the retained faces were last made
+    Vision& vision_state();
+    void age_vision(); // a frame without a sphere, an overlay or plain textures
+    // The spheres over the finished scene, before anything is drawn on it. Depth is the scene's, `jitter` in its pixels;
+    // the lists are exact transparency's, or none.
+    void draw_vision(nvrhi::ICommandList*,nvrhi::ITexture* target,const VisionFrame&,const DirectX::XMMATRIX& relative_view_projection,const Camera&,
+                     const DirectX::XMFLOAT2& jitter,bool smooth,nvrhi::ITexture* heads,nvrhi::IBuffer* nodes);
+    void draw_vision_overlays(nvrhi::ICommandList*,nvrhi::ITexture* target,const VisionFrame&);
+    // The face as it is drawn while every world texture gives way to one (VisionFrame::blank). Good until the next call.
+    const FaceMaterial& blank_face(const FaceMaterial&);
+    // An avatar shown as a black shape: not the agent's own, and further from it than VisionFrame::avatar_detail.
+    bool silhouette(const DirectX::XMFLOAT3& root,bool self) const {
+        if(vision_frame_.avatar_detail==std::numeric_limits<float>::infinity() || self)return false;
+        const float x=root.x-vision_frame_.self.x,y=root.y-vision_frame_.self.y,z=root.z-vision_frame_.self.z;
+        return x*x+y*y+z*z>vision_frame_.avatar_detail*vision_frame_.avatar_detail;
+    }
     // Clouds (renderer_clouds.cpp, shaders/clouds.hlsl). prepare_clouds works out the frame's and says what
     // is drawn; march_clouds runs the volumetric march (and first uploads the noise); composite_clouds lays
     // the clouds over the scene target.
@@ -958,7 +985,7 @@ private:
         avatar::hud::View view;
         HudProbe hover;
         std::chrono::steady_clock::time_point hover_sample{},hover_completed{};
-        bool hovered=false;
+        bool hovered=false;SceneId hovered_id=0;
         bool valid=false;
     } attachment_hud_;
     nvrhi::InputLayoutHandle input_layout_;

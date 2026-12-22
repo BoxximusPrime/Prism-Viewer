@@ -3,6 +3,7 @@
 // moves every item into it (MoveTaskInventory: copied when the agent may copy it); Copy And Add To Outfit puts that
 // folder in Clothing instead and, once the items have arrived, adds them to what the agent wears.
 #include "ui.h"
+#include "rlv_parts.h"
 #include "ui_elements.h"
 #include "build_contents.h"
 #include <RmlUi/Core.h>
@@ -104,6 +105,7 @@ void Ui::copy_object_contents(const std::string& folder) {
 void Ui::update_object_contents() {
     auto& c=object_contents_;
     if(!c.open || !session_)return;
+    if(rlv_world() && !rlv_world()->may_edit(c.root.id)) {close_object_contents();return;} // what is in it is part of editing it
     const auto now=Clock::now();
     for(auto& reply:session_->take_task_replies([&](const session::TaskReply& r){return r.kind==session::TaskReply::Kind::contents && r.object==c.root.id;})) {
         if(c.phase!=ObjectContents::Phase::loading && c.phase!=ObjectContents::Phase::ready)continue;
@@ -143,7 +145,7 @@ void Ui::update_teleport_status() {
     if(status==teleport_status_shown_)return;
     teleport_status_shown_=status;
     kept_element("teleport-status")->SetClass("shown",status.has_value());
-    if(status)text("teleport-status-text",status->empty() ? std::string("Teleporting...") : *status=="home" ? std::string("Teleporting home...") : "Teleporting to "+*status+"...");
+    if(status)text("teleport-status-text",status->empty() || (*status!="home" && place_hidden()) ? std::string("Teleporting...") : *status=="home" ? std::string("Teleporting home...") : "Teleporting to "+*status+"...");
 }
 
 bool Ui::object_contents_event(Rml::Event& event) {

@@ -107,6 +107,8 @@ struct Host {
     std::function<std::vector<Presence>(std::span<const Uuid> objects)> presence;
     std::function<Uuid(const Uuid& object)> root;     // its linkset's root prim; itself when unknown
     std::function<bool(const Uuid& object)> worn;     // it is part of an attachment of the agent's
+    // Metres to an avatar, height counted; infinity for one out of sight. Unset: all are out of sight.
+    std::function<double(const Uuid& avatar)> distance;
     std::function<std::string()> viewer_version;      // "0.3.0"
     std::function<void(const std::string& line)> log; // commands and what came of them, when logging is on
 };
@@ -182,6 +184,7 @@ public:
     void update(Clock::time_point now);
     // While set, nothing is collected: teleporting, crossing, or just arrived.
     void set_presence_paused(bool paused) {presence_paused_=paused;}
+    bool presence_paused() const {return presence_paused_;}
     // Lets go of what the objects `which` picks hold and have waiting, as if each had gone away: the person blocked them.
     // `which` is asked of every object that holds something or waits, with the name it last spoke with.
     void forget(const std::function<bool(const Uuid& object,const std::string& name)>& which);
@@ -239,6 +242,8 @@ public:
         std::optional<Uuid> before_;
     };
     std::optional<Uuid> acting() const {return acting_;}
+    // What @version ("RestrainedLife") and @versionnew ("RestrainedLove") answer.
+    std::string version(std::string_view brand) const;
 
     const Host& host() const {return host_;}
 private:

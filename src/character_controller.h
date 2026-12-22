@@ -7,11 +7,15 @@
 namespace prism {
 // turn_left/right: the arrow keys, which only turn the body in the reference viewer's keys; slide: Shift, A and D slide there.
 struct LocomotionInput { bool forward=false,back=false,left=false,right=false,turn_left=false,turn_right=false,slide=false,enabled=false,jump=false,crouch=false,fly=false,stop=false,toggle_run=false; };
+// Where the camera behind the avatar stands and looks: metres in the avatar's frame, x ahead, y left, z up. The eye is
+// from the focus height (and zoom multiplies it), the focus from the avatar's middle. The reference viewer's rear view.
+struct CameraRig { world::Vec3 eye{-3.f,0,.75f},focus{1.f,0,1.f}; bool operator==(const CameraRig&) const=default; };
 // CPU-only controller. Positions are simulator-authoritative, in SL Z-up coordinates.
 class CharacterController {
 public:
     struct Settings { float distance=3.0923292f,focus_height=1.f,sensitivity=.004f,min_pitch=-1.2f,max_pitch=.8f; bool shoulder=true;float head_drop=0;
-        float mouselook_deadzone=.5236f; }; // radians the view turns, standing in mouselook, before the body follows
+        float mouselook_deadzone=.5236f; // radians the view turns, standing in mouselook, before the body follows
+        std::optional<CameraRig> rig; }; // in place of the usual one (RLV's offsets, rlv_view.h); the shoulder view is off then
     Settings settings;
     void reset();
     void bind(std::uint64_t lifetime,const world::Pose&,bool crossing=false);
@@ -50,6 +54,12 @@ public:
     // Simulator support contact at rest: feet on the plane, slow and not rising or falling.
     bool grounded() const {return landable_;}
     bool always_running() const {return always_run_;}
+    // What RLV forbids: starting to fly, going up with both feet on the ground, and running. What was on comes back after.
+    struct Limits { bool fly=false,jump=false,temporary_run=false,always_run=false; };
+    void set_limits(const Limits& limits) {limits_=limits;}
+    // A script's: @fly, and @setrot turning the body (radians from east, anticlockwise), with the camera behind it.
+    void set_flying(bool on) {if(active())flying_=on;}
+    void face(float yaw) {if(active() && std::isfinite(yaw)) {facing_={0,0,std::sin(yaw*.5f),std::cos(yaw*.5f)};align(yaw);look_yaw_=yaw_;camera_turning_=true;}}
 private:
     std::uint64_t lifetime_=0;
     float yaw_=0,pitch_=0;
@@ -58,6 +68,7 @@ private:
     float jump_seconds_=0,move_seconds_=0;
     unsigned jump_frames_=0,move_frames_=0;
     bool always_run_=false,temporary_run_=false,run_pressed_=false,forward_pressed_=false;
+    Limits limits_;
     float tap_elapsed_=.25f;
     std::uint32_t script_held_=0,script_taken_=0;
     bool reference_keys_=false;

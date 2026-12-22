@@ -72,6 +72,7 @@ a.dm-preview:hover, a.dm-preview:focus { border-color: var(--accent); }
 .dm-compose textarea { flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 30dp; padding: 5dp 8dp; line-height: 18dp; color: var(--text); background-color: #1A1A1E;
     border: 1dp var(--edge); border-radius: var(--control-radius); caret-color: var(--accent); white-space: pre-wrap; word-break: break-word; overflow-y: auto; pointer-events: auto; }
 .dm-compose textarea:focus { border-color: var(--accent); }
+.dm-compose textarea:disabled { opacity: 0.45; }
 .dm-compose textarea:placeholder-shown { color: #8f8f8f; }
 .dm-send { margin-left: 6dp; }
 #dm-chiclets, #dm-live-chiclets { position: absolute; left: 472dp; bottom: 16dp; display: flex; align-items: flex-end; pointer-events: auto; }

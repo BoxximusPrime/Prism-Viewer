@@ -1,0 +1,254 @@
+-- nothing held
+> near alice Alice Smith|alice.smith
+  nothing
+> region Ahern
+  nothing
+> called alice
+  around by name, in a list by name
+> tag alice 5000
+  yes
+> read Alice Smith is at Ahern/10/20/30
+  "Alice Smith is at Ahern/10/20/30"
+> hover sign Alice Smith at Ahern
+  "Alice Smith at Ahern"
+> collar @shownames=n
+  collar + shownames
+  collar shownames=n -> ok
+> read Alice Smith is here
+  "Alice Smith is here"
+> called alice
+  around A shadowy figure, in a list by name
+> collar @shownames=y
+  collar - shownames
+  collar shownames=y -> ok
+-- shownames
+> collar @shownames=n
+  collar + shownames
+  collar shownames=n -> ok
+> near me Red Riding|red.riding
+  nothing
+> near alice Alice Smith|alice.smith
+  nothing
+> near bob b0b|bob.resident
+  nothing
+> near carol Mo No|mo.no
+  nothing
+> near kana かな|kana.hoshi
+  nothing
+> called alice
+  around A shadowy figure, in a list A shadowy figure
+> called dan
+  around A veiled person, in a list by name
+> called me
+  around by name, in a list by name
+> read Alice Smith, ALICE SMITH and alice.smith; not Alice, nor Malice Smith or Alice Smithson.
+  "A shadowy figure, A shadowy figure and A shadowy figure; not Alice, nor Malice Smith or Alice Smithson."
+> read *Alice Smith* has touched "mo.no"
+  "*A shadowy figure* has touched "A roamer""
+> read There is no moment to lose, Mo Nolan
+  "There is no moment to lose, Mo Nolan"
+> read bob.resident, Bob Resident, bob and b0b
+  "A rambler, A rambler, A rambler and A rambler"
+> read かなさんがきました
+  "A veiled personさんがきました"
+> read Red Riding and red.riding were seen by Alice Smith
+  "Red Riding and red.riding were seen by A shadowy figure"
+> read secondlife:///app/agent/alice.smith/about Alice Smith
+  "secondlife:///app/agent/alice.smith/about A shadowy figure"
+> tag alice 5000
+  yes
+> hover sign [Alice Smith] 12 m
+  "[A shadowy figure] 12 m"
+> near alice Wonder|alice.smith
+  nothing
+> read Wonder is Alice Smith
+  "A shadowy figure is A shadowy figure"
+-- exceptions
+> ring @shownames:{alice}=n
+  ring + shownames:alice
+  ring shownames:alice=n -> ok
+> called alice
+  around by name, in a list by name
+> read alice.smith and mo.no
+  "alice.smith and A roamer"
+> collar @shownames=y,shownames_sec=n
+  collar - shownames
+  collar shownames=y -> ok
+  collar + shownames_sec
+  collar shownames_sec=n -> ok
+> called alice
+  around A shadowy figure, in a list A shadowy figure
+> collar @shownames:{alice}=add
+  collar + shownames:alice
+  collar shownames:alice=add -> ok
+> called alice
+  around by name, in a list by name
+> collar @clear
+  collar - shownames_sec
+  collar - shownames:alice
+  collar clear -> ok
+> ring @clear
+  ring - shownames:alice
+  ring clear -> ok
+> read mo.no
+  "mo.no"
+-- shownametags
+> collar @shownametags:20=n
+  collar + shownametags:20
+  collar shownametags:20=n -> ok
+> near alice Alice Smith|alice.smith
+  nothing
+> tag alice 19.9
+  yes
+> tag alice 20.1
+  no
+> ring @shownametags:10=n
+  ring + shownametags:10
+  ring shownametags:10=n -> ok
+> tag alice 19.9
+  no
+> tag alice 9.9
+  yes
+> cuffs @shownametags=n
+  cuffs + shownametags
+  cuffs shownametags=n -> ok
+> tag alice 0.5
+  no
+> tag me 0
+  yes
+> ring @shownametags:{alice}=n
+  ring + shownametags:alice
+  ring shownametags:alice=n -> ok
+> tag alice 5000
+  yes
+> tag bob 0.5
+  no
+> called alice
+  around by name, in a list by name
+> read Alice Smith
+  "Alice Smith"
+> collar @clear
+  collar - shownametags:20
+  collar clear -> ok
+> ring @clear
+  ring - shownametags:10
+  ring - shownametags:alice
+  ring clear -> ok
+> cuffs @clear
+  cuffs - shownametags
+  cuffs clear -> ok
+-- shownearby
+> collar @shownearby=n
+  collar + shownearby
+  collar shownearby=n -> ok
+> ring @shownames:{alice}=n
+  ring + shownames:alice
+  ring shownames:alice=n -> ok
+> near alice Alice Smith|alice.smith
+  nothing
+> near bob b0b|bob.resident
+  nothing
+> hover radar 1. Alice Smith 2. bob.resident
+  "1.  2. "
+> read Alice Smith is here
+  "Alice Smith is here"
+> called alice
+  around by name, in a list by name
+> tag alice 1
+  yes
+> collar @clear
+  collar - shownearby
+  collar clear -> ok
+> ring @clear
+  ring - shownames:alice
+  ring clear -> ok
+-- hovertext
+> collar @showhovertext:{sign}=n
+  collar + showhovertext:sign
+  collar showhovertext:sign=n -> ok
+> hover sign Open
+  hidden
+> hover other Open
+  "Open"
+> hover hud sign Open
+  hidden
+> collar @clear,showhovertexthud=n
+  collar - showhovertext:sign
+  collar clear -> ok
+  collar + showhovertexthud
+  collar showhovertexthud=n -> ok
+> hover sign Open
+  "Open"
+> hover hud meter 100
+  hidden
+> collar @clear,showhovertextworld=n
+  collar - showhovertexthud
+  collar clear -> ok
+  collar + showhovertextworld
+  collar showhovertextworld=n -> ok
+> hover sign Open
+  hidden
+> hover hud meter 100
+  "100"
+> collar @clear,showhovertextall=n
+  collar - showhovertextworld
+  collar clear -> ok
+  collar + showhovertextall
+  collar showhovertextall=n -> ok
+> hover sign Open
+  hidden
+> hover hud meter 100
+  hidden
+> collar @clear
+  collar - showhovertextall
+  collar clear -> ok
+> hover sign Open
+  "Open"
+-- showloc
+> collar @showloc=n
+  collar + showloc
+  collar showloc=n -> ok
+> region Ahern
+  nothing
+> region Da Boom
+  nothing
+> parcel Welcome Area
+  nothing
+> read Teleporting to Ahern (128, 128, 24) from da boom
+  "Teleporting to (Hidden region) from (Hidden region)"
+> read You are in Welcome Area, AHERN <10.5, 20, 30.25>; Ahernia is elsewhere
+  "You are in (Hidden parcel), (Hidden region); Ahernia is elsewhere"
+> read Ahern/12/34/56 and Ahern 7
+  "(Hidden region) and (Hidden region) 7"
+> read See http://maps.secondlife.com/secondlife/Da%20Boom/1/2/3.
+  "See (Hidden region)."
+> read See http://maps.secondlife.com/secondlife/Elsewhere/1/2/3.
+  "See http://maps.secondlife.com/secondlife/Elsewhere/1/2/3."
+> read Join secondlife://Ahern/1/2/3 now
+  "Join (Hidden region) now"
+> hover sign Welcome Area
+  "(Hidden parcel)"
+> near alice Alice Smith|alice.smith
+  nothing
+> read Alice Smith
+  "Alice Smith"
+> collar @shownames=n
+  collar + shownames
+  collar shownames=n -> ok
+> near alice Alice Smith|alice.smith
+  nothing
+> read Alice Smith is at Ahern
+  "A shadowy figure is at (Hidden region)"
+> collar @clear
+  collar - showloc
+  collar - shownames
+  collar clear -> ok
+> read Alice Smith is at Ahern
+  "Alice Smith is at Ahern"
+-- questions
+> collar @getcommand:showl=5
+  5 <- "showloc"
+  collar getcommand:showl=5 -> ok
+> collar @getcommand:shownametag=5
+  5 <- "shownametags;shownametags_sec"
+  collar getcommand:shownametag=5 -> ok

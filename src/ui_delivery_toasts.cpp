@@ -4,6 +4,7 @@
 #include "ui.h"
 #include "ui_elements.h"
 #include "inventory.h"
+#include "rlv.h"
 #include <RmlUi/Core.h>
 #include <algorithm>
 
@@ -58,7 +59,7 @@ void Ui::update_delivery_toasts() {
     for(auto& toast:delivery_toasts_) {
         if(toast.named || toast.from==session::Uuid{})continue;
         std::string name;
-        if(names)if(const auto found=names->get(toast.from))name=found->display.empty() ? found->username : found->display;
+        if(names)if(const auto found=names->get(toast.from))name=listed_name(toast.from,found->display.empty() ? found->username : found->display);
         if(name.empty() && session_)if(const auto group=session_->group_name(toast.from))name=*group;
         if(name.empty())continue;
         toast.named=true;
@@ -81,6 +82,7 @@ bool Ui::delivery_toast_event(Rml::Event& event) {
     const auto number=card->GetId().substr(std::string_view("delivery-toast-").size());
     const auto found=std::ranges::find_if(delivery_toasts_,[&](const DeliveryToast& t){return std::to_string(t.number)==number;});
     if(button->IsClassSet("delivery-toast-show") && found!=delivery_toasts_.end()) {
+        if(rlv_held(rlv::Behaviour::showinv)){refuse_rlv("Inventory");return true;}
         inventory_visible_=true;apply_settings();
         if(!found->id.empty()){inventory_context_folder_=found->folder;show_inventory_original(found->id);}
     }

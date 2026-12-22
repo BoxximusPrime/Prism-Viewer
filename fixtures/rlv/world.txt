@@ -1,0 +1,350 @@
+# Going places and acting on the world (src/rlv_world.h) against sections 6 to 8 of doc/rlva-reference.md, doc/rlv-reference.md
+# and the decisions in doc/rlv.md. The output expected was worked out from those, not taken from a run. "try" is the person.
+# The avatar is a metre from the chair's near side; the region's corner is at 2560, 2560.
+me 2688 2688 25
+thing chair 2690 2688 25
+thing lamp 2698 2688 25
+thing cuffs 2688 2688 25 on mine
+thing hat 2688 2688 26 on mine
+thing panel 0 0 0 on hud
+thing bob 2688.5 2688 25 on bobby
+thing coat 2689 2688 25 on bobby
+worn cuffs
+
+print -- nothing held
+try touch lamp
+try sit chair
+try edit chair
+try rez
+try teleport 9000 9000 30
+try move
+
+print -- sitting
+cuffs @getsitid=5
+cuffs @sit:{chair}=force
+cuffs @sit:{nowhere}=force
+cuffs @sit:{coat}=force
+cuffs @sit:abc=force
+cuffs @sit=force
+cuffs @sitground=force
+cuffs @unsit=force
+cuffs @sit=n
+try sit chair
+try sitground
+cuffs @sit:{chair}=force
+cuffs @sit=force
+cuffs @sitground=force
+rope @sitground=force
+cuffs @sit=y
+me 2688 2688 25 on chair
+cuffs @getsitid=5
+cuffs @unsit=n
+try stand
+try sit lamp
+try sitground
+try teleport 2700 2688 25
+try home
+try offer
+cuffs @sit:{lamp}=force
+cuffs @tpto:2700/2688/25=force
+rope @tpto:2700/2688/25=force
+rope @unsit=force
+cuffs @unsit=force
+cuffs @unsit=y
+me 2688 2688 25 on ground
+cuffs @getsitid=5
+cuffs @unsit=force
+me 2688 2688 25
+
+print -- how near
+cuffs @sittp:2=n
+try sit chair
+try sit chair 2689.9 2688 25
+try sit lamp
+cuffs @sit:{lamp}=force
+cuffs @sittp=n
+try sit chair 2689.5 2688 25
+try sit chair 2689.4 2688 25
+cuffs @clear
+cuffs @fartouch:2=n
+try sit chair
+try touch chair
+try touch chair 2690.1 2688 25
+try touch coat 2688 2691 25
+try touch cuffs 2688 2691 25
+try touch panel
+try edit lamp
+try edit cuffs
+try menu lamp
+try menu coat
+try payobject lamp
+cuffs @clear
+
+print -- teleports
+cuffs @tploc=n
+try teleport 2943.9 2688 25
+try teleport 2944 2688 25
+try teleport 2688 2433 25
+try landmark
+try home
+try offer
+cuffs @tplm=n
+try landmark
+try home
+try offer
+cuffs @tploc=y
+try landmark
+try home
+try teleport 9000 9000 30
+cuffs @tplm=y
+cuffs @tplocal:10=n
+try teleport 2697.9 2688 25
+try teleport 2698 2688 25
+try teleport 2688 2688 36
+try teleport 9000 9000 30
+rope @sittp:3=n
+try teleport 2691 2688 25
+try teleport 2690.9 2688 25
+try landmark
+cuffs @tpto:2697/2688/25=force
+rope @tpto:2697/2688/25=force
+rope @clear
+cuffs @clear
+
+print -- tpto
+cuffs @tpto:2700.5/2688.25/30.75=force
+cuffs @tpto:Da Boom/10.5/20/30=force
+cuffs @tpto:Da Boom/10.5/20/30;1.5707963=force
+cuffs @tpto:2700/2688/25;3.1415926=force
+cuffs @tpto:1/2=force
+cuffs @tpto:a/b/1/2/3=force
+cuffs @tpto:Da Boom/x/2/3=force
+cuffs @tpto:nan/2688/25=force
+cuffs @tpto=force
+cuffs @tploc=n
+cuffs @tpto:9000/9000/30=force
+rope @tpto:9000/9000/30=force
+cuffs @clear
+
+print -- back to where it stood
+cuffs @standtp=n
+wait 0.1
+me 2690 2688 25 on chair
+wait 0.1
+try sit lamp
+cuffs @sit:{lamp}=force
+me 2691 2688 25
+wait 0.1
+wait 0.1
+me 2690 2688 25 on chair
+wait 0.1
+cuffs @standtp=y
+me 2691 2688 25
+wait 0.1
+me 2690 2688 25 on chair
+cuffs @standtp=n
+wait 0.1
+me 2691 2688 25
+wait 0.1
+cuffs @clear
+me 2688 2688 25
+
+print -- moving
+cuffs @fly=force
+cuffs @fly:false=force
+cuffs @fly:maybe=force
+cuffs @fly=force
+rope @fly=n
+try move
+cuffs @fly=force
+cuffs @fly:false=force
+rope @fly=force
+rope @clear
+cuffs @jump=n,temprun=n,alwaysrun=n
+try move
+cuffs @clear
+cuffs @setrot:0=force
+cuffs @setrot:1.5707963=force
+cuffs @setrot:3.1415927=force
+cuffs @setrot:north=force
+me 2688 2688 25 on chair
+cuffs @setrot:0=force
+me 2688 2688 25
+cuffs @adjustheight:-5=force
+cuffs @getheightoffset=5
+cuffs @adjustheight:1.2;0.5=force
+cuffs @adjustheight:1.2;0.5;-0.05=force
+cuffs @adjustheight:900=force
+cuffs @adjustheight:1;2;3;4=force
+cuffs @adjustheight:high=force
+cuffs @adjustheight:0=force
+cuffs @getheightoffset=5
+# It takes no option: an empty reply (doc/rlva-reference.md, on reply commands that fail on their option).
+cuffs @getheightoffset:x=5
+cuffs @allowidle=n
+idle 1799
+wait 0.1
+idle 1800
+wait 0.1
+cuffs @allowidle=y
+wait 0.1
+idle 0
+wait 0.1
+
+print -- touching
+cuffs @touchworld=n
+try touch chair
+try touch cuffs
+try touch panel
+cuffs @touchworld:{chair}=add
+try touch chair
+try touch lamp
+cuffs @touchme=n
+rope @touchme=add
+cuffs @clear
+rope @clear
+cuffs @touchall=n
+try touch chair
+try touch hat
+try touch coat
+try touch panel
+hat @touchme=add
+try touch hat
+cuffs @interact=n
+try touch hat
+hat @clear
+cuffs @clear
+cuffs @touchattach=n
+try touch hat
+try touch coat
+try touch chair
+cuffs @touchattach:{hat}=add,touchattach:{bobby}=add
+try touch hat
+try touch coat
+cuffs @clear
+cuffs @touchattachself=n
+try touch hat
+try touch coat
+cuffs @clear
+cuffs @touchattachother=n
+try touch hat
+try touch coat
+cuffs @touchattach:{coat}=add
+try touch coat
+cuffs @clear
+cuffs @touchattachother:{bobby}=n
+try touch coat
+try touch hat
+cuffs @clear
+cuffs @touchthis:{panel}=n
+try touch panel
+try touch chair
+cuffs @clear
+cuffs @touchhud:{panel}=n
+try touch panel
+cuffs @touchhud=n
+try touch panel
+cuffs @touchhud:{panel}=y
+try touch panel
+cuffs @clear
+cuffs @interact=n
+try touch chair
+try touch panel
+try sit chair
+try edit chair
+try edit panel
+try rez
+try buy chair
+try pay bobby
+try menu chair
+try menu hat
+cuffs @sit:{chair}=force
+cuffs @clear
+
+print -- building
+cuffs @edit=n
+try build
+try edit chair
+try contents chair
+try delete chair
+try take chair
+try create
+cuffs @edit:{chair}=add
+try edit chair
+cuffs @editworld=n
+try edit chair
+cuffs @editworld=y
+cuffs @editobj:{chair}=n
+try edit chair
+cuffs @rez=n
+try build
+cuffs @clear
+cuffs @editattach=n
+try edit hat
+try edit panel
+try edit chair
+cuffs @clear
+cuffs @editworld=n
+try edit hat
+try edit chair
+cuffs @clear
+cuffs @rez=n
+try build
+try create
+try copy chair
+try delete chair
+try rez
+try return
+try take chair
+try edit chair
+try contents chair
+cuffs @clear
+
+print -- money
+cuffs @buy=n
+try buy chair
+try payobject chair
+try pay bobby
+cuffs @buy=y,pay=n
+try buy chair
+try payobject chair
+try pay bobby
+cuffs @clear
+
+print -- groups
+groups Rovers; Red Team; Red Teapots
+cuffs @getgroup=5
+cuffs @setgroup:red team=force
+cuffs @getgroup=5
+cuffs @setgroup:none=force
+wait 61
+cuffs @setgroup:none=force
+cuffs @getgroup=5
+wait 61
+cuffs @setgroup:re=force
+cuffs @setgroup:blue=force
+cuffs @setgroup=force
+rope @setgroup=n
+try group
+cuffs @setgroup:rovers=force
+rope @setgroup:rovers=force
+rope @setgroup:red team=force
+groups Newcomers; Rovers
+wait 6
+groups Newcomers; Red Team; Rovers
+wait 6
+rope @setgroup=y
+wait 6
+wait 61
+cuffs @setgroup:rovers;scout=force
+
+print -- telling
+cuffs @notify:5;sat=add
+me 2688 2688 25
+wait 0.1
+me 2688 2688 25 on chair
+wait 0.1
+cuffs @unsit=n
+me 2688 2688 25 on ground
+wait 0.1
+cuffs @clear

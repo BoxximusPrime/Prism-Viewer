@@ -3,6 +3,7 @@
 // click to choose a destination and double-click to go there; a region found by name is shown and chosen.
 // Positions are global metres with north up: a region's handle is its south-west corner.
 #include "ui.h"
+#include "rlv_names.h"
 #include "ui_elements.h"
 #include "user_prefs.h"
 #include "world_map_tiles.h"
@@ -48,6 +49,7 @@ std::optional<std::array<double,2>> Ui::agent_global() const {
 
 void Ui::open_world_map() {
     auto& m=world_map_;
+    if(rlv_held(rlv::Behaviour::showworldmap)){refuse_rlv("World Map");return;} // whoever asked: a button, a key, a link, a list
     if(!map_tiles_)map_tiles_=std::make_unique<map::Tiles>();
     m.open=true;m.status.clear();m.dirty=true;
     m.side=UserPrefs::Get("map.sidebar",true);m.friends_key.clear();
@@ -63,11 +65,11 @@ void Ui::open_world_map() {
 void Ui::find_on_world_map(const std::string& region,std::optional<std::array<float,3>> spot) {
     auto& m=world_map_;
     if(!m.open)open_world_map();
-    if(region.empty() || !session_)return;
+    if(!m.open || region.empty() || !session_)return;
     m.search=region;m.search_spot=spot;m.search_deadline=Clock::now()+std::chrono::seconds(8);
     if(!session_->request_map_name(region)){m.search.clear();m.status="Not connected.";}
     else m.status="Looking for "+region+"...";
-    static_cast<Rml::ElementFormControlInput*>(kept_element("map-search"))->SetValue(region);
+    static_cast<Rml::ElementFormControlInput*>(kept_element("map-search"))->SetValue(readable(region));
     render_world_map_footer();
 }
 
@@ -76,11 +78,12 @@ void Ui::find_on_world_map(const std::string& region,std::optional<std::array<fl
 void Ui::show_friend_on_map(const session::Uuid& peer,const std::string& name) {
     auto& m=world_map_;
     if(!m.open)open_world_map();
+    if(!m.open)return;
     const auto shown=name.empty() ? std::string("your friend") : name;
     m.search.clear();m.tracked_at.reset();m.dirty=true;
     if(session_ && session_->find_friend(peer)) {
-        m.tracked=peer;m.tracked_name=shown;m.tracked_since=m.tracked_asked=Clock::now();m.status="Finding "+shown+"...";
-    } else {m.tracked.reset();m.status="Can't find "+shown+" right now.";}
+        m.tracked=peer;m.tracked_name=shown;m.tracked_since=m.tracked_asked=Clock::now();m.status="Finding "+listed_name(peer,shown)+"...";
+    } else {m.tracked.reset();m.status="Can't find "+listed_name(peer,shown)+" right now.";}
     render_world_map_footer();
 }
 
@@ -104,12 +107,12 @@ void Ui::render_world_map_footer() {
         const auto found=m.regions.find(handle);
         const auto lx=d[0]-double(handle>>32),ly=d[1]-double(handle&0xffffffffu);
         if(found!=m.regions.end() && found->second.access<254 && !found->second.name.empty()) {
-            known=true;where=std::format("{} ({}, {}, {})",found->second.name,int(lx),int(ly),int(d[2]));
+            known=true;where=place_hidden() ? std::string(rlv::Names::hidden_region) : std::format("{} ({}, {}, {})",found->second.name,int(lx),int(ly),int(d[2]));
         } else where=found!=m.regions.end() ? "No region here" : "Looking up the region...";
     }
-    text("map-destination",m.status.empty() ? where : m.status);
-    // The place there, asked for once its region is known.
-    if(known) {
+    text("map-destination",m.status.empty() ? where : readable(m.status));
+    // The place there, asked for once its region is known, and may be.
+    if(known && !place_hidden()) {
         const auto& d=*m.destination;const auto handle=region_of(d[0],d[1]);const auto& region=m.regions.at(handle).name;
         const session::Vec3 local{float(d[0]-double(handle>>32)),float(d[1]-double(handle&0xffffffffu)),float(d[2])};
         const auto key=session::Session::place_key(region,local);
@@ -125,7 +128,7 @@ void Ui::render_world_map_footer() {
     render_map_place();
     for(const char* id:{"map-teleport","map-copy"}) {
         auto* button=kept_element(id);
-        if(known)button->RemoveAttribute("disabled");else button->SetAttribute("disabled","");
+        if(known && !(place_hidden() && button->GetId()=="map-copy"))button->RemoveAttribute("disabled");else button->SetAttribute("disabled","");
     }
 }
 
@@ -152,6 +155,7 @@ void Ui::render_map_place() {
     if(!m.destination || p.key==session::Uuid{})return;
     const auto& d=*m.destination;const auto handle=region_of(d[0],d[1]);
     const auto found=m.regions.find(handle);
+    if(place_hidden()){kept_element("map-place")->SetClass("gone",true);return;}
     const auto region=found!=m.regions.end() ? found->second.name : std::string();
     const auto access=found==m.regions.end() ? 0 : found->second.access;
     std::string line=region;
@@ -190,7 +194,7 @@ void Ui::update_map_side() {
     std::vector<Row> rows;
     for(const auto& b:friends_snapshot_.entries)if(b.online && (b.rights_has & 2u)) {
         const auto detail=friend_details_.find(b.id);
-        rows.push_back({detail!=friend_details_.end() && !detail->second.name.empty() ? detail->second.name : friend_username(b.id),b.id});
+        rows.push_back({detail!=friend_details_.end() && !detail->second.name.empty() ? listed_name(b.id,detail->second.name) : listed_name(b.id,friend_username(b.id)),b.id});
     }
     std::ranges::sort(rows,[](const Row& a,const Row& b){return a.name<b.name;});
     std::string key=m.tracked ? session::inventory_uuid(*m.tracked) : std::string();
@@ -241,7 +245,7 @@ void Ui::render_world_map() {
     m.waiting_tiles=waiting;
     for(const auto& key:map_tiles_->frame())if(m.tiles_shown.erase(key)){const auto name=tile_image(key);Rml::ReleaseTexture(name,&renderer_);renderer_.remove_avatar_image(name);}
     // Region names, once they fit.
-    if(m.ppr>=40)for(const auto& [handle,region]:m.regions) {
+    if(m.ppr>=40 && !place_hidden())for(const auto& [handle,region]:m.regions) {
         const double gx=double(handle>>32),gy=double(handle&0xffffffffu);
         if(gx+256<west || gx>east || gy+256<south || gy>north || region.access>=254 || region.name.empty())continue;
         rml+="<div class=\"map-label\" style=\"left:"+px(sx(gx)+4)+";top:"+px(sy(gy+256)+3)+";\">"+encode(region.name)+"</div>";
@@ -255,7 +259,7 @@ void Ui::render_world_map() {
     }
     if(m.tracked && m.tracked_at) {
         const double fx=sx((*m.tracked_at)[0]),fy=sy((*m.tracked_at)[1]);
-        rml+="<div class=\"map-friend\" style=\"left:"+px(fx)+";top:"+px(fy)+";\"></div><div class=\"map-friend-name\" style=\"left:"+px(fx)+";top:"+px(fy)+";\">"+encode(m.tracked_name)+"</div>";
+        rml+="<div class=\"map-friend\" style=\"left:"+px(fx)+";top:"+px(fy)+";\"></div><div class=\"map-friend-name\" style=\"left:"+px(fx)+";top:"+px(fy)+";\">"+encode(listed_name(*m.tracked,m.tracked_name))+"</div>";
     }
     if(m.destination)rml+="<div class=\"map-destination\" style=\"left:"+px(sx((*m.destination)[0]))+";top:"+px(sy((*m.destination)[1]))+";\"></div>";
     if(const auto self=agent_global())rml+="<div class=\"map-self\" style=\"left:"+px(sx((*self)[0]))+";top:"+px(sy((*self)[1]))+";\" title=\"You\"></div>";
@@ -288,7 +292,7 @@ void Ui::update_world_map() {
     }
     if(m.tracked) {
         if(!m.tracked_at && now-m.tracked_since>=std::chrono::seconds(10)) {
-            m.status=m.tracked_name+" can't be found on the map.";m.tracked.reset();m.dirty=true;render_world_map_footer();
+            m.status=listed_name(*m.tracked,m.tracked_name)+" can't be found on the map.";m.tracked.reset();m.dirty=true;render_world_map_footer();
         } else if(now-m.tracked_asked>=std::chrono::seconds(30)) {m.tracked_asked=now;session_->find_friend(*m.tracked);}
     }
     // A region asked for by name: the first one called that exactly.
@@ -399,7 +403,7 @@ bool Ui::world_map_event(Rml::Event& event) {
     if(id=="map-friends-list" && type=="click") {
         for(auto* row=event.GetTargetElement();row && row!=current;row=row->GetParentNode())
             if(row->IsClassSet("map-friend-row")) {
-                if(const auto peer=session::parse_uuid(row->GetAttribute<Rml::String>("data-id","")))show_friend_on_map(*peer,row->GetAttribute<Rml::String>("data-name",""));
+                if(const auto peer=session::parse_uuid(row->GetAttribute<Rml::String>("data-id","")))show_friend_on_map(*peer,real_name(*peer,row->GetAttribute<Rml::String>("data-name","")));
                 m.friends_key.clear();break;
             }
         return true;
@@ -413,6 +417,7 @@ bool Ui::world_map_event(Rml::Event& event) {
         return true;
     }
     if(id=="map-copy" && type=="click") {
+        if(place_hidden())return true;
         if(const auto slurl=map_destination_slurl()){Rml::GetSystemInterface()->SetClipboardText(*slurl);m.status="SLurl copied.";render_world_map_footer();}
         return true;
     }

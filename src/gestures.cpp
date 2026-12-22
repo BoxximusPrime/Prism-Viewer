@@ -156,6 +156,10 @@ void Player::play(std::shared_ptr<const Gesture> gesture, bool by_key, Clock::ti
     playing_.push_back(std::move(run));
 }
 
+void Player::stop() {
+    for (const auto& run : std::exchange(playing_, {})) for (const auto* ids : {&run.requested, &run.playing}) for (const auto& id : *ids) actions_.stop_animation(id);
+}
+
 void Player::key_released(std::uint8_t key, std::uint32_t mask) {
     for (auto& run : playing_) if (run.gesture->key == key && run.gesture->mask == mask) run.key_released = true;
 }

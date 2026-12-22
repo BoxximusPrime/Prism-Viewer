@@ -90,6 +90,7 @@ struct AvatarRenderFrame {
     std::vector<AvatarPreview> previews;
     std::optional<PreviewProgress> preview_progress;
     std::optional<SelfHead> self_head;
+    std::optional<float> self_pelvis_to_foot; // metres, of the player's own skeleton in its shape
     // Only while asked for (set_pose_hold).
     std::shared_ptr<const SelfSkeleton> self_skeleton;
 };

@@ -4,6 +4,9 @@
 #include "graphics_notice.h"
 #include "graphics_presets.h"
 #include "string_utils.h"
+#include "rlv_chat.h"
+#include "rlv_parts.h"
+#include "session_gate.h"
 #include "ui_elements.h"
 #include "ui_look_targets.h"
 #include "spell_check.h"
@@ -804,7 +807,7 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
                     else if (chat->GetValue().empty()) document_->Focus();
                     else if (chat->GetValue().starts_with("/im ")) {
                         const auto peer=session::parse_uuid(chat->GetValue().substr(4));
-                        if (peer && session_state_==session::State::online) { open_direct_message(*peer,session::inventory_uuid(*peer),true); chat->SetValue(""); text("chat-status",""); }
+                        if (peer && session_state_==session::State::online) { chat->SetValue(""); text("chat-status",""); open_direct_message(*peer,session::inventory_uuid(*peer),true); }
                         else text("chat-status","Use /im followed by an avatar UUID.");
                     }
                     else {
@@ -815,6 +818,7 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
                             if (auto revised=gesture_chat_.trigger(line)) { line=std::move(*revised); played=true; }
                         hide_gesture_suggestions();
                         if (played && line.empty()) { chat->SetValue(""); text("chat-status",""); }
+                        else if (rlv_silences(line)) text("chat-status",std::string(session::gate_refusal));
                         else if (session_state_==session::State::online && translate_outgoing_chat(line)) {
                             chat->SetValue(""); text("chat-status","Translating…");
                         }
@@ -931,7 +935,8 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
 bool Ui::typing() const {
     return context_ && document_ && hud_visible() && context_->GetFocusElement()==kept_element("chat-input") &&
         last_typing_ != std::chrono::steady_clock::time_point{} &&
-        std::chrono::steady_clock::now()-last_typing_ < std::chrono::seconds(3);
+        std::chrono::steady_clock::now()-last_typing_ < std::chrono::seconds(3) &&
+        (!rlv_ || !rlv_->any() || rlv::shows_typing(*rlv_,static_cast<Rml::ElementFormControlInput*>(kept_element("chat-input"))->GetValue()));
 }
 
 void Ui::cancel_input()
@@ -1053,10 +1058,11 @@ void Ui::show_object_menu(int x,int y,std::function<std::optional<session::Attac
     kept_element("object-menu-open")->SetClass("gone",true);
     kept_element("object-menu-take")->SetClass("gone",true);kept_element("object-menu-take-copy")->SetClass("gone",true);
     kept_element("object-menu-zoom")->SetClass("gone",true);
+    kept_element("object-menu-edit")->SetClass("gone",false);
     sit_action_={};delete_action_={};open_action_={};take_action_={};take_copy_action_={};object_menu_zoom_.reset();
     detach->SetClass("gone",!attachment);
     const auto item=attachment ? object_menu_detach_item_() : std::nullopt;
-    if(attachment && (!item || item->id==session::Uuid{}))detach->SetAttribute("disabled","");
+    if(attachment && (!item || item->id==session::Uuid{} || !may_take_off(session::inventory_uuid(item->id))))detach->SetAttribute("disabled","");
     else detach->RemoveAttribute("disabled");
     auto* show_inventory=kept_element("object-menu-show-inventory");
     show_inventory->SetClass("gone",!attachment);
@@ -1074,6 +1080,13 @@ void Ui::offer_object_zoom(std::optional<SelectionKey> key)
     place_object_menu();
 }
 
+void Ui::allow_object_edit(bool on)
+{
+    if(kept_element("object-menu-edit")->IsClassSet("gone")!=on)return;
+    kept_element("object-menu-edit")->SetClass("gone",!on);
+    place_object_menu();
+}
+
 void Ui::set_sit_action(std::function<std::optional<session::CommerceObject>()> action)
 {
     sit_action_=std::move(action);
@@ -1085,7 +1098,7 @@ void Ui::set_stand_target(std::optional<session::CommerceObject> target)
 {
     stand_target_=target;
     ground_sitting_=session_ && session_->ground_sitting();
-    kept_element("stand-up")->SetClass("gone",!stand_target_ && !ground_sitting_);
+    kept_element("stand-up")->SetClass("gone",(!stand_target_ && !ground_sitting_) || rlv_held(rlv::Behaviour::unsit));
     update_sit_hover();
 }
 
@@ -1093,6 +1106,8 @@ void Ui::set_stand_target(std::optional<session::CommerceObject> target)
 void Ui::toggle_sit_anywhere()
 {
     if(!session_)return;
+    const bool seated=stand_target_ || ground_sitting_;
+    if(const auto* world=rlv_world();world && !(seated ? world->may_stand() : world->may_sit())) {refuse_rlv(seated ? "Stand" : "Sit");return;}
     if(stand_target_)session_->request_seat({*stand_target_,true});
     else if(ground_sitting_)session_->request_ground_seat(true);
     else session_->request_ground_seat(false);
@@ -1524,6 +1539,15 @@ bool Ui::render_thread() const {return kept_element("render-thread")->HasAttribu
 void Ui::set_look_targets(std::span<const avatar::LookTarget> targets,const Camera& camera,const session::Uuid& self) {
     static_cast<UiLookTargets*>(kept_element("look-targets"))->Set(targets,camera,self,width_,height_,show_look_targets());
 }
+void Ui::update_wearing() {
+    const auto before=wearing_.revision();const auto now=std::chrono::steady_clock::now();
+    wearing_.update(session_,session_ ? session_->inventory() : nullptr,attached_items_,attachments_ready_,now);
+    if (const auto notice=wearing_.take_notice();!notice.empty()) {
+        outfits_message_=notice;inventory_notice_=notice;inventory_notice_until_=now+std::chrono::seconds(8);
+        inventory_revision_=UINT64_MAX;inventory_refresh_={};outfits_revision_=UINT64_MAX;outfits_refresh_={};
+    }
+    if (wearing_.revision()!=before) {inventory_revision_=UINT64_MAX;inventory_refresh_={};outfits_revision_=UINT64_MAX;outfits_refresh_={};}
+}
 void Ui::set_attached_items(std::set<std::string> ids,bool ready,std::map<std::string,unsigned> points) {
     if (points!=attachment_points_) {attachment_points_=std::move(points);inventory_revision_=UINT64_MAX;inventory_refresh_={};outfits_revision_=UINT64_MAX;}
     if (ids!=attached_items_ || ready!=attachments_ready_) {
@@ -1559,8 +1583,17 @@ void Ui::set_nameplates(std::span<const avatar::NameplateAnchor> anchors,const C
     const float fade_start=std::max(0.f,layer->GetAttribute<float>("data-fade-start",20.f));
     const float fade_end=std::max(fade_start+1.f,layer->GetAttribute<float>("data-fade-end",64.f));
     unsigned considered=0;
+    // RLV: tags hidden past a distance from the avatar (from the eyes in mouselook, which leaves its own anchor out), and
+    // names drawn as stand-ins.
+    const bool tags_limited=rlv_held(rlv::Behaviour::shownametags),names_hidden=rlv_held(rlv::Behaviour::shownames);
+    XMFLOAT3 tags_from{camera.position.x,-camera.position.z,camera.position.y};
+    if (tags_limited) for (const auto& anchor:anchors) if (anchor.id==self) {tags_from=anchor.position; break;}
     for (const auto& anchor:anchors) {
         if (!hud_visible() || !width || !height || considered>=128) break;
+        if (tags_limited && anchor.id!=self) {
+            const float ax=anchor.position.x-tags_from.x,ay=anchor.position.y-tags_from.y,az=anchor.position.z-tags_from.z;
+            if (!tag_shown(anchor.id,std::sqrt(ax*ax+ay*ay+az*az))) continue;
+        }
         // My own hidden nameplate still shows my voice indicator, on its own.
         const bool voice_only=anchor.id==self && !show_self;
         if (anchor.id!=self && !show_others && !(friends_only && is_friend(anchor.id))) continue;
@@ -1577,6 +1610,7 @@ void Ui::set_nameplates(std::span<const avatar::NameplateAnchor> anchors,const C
         ++considered;
         const auto resolved=names?names->get(anchor.id):std::optional<session::AvatarName>{};
         auto text_value=nameplate_text(anchor,resolved);
+        if (names_hidden && person_hidden(anchor.id,false)) {text_value.display=person_name(anchor.id,{}); text_value.username.clear();}
         if (anchor.id!=self && !show_groups) text_value.group.clear();
         if (voice_only) text_value={};
         else if (text_value.display.empty() && text_value.group.empty()) continue;
@@ -1637,8 +1671,10 @@ void Ui::set_hover_texts(std::span<const world::HoverTextPlacement> texts,const 
     const auto projection=shown ? camera_view(relative)*camera_projection(relative,width,height) : XMMatrixIdentity();
     struct Candidate {const world::HoverTextPlacement* placement=nullptr;float distance=0,alpha=1,x=0,bottom=0,depth=0;};
     std::vector<Candidate> candidates;
+    const bool some_hidden=hides_hover_texts();const int reading=hover_text_reading();
     if (shown) for (const auto& placement:texts) {
         if (!placement.text || placement.text->color[3]<3) continue;
+        if (some_hidden && !hover_text_shown(placement.text->prim,placement.hud)) continue;
         const auto& p=placement.position;
         if (!std::all_of(p.begin(),p.end(),[](float v){return std::isfinite(v);})) continue;
         if (placement.hud) {
@@ -1676,10 +1712,10 @@ void Ui::set_hover_texts(std::span<const world::HoverTextPlacement> texts,const 
             auto element=document_->CreateElement("div");element->SetClass("hover-text",true);element->SetAttribute("data-id",id);
             panel=layer->AppendChild(std::move(element));
         }
-        if (panel->GetAttribute<Rml::String>("data-text","")!=text.text) {
-            panel->SetAttribute("data-text",text.text);
+        if (panel->GetAttribute<Rml::String>("data-text","")!=text.text || panel->GetAttribute<int>("data-reading",0)!=reading) {
+            panel->SetAttribute("data-text",text.text);panel->SetAttribute("data-reading",reading);
             while (panel->GetNumChildren()) panel->RemoveChild(panel->GetChild(0));
-            for (const auto& line:world::hover_text_lines(text.text)) {
+            for (const auto& line:world::hover_text_lines(reading ? readable_hover_text(text.text) : text.text)) {
                 auto span=document_->CreateElement("span");span->AppendChild(document_->CreateTextNode(line));panel->AppendChild(std::move(span));
             }
         }
@@ -1774,15 +1810,7 @@ void Ui::update(unsigned width, unsigned height,bool diagnostics,bool profile,bo
     finish_phase(update_timings_.controls);
     refresh_inventory();
     update_outfit_wear();
-    {
-        const auto before=wearing_.revision();const auto now=std::chrono::steady_clock::now();
-        wearing_.update(session_,session_ ? session_->inventory() : nullptr,attached_items_,attachments_ready_,now);
-        if (const auto notice=wearing_.take_notice();!notice.empty()) {
-            outfits_message_=notice;inventory_notice_=notice;inventory_notice_until_=now+std::chrono::seconds(8);
-            inventory_revision_=UINT64_MAX;inventory_refresh_={};outfits_revision_=UINT64_MAX;outfits_refresh_={};
-        }
-        if (wearing_.revision()!=before) {inventory_revision_=UINT64_MAX;inventory_refresh_={};outfits_revision_=UINT64_MAX;outfits_refresh_={};}
-    }
+    update_wearing();
     update_inventory_undo();
     update_sl_time();
     refresh_outfits();
@@ -2431,7 +2459,8 @@ bool Ui::reload()
     refresh_login_accounts();
     render_grid_status();
     render_release_check();
-    if (focused!="location-input") dynamic_cast<Rml::ElementFormControlInput*>(kept_element("location-input"))->SetValue(region_name_.empty() ? "Location unavailable" : region_name_);
+    if (focused!="location-input") show_location_name();
+    rlv_names_held_=0; // what a restriction greys is grey again with the next frame
     render_chat();
     if (money_balance_) text("money-balance","L$ "+strings::format_integer_with_commas(*money_balance_));
     update_parcel_music();
@@ -2874,6 +2903,7 @@ void Ui::wear_outfit(bool collection,bool remove,bool add,bool edited,bool selec
         else categories[collection_category_]={{"set",folder},{"items",applying}};
         std::set<std::string> wanted;for(const auto& [key,value]:categories.items())if(value.is_object())for(const auto& id:value.value("items",Json::array()))if(id.is_string())wanted.insert(id.get<std::string>());
         std::set<std::string> next;for(const auto& id:managed)if(wanted.contains(id))next.insert(id);next.insert(applying.begin(),applying.end());
+        for(const auto& id:managed)if((attached_items_.contains(id) || clothing_worn(id)) && !may_take_off(id))next.insert(id); // stays on: a collection's to take off still
         std::vector<session::InventoryItem> combined;
         for(const auto& item:snapshot->current)if(!managed.contains(item.id) || wanted.contains(item.id) || item.type=="bodypart" || item.type=="13")combined.push_back(item);
         if(!remove)combined=session::merge_outfit_items(combined,snapshot->desired,false);
@@ -2911,7 +2941,10 @@ bool Ui::request_attachment(session::AttachmentItem item,bool attach)
     // Something worn that the inventory does not hold (a temporary attachment, or an item whose folder has not loaded
     // yet) is detached directly. Its outfit link, if it has one, goes once the detach shows
     // (CircuitCallbacks::attachments_detached).
-    if (!attach && inventory_model_ && !inventory_model_->attachment(id)) return session_->attachment_action(std::move(item),false);
+    if (!attach && inventory_model_ && !inventory_model_->attachment(id)) {
+        if(!may_take_off(id)) {inventory_notice_=session::gate_refusal;inventory_notice_until_=std::chrono::steady_clock::now()+std::chrono::seconds(8);inventory_revision_=UINT64_MAX;inventory_refresh_={};return true;}
+        return session_->attachment_action(std::move(item),false);
+    }
     return attach ? wearing_.wear({id}) : wearing_.take_off({id});
 }
 
@@ -3520,16 +3553,18 @@ bool Ui::outfits_extra_event(Rml::Event& event)
         // A right press outside the selection selects only what it pressed.
         if(set!=collection_selection_set_ || !collection_selection_.contains(item)){collection_selection_set_=set;collection_selection_={item};collection_selection_anchor_=item;show_collection_selection();}
         collection_menu_item_=item;collection_menu_set_=set;
-        bool any_worn=false,any_unworn=false;
+        bool any_worn=false,any_unworn=false,wear=false,take_off=false;
         for(const auto& selected:collection_selection_) {
             const bool worn=attached_items_.contains(selected) || clothing_worn(selected);
             const auto clothing=inventory_model_->clothing(selected);
             const bool bodypart=clothing && (clothing->type=="bodypart" || clothing->type=="13");
-            if(worn && !bodypart)any_worn=true;
-            if(!worn)any_unworn=true;
+            if(worn && !bodypart){any_worn=true;take_off|=may_take_off(selected);}
+            if(!worn){any_unworn=true;wear|=may_wear(selected);}
         }
         const bool several=collection_selection_.size()>1;
         kept_element("ci-wear")->SetClass("gone",!any_unworn);kept_element("ci-remove")->SetClass("gone",!any_worn);
+        for(const auto& [name,enabled]:{std::pair{"ci-wear",wear},std::pair{"ci-remove",take_off}})
+            if(auto* button=kept_element(name);enabled)button->RemoveAttribute("disabled");else button->SetAttribute("disabled","");
         kept_element("ci-find")->SetClass("gone",several || !inventory_model_->resolve_item(item));
         text(kept_element("ci-unset"),several ? "Remove Selected" : "Remove from Set");
         for(const char* other:{"outfit-item-menu","outfit-header-menu","collection-set-menu"})kept_element(other)->SetClass("gone",true);
@@ -3537,6 +3572,7 @@ bool Ui::outfits_extra_event(Rml::Event& event)
         event.StopPropagation();return true;
     }
     if((id=="ci-wear" || id=="ci-remove" || id=="ci-find" || id=="ci-unset") && type=="click") {
+        if(current->HasAttribute("disabled"))return true;
         kept_element("collection-item-menu")->SetClass("gone",true);
         const auto set=collection_menu_set_;
         const std::vector<std::string> selected(collection_selection_.begin(),collection_selection_.end());
@@ -3630,10 +3666,10 @@ bool Ui::update_outfit_header_menu()
     const auto snapshot=inventory_model_->outfit_wear_snapshot(outfits_selected_);
     const auto clothing=inventory_model_->worn_clothing();auto worn=attached_items_;if(clothing)worn.insert(clothing->begin(),clothing->end());
     const bool ready=snapshot && clothing && attachments_ready_;
-    bool missing=false,removable=false;
+    bool missing=false,removable=false,may_add=false,may_remove=false;
     if(ready)for(const auto& item:snapshot->desired) {
-        missing|=!worn.contains(item.id);
-        removable|=worn.contains(item.id) && item.type!="bodypart" && item.type!="13";
+        if(!worn.contains(item.id)) {missing=true;may_add=may_add || may_wear(item.id,0,false);}
+        else if(item.type!="bodypart" && item.type!="13") {removable=true;may_remove=may_remove || may_take_off(item.id);}
     }
     const bool busy=!outfits_wear_folder_.empty() || wearing_.busy(),wear_busy=busy || inventory_model_->outfit_busy();
     Rml::ElementList buttons;kept_element("outfit-header-menu")->GetElementsByClassName(buttons,"outfit-header-action");
@@ -3641,8 +3677,8 @@ bool Ui::update_outfit_header_menu()
         const auto action=button->GetAttribute<Rml::String>("data-action","");bool visible=true;
         bool enabled=!(action=="outfits-wear" || action=="outfits-add" || action=="outfits-remove" ? wear_busy : busy);
         if(action=="outfits-wear")enabled&=ready && !snapshot->desired.empty();
-        else if(action=="outfits-add")visible=missing;
-        else if(action=="outfits-remove")visible=removable;
+        else if(action=="outfits-add"){visible=missing;enabled&=may_add;}
+        else if(action=="outfits-remove"){visible=removable;enabled&=may_remove;}
         else if(action=="outfits-edit")enabled&=view.selected_ready;
         else if(action=="outfits-clear-photo")visible=!folder->thumbnail.empty();
         else if(action=="outfits-save-changes")enabled&=ready;
@@ -3694,9 +3730,10 @@ bool Ui::update_outfit_item_menu()
     kept_element("outfit-item-edit")->SetClass("gone",!editable);available|=editable;
     const bool busy=!session_ || !inventory_model_ || inventory_model_->outfit_busy() || (!outfits_wear_folder_.empty() || wearing_.busy());
     for(const auto& [id,remove]:{std::pair{"outfit-items-add",false},std::pair{"outfit-items-remove",true}}) {
-        const bool has_items=!outfit_item_targets(remove).empty();available|=has_items;
+        const auto targets=outfit_item_targets(remove);const bool has_items=!targets.empty();available|=has_items;
         auto* button=kept_element(id);button->SetClass("gone",!has_items);
-        if(busy)button->SetAttribute("disabled","");else button->RemoveAttribute("disabled");
+        const bool allowed=std::any_of(targets.begin(),targets.end(),[&](const auto& item){return remove ? may_take_off(item.id) : may_wear(item.id);});
+        if(busy || !allowed)button->SetAttribute("disabled","");else button->RemoveAttribute("disabled");
     }
     return available;
 }
@@ -3739,6 +3776,13 @@ void Ui::inventory_context(const std::string& id,bool folder,bool content,Rml::E
     kept_element("inventory-replace-outfit")->SetClass("gone",!has_outfit);
     kept_element("inventory-add-outfit")->SetClass("gone",!has_outfit);
     kept_element("inventory-remove-outfit")->SetClass("gone",!worn);
+    {
+        // Greyed when nothing in the folder may be changed; what may not be is left out when it is done.
+        const auto set=[&](const char* name,bool enabled){auto* button=kept_element(name);if(enabled)button->RemoveAttribute("disabled");else button->SetAttribute("disabled","");};
+        const bool wear=has_outfit && std::any_of(outfit->begin(),outfit->end(),[&](const auto& i){return may_wear(i.id,0,false);});
+        set("inventory-replace-outfit",wear);set("inventory-add-outfit",wear);
+        set("inventory-remove-outfit",worn && std::any_of(outfit->begin(),outfit->end(),[&](const auto& i){return attached_items_.contains(i.id) && may_take_off(i.id);}));
+    }
     auto* source=event.GetCurrentElement();
     auto* source_row=source->IsClassSet("inventory-row")?source:(source->IsClassSet("inventory-folder") || source->IsClassSet("inventory-expander"))?source->GetParentNode():nullptr;
     inventory_context_pane_=source_row?source_row->GetParentNode()->GetId():Rml::String{};
@@ -3821,7 +3865,18 @@ void Ui::inventory_context(const std::string& id,bool folder,bool content,Rml::E
         const auto attach=inventory_attachment_targets();
         kept_element("inventory-attachment-action")->SetClass("gone",attach.items.empty() || !attachments_ready_);
         if (!attach.items.empty()) text("inventory-attachment-action",attach.detach?"Detach":"Attach");
+        enable("inventory-attachment-action",std::any_of(attach.items.begin(),attach.items.end(),[&](const auto& one){return attach.detach ? may_take_off(one.id) : may_wear(one.id);}));
+        for (const char* points:{"inventory-attach-menu","inventory-hud-menu"}) {
+            Rml::ElementList options;kept_element(points)->GetElementsByTagName(options,"button");
+            for (auto* option:options) if (option->HasAttribute("data-point")) {
+                const auto point=std::uint8_t(std::clamp(option->GetAttribute<int>("data-point",0),1,55));
+                const bool open=attach.detach || std::any_of(attach.items.begin(),attach.items.end(),[&](const auto& one){return may_wear(one.id,point);});
+                if (open) option->RemoveAttribute("disabled"); else option->SetAttribute("disabled","");
+                option->SetClass("unavailable",!open);
+            }
+        }
     }
+    if (clothing) enable("inventory-attachment-action",worn_clothing_.contains(clothing->id) && clothing->type!="bodypart" && clothing->type!="13" ? may_take_off(clothing->id) : may_wear(clothing->id));
     {
         // Show original: a link, or anything listed in Favorites or Worn, reveals the real entry in All.
         const bool listed=inventory_tab_==InventoryTab::favorites || inventory_tab_==InventoryTab::worn;
@@ -4541,6 +4596,8 @@ void Ui::apply_settings(bool animate)
     if (show_fps && !fps_visible_) graph->Clear();
     fps_visible_=show_fps;
     graph->SetClass("gone",!show_fps);
+    // Whatever asked for them, the button, a key, a link or an offer kept: an object forbids the inventory (RLV).
+    if (rlv_held(rlv::Behaviour::showinv)) inventory_visible_=outfits_visible_=false;
     for (const auto& [id, visible] : {std::pair{"settings",settings_visible_},std::pair{"login",test_preview_ ? login_visible_ : login_page_live_ || !hud_visible()},std::pair{"inventory",inventory_visible_},std::pair{"streaming",streaming_visible_},std::pair{"friends",friends_visible_},std::pair{"avatar-profile",profile_visible_},std::pair{"hover-height",hover_visible_},std::pair{"shape-editor",shape_visible_},std::pair{"physics-editor",physics_visible_},std::pair{"build",build_visible_},std::pair{"landmark-create",landmark_visible_},std::pair{"landmark-info",landmark_info_.visible},std::pair{"ao",ao_visible_},std::pair{"ao-firestorm",ao_firestorm_visible_},std::pair{"outfits",outfits_visible_},std::pair{"translate",translate_visible_},std::pair{"poses",poses_visible_},std::pair{"pose-studio",pose_visible_},std::pair{"radar",radar_visible_},std::pair{"groups",groups_visible_},std::pair{"environment",time_visible_},std::pair{"camera-controls",camera_controls_visible_}}) {
         auto* panel = static_cast<UiWindow*>(kept_element(id));
         if (id==std::string_view("inventory") && visible && !panel->IsOpen()) {
@@ -4650,7 +4707,7 @@ void Ui::set_held_avatars(std::span<const avatar::HeldAvatar> held)
     if (!streaming_visible_) return;
     std::string rml;
     for(const auto& avatar:held)
-        rml+="<div class=\"streaming-failure\"><div>"+Rml::StringUtilities::EncodeRml(avatar.name.empty() ? std::string("(name not known)") : avatar.name)+
+        rml+="<div class=\"streaming-failure\"><div>"+Rml::StringUtilities::EncodeRml(person_name(avatar.id,avatar.name.empty() ? std::string("(name not known)") : avatar.name))+
             " · <span class=\"streaming-failure-reason\">"+Rml::StringUtilities::EncodeRml(avatar.reason)+"</span></div><div class=\"streaming-id\">"+
             session::inventory_uuid(avatar.id)+"</div></div>";
     held_avatars_=std::move(rml);
@@ -4701,7 +4758,8 @@ strings::LinkNameLookup Ui::link_names() const
 {
     auto names=session_?session_->avatar_names():std::shared_ptr<session::AvatarNames>{};
     if(!names)return {};
-    return [names](const session::Uuid& id)->std::optional<strings::LinkName> {
+    return [this,names](const session::Uuid& id)->std::optional<strings::LinkName> {
+        if(rlv_ && person_hidden(id))return strings::LinkName{listed_name(id,{}),{}};
         auto name=names->get(id);if(!name)return {};
         return strings::LinkName{name->display_is_default?std::string{}:name->display,name->username};
     };
@@ -4929,7 +4987,13 @@ void Ui::render_notifications()
         const auto& entry=notifications_[i-1]; if (int(entry.notification.category)!=notification_tab_) continue;
         auto row=document_->CreateElement("div"); row->SetClass("notification-row",true);
         row->SetClass("notification-invitation",entry.notification.kind==session::Notification::Kind::friendship || entry.notification.kind==session::Notification::Kind::group_invitation || entry.notification.kind==session::Notification::Kind::calling_card);
-        const auto& notification=entry.notification;
+        // What is shown may have names and places taken out of it (RLV); what is kept, and what the buttons act on, may not.
+        std::optional<session::Notification> censored;
+        if(rlv_ && rlv_->any()) {
+            censored=entry.notification;
+            for(auto* part:{&censored->name,&censored->subject,&censored->message,&censored->attachment})*part=readable(*part);
+        }
+        const auto& notification=censored ? *censored : entry.notification;
         // Each row: a short plain heading saying what happened, a byline of who and where (links), the text if it adds anything, then the item and actions.
         using NoticeKind=session::Notification::Kind;
         const bool offer=notification.kind==NoticeKind::inventory_offer;
@@ -5197,9 +5261,9 @@ void Ui::render_direct_messages()
     for (const auto& [id,conversation] : direct_messages_) {
         auto button=document_->CreateElement("button"); button->SetClass("dm-chiclet",true);
         button->SetClass("active",conversation.window && conversation.window->IsOpen());
-        button->SetAttribute("data-id",session::inventory_uuid(id)); button->SetAttribute("title",conversation.name);
+        button->SetAttribute("data-id",session::inventory_uuid(id)); button->SetAttribute("title",listed_name(id,conversation.name));
         auto portrait=document_->CreateElement("span"); portrait->SetClass("dm-chiclet-portrait",true);
-        auto image=document_->CreateElement("img"); image->SetAttribute("src",conversation.image); portrait->AppendChild(std::move(image)); button->AppendChild(std::move(portrait));
+        auto image=document_->CreateElement("img"); image->SetAttribute("src",person_hidden(id)?std::string("dm/avatar-fallback.png"):conversation.image); portrait->AppendChild(std::move(image)); button->AppendChild(std::move(portrait));
         if (conversation.unread) {
             auto badge=document_->CreateElement("span"); badge->SetClass("dm-unread",true);
             badge->AppendChild(document_->CreateTextNode(conversation.unread>99?"99+":std::to_string(conversation.unread))); button->AppendChild(std::move(badge));
@@ -5210,8 +5274,9 @@ void Ui::render_direct_messages()
     for (auto& [peer,conversation]:direct_messages_) {
         auto* window=conversation.window;
         if (!window) continue;
-        if (window->GetAttribute<Rml::String>("title","")!=conversation.name) window->SetAttribute("title",conversation.name);
-        if (window->GetAttribute<Rml::String>("icon","")!=conversation.image) window->SetAttribute("icon",conversation.image);
+        const auto shown_name=listed_name(peer,conversation.name),shown_image=person_hidden(peer)?std::string("dm/avatar-fallback.png"):conversation.image;
+        if (window->GetAttribute<Rml::String>("title","")!=shown_name) window->SetAttribute("title",shown_name);
+        if (window->GetAttribute<Rml::String>("icon","")!=shown_image) window->SetAttribute("icon",shown_image);
         const auto* friend_request=incoming_friend_request(peer);
         dm_control(window,"dm-add-friend")->SetClass("gone",peer==self || is_friend(peer));
         dm_control(window,"dm-friend-request")->SetClass("gone",!friend_request);
@@ -5238,7 +5303,7 @@ void Ui::render_direct_messages()
             if (past && conversation.rendered_messages+1==conversation.history) row->SetAttribute("data-rule-after","1");
             if (conversation.notices.contains(conversation.rendered_messages)) {
                 row->SetClass("incoming",false); row->SetClass("notice",true);
-                auto line=document_->CreateElement("div"); line->SetClass("dm-notice",true); line->AppendChild(document_->CreateTextNode(message));
+                auto line=document_->CreateElement("div"); line->SetClass("dm-notice",true); line->SetAttribute("data-msg",int(conversation.rendered_messages)); line->AppendChild(document_->CreateTextNode(readable(message)));
                 row->AppendChild(std::move(line)); history->AppendChild(std::move(row)); continue;
             }
             auto bubble=document_->CreateElement("prism-chat-bubble"); bubble->SetClass("dm-message",true); bubble->SetAttribute("data-msg",int(conversation.rendered_messages)); bubble->SetClass(outgoing?"outgoing":"incoming",true);
@@ -5361,6 +5426,7 @@ void Ui::fold_direct_history(DirectConversation& conversation)
 void Ui::open_direct_message(const session::Uuid& peer,const std::string& name,bool focus_input)
 {
     if (peer==session::Uuid{}) return;
+    if (!rlv_may_open(peer)) {refuse_rlv("Message"); return;}
     if (!direct_messages_.contains(peer)) if (const auto* request=incoming_friend_request(peer)) {
         const auto& n=request->notification;
         receive_direct_message({n.sender,n.name,n.message,session::DirectMessage::Kind::friendship_offer});
@@ -5368,7 +5434,8 @@ void Ui::open_direct_message(const session::Uuid& peer,const std::string& name,b
     auto [opened_it,created]=direct_messages_.try_emplace(peer);
     auto& conversation=opened_it->second;
     if (created) load_direct_history(peer,conversation);
-    if (conversation.name.empty()) conversation.name=name;
+    if (conversation.offer_only && (!rlv_ || rlv::may_start_im(*rlv_,peer))) conversation.offer_only=false;
+    if (conversation.name.empty()) conversation.name=real_name(peer,name);
     if (!conversation.window) create_direct_window(peer,conversation);
     auto* window=conversation.window;
     const bool animate=!conversation.opened;
@@ -5397,6 +5464,8 @@ void Ui::send_direct_message(const session::Uuid& peer)
     while (!value.empty() && value.front()=='\n') value.erase(value.begin());
     if (value.empty()) return;
     auto* status=dm_control(conversation.window,"dm-live-status");
+    // The composer is greyed by the next frame; a line sent before that, or not sent by it, stops here.
+    if (rlv_ && (!rlv::may_send_im(*rlv_,peer) || (conversation.offer_only && !rlv::may_start_im(*rlv_,peer)))) { text(status,std::string(session::gate_refusal)); return; }
     if (session_ && translate_outgoing_dm(peer,value)) {
         stop_direct_typing(peer,conversation); input->SetValue(""); fit_direct_draft(input); text(status,"Translating…"); return;
     }
@@ -5437,7 +5506,7 @@ void Ui::update_direct_typing()
         auto* indicator=dm_control(window,"dm-live-typing");
         const bool remote=window->IsOpen() && conversation.remote_typing_until>now;
         indicator->SetClass("visible",remote);
-        if (remote) text(indicator->GetChild(0),conversation.name+" is typing ");
+        if (remote) text(indicator->GetChild(0),listed_name(peer,conversation.name)+" is typing ");
         const bool local=window->IsOpen() && now-conversation.typing_edit<3s;
         if (!local) stop_direct_typing(peer,conversation);
         else if (now-conversation.typing_sent>=4s && session_ && session_->set_direct_typing(peer,true))
@@ -5499,8 +5568,8 @@ bool Ui::direct_message_event(Rml::Event& event)
         auto* menu=dm_control(window,"dm-more-menu");menu->SetClass("gone",!menu->IsClassSet("gone"));
         text(dm_control(window,"dm-block"),is_blocked(*peer)?"Unblock":"Block");
         // Zoom In only while they are drawn nearby (the radar's avatars).
-        const bool nearby=zoom_avatar_ && std::any_of(radar_avatars_.begin(),radar_avatars_.end(),[&](const RadarAvatar& avatar){return avatar.id==*peer;});
-        dm_control(window,"dm-zoom")->SetClass("gone",!nearby);
+        const bool nearby=zoom_avatar_ && !rlv_held(rlv::Behaviour::shownearby) && std::any_of(radar_avatars_.begin(),radar_avatars_.end(),[&](const RadarAvatar& avatar){return avatar.id==*peer;});
+        dm_control(window,"dm-zoom")->SetClass("gone",!nearby || !camera_focus_allowed());
     }
     else if (id.starts_with("dm-block-")) {
         dm_control(window,"dm-more-menu")->SetClass("gone",true);
@@ -5527,15 +5596,15 @@ bool Ui::direct_message_event(Rml::Event& event)
     else if (id.starts_with("dm-teleport-")) {
         const bool request=id.starts_with("dm-teleport-request-");
         const bool sent=send_teleport_invitation(*peer,request);
-        text(status,sent?"":"Teleport invitation could not be sent");
+        text(status,sent?std::string():invitation_error(*peer,request));
     } else if (id.starts_with("dm-invitation-") && conversation.invitation && session_) {
         const auto& invitation=*conversation.invitation;
         std::string error;
         if (id.starts_with("dm-invitation-decline-")) {
             if (!session_->decline_teleport(*peer,invitation.invitation)) error="Decline could not be sent";
         } else if (invitation.kind==session::DirectMessage::Kind::teleport_request) {
-            if (!send_teleport_invitation(*peer,false)) error="Teleport offer could not be sent";
-        } else error=session_->teleport_lure(invitation.invitation);
+            if (!send_teleport_invitation(*peer,false)) error=invitation_error(*peer,false);
+        } else error=session_->teleport_lure(*peer,invitation.invitation);
         if (error.empty()) conversation.invitation.reset();
         text(status,error);
         render_direct_messages();
@@ -5555,6 +5624,7 @@ void Ui::receive_direct_message(session::DirectMessage message)
     auto [conversation_it, new_conversation]=direct_messages_.try_emplace(message.peer);
     auto& conversation=conversation_it->second;
     if (new_conversation) load_direct_history(message.peer,conversation);
+    if (message.kind==session::DirectMessage::Kind::message) conversation.offer_only=false; else if (new_conversation) conversation.offer_only=true;
     // A teleport offer or request sounds as a new message does: it waits on an answer.
     const bool lure=message.kind==session::DirectMessage::Kind::teleport_offer || message.kind==session::DirectMessage::Kind::teleport_request;
     if ((message.kind==session::DirectMessage::Kind::message || lure) && ui_sound_ && (!message.offline || !offline_dm_notified_)) {
@@ -5584,7 +5654,7 @@ void Ui::receive_direct_message(session::DirectMessage message)
 
 void Ui::update_direct_messages()
 {
-    for (auto& message : session_->poll_direct_messages()) receive_direct_message(std::move(message));
+    for (auto& message : session_->poll_direct_messages()) if (!rlv_ || rlv_receives(message)) receive_direct_message(std::move(message));
     save_direct_histories();
     bool changed=false;
     for (auto& profile : session_->poll_avatar_profiles()) {
@@ -5664,7 +5734,7 @@ void Ui::update_favorites()
         if (location!=landmark_display_location_) {landmark_display_location_=location;text("landmark-location",location.empty()?"Location unavailable":location);}
     }
     if (auto result=session_->poll_landmark_result()) {
-        landmark_pending_=false; kept_element("location-favorite")->RemoveAttribute("disabled"); kept_element("landmark-save")->RemoveAttribute("disabled");
+        landmark_pending_=false; if (!place_hidden()) kept_element("location-favorite")->RemoveAttribute("disabled"); kept_element("landmark-save")->RemoveAttribute("disabled");
         if (result->saved) {
             landmark_visible_=false; landmark_focus_pending_=false;apply_settings(false); text("location-status",result->message);
             kept_element("location-status")->SetClass("gone",false); location_notice_until_=now+std::chrono::seconds(3);
@@ -5681,6 +5751,7 @@ void Ui::update_favorites()
 void Ui::open_landmark()
 {
     if (landmark_pending_) return;
+    if (place_hidden()) {refuse_rlv("Landmark");return;}
     if (!session_ || session_state_!=session::State::online || location_url().empty()) {text("location-status","Current location unavailable");kept_element("location-status")->SetClass("gone",false);location_notice_until_=std::chrono::steady_clock::now()+std::chrono::seconds(3);return;}
     auto* name=static_cast<Rml::ElementFormControlInput*>(kept_element("landmark-name")); name->SetValue(region_name_);
     static_cast<Rml::ElementFormControlInput*>(kept_element("landmark-description"))->SetValue("");
@@ -5931,6 +6002,7 @@ void Ui::service_session()
     }
     auto incoming_notifications=session_->poll_notifications();
     if (!incoming_notifications.empty()) { for (auto& notification:incoming_notifications) {
+        if (rlv_ && !rlv_notifies(notification)) continue;
         if (queue_script_dialog(notification)) continue;
         // A notice opened on a group's page is shown there; one with an attachment also comes here, to be accepted.
         if (group_notice_arrived(notification) && !notification.has_attachment) continue;
@@ -5986,6 +6058,7 @@ void Ui::service_session()
                 session_->friendship_accepted(it->notification.sender);
                 friends_refresh_={};
             }
+            if (rlv_parts_ && it->notification.kind==session::Notification::Kind::inventory_offer) rlv_parts_->wardrobe.offer_answered(it->notification,it->pending_accept);
             if (it->notification.kind==session::Notification::Kind::inventory_offer && it->notification.dialog==4 && !it->pending_accept) if (auto inventory=session_->inventory()) inventory->refresh_item_parent(it->notification.item);
             notifications_.erase(it);
         }
@@ -6022,8 +6095,9 @@ void Ui::service_session()
     update_wearable_save();
     auto messages=session_->poll_local_chat();
     if (!messages.empty()) {
-        for (auto& chat : messages) {if (chat_observer_) chat_observer_(chat); append_chat(std::move(chat),now);}
-        render_chat();
+        bool heard=false;
+        for (auto& chat : messages) {if (rlv_ && !rlv_hears(chat)) continue; if (chat_observer_) chat_observer_(chat); append_chat(std::move(chat),now);heard=true;}
+        if (heard) render_chat();
     }
     const auto previous_state = session_state_;
     bool changed = false;
@@ -6074,7 +6148,7 @@ void Ui::service_session()
 
 std::string Ui::location_url() const
 {
-    if (region_name_.empty() || !region_position_) return {};
+    if (region_name_.empty() || !region_position_ || place_hidden()) return {};
     static constexpr char hex[]="0123456789ABCDEF";
     std::string url="https://maps.secondlife.com/secondlife/";
     for (const unsigned char c : region_name_) {
@@ -6086,7 +6160,7 @@ std::string Ui::location_url() const
 }
 std::string Ui::landmark_location() const
 {
-    if (region_name_.empty() || !region_position_) return {};
+    if (region_name_.empty() || !region_position_ || place_hidden()) return {};
     return region_name_+" ("+std::to_string(std::lround((*region_position_)[0]))+", "+
         std::to_string(std::lround((*region_position_)[1]))+", "+std::to_string(std::lround((*region_position_)[2]))+")";
 }
@@ -6109,8 +6183,8 @@ void Ui::observe_location(const session::Event& event)
         changed=!region_name_.empty(); region_name_.clear(); region_position_.reset(); agent_region_={};
     }
     if (!changed) return;
-    auto* input=static_cast<Rml::ElementFormControlInput*>(kept_element("location-input"));
-    if (context_->GetFocusElement()!=input) input->SetValue(region_name_.empty() ? "Location unavailable" : region_name_);
+    if (place_hidden()) visit_places(); // before anything says its name
+    show_location_name();
 }
 
 // The Prism logo folds the dock's buttons up into it, and down again.
@@ -6166,9 +6240,13 @@ void Ui::spell_menu_event(Rml::Element* option)
     }
 }
 
-void Ui::open_avatar_menu(const std::string& avatar,const std::string& name,float x,float y)
+void Ui::open_avatar_menu(const std::string& avatar,const std::string& real,float x,float y)
 {
     auto* menu=kept_element("avatar-menu");
+    // Someone whose name an object hides keeps what tells nothing of who they are.
+    const auto whose=session::parse_uuid(avatar);
+    const bool hidden=whose && person_hidden(*whose,false);
+    const auto name=hidden ? person_name(*whose,real) : real;
     menu->SetAttribute("data-avatar",avatar);
     menu->SetAttribute("data-name",name.empty()?avatar:name);
     text("avatar-menu-name",name.empty()?avatar:name);
@@ -6178,11 +6256,12 @@ void Ui::open_avatar_menu(const std::string& avatar,const std::string& name,floa
     kept_element("avatar-zoom")->SetClass("gone",self!=session::Uuid{} && avatar==session::inventory_uuid(self));
     auto* add_friend=kept_element("avatar-add-friend");
     const auto peer=session::parse_uuid(avatar);
-    add_friend->SetClass("gone",peer && *peer==self);
+    add_friend->SetClass("gone",hidden || (peer && *peer==self));
+    for (const char* control:{"avatar-view-profile","avatar-send-message"}) kept_element(control)->SetClass("gone",hidden);
     if (!peer || is_friend(*peer)) add_friend->SetAttribute("disabled","");
     else add_friend->RemoveAttribute("disabled");
     auto* favorite=kept_element("avatar-favorite");
-    favorite->SetClass("gone",!peer || !is_friend(*peer));
+    favorite->SetClass("gone",hidden || !peer || !is_friend(*peer));
     text(favorite,peer && is_favorite_friend(*peer)?"Remove from Favorites":"Add to Favorites");
     auto* block=kept_element("avatar-block");
     block->SetClass("gone",!peer || *peer==self);
@@ -6211,6 +6290,7 @@ void Ui::update_self_picture()
 
 void Ui::toggle_show_transparent()
 {
+    if (!show_transparent_ && rlv_parts_ && rlv_parts_->vision.forbids_transparent()) {refuse_rlv("Show Transparent");return;}
     show_transparent_=!show_transparent_;
     sync_top_menus();
 }
@@ -6377,7 +6457,7 @@ void Ui::show_teleport_error(const std::string& reason, const char* title)
     teleport_error_document_->GetElementById("teleport-error-open")->SetClass("gone",true);notice_folder_.clear();
     auto* element=teleport_error_document_->GetElementById("teleport-error-reason");
     while (auto* child=element->GetFirstChild()) element->RemoveChild(child);
-    element->AppendChild(teleport_error_document_->CreateTextNode(reason));
+    element->AppendChild(teleport_error_document_->CreateTextNode(readable(reason)));
     teleport_error_document_->Show(Rml::ModalFlag::Modal);
     context_->Update();
     teleport_error_document_->GetElementById("teleport-error-ok")->Focus();
@@ -6454,7 +6534,7 @@ void Ui::open_friend_request(const session::Uuid& peer,const std::string& name)
     modal->GetElementById("friend-request-dialog")->AddEventListener("windowclose",this);
     for (const auto* id:{"friend-request-cancel","friend-request-send"})
         modal->GetElementById(id)->AddEventListener("click",this);
-    text(modal->GetElementById("friend-request-question"),"Send a friend request to "+name+"?");
+    text(modal->GetElementById("friend-request-question"),"Send a friend request to "+listed_name(peer,name)+"?");
     auto* input=static_cast<Rml::ElementFormControlInput*>(modal->GetElementById("friend-request-message"));
     input->SetValue("Would you like to be my friend?");
     modal->Show(Rml::ModalFlag::Modal);
@@ -6475,6 +6555,7 @@ void Ui::close_friend_request()
 
 void Ui::append_chat(session::LocalChat chat, std::chrono::steady_clock::time_point received)
 {
+    if (rlv_ && chat.source_type==1) meet_person(chat.source,chat.name);
     if (chat_history_.size()>=200) chat_history_.pop_front();
     chat_history_.push_back({std::move(chat),received,++chat_serial_});
     translate_incoming_chat(chat_history_.back());
@@ -6508,27 +6589,30 @@ void Ui::render_chat()
             auto name=document_->CreateElement("span"); name->SetClass("chat-name",true);
             // An avatar's name: a click opens their profile, a right press their nameplate's menu.
             const bool person=chat.source_type==1 && chat.source!=session::Uuid{};
+            // A resident's words are left as they are; what objects and the system say may hold names and places an object hides.
+            const auto shown=[&](const std::string& said) {return person ? said : readable(said);};
+            const auto speaker=person ? person_name(chat.source,chat.name) : readable(chat.name);
             auto* said_by=name.get();
             if (person) {
                 auto link=document_->CreateElement("span"); link->SetClass("chat-name-link",true);
-                link->SetAttribute("data-id",session::inventory_uuid(chat.source)); link->SetAttribute("data-name",chat.name);
-                link->AppendChild(document_->CreateTextNode(chat.name));
+                link->SetAttribute("data-id",session::inventory_uuid(chat.source)); link->SetAttribute("data-name",speaker);
+                link->AppendChild(document_->CreateTextNode(speaker));
                 for (const char* type:{"click","mousedown"}) link->AddEventListener(type,this);
                 name->AppendChild(std::move(link));
                 if (!emote) name->AppendChild(document_->CreateTextNode(chat.type==0 ? " whispers: " : chat.type==2 ? " shouts: " : ": "));
-            } else said_by->AppendChild(document_->CreateTextNode(emote ? chat.name : chat.name+(chat.type==0 ? " whispers: " : chat.type==2 ? " shouts: " : ": ")));
+            } else said_by->AppendChild(document_->CreateTextNode(emote ? speaker : speaker+(chat.type==0 ? " whispers: " : chat.type==2 ? " shouts: " : ": ")));
             row->AppendChild(std::move(name));
             // Landmark links read as links in both views, but only the history window's are clickable.
             auto message=document_->CreateElement("span"); message->SetClass("chat-message",true);
-            linked_text(message.get(),emote ? chat.message.substr(3) : chat.message,pane!=history); row->AppendChild(std::move(message));
+            linked_text(message.get(),shown(emote ? chat.message.substr(3) : chat.message),pane!=history); row->AppendChild(std::move(message));
             if (!chat_history_[i].original.empty()) {
                 auto original=document_->CreateElement("span"); original->SetClass("chat-original",true);
-                original->AppendChild(document_->CreateTextNode(" ("+chat_history_[i].original+")"));
+                original->AppendChild(document_->CreateTextNode(" ("+shown(chat_history_[i].original)+")"));
                 row->AppendChild(std::move(original));
             }
             if (!chat_history_[i].translation.empty()) {
                 auto translation=document_->CreateElement("span"); translation->SetClass("chat-translation",true);
-                translation->AppendChild(document_->CreateTextNode(" ("+chat_history_[i].translation+")"));
+                translation->AppendChild(document_->CreateTextNode(" ("+shown(chat_history_[i].translation)+")"));
                 row->AppendChild(std::move(translation));
             }
             pane->AppendChild(std::move(row));
@@ -6774,7 +6858,7 @@ bool Ui::inventory_drag_event(Rml::Event& event)
             const std::vector<std::string> items(inventory_drag_.begin(),inventory_drag_.end());
             clear_inventory_drag();
             std::string who;
-            if(const auto names=session_ ? session_->avatar_names() : nullptr)if(const auto found=names->get(*person))who=found->display.empty() ? found->username : found->display;
+            if(const auto names=session_ ? session_->avatar_names() : nullptr)if(const auto found=names->get(*person))who=person_name(*person,found->display.empty() ? found->username : found->display);
             if(const auto refused=offer_inventory(*person,who,items);!refused.empty() && !static_cast<UiWindow*>(kept_element("object-delete"))->IsOpen())
                 confirm_action("Give inventory",refused,"OK",[]{});
         } else if (world_drop_ && !inventory_drag_.empty() && session_state_==session::State::online && x>=0 && y>=0 && scene_at(x,y)) {
@@ -6992,6 +7076,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         return;
     }
     if (current->IsClassSet("emoji-toggle")) {
+        if (current->HasAttribute("disabled")) return;
         auto* control=current->GetParentNode();
         auto* picker=control->GetChild(1);
         const bool open=picker->IsClassSet("gone");
@@ -7040,12 +7125,12 @@ void Ui::ProcessEvent(Rml::Event& event)
     if(current->GetId()=="menu-time-of-day") {kept_element("menu-world-popup")->SetClass("gone",true);open_environment(int(EnvironmentWindow::Tab::now));return;}
     if(current->GetId()=="menu-my-environments") {kept_element("menu-world-popup")->SetClass("gone",true);open_environment(int(EnvironmentWindow::Tab::inventory));return;}
     if(current->GetId()=="menu-personal-lighting") {kept_element("menu-world-popup")->SetClass("gone",true);open_environment(int(EnvironmentWindow::Tab::adjust));return;}
-    if(current->GetId()=="menu-midday-legacy") {kept_element("menu-world-popup")->SetClass("gone",true);environment_control_->apply_local_asset(std::string(environment::Control::legacy_midday_asset),environment::Kind::sky,"Midday (Legacy)");return;}
+    if(current->GetId()=="menu-midday-legacy") {kept_element("menu-world-popup")->SetClass("gone",true);if(choose_environment())environment_control_->apply_local_asset(std::string(environment::Control::legacy_midday_asset),environment::Kind::sky,"Midday (Legacy)");return;}
     if(current->GetId()=="menu-pause-clouds") {environment_control_->set_clouds_paused(!environment_control_->clouds_paused());return;}
     if(current->GetId()=="environment" && event.GetType()=="windowclose") {time_visible_=false;apply_settings();return;}
-    if(current->GetId()==time_of_day_menu(std::nullopt)) {kept_element("menu-world-popup")->SetClass("gone",true);set_time_of_day(std::nullopt,true);return;}
+    if(current->GetId()==time_of_day_menu(std::nullopt)) {kept_element("menu-world-popup")->SetClass("gone",true);choose_time_of_day(std::nullopt);return;}
     for(const auto preset:lighting::presets)if(current->GetId()==time_of_day_menu(preset)) {
-        kept_element("menu-world-popup")->SetClass("gone",true);set_time_of_day(preset,true);return;
+        kept_element("menu-world-popup")->SetClass("gone",true);choose_time_of_day(preset);return;
     }
     if (current->GetId()=="location-favorite") {open_landmark();return;}
     if (current->GetId()=="landmark-save") {save_landmark();return;}
@@ -7092,6 +7177,7 @@ void Ui::ProcessEvent(Rml::Event& event)
             if (entry.notification.kind==session::Notification::Kind::inventory_offer && entry.notification.dialog==4 && !response.accept && inventory) response.folder=inventory->folder_for_asset(14).value_or(session::Uuid{});
             else if (response.accept && (entry.notification.kind==session::Notification::Kind::group_notice || (entry.notification.kind==session::Notification::Kind::inventory_offer && entry.notification.dialog==9)) && inventory) response.folder=inventory->folder_for_asset(entry.notification.asset_type).value_or(session::Uuid{});
             if (entry.notification.kind==session::Notification::Kind::inventory_offer && entry.notification.dialog==4 && response.accept) {
+                if (rlv_parts_) rlv_parts_->wardrobe.offer_answered(entry.notification,true);
                 notifications_.erase(notifications_.begin()+index);inventory_visible_=true;apply_settings();save_notifications();render_notifications();return;
             }
             respond_to_notification(entry,std::move(response));
@@ -7833,7 +7919,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         set_graphics_settings(settings);return;
     }
     if(event.GetType()=="change" && (id=="day-time" || id=="day-time-fine")) {
-        if(restoring_preferences_)return;
+        if(restoring_preferences_ || !choose_environment())return;
         const auto value=[&](const char* control,float fallback) {
             const auto text=static_cast<Rml::ElementFormControlInput*>(kept_element(control))->GetValue();
             float v=fallback;const auto parsed=std::from_chars(text.data(),text.data()+text.size(),v);
@@ -7990,6 +8076,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (id=="inventory-display") {auto* menu=kept_element("inventory-display-menu");menu->SetClass("gone",!menu->IsClassSet("gone"));return;}
     if (id=="inventory-add-new" || id=="inventory-menu-attach-to" || id=="inventory-menu-attach-hud") {open_inventory_submenu(id.c_str()); return;}
     if (current->HasAttribute("data-point")) {
+        if (current->HasAttribute("disabled")) return;
         // Attach to a point: every selected object not worn, added to what is there already.
         kept_element("inventory-item-menu")->SetClass("gone",true);
         const auto point=std::uint8_t(std::clamp(current->GetAttribute<int>("data-point",0),1,55));
@@ -8067,6 +8154,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         id=="inventory-menu-rename" || id=="inventory-menu-delete" || id=="inventory-menu-empty-trash" ||
         id=="inventory-edit-confirm" || id=="inventory-edit-cancel") {inventory_menu_action(id);return;}
     if (id=="inventory-replace-outfit" || id=="inventory-add-outfit" || id=="inventory-remove-outfit") {
+        if (current->HasAttribute("disabled")) return;
         kept_element("inventory-item-menu")->SetClass("gone",true);
         const bool done=id=="inventory-remove-outfit" ? wearing_.take_off_folder(inventory_context_item_) : wearing_.wear_folder(inventory_context_item_,id=="inventory-add-outfit");
         if (!done) {inventory_notice_="That folder is still loading or holds nothing to wear";inventory_notice_until_=std::chrono::steady_clock::now()+std::chrono::seconds(8);inventory_revision_=UINT64_MAX;inventory_refresh_={};}
@@ -8083,6 +8171,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         return;
     }
     if (id=="inventory-attachment-action") {
+        if (current->HasAttribute("disabled")) return;
         kept_element("inventory-item-menu")->SetClass("gone",true);
         const auto clothing=inventory_model_?inventory_model_->clothing(inventory_context_item_):std::optional<session::InventoryItem>{};
         if (clothing) {
@@ -8134,7 +8223,7 @@ void Ui::ProcessEvent(Rml::Event& event)
             const auto url=location_url(); input->SetValue(url);
             input->SetSelectionRange(0,int(url.size()));
             kept_element("location-status")->SetClass("gone",true); location_notice_until_={};
-        } else if (event.GetType()=="blur") input->SetValue(region_name_.empty() ? "Location unavailable" : region_name_);
+        } else if (event.GetType()=="blur") show_location_name(true);
         return;
     }
     if (id=="performance-start" || id=="performance-stop") {toggle_performance_capture();return;}

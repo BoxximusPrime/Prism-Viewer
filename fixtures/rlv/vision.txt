@@ -1,0 +1,172 @@
+# What is drawn over the picture (src/rlv_vision.h) against doc/rlva-reference.md sections 2 to 4 and doc/rlv-reference.md
+# (@camdraw...). vision.expected.txt is worked out from those and the decisions in doc/rlv.md, not taken from a run.
+# "vision" prints the values in force; changes over time are long, so that a slow machine rounds to the same hundredth.
+
+# ---- A modifier needs the sphere, and works on its own object's.
+print -- a sphere
+lamp @setsphere_mode:1=force
+lamp @setsphere:5=n
+lamp @setsphere=n
+vision
+other @setsphere_mode:1=force
+lamp @setsphere_mode:1=n
+lamp @setsphere_color:0.5/0.25/1=force
+lamp @setsphere_param:0.35/0.35/0.35/0=force
+vision
+lamp @setsphere_params:15/0/0/0=force,setsphere_mode:2=force,setsphere_origin:1=force,setsphere_distmin:2.5=force,setsphere_distmax:20=force
+lamp @setsphere_distextend:3=force,setsphere_valuemin:-0.5=force,setsphere_valuemax:5=force,setsphere_tween:3=force
+vision
+# Without a value each goes back to its default. The time a change takes is dropped first, so that it is seen at once.
+lamp @setsphere_tween=force,setsphere_param=force,setsphere_mode:=force,setsphere_origin=force,setsphere_distmin=force
+lamp @setsphere_distmax=force,setsphere_distextend=force,setsphere_valuemin=force,setsphere_valuemax=force
+vision
+
+# ---- What is refused. A mode there is no effect for is kept.
+print -- options
+lamp @setsphere_param:1/2/3=force
+lamp @setsphere_param:1;2;3;4=force
+lamp @setsphere_param:1/2/3/x=force
+lamp @setsphere_color:1/2/3/4=force
+lamp @setsphere_color:1;2;3=force
+lamp @setsphere_distmin:near=force
+lamp @setsphere_distmin:nan=force
+lamp @setsphere_origin:2=force
+lamp @setsphere_distextend:4=force
+lamp @setsphere_mode:1.5=force
+lamp @setsphere_mode:9=force
+vision
+lamp @getstatus=7
+lamp @getcommand:setsphere=7
+lamp @getcommand:setoverlay=7
+
+# ---- Its values go with it.
+print -- forgotten
+lamp @setsphere=y
+vision
+lamp @setsphere=n
+vision
+lamp @clear
+vision
+
+# ---- Two objects, two spheres, in the order they came.
+print -- two
+lamp @setsphere=n,setsphere_distmax:3=force
+other @setsphere=n,setsphere_distmax:4=force
+vision
+lamp @clear
+vision
+other @clear
+
+# ---- A change takes the time that was set when it began, from where the value is, and evenly.
+print -- tween
+lamp @setsphere=n,setsphere_tween:100=force,setsphere_distmax:10=force,setsphere_tween=force
+vision
+wait 50
+vision
+lamp @setsphere_color:1/0/0=force
+vision
+lamp @setsphere_tween:10=force,setsphere_distmax:0=force
+wait 5
+vision
+wait 100
+vision
+lamp @setsphere_tween:100=force,setsphere_valuemax:3=force
+wait 25
+lamp @setsphere_valuemax=force
+wait 50
+vision
+wait 60
+vision
+lamp @clear
+
+# ---- The overlay. Alone it shows nothing.
+print -- overlay
+hud @setoverlay_alpha:0.5=force
+hud @setoverlay_tween:0;;3=force
+hud @setoverlay=n
+vision
+hud @setoverlay_texture:89556747-24cb-43ed-920b-47caed15465f=force,setoverlay_alpha:0.5=force,setoverlay_tint:1/0.5/0=force
+vision
+hud @setoverlay_texture:door=force
+hud @setoverlay_alpha:half=force
+hud @setoverlay_tint:1/1=force
+hud @setoverlay_tween:0;3=force
+hud @setoverlay_tween:0;;=force
+hud @setoverlay_tween=force
+vision
+hud @setoverlay_tween:1;;100=force
+wait 50
+vision
+hud @setoverlay_tween:none;0/0/0;0=force
+vision
+# At once, though the change before is under way.
+hud @setoverlay_alpha=force,setoverlay_tint=force,setoverlay_texture=force
+vision
+hud @setoverlay_touch=force
+hud @setoverlay_touch=n
+hud @setoverlay_touch=y
+hud @clear
+
+# ---- One linkset's overlays at a time, the lowest link's on top, which is the last layer.
+print -- linksets
+root part hud
+part @setoverlay=n
+hud @setoverlay=n
+sign @setoverlay=n
+vision
+hud @setoverlay=y
+vision
+part @setoverlay=y
+vision
+hud @setoverlay=n
+vision
+sign @clear
+vision
+hud @clear
+
+# ---- @camdraw...: the largest minimum and alphamin, the smallest maximum and alphamax, the colours multiplied. It rises
+# only between two distances with two strengths. Highlighting what is see-through would show what it hides.
+print -- camdraw
+lamp @camdrawalphamax:0.75=n
+vision
+lamp @camdrawmax:25=n
+vision
+lamp @camdrawmin:0.1=n
+vision
+lamp @camdrawalphamin:0=n
+vision
+other @camdrawmin:5=n,camdrawmax:40=n,camdrawalphamin:0.5=n,camdrawalphamax:1=n
+lamp @camdrawcolor:0.5;1;1=n
+other @camdrawcolor:0.5/0.5/0=n
+vision
+other @clear
+lamp @clear
+lamp @camdrawalphamax:0=n,camdrawmin:3=n
+vision
+lamp @clear
+
+# ---- Plain textures, silhouettes, the own avatar.
+print -- the rest
+lamp @getcam_textures=7
+lamp @setcam_textures=n
+lamp @getcam_textures=7
+other @camtextures:89556747-24cb-43ed-920b-47caed15465f=n
+other @getcam_textures=7
+vision
+lamp @setcam_textures=y
+other @getcam_textures=7
+other @clear
+lamp @setcam_avdist:10=n
+other @camavdist:30=n
+vision
+other @clear
+lamp @clear
+lamp @showselfhead=n
+vision
+lamp @showself=n
+vision
+lamp @clear
+lamp @viewtransparent=n,viewwireframe=n
+vision
+lamp @clear
+vision

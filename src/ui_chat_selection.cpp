@@ -230,6 +230,7 @@ bool Ui::copy_direct_selection() {
             if(const auto name=names->get(peer);name && !name->username.empty())theirs=name->username;
             if(const auto name=names->get(session_->hover_height().avatar);name && !name->username.empty())mine=name->username;
         }
+        theirs=listed_name(peer,theirs);
         const auto text=chat_selection::copy_text(history,*range,theirs,mine);
         if(text.empty())continue;
         Rml::GetSystemInterface()->SetClipboardText(text);

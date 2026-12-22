@@ -73,12 +73,12 @@ void Ui::bind_keys(Keymap& keymap) {
 
     add("world.home","Teleport home","World",{'H',ctrl|shift},Scope::global,ready,[this]{teleport_home();});
     // Second Life's World > Environment shortcuts.
-    add("environment.region","Shared","Environment",{'X',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(std::nullopt,true);});
-    add("environment.sunrise","Sunrise","Environment",{'O',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::sunrise,true);});
-    add("environment.midday","Midday","Environment",{'Y',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::midday,true);});
-    add("environment.midday_legacy","Midday (Legacy)","Environment",{'T',ctrl|shift},Scope::global,ready,[this]{environment().apply_local_asset(std::string(environment::Control::legacy_midday_asset),environment::Kind::sky,"Midday (Legacy)");});
-    add("environment.sunset","Sunset","Environment",{'N',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::sunset,true);});
-    add("environment.midnight","Midnight","Environment",{'Z',ctrl|shift},Scope::global,ready,[this]{set_time_of_day(lighting::Preset::midnight,true);});
+    add("environment.region","Shared","Environment",{'X',ctrl|shift},Scope::global,ready,[this]{choose_time_of_day(std::nullopt);});
+    add("environment.sunrise","Sunrise","Environment",{'O',ctrl|shift},Scope::global,ready,[this]{choose_time_of_day(lighting::Preset::sunrise);});
+    add("environment.midday","Midday","Environment",{'Y',ctrl|shift},Scope::global,ready,[this]{choose_time_of_day(lighting::Preset::midday);});
+    add("environment.midday_legacy","Midday (Legacy)","Environment",{'T',ctrl|shift},Scope::global,ready,[this]{if(choose_environment())environment().apply_local_asset(std::string(environment::Control::legacy_midday_asset),environment::Kind::sky,"Midday (Legacy)");});
+    add("environment.sunset","Sunset","Environment",{'N',ctrl|shift},Scope::global,ready,[this]{choose_time_of_day(lighting::Preset::sunset);});
+    add("environment.midnight","Midnight","Environment",{'Z',ctrl|shift},Scope::global,ready,[this]{choose_time_of_day(lighting::Preset::midnight);});
 
     // Photo mode (ui_photo.cpp). All but the first only while it is open: F flies and Space stops otherwise.
     add("photo.mode","Photo mode","Photo",{'S',ctrl|shift},Scope::global,no_dialog,[this]{if(photo_mode())close_photo_mode();else open_photo_mode();});

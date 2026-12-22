@@ -5,6 +5,8 @@
 #include "ui.h"
 #include "spell_check.h"
 #include "ui_elements.h"
+#include "rlv_chat.h"
+#include "session_gate.h"
 #include "user_prefs.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
@@ -194,6 +196,8 @@ bool Ui::translate_outgoing_chat(const std::string& message) {
     const auto language=translate::find_language(translate_local_);
     if(!language)return false;
     const auto prefix=emote_prefix(message);
+    // A translation could lose the brackets that let a line through RLV.
+    if(rlv_ && rlv_->any() && rlv::out_of_character(message))return false;
     // Other commands (channels, gestures) go out unchanged.
     if(message.starts_with('/') && prefix.empty())return false;
     const auto id=translate_next_++;
@@ -254,7 +258,10 @@ void Ui::finish_translation(const translate::Result& result) {
             return;
         }
         const bool sent=session_state_==session::State::online && send_chat_(job.prefix+result.text);
-        text("chat-status",sent?"":"Message not sent");
+        // An object may have forbidden it while it was being translated: then it goes back to the chat bar.
+        const bool silenced=!sent && rlv_silences(job.prefix+result.text);
+        text("chat-status",sent?std::string():silenced?std::string(session::gate_refusal):std::string("Message not sent"));
+        if(silenced)if(auto* chat=input(kept_element("chat-input"));chat->GetValue().empty())chat->SetValue(job.original);
         if(sent && result.translated) {
             if(translate_echoes_.size()>=16)translate_echoes_.pop_front();
             translate_echoes_.emplace_back(job.prefix+result.text,job.original.substr(job.prefix.size()));

@@ -283,11 +283,14 @@ void Ui::render_search_results() {
     auto* header=kept_element("sr-head");header->SetInnerRML(head);
     Rml::ElementList elements;header->GetElementsByClassName(elements,"sr-sort");for(auto* e:elements)e->AddEventListener("click",this);
     std::string rml;
+    // Places are read as in the world (RLV); people are shown by the name that was searched for, which says no more than
+    // that: a stand-in here would tell that they are around.
+    const auto told=[&](const std::string& value){return kind==Kind::people ? value : readable(value);};
     for(const auto index:t.shown) {
         const auto& row=t.found.results[index];
-        rml+="<div class=\"sr-row"+std::string(int(index)==t.selected ? " selected" : "")+"\" data-index=\""+std::to_string(index)+"\" title=\""+encode(row.name)+"\">"
+        rml+="<div class=\"sr-row"+std::string(int(index)==t.selected ? " selected" : "")+"\" data-index=\""+std::to_string(index)+"\" title=\""+encode(told(row.name))+"\">"
              "<img src=\""+icon(kind,row)+"\"/>";
-        for(const auto& c:cols)rml+="<span class=\"sr-c "+std::string(c.style)+"\">"+encode(cell(kind,row,c.key))+"</span>";
+        for(const auto& c:cols)rml+="<span class=\"sr-c "+std::string(c.style)+"\">"+encode(told(cell(kind,row,c.key)))+"</span>";
         rml+="</div>";
     }
     const bool waiting=t.searched && !t.found.replied && t.message.empty();
@@ -351,7 +354,7 @@ void Ui::render_search_detail() {
         const std::string cls=square ? "sr-picture square" : "sr-picture";
         return "<div class=\""+cls+"\">"+(search_.image_set && search_.image_asset==asset ? "<img src=\""+search_.image+"\"/>" : std::string())+"</div>";
     };
-    const auto description=[&](const std::string& text){return text.empty() ? std::string() : "<div class=\"sr-text\">"+encode(text)+"</div>";};
+    const auto description=[&](const std::string& text){return text.empty() ? std::string() : "<div class=\"sr-text\">"+encode(readable(text))+"</div>";};
     std::string rml;
     const auto* parcel=search_.detail ? std::get_if<session::ParcelInfo>(&*search_.detail) : nullptr;
     const auto* event=search_.detail ? std::get_if<session::EventInfo>(&*search_.detail) : nullptr;
@@ -370,15 +373,15 @@ void Ui::render_search_detail() {
         } else rml+="<div class=\"sr-status\">"+std::string(search_.detail_pending ? "Loading..." : "Details did not arrive.")+"</div>";
     } else if(parcel) {
         rml+=picture(parcel->snapshot,false);
-        rml+="<div class=\"sr-title\">"+encode(parcel->name.empty() ? row.name : parcel->name)+"</div>";
-        rml+="<div class=\"sr-subtitle\">"+encode(place_text(parcel->sim,global_of(parcel->global)))+"</div>";
+        rml+="<div class=\"sr-title\">"+encode(readable(parcel->name.empty() ? row.name : parcel->name))+"</div>";
+        rml+="<div class=\"sr-subtitle\">"+encode(readable(place_text(parcel->sim,global_of(parcel->global))))+"</div>";
         if(kind==Kind::land)rml+=field("Price",row.auction ? std::string("Auction") : "L$"+std::to_string(row.price));
         rml+=field("Area",std::to_string(kind==Kind::land && row.area ? row.area : parcel->area)+" m\xC2\xB2");
         if(kind==Kind::places)rml+=field("Traffic",std::to_string(std::lround(row.score)));
         rml+=description(parcel->description);
     } else if(event) {
-        rml+="<div class=\"sr-title\">"+encode(event->name)+"</div>";
-        rml+="<div class=\"sr-subtitle\">"+encode(place_text(event->sim,event->global))+"</div>";
+        rml+="<div class=\"sr-title\">"+encode(readable(event->name))+"</div>";
+        rml+="<div class=\"sr-subtitle\">"+encode(readable(place_text(event->sim,event->global)))+"</div>";
         rml+=field("When",event->date);
         rml+=field("Duration",std::to_string(event->duration/60)+":"+std::format("{:02}",event->duration%60));
         if(!event->category.empty())rml+=field("Category",event->category);
@@ -387,8 +390,8 @@ void Ui::render_search_detail() {
         rml+=description(event->description);
     } else if(classified) {
         rml+=picture(classified->snapshot,false);
-        rml+="<div class=\"sr-title\">"+encode(classified->name)+"</div>";
-        rml+="<div class=\"sr-subtitle\">"+encode((classified->parcel_name.empty() ? std::string() : classified->parcel_name+", ")+place_text(classified->sim,classified->global))+"</div>";
+        rml+="<div class=\"sr-title\">"+encode(readable(classified->name))+"</div>";
+        rml+="<div class=\"sr-subtitle\">"+encode(readable((classified->parcel_name.empty() ? std::string() : classified->parcel_name+", ")+place_text(classified->sim,classified->global)))+"</div>";
         if(classified->category<std::size(classified_categories) && classified->category)rml+=field("Category",classified_categories[classified->category]);
         rml+=field("Listing","L$"+std::to_string(classified->price));
         rml+=description(classified->description);

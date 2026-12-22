@@ -48,11 +48,11 @@ void Ui::close_landmark_info() {
 void Ui::render_landmark_info() {
     if(!document_ || !kept_element("landmark-info"))return;
     const auto& info=landmark_info_;
-    text("landmark-info-name",info.name);
+    text("landmark-info-name",readable(info.name));
     const bool named=info.ready && !info.data.parcel.name.empty() && info.data.parcel.name!=info.name;
-    text("landmark-info-parcel",named?info.data.parcel.name:"");kept_element("landmark-info-parcel")->SetClass("gone",!named);
-    text("landmark-info-place",info.ready?place_text(info.data.parcel.sim,info.data.position):"");
-    text("landmark-info-description",info.ready?info.data.parcel.description:"");
+    text("landmark-info-parcel",named?readable(info.data.parcel.name):"");kept_element("landmark-info-parcel")->SetClass("gone",!named);
+    text("landmark-info-place",info.ready?readable(place_text(info.data.parcel.sim,info.data.position)):"");
+    text("landmark-info-description",info.ready?readable(info.data.parcel.description):"");
     auto* image=kept_element("landmark-info-image");
     if(info.image_set)image->SetAttribute("src",info.image);
     image->SetClass("gone",!info.image_set);
@@ -81,7 +81,7 @@ void Ui::update_landmark_info() {
     }
 }
 void Ui::teleport_landmark_info() {
-    const auto error=!session_ ? std::string("You must be connected to teleport.") : landmark_info_.slurl.empty() ? session_->teleport_landmark(landmark_info_.asset) : session_->teleport(landmark_info_.slurl);
+    const auto error=!session_ ? std::string("You must be connected to teleport.") : landmark_info_.slurl.empty() ? session_->teleport_landmark(landmark_info_.asset) : session_->teleport(landmark_info_.slurl,true);
     if(!error.empty()){show_teleport_error(error);return;}
     close_landmark_info();
 }

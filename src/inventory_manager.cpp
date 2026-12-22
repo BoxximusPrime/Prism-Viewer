@@ -72,10 +72,15 @@ bool InventoryManager::start(const Change& change,Clock::time_point now) {
     if(unknown)for(const auto& id:change.wear)if(const auto item=resolve(id);item && is_bodypart(*item) && !bodyparts.contains(unsigned(item->flags&255)))
         {notice_="Your outfit is still loading; try again in a moment.";return false;}
     Active active;session::OutfitLinkEdit edit;std::set<std::string> wearing;
+    active.asker=change.asker;
+    WearGate* gate=gate_ && gate_->holds() ? gate_ : nullptr;
+    // Only the person is told: a script asks for what it can get.
+    const auto refused=[&] {if(!change.asker.before && !change.asker.returning)notice_=session::gate_refusal;};
     for(const auto& id:change.wear)if(const auto item=resolve(id))wearing.insert(item->id);
     for(const auto& id:change.take_off) {
         const auto item=resolve(id);if(!item || is_bodypart(*item) || wearing.contains(item->id))continue;
         const auto uuid=session::parse_uuid(item->id);if(!uuid)continue;
+        if(gate && !gate->may_take_off(*item,change.asker)) {refused();continue;}
         if(linked.contains(item->id))edit.remove.push_back(*uuid);
         if(is_clothing(*item)){if(linked.contains(item->id))active.wearables[item->id]=false;continue;}
         if(attached_.contains(item->id))if(auto request=attachment_item(*item))active.detach.push_back({std::move(*request),false});
@@ -85,6 +90,9 @@ bool InventoryManager::start(const Change& change,Clock::time_point now) {
         const auto item=resolve(id);if(!item || !added.insert(item->id).second)continue;
         const auto uuid=session::parse_uuid(item->id);if(!uuid)continue;
         const unsigned wearable=unsigned(item->flags&255);
+        const auto chosen=change.points.find(id);const auto point=chosen==change.points.end() ? std::uint8_t(0) : chosen->second;
+        // One that is on already is only in the list to stay on.
+        if(gate && (is_object(*item) ? !attached_.contains(item->id) : !linked.contains(item->id)) && !gate->may_wear(*item,point,change.asker)) {refused();continue;}
         if(!linked.contains(item->id)) {
             session::OutfitLink link;link.item=*uuid;link.name=item->name;
             if(is_object(*item))link.inventory_type=std::uint8_t(item->inventory_type=="attach" || item->inventory_type=="17" ? 17 : 6);
@@ -98,7 +106,7 @@ bool InventoryManager::start(const Change& change,Clock::time_point now) {
             active.wearables[old->second]=false;
         }
         if(is_object(*item) && !attached_.contains(item->id))if(auto request=attachment_item(*item)) {
-            if(const auto point=change.points.find(id);point!=change.points.end())request->point=point->second;
+            if(point)request->point=point;
             active.attach.push_back({std::move(*request),true});
         }
     }
@@ -113,7 +121,7 @@ bool InventoryManager::start(const Change& change,Clock::time_point now) {
     }
     for(const auto* list:{&active.attach,&active.detach})for(const auto& action:*list) {
         auto& waiting=waiting_[session::inventory_uuid(action.item.id)];
-        waiting.on=action.attach;waiting.object=true;waiting.sent=false;waiting.retried=false;waiting.item=action.item;waiting.name=action.item.name;
+        waiting.on=action.attach;waiting.object=true;waiting.sent=false;waiting.retried=false;waiting.item=action.item;waiting.name=action.item.name;waiting.asker=change.asker;
         waiting.since=now;waiting.deadline=now+attach_wait+attach_wait;
     }
     wearables_.insert(active.wearables.begin(),active.wearables.end());
@@ -135,14 +143,27 @@ bool InventoryManager::start(const Change& change,Clock::time_point now) {
 // The folder has the change: detach what came off, attach what went on (the circuit batches the attaches).
 void InventoryManager::send_attachments(Active& active,Clock::time_point now) {
     std::vector<session::AttachmentAction> actions;
-    actions.insert(actions.end(),active.detach.begin(),active.detach.end());
-    actions.insert(actions.end(),active.attach.begin(),active.attach.end());
+    for(const auto* list:{&active.detach,&active.attach})for(const auto& action:*list)if(still_allowed(action,active.asker))actions.push_back(action);
     if(actions.empty())return;
     const bool sent=session_->attachment_actions(actions);
     for(const auto& action:actions)if(auto found=waiting_.find(session::inventory_uuid(action.item.id));found!=waiting_.end()) {
         found->second.sent=sent;found->second.since=now;found->second.deadline=now+attach_wait;
+        if(sent && gate_ && gate_->holds())gate_->sent(found->first,action.attach,action.item.point,active.asker);
     }
     ++revision_;
+}
+
+bool InventoryManager::still_allowed(const session::AttachmentAction& action,const WearGate::Asker& asker) {
+    if(!gate_ || !gate_->holds())return true;
+    const auto id=session::inventory_uuid(action.item.id);
+    const auto item=inventory_->attachment(id);
+    if(!item || (action.attach ? gate_->may_wear(*item,action.item.point,asker) : gate_->may_take_off(*item,asker)))return true;
+    if(!asker.before)notice_=session::gate_refusal;
+    waiting_.erase(id);++revision_;
+    // The outfit folder has changed already. One that stays on is linked again by link_worn.
+    if(action.attach) {session::OutfitLinkEdit edit;edit.remove.push_back(action.item.id);session_->outfit_links(std::move(edit));}
+    else {link_check_=true;link_looks_=0;}
+    return false;
 }
 
 void InventoryManager::update(session::Session* session,std::shared_ptr<session::Inventory> inventory,const std::set<std::string>& attached,bool attachments_ready,Clock::time_point now) {
@@ -174,9 +195,16 @@ void InventoryManager::update(session::Session* session,std::shared_ptr<session:
         if(done){wearables_.erase(id);it=waiting_.erase(it);++revision_;continue;}
         if(w.object && w.sent && w.on && !w.retried && now-w.since>=attach_retry) {
             // One more ask, as the reference viewer may ask again after five seconds.
-            if(session_->attachment_actions({{w.item,true}})){w.retried=true;}
+            const session::AttachmentAction again{w.item,true};const auto asker=w.asker;++it;
+            if(!still_allowed(again,asker))continue; // it is out of waiting_
+            --it;if(session_->attachment_actions({again})){w.retried=true;}
         } else if(w.object && !w.sent && !active_) {
-            if(session_->attachment_actions({{w.item,w.on}})){w.sent=true;w.since=now;w.deadline=now+attach_wait;}
+            const session::AttachmentAction late{w.item,w.on};const auto asker=w.asker;++it;
+            if(!still_allowed(late,asker))continue;
+            --it;if(session_->attachment_actions({late})) {
+                w.sent=true;w.since=now;w.deadline=now+attach_wait;
+                if(gate_ && gate_->holds())gate_->sent(id,late.attach,late.item.point,asker);
+            }
         }
         if(now>=w.deadline) {
             if(w.object)notice_=(w.name.empty() ? std::string("An attachment") : w.name)+(w.on ? " did not attach." : " did not detach.");

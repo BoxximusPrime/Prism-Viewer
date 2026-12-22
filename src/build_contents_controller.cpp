@@ -1,6 +1,7 @@
 #include "build_contents.h"
 #include "world_protocol.h"
 #include "session.h"
+#include "rlv.h"
 #include "ui.h"
 #include "ui_script_editor.h"
 #include "ui_notecard_editor.h"
@@ -39,6 +40,9 @@ void ContentsController::bind(Ui& ui) {
             session::ScriptSave failed;failed.failure="Not connected to the region the object is in.";
             ui_->script_editor().saved(failed);return;
         }
+        if(!session_->may_change(document.object)) {
+            session::ScriptSave failed;failed.failure=session::gate_refusal;ui_->script_editor().saved(failed);return;
+        }
         if(save_thread_.joinable())save_thread_.join(); // the editor sends one save at a time
         save_thread_=std::jthread([this,session=session_,object=document.object,item=document.item,text,running,target](std::stop_token stop) {
             auto result=session->save_task_script(object,item,text,running,target,stop);
@@ -66,6 +70,9 @@ void ContentsController::bind(Ui& ui) {
         if(!session_ || !note_ || note_->item.id!=document.item || note_->object.id!=document.object) {
             session::ScriptSave failed;failed.failure="Not connected to the region the notecard is in.";
             ui_->notecard_editor().saved(failed);return;
+        }
+        if(!session_->may_change(document.object)) {
+            session::ScriptSave failed;failed.failure=session::gate_refusal;ui_->notecard_editor().saved(failed);return;
         }
         notecard::Notecard card;card.text=text;card.embedded=note_->embedded;
         if(note_thread_.joinable())note_thread_.join(); // the window sends one save at a time
@@ -97,7 +104,9 @@ void ContentsController::open_script(const session::TaskItem& item) {
     if(!ui_ || !session_ || !target_)return;
     auto& editor=ui_->script_editor();
     const auto object=target_->root;
+    if(ui_->rlv_held(rlv::Behaviour::viewscript)){ui_->refuse_rlv("Script");return;}
     const auto show=[this,object,item] {
+        if(ui_->rlv_held(rlv::Behaviour::viewscript))return; // forbidden while it was being confirmed
         auto& editor=ui_->script_editor();
         ScriptDocument document;document.object=object.id;document.item=item.id;document.name=item.name;document.editable=true;
         editor.open(document);
@@ -128,8 +137,10 @@ void ContentsController::open_inventory_script(const session::InventoryItem& in)
     auto& editor=ui_->script_editor();
     const auto item=task_item(in);
     if(!item)return;
+    if(ui_->rlv_held(rlv::Behaviour::viewscript)){ui_->refuse_rlv("Script");return;}
     const bool owned=item->owner==agent_ || item->owner==session::Uuid{};
     const auto show_script=[this,item=*item,owned] {
+        if(ui_->rlv_held(rlv::Behaviour::viewscript))return;
         auto& editor=ui_->script_editor();
         ScriptDocument document;document.item=item.id;document.name=item.name;document.in_object=false;
         // As the reference viewer: copy is needed to see a script, modify to change it.
@@ -153,7 +164,9 @@ void ContentsController::open_inventory_script(const session::InventoryItem& in)
 // A notecard opened from a prim (`object` set) or the agent's inventory. A notecard with no asset yet is empty.
 void ContentsController::show_notecard(const session::CommerceObject& object,const session::TaskItem& item,bool editable,const std::string& refusal) {
     if(!ui_)return;
+    if(ui_->rlv_held(rlv::Behaviour::viewnote)){ui_->refuse_rlv("Notecard");return;}
     const auto go=[this,object,item,editable,refusal] {
+        if(ui_->rlv_held(rlv::Behaviour::viewnote))return;
         auto& editor=ui_->notecard_editor();
         NotecardDocument document;document.object=object.id;document.item=item.id;document.name=item.name;document.editable=editable;
         editor.open(document);

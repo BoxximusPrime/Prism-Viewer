@@ -1,0 +1,328 @@
+# The #RLV tree (src/rlv_shared.h) against doc/rlv-reference.md 11 and 12, doc/rlva-reference.md 6 and doc/rlv.md. The
+# output expected was worked out from those, not taken from a run. "shared" asks the tree itself; the folder locks are given
+# to the engine.
+
+print -- without a #RLV
+shared collar getinv
+shared collar attach:outfits
+shared collar detachthis:outfits=n
+folder
+shared collar getinv
+shared collar getinvworn
+
+print -- the tree
+item object stray (chest)
+item object .secret/inside/hidden hat (skull)
+item object ~gift/gift box (spine)
+item object +Extras/Charms/charm (left hand)
+item object Cuffs/cuff left (l forearm)
+item object,nomod Cuffs/.(r forearm)/cuff right
+item object Cuffs/.(chest)/plate one
+item object Cuffs/.(chest)/plate two
+item object Cuffs/.(nostrip)/seal (neck)
+item object Cuffs/Chains/chain (spine)
+item shirt Outfits/Blue/blue shirt
+item pants Outfits/Blue/blue pants
+item gesture Outfits/Blue/wave
+item object Outfits/Blue/blue hat (skull)
+item skirt Outfits/Blue Dress/dress
+item shirt Outfits/Red/red shirt
+item shirt Outfits/Red/red overshirt
+item shape Outfits/Red/red shape
+item object Outfits/Red/red shoe (left foot)
+item object Outfits/Red/red thing
+item object Outfits/Red/.old/old boot (right foot)
+folder Shoes
+item object a\b/slashed (nose)
+folder a\b/under
+item object /Toys/ball
+
+print -- listing and paths
+shared collar getinv
+shared collar getinv:
+shared collar getinv:outfits
+shared collar getinv:OUTFITS//red/
+shared collar getinv:nowhere
+shared collar getinv:shoe
+shared collar getinv:cuffs/chai
+shared collar getinv:gift
+shared collar getinv:~gift
+shared collar getinv:secret
+shared collar getinv:.secret
+shared collar getinv:a/b
+shared collar getinv:#rlv/cuffs
+shared collar getinvworn:outfits/dress
+
+print -- digits
+shared collar getinvworn
+shared collar getinvworn:cuffs
+wear cuff left (l forearm) = l forearm
+wear cuff right = r forearm
+shared collar getinvworn:cuffs
+wear plate one = chest
+wear plate two = chest
+wear seal (neck) = neck
+shared collar getinvworn:cuffs
+wear chain (spine) = spine
+shared collar getinvworn:cuffs
+shared collar getinvworn
+
+print -- searching
+shared collar findfolder:blue
+shared collar findfolder:blue&&dress
+shared collar findfolder:dress&&&&BLUE
+shared collar findfolder:s
+shared collar findfolder:nowhere
+shared collar findfolder:cha;|
+shared collar findfolder:gift
+shared collar findfolder:secret
+shared collar findfolder:under
+shared collar findfolder:chest
+shared collar findfolder:
+shared collar findfolder
+shared collar findfolders:&&
+shared collar findfolders:blue
+shared collar findfolders:cha
+shared collar findfolders:cha;|
+shared collar findfolders:cha;
+shared collar findfolders:inside
+
+print -- the path of what is worn
+from collar cuff right
+root clasp collar
+shared collar getpath
+shared clasp getpath
+shared stranger getpath
+shared stranger getpath:{clasp}
+shared collar getpath:
+shared collar getpath:nonsense
+shared collar getpath:skull
+shared collar getpath:chest
+shared collar getpathnew:chest
+wear red shirt
+shared collar getpath:shirt
+wear stray (chest) = chest
+shared collar getpathnew:chest
+remove plate one
+remove plate two
+shared collar getpathnew:chest
+wear hidden hat (skull) = skull
+shared collar getpath:skull
+wear ball = left hand
+shared collar getpath:left hand
+
+print -- taking off
+wear plate one = chest
+wear plate two = chest
+wear red overshirt
+wear red shape
+wear red thing = mouth
+shared collar detach:cuffs
+shared collar detachall:cuffs
+shared collar detach
+shared collar remattach
+shared collar detach:chest
+shared collar detach:torso
+shared collar detach:shirt
+shared collar detach:{clasp}
+shared collar detach:{stranger}
+shared collar detach:nowhere
+shared collar detach:
+shared collar detachall:
+shared collar detachall
+shared collar detachall:chest
+shared collar detachthis
+shared collar detachallthis:spine
+shared collar detachthis:shirt
+shared collar detachallthis:left hand
+shared collar detachthis:nose
+shared stranger detachthis
+shared collar detachthis:cuffs
+shared collar detachall:outfits/blue
+
+print -- putting on, with nothing worn
+remove cuff left (l forearm)
+remove cuff right
+remove plate one
+remove plate two
+remove seal (neck)
+remove chain (spine)
+remove red shirt
+remove red overshirt
+remove red shape
+remove red thing
+remove stray (chest)
+remove hidden hat (skull)
+remove ball
+shared collar attach:cuffs
+shared collar attachall:cuffs
+shared collar attach:extras
+shared collar attachall:extras
+shared collar attach:extras/charms
+shared collar attach:outfits/red
+shared collar attachover:outfits/red
+shared collar addoutfitover:outfits/blue
+shared collar attachallover:outfits
+shared collar attach:cuffs/.(chest)
+shared collar attach:.secret/inside
+shared collar attachall:.secret
+shared collar attachall:~gift
+# "shoes" is a layer, and layers and points are read before folders.
+shared collar attach:shoes
+shared collar attach:shoe
+shared collar attach
+shared collar attach:
+shared collar attachall:
+shared collar attachall
+shared collar attachalloverorreplace://
+shared collar attach:chest
+shared collar attach:shirt
+shared collar attach:head
+shared collar attach:nowhere
+shared collar attachthis
+shared collar attachallthis:chest
+shared collar attachallthis:
+shared collar attachthis:cuffs
+shared collar remoutfit:shirt
+
+print -- the folder of what is worn
+wear cuff right = r forearm
+shared collar attachthis
+shared collar attachallthisover:{clasp}
+wear stray (chest) = nose
+shared collar attachallthis:nose
+remove cuff right
+remove stray (chest)
+
+print -- making room
+wear red shirt
+wear red overshirt
+wear red shape
+wear red shoe (left foot) = right foot
+wear ball = skull
+shared collar attach:outfits/blue
+shared collar attachover:outfits/blue
+wear blue shirt
+shared collar attach:outfits/blue
+shared collar attach:outfits/red
+one @detachthis:outfits/red=n,attachthis:outfits/blue=n
+shared collar attach:outfits/blue
+one @clear
+remove blue shirt
+remove red shirt
+remove red overshirt
+remove red shape
+remove red shoe (left foot)
+remove ball
+
+print -- the point a name means
+item object Names (pelvis)/china (chin)
+item object Names (pelvis)/ear (alt left ear)
+item object Names (pelvis)/hands (left hand, worn loose)
+item object Names (pelvis)/hat (Top Left)
+item object Names (pelvis)/laptop (laptop)
+item object Names (pelvis)/mixed (chest) (spine)
+item object Names (pelvis)/plain chest
+item object,nomod Names (pelvis)/sealed (chest)
+item object Names (pelvis)/spine (new)
+item object Names (pelvis)/view (center 2)
+shared collar attach:names
+
+print -- whether a folder lock may be given
+shared collar detachthis=n
+shared collar detachthis:=n
+shared collar detachthis:outfits=n
+shared collar detachthis:chest=n
+shared collar attachallthis:shirt=n
+shared collar detachthis:nowhere=n
+shared collar attachthis_except:outfits/red=add
+shared collar detachthis_except:chest=add
+
+print -- locks by path
+locks
+one @detachthis:outfits/red=n
+locks
+one @detachthis:outfits/red=y,detachallthis:outfits/red=n
+locks
+one @clear
+one @attachthis:cuffs=n
+locks
+one @detachthis:cuffs=n
+locks
+one @clear
+
+print -- exceptions, the nearest first
+one @attachallthis:outfits=n
+locks
+one @attachthis_except:outfits/red=add
+locks
+one @attachthis_except:outfits/red=rem,attachallthis_except:outfits/red=add
+locks
+one @attachthis:outfits/red=n
+locks
+one @clear
+one @attachallthis:outfits/blue=n
+two @attachallthis_except:outfits/blue=add
+locks
+two @attachallthis:outfits/blue=n
+locks
+one @clear
+locks
+two @clear
+one @attachallthis_except:outfits=add,attachallthis:outfits/blue=n
+locks
+one @clear
+
+print -- locks that follow what is worn
+collar @detachthis=n
+locks
+wear cuff right = r forearm
+locks
+remove cuff right
+locks
+collar @clear
+one @attachthis:shirt=n
+locks
+wear blue shirt
+locks
+one @attachthis_except:outfits/blue=add
+locks
+one @attachthis_except:outfits/blue=rem,attachthis:outfits/blue dress=n
+locks
+one @clear
+remove blue shirt
+
+print -- all of #RLV
+one @detachthis:=n
+locks
+one @detachthis:=y,detachallthis:=n,detachallthis_except:outfits=add,detachallthis_except:cuffs=add,detachallthis_except:names=add
+locks
+one @clear
+
+print -- links
+link Outfits/Blue = ball
+folder /Bodies/Main
+item object /Bodies/Main/torso (pelvis)
+folderlink Outfits/Blue/Body = /Bodies/Main
+folderlink Outfits/Blue/Round = Outfits
+shared collar getinv:outfits/blue
+shared collar getinvworn:outfits/blue
+shared collar findfolder:body
+shared collar attach:outfits/blue/body
+shared collar attach:outfits/blue
+shared collar attachall:outfits/blue
+wear ball = left hand
+wear torso (pelvis) = pelvis
+shared collar getinvworn:outfits/blue
+shared collar getpath:left hand
+shared collar getpath:pelvis
+shared collar detach:outfits/blue
+shared collar detachall:outfits/blue
+shared collar detachthis:pelvis
+one @detachthis:outfits/blue=n
+locks
+one @clear
+one @detachallthis:outfits/blue=n
+locks
+one @clear
+locks

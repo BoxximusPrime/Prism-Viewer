@@ -9,6 +9,9 @@ struct TeleportDestination {
     std::string region;
     Vec3 position{128,128,0};
     std::optional<Uuid> landmark, lure;
+    std::optional<std::uint64_t> handle; // the region, when known: nothing is looked up by name
+    Vec3 look_at{1,0,0};                 // which way to face on arrival
+    bool preset=false;                   // the place of a landmark or a profile's pick (RLV's @tplm)
 };
 struct MapRegion {
     std::string name;
@@ -39,7 +42,7 @@ std::optional<TeleportDestination> parse_slurl(std::string_view);
 bool same_region_name(std::string_view, std::string_view);
 Packet map_name_request(const CircuitIdentity&, const std::string& region);
 std::optional<std::vector<MapRegion>> read_map_blocks(const Packet&, const CircuitIdentity&);
-Packet teleport_location_request(const CircuitIdentity&, std::uint64_t handle, const Vec3& position);
+Packet teleport_location_request(const CircuitIdentity&, std::uint64_t handle, const Vec3& position, const Vec3& look_at={1,0,0});
 Packet teleport_landmark_request(const CircuitIdentity&, const Uuid& asset);
 Packet teleport_lure_request(const CircuitIdentity&, const Uuid&);
 Packet teleport_cancel(const CircuitIdentity&);

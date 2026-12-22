@@ -100,7 +100,7 @@ bool Ui::build_contents_event(Rml::Event& event) {
             if(accepts) {
                 build::ContentsAction action;action.kind=build::ContentsAction::Kind::drop;
                 // Worn attachments stay out, as in the reference viewer.
-                for(const auto& entry:inventory_drag_)if(!attached_items_.contains(entry))action.inventory.push_back(entry);
+                for(const auto& entry:inventory_drag_)if(!attached_items_.contains(entry) && may_let_go(entry))action.inventory.push_back(entry);
                 action.running=!(GetKeyState(VK_CONTROL)&0x8000);
                 if(!action.inventory.empty())build_contents_(action);
             }

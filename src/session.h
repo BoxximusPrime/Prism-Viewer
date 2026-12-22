@@ -3,6 +3,7 @@
 #include "session_circuit.h"
 #include "outfit_sync.h"
 #include "session_capabilities.h"
+#include "session_gate.h"
 #include "session_login.h"
 #include "appearance_bootstrap.h"
 #include "avatar_names.h"
@@ -135,6 +136,14 @@ public:
     // never while holding it; circuit callbacks and workers never ask. Null when there is none.
     void set_rlv(rlv::Engine* engine) {rlv_=engine;}
     rlv::Engine* rlv() const {return rlv_;}
+    // RLV's hold on going places and acting on the world (session_gate.h). Main thread, as every method that asks it.
+    void set_gate(ActionGate* gate) {gate_=gate;}
+    // A restriction arrived: what waits to be sent is asked about again, and what is refused now is dropped.
+    void recheck_actions();
+    void set_keep_seat(bool keep) {keep_seat_=keep;} // Stop Animations then leaves the avatar in its seat
+    bool may_change(const Uuid& prim) const {return !gate_ || gate_->change(prim);} // for saves made on another thread
+    // The limits of the teleport under way changed. Nothing when there is none.
+    void set_teleport_limits(const TeleportLimits&);
     // While on, owner-say lines that are commands (rlv::Engine::is_command) wait in a queue of their own for poll_script_commands, in order, and are
     // never local chat. A blocked object's are dropped with the rest of what it says.
     void set_script_commands(bool on) {script_commands_=on;}
@@ -149,7 +158,9 @@ public:
     std::deque<LocalChat> poll_typing();
     // Sounds the simulators asked to play since the last call, oldest first.
     std::deque<world::Sound> poll_sounds();
-    std::string teleport(std::string_view slurl);
+    // `preset`: the place of a landmark or a profile's pick, which RLV can forbid by itself.
+    std::string teleport(std::string_view slurl,bool preset=false);
+    std::string teleport(TeleportDestination);
     std::string teleport_landmark(const Uuid& asset);
     std::string teleport_home();
     std::string create_favorite_landmark(std::string name,std::string description);
@@ -163,9 +174,13 @@ public:
     struct ScriptDefinitionEndpoints {std::shared_ptr<const HttpsUrl> features,definitions;};
     ScriptDefinitionEndpoints script_definition_endpoints() {std::lock_guard lock(mutex_);return {simulator_features_endpoint_,script_definitions_endpoint_};}
     bool decline_teleport(const Uuid& peer,const Uuid& invitation);
-    std::string teleport_lure(const Uuid& invitation);
+    std::string teleport_lure(const Uuid& peer,const Uuid& invitation); // the offer `peer` sent
     bool set_direct_typing(const Uuid& peer,bool typing);
     bool send_direct_message(const Uuid& peer, std::string message);
+    // What is typed, written, offered and given that still waits to be sent, asked about again: RLV forbids something new.
+    void recheck_talk();
+    // What the viewer tells someone by itself (rlv_chat.h), whether or not the person may write to them.
+    bool send_automatic_reply(const Uuid& peer,std::string message);
     // Offers an inventory item to a person (the "inventory offered" instant message); a no-copy item leaves the inventory
     // once they take it. `asset_type` is the item's asset type number.
     bool give_inventory(const Uuid& peer,const Uuid& item,std::int8_t asset_type,std::string name);
@@ -286,6 +301,11 @@ public:
     // the changes stop coming. Each answer is its ticket and, when it failed, why.
     bool outfit_links(OutfitLinkEdit);
     std::vector<std::pair<std::uint64_t,std::string>> poll_outfit_links();
+    // What comes off the avatar loses its links in the outfit folder. While this is on (rlv_wardrobe.h: something worn is
+    // locked) the items are told here first and keep them: who took them takes the links out, or puts the item back on.
+    // Switched off, those not taken yet lose theirs.
+    void hold_detached(bool on);
+    std::vector<Uuid> take_detached();
     std::deque<DirectMessage> poll_direct_messages();
     std::deque<Notification> poll_notifications();
     bool respond_notification(NotificationResponse response);
@@ -293,7 +313,7 @@ public:
     std::deque<std::pair<std::uint64_t,bool>> poll_notification_responses();
     bool request_group_profile(const Uuid& group);
     // Makes a group the active one (null for none); the simulator answers with an AgentDataUpdate.
-    bool activate_group(const Uuid& group);
+    bool activate_group(const Uuid& group,bool restore=false); // restore: RLV puts back the one it holds
     // Every AgentUpdate carries it, so a change reaches others within one update beat.
     void set_hide_group_title(bool hide) {hide_group_title_=hide;}
     // Whether the agent gets a group's notices and shows it in their profile; the group list changes at once.
@@ -469,6 +489,10 @@ private:
     std::atomic_bool hide_group_title_ = false;
     std::atomic_bool script_commands_ = false;
     rlv::Engine* rlv_ = nullptr; // main thread
+    ActionGate* gate_ = nullptr; // main thread
+    std::atomic_bool keep_seat_ = false;
+    TeleportLimits teleport_limits_; // of the teleport under way
+    std::string ask_teleport(const TeleportDestination&,TeleportLimits&); // why not, or nothing
     std::atomic_bool ground_sitting_ = false, ground_sit_seen_ = false;
     std::atomic<std::int64_t> ground_sit_grace_ = 0; // steady-clock ms until which a client-side guess outlives animation updates that lack a ground sit
     std::uint64_t generation_ = 0, dropped_ = 0;
@@ -521,6 +545,8 @@ private:
     std::chrono::steady_clock::time_point seat_out_time_{}; // a sit no circuit takes within 5 s is dropped
     std::deque<AttachmentAction> attachments_out_;
     std::deque<OutfitLinkEdit> link_edits_;
+    bool hold_detached_=false;
+    std::vector<Uuid> detached_in_;
     std::vector<std::pair<std::uint64_t,std::string>> link_results_;
     std::optional<std::pair<std::vector<std::string>,std::vector<std::string>>> outfit_reorder_request_;
     std::optional<bool> outfit_reorder_result_;

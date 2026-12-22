@@ -75,6 +75,8 @@ public:
     bool focus(const Camera&,const DirectX::XMFLOAT3& point);
     // As focus, and the eye also moves in along its line to `distance` from the point (when it is farther).
     bool approach(const Camera&,const DirectX::XMFLOAT3& point,float distance);
+    // As focus, and the eye also moves to `eye`.
+    bool look(const Camera&,const DirectX::XMFLOAT3& eye,const DirectX::XMFLOAT3& point);
     void track(CameraAnchor anchor,const DirectX::XMFLOAT3& origin) {anchor_=anchor;anchor_origin_=origin;}
     // Keeps the focus where it is in space and stops following the anchor (an edited object moves without the camera).
     void untrack() {anchor_={};}
@@ -93,6 +95,8 @@ public:
     bool active() const {return focus_.has_value();}
     bool returning() const {return returning_;}
     const std::optional<DirectX::XMFLOAT3>& target() const {return focus_;}
+    // Where the eye is going, while active.
+    const DirectX::XMFLOAT3& eye() const {return goal_.position;}
 private:
     std::optional<DirectX::XMFLOAT3> focus_;
     CameraAnchor anchor_{};

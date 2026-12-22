@@ -830,7 +830,7 @@ void Inventory::set_equipped(const std::set<std::string>& ids) {
 }
 std::string Inventory::create_folder(std::string_view parent) {
     std::lock_guard lock(mutex_); auto it=folders_.find(parent);
-    if (it==folders_.end() || it->second.owner!=agent_ || it->second.preferred_type==46 || it->second.preferred_type==14 || in_trash_locked(parent)) return {};
+    if (it==folders_.end() || it->second.owner!=agent_ || it->second.preferred_type==46 || it->second.preferred_type==14 || in_trash_locked(parent) || held_inside_locked(parent)) return {};
     Op op; op.kind=Op::Kind::create_folder; op.destination=it->first; op.name="New Folder"; op.failure="Could not create a folder";
     InventoryFolder folder; folder.id=make_id(); folder.parent=it->first; folder.owner=agent_; folder.name=op.name; folder.sort_key=folded(op.name);
     folder.state=InventoryLoad::complete; folder.created_at=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -871,6 +871,7 @@ std::vector<Inventory::MoveEntry> Inventory::plan_move_locked(const std::set<std
         trash|=folder.preferred_type==14;
         return !managed(folder) && !ids.contains(folder.id);
     })) return {};
+    const bool into_held=held_inside_locked(destination),into_shared=fenced_ && shared_locked(destination);
     std::vector<MoveEntry> plan;
     for (const auto& id:ids) {
         const auto uuid=parse_uuid(id);
@@ -888,6 +889,10 @@ std::vector<Inventory::MoveEntry> Inventory::plan_move_locked(const std::set<std
             return !managed(ancestor);
         })) return {};
         if (covered || parent==destination) continue;
+        // What an object holds moves only between two folders it holds (set_held).
+        const bool from_held=held_inside_locked(parent);
+        if (from_held!=into_held || (category && !into_held && held_folders_.contains(id))) return {};
+        if (fenced_ && (shared_locked(parent)!=into_shared || (category && id==child_named_locked(root_,"#RLV")))) return {};
         if (trash) for (const auto& worn:equipped_) {
             const auto equipped=items_.find(worn);
             if (worn==id || (category && equipped!=items_.end() && !walk(equipped->second.parent,[&](const InventoryFolder& ancestor){return ancestor.id!=id;}))) return {};
@@ -965,7 +970,7 @@ bool Inventory::can_create(std::string_view parent) const { std::lock_guard lock
 bool Inventory::can_create_locked(std::string_view parent) const {
     // New content never goes into the outfit system folder or anywhere under Trash.
     const auto folder=folders_.find(parent);
-    return owned_folder_locked(parent) && folder->second.preferred_type!=46 && folder->second.preferred_type!=14 && !in_trash_locked(parent);
+    return owned_folder_locked(parent) && folder->second.preferred_type!=46 && folder->second.preferred_type!=14 && !in_trash_locked(parent) && !held_inside_locked(parent);
 }
 std::string Inventory::system_folder_locked(std::int64_t type) const {
     for (const auto& [id,folder]:folders_) if (folder.owner==agent_ && folder.preferred_type==type) return id;
@@ -973,7 +978,7 @@ std::string Inventory::system_folder_locked(std::int64_t type) const {
 }
 std::vector<std::string> Inventory::copy_plan_locked(const std::set<std::string>& ids,std::string_view destination) const {
     const auto target=folders_.find(destination); const auto agent=parse_uuid(agent_);
-    if (!parse_uuid(destination) || !agent || !owned_folder_locked(destination) || target->second.preferred_type==46 || target->second.preferred_type==14 || in_trash_locked(destination) || ids.size()>256) return {};
+    if (!parse_uuid(destination) || !agent || !owned_folder_locked(destination) || target->second.preferred_type==46 || target->second.preferred_type==14 || in_trash_locked(destination) || held_inside_locked(destination) || ids.size()>256) return {};
     std::vector<std::string> plan;
     for (const auto& id:ids) {
         const auto item=items_.find(id); if (item==items_.end() || placeholders_.contains(id)) continue;
@@ -1021,7 +1026,7 @@ std::optional<InventoryRequest> Inventory::take_request() {
     for (const auto& id:head.items) if (const auto item=parse_uuid(id)) copy.items.push_back({owner,*item});
     return copy;
 }
-bool Inventory::can_rename(std::string_view id) const { std::lock_guard lock(mutex_); return editable_locked(id); }
+bool Inventory::can_rename(std::string_view id) const { std::lock_guard lock(mutex_); return editable_locked(id) && free_locked(id); }
 std::optional<std::string> Inventory::name(std::string_view id) const {
     std::lock_guard lock(mutex_);
     if (auto item=items_.find(id);item!=items_.end()) return item->second.name;
@@ -1113,7 +1118,7 @@ std::uint64_t Inventory::queue_create_locked(std::string_view parent,NewItem kin
 bool Inventory::rename(std::string_view id,std::string name) {
     std::lock_guard lock(mutex_);
     name=clean_text(std::move(name));
-    if (!editable_locked(id) || name.empty() || name.size()>63) return false;
+    if (!editable_locked(id) || !free_locked(id) || name.empty() || name.size()>63) return false;
     ao::Edit edit; edit.kind=ao::Edit::inventory_rename; edit.name=name;
     Change change; change.kind=Change::name; change.id=std::string(id); change.after=name;
     std::string parent;
@@ -1146,7 +1151,7 @@ bool Inventory::set_properties(std::string_view id,ItemProperties properties) {
     const auto item=items_.find(id);
     properties.name=clean_text(std::move(properties.name)); properties.description=clean_text(std::move(properties.description));
     const auto& sale=properties.sale_type;
-    if (item==items_.end() || !editable_locked(id) || properties.name.empty() || properties.name.size()>63 || properties.description.size()>127 ||
+    if (item==items_.end() || !editable_locked(id) || !free_locked(id) || properties.name.empty() || properties.name.size()>63 || properties.description.size()>127 ||
         (sale!="not" && sale!="orig" && sale!="copy" && sale!="cntn")) return false;
     ao::Edit edit; edit.kind=ao::Edit::inventory_properties; edit.item=std::string(id);
     edit.name=properties.name; edit.description=properties.description; edit.sale_type=sale;
@@ -1179,7 +1184,7 @@ std::optional<bool> Inventory::rights_taken(std::uint64_t ticket) const {
 // else the edit's ticket.
 std::optional<std::uint64_t> Inventory::queue_masks_locked(std::string_view id,std::uint32_t clear,std::optional<std::uint32_t> everyone) {
     const auto found=items_.find(id);
-    if (found==items_.end() || !editable_locked(id)) return {};
+    if (found==items_.end() || !editable_locked(id) || !free_locked(id)) return {};
     auto& record=found->second;
     if (record.type=="link" || record.type=="24" || record.type=="link_f" || record.type=="25") return {};
     constexpr std::uint32_t transfer=0x2000u,modify=0x4000u,copy=0x8000u;
@@ -1211,7 +1216,7 @@ std::optional<std::uint64_t> Inventory::queue_masks_locked(std::string_view id,s
 }
 std::optional<ao::Edit> Inventory::link_plan_locked(const std::set<std::string>& ids,std::string_view destination) const {
     const auto target=folders_.find(destination);
-    if (!owned_folder_locked(destination) || target->second.preferred_type==46 || target->second.preferred_type==14 || in_trash_locked(destination) || ids.empty() || ids.size()>256) return {};
+    if (!owned_folder_locked(destination) || target->second.preferred_type==46 || target->second.preferred_type==14 || in_trash_locked(destination) || held_inside_locked(destination) || (fenced_ && shared_locked(destination)) || ids.empty() || ids.size()>256) return {};
     ao::Edit edit; edit.kind=ao::Edit::inventory_link; edit.set=std::string(destination);
     for (const auto& id:ids) {
         if (auto folder=folders_.find(id);folder!=folders_.end()) {

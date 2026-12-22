@@ -5,6 +5,7 @@
 // Positions come from the avatar nameplate anchors each frame; names from the session's name cache.
 #include "ui.h"
 #include "ui_elements.h"
+#include "rlv.h"
 #include "radar.h"
 #include "camera.h"
 #include "avatar_frame.h"
@@ -72,6 +73,7 @@ void Ui::place_radar_mini(float left,float bottom) {
 }
 
 void Ui::set_radar(std::span<const avatar::NameplateAnchor> anchors,const Camera& camera,const session::Uuid& self,std::span<const session::Uuid> typing) {
+    meet_avatars(anchors,self); // whose names an object hides (RLV)
     radar_avatars_.clear();
     radar_yaw_=camera.yaw;radar_camera_={camera.position.x,-camera.position.z};
     if(!radar_visible_ && !radar_mini_visible_ && !friends_visible_ && !minimap_.open && share_items_.empty())return; // the Friends window shows how far friends are
@@ -86,6 +88,7 @@ void Ui::set_radar(std::span<const avatar::NameplateAnchor> anchors,const Camera
 }
 
 std::string Ui::radar_name(const RadarAvatar& avatar,std::string* username) const {
+    if(person_hidden(avatar.id,false))return person_name(avatar.id,{});
     std::string display;
     if(auto names=session_?session_->avatar_names():std::shared_ptr<session::AvatarNames>{})
         if(auto resolved=names->get(avatar.id)){display=resolved->display;if(username)*username=resolved->username;}
@@ -121,13 +124,16 @@ void Ui::update_radar() {
 
 void Ui::render_radar() {
     std::vector<Entry> entries;
-    for(const auto& avatar:radar_avatars_) {
+    const bool nobody=rlv_held(rlv::Behaviour::shownearby); // the avatars stay known: the minimap goes on showing them
+    if(!nobody)for(const auto& avatar:radar_avatars_) {
         const double dx=avatar.x-radar_origin_[0],dy=avatar.y-radar_origin_[1],dz=avatar.z-radar_origin_[2];
         Entry entry;entry.id=avatar.id;entry.meters=std::sqrt(dx*dx+dy*dy+dz*dz);entry.typing=avatar.typing;
         std::string username;
         entry.name=radar_name(avatar,&username);
         entry.matched=radar_query_.empty() || radar::matches_search(entry.name,username,radar_query_);
-        entry.category=radar::categorize(radar::matches_vip(entry.name,username,radar_vip_),is_friend(avatar.id),entry.meters);
+        // Being a VIP or a friend would give away who is behind a stand-in.
+        const bool stranger=person_hidden(avatar.id,false);
+        entry.category=radar::categorize(!stranger && radar::matches_vip(entry.name,username,radar_vip_),!stranger && is_friend(avatar.id),entry.meters);
         entries.push_back(std::move(entry));
     }
     // Whole metres in the ordering keeps rows from reshuffling under the pointer as people shift a little.
@@ -136,7 +142,7 @@ void Ui::render_radar() {
         const double ma=std::floor(a.meters),mb=std::floor(b.meters);
         return ma!=mb?ma<mb:a.name<b.name;
     });
-    const std::size_t total=radar_avatars_.size();
+    const std::size_t total=nobody ? 0 : radar_avatars_.size();
     if(radar_visible_) {
         std::vector<const Entry*> shown;
         for(const auto& entry:entries)if(entry.matched)shown.push_back(&entry);
@@ -159,7 +165,8 @@ void Ui::render_radar() {
                     list->AppendChild(std::move(heading));
                 }
                 auto row=document_->CreateElement("div");row->SetClass("radar-row",true);row->SetAttribute("data-id",session::inventory_uuid(entry->id));
-                row->SetAttribute("data-name",entry->name);row->SetAttribute("title",entry->name+"\nDouble-click to message");
+                const bool stranger=person_hidden(entry->id,false);
+                row->SetAttribute("data-name",entry->name);row->SetAttribute("title",stranger ? entry->name : entry->name+"\nDouble-click to message");
                 auto name=document_->CreateElement("span");name->SetClass("radar-name",true);name->AppendChild(document_->CreateTextNode(entry->name));row->AppendChild(std::move(name));
                 auto distance=document_->CreateElement("span");distance->SetClass("radar-distance",true);distance->AppendChild(document_->CreateTextNode(meters_text(entry->meters)));row->AppendChild(std::move(distance));
                 auto star=document_->CreateElement("button");star->SetClassNames("flat radar-star");star->SetAttribute("data-id",session::inventory_uuid(entry->id));
@@ -168,7 +175,7 @@ void Ui::render_radar() {
                 auto image=document_->CreateElement("img");image->SetAttribute("src",entry->category==radar::Category::vip?"inventory-icons/star-accent.png":"inventory-icons/star.png");star->AppendChild(std::move(image));
                 star->AddEventListener("click",this);
                 for(const char* type:{"dblclick","mousedown"})row->AddEventListener(type,this);
-                row->AppendChild(std::move(star));
+                if(!stranger)row->AppendChild(std::move(star));
                 list->AppendChild(std::move(row));
             }
             if(shown.empty()) {
@@ -293,7 +300,7 @@ bool Ui::radar_event(Rml::Event& event) {
     if(element->IsClassSet("radar-star") && type=="click") {
         const auto name=element->GetAttribute<Rml::String>("data-name","");
         const auto avatar=session::parse_uuid(element->GetAttribute<Rml::String>("data-id",""));
-        if(!avatar)return true;
+        if(!avatar || person_hidden(*avatar,false))return true;
         std::string username;
         if(auto names=session_?session_->avatar_names():std::shared_ptr<session::AvatarNames>{})if(auto resolved=names->get(*avatar))username=resolved->username;
         if(radar::matches_vip(name,username,radar_vip_)) {
@@ -310,7 +317,7 @@ bool Ui::radar_event(Rml::Event& event) {
         event.StopPropagation();return true;
     }
     if(element->IsClassSet("radar-row") && type=="dblclick") {
-        if(auto avatar=session::parse_uuid(element->GetAttribute<Rml::String>("data-id","")))
+        if(auto avatar=session::parse_uuid(element->GetAttribute<Rml::String>("data-id",""));avatar && !person_hidden(*avatar,false))
             open_direct_message(*avatar,element->GetAttribute<Rml::String>("data-name",""),true);
         return true;
     }

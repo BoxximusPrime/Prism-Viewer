@@ -74,6 +74,7 @@ std::string_view source_name(Shown::Source source) {
     case Shown::Source::parcel: return "Parcel";
     case Shown::Source::region: return "Region";
     case Shown::Source::default_day: case Shown::Source::midday: return "Default";
+    case Shown::Source::script: return "Object";
     default: return "";
     }
 }
@@ -271,6 +272,7 @@ void Control::forget_login() {
     // login brings it back. Logging out is not the person dropping it, so what is kept stays.
     if (p.persist_dirty) persist_local();
     if (p.inventory && local_) {local_.reset();p.unkept=false;if (!edit_) release_transition_=0;}
+    if (p.inventory) {clear_scripted();scripted_before_.reset();}
     // Every ticket is answered, or its window would wait for good: saves already done as they went, the rest as failed.
     std::vector<Pending::Done> done;
     {std::lock_guard lock(p.mutex);p.jobs.clear();done.swap(p.done);}
@@ -336,6 +338,8 @@ void Control::update() {
     const auto arrivals=session_->teleport_arrivals();
     if (const auto before=std::exchange(p.arrivals,arrivals);before && arrivals>*before && shared_after_teleport_) {
         clear_local(5);
+        // Locked, the script's sky is not the person's to lose; what unlocking puts back is.
+        scripted_before_.reset();
         if (shared_listener_) shared_listener_();
     }
     if (p.persist_dirty && Clock::now()-p.persist_at>2s) persist_local();
@@ -346,12 +350,42 @@ void Control::set_edit(Layer layer) {layer.revision=next_revision();edit_=std::m
 void Control::clear_edit(float transition) {
     if (!edit_) return;
     edit_.reset();
+    if (scripted_) {scripted_->revision=next_revision();scripted_->transition=transition;}
+    else if (local_ && !local_suppressed_) {local_->revision=next_revision();local_->transition=transition;}
+    else release_transition_=transition;
+}
+
+void Control::set_scripted(Layer layer) {layer.revision=next_revision();scripted_=std::move(layer);}
+
+void Control::clear_scripted(float transition) {
+    if (!scripted_) return;
+    scripted_.reset();
+    if (edit_ && !locked_) return;
     if (local_ && !local_suppressed_) {local_->revision=next_revision();local_->transition=transition;}
     else release_transition_=transition;
 }
 
+void Control::lock(bool on) {
+    if (on==locked_) return;
+    locked_=on;
+    if (on) {scripted_before_=scripted_;return;}
+    if (auto before=std::exchange(scripted_before_,std::nullopt)) {
+        // Untouched, it goes on without a break.
+        if (!scripted_ || scripted_->revision!=before->revision) {before->transition=0;set_scripted(std::move(*before));}
+    } else clear_scripted();
+    apply_waiting();
+}
+
+Layer Control::drawn() const {
+    Layer layer;
+    if (shown_.sky) layer.sky=still(*shown_.sky);
+    if (shown_.water) layer.water=still(*shown_.water);
+    return layer;
+}
+
 void Control::set_local(Layer layer,bool notify) {
     auto& p=*pending_;
+    if (notify && !locked_) scripted_.reset();
     const bool was=local_ && !local_suppressed_;
     layer.revision=next_revision();local_=std::move(layer);
     p.waiting.reset();p.local_asset.reset();p.unkept=!notify;
@@ -363,6 +397,7 @@ void Control::set_local(Layer layer,bool notify) {
 void Control::clear_local(float transition) {
     auto& p=*pending_;
     p.waiting.reset();
+    if (!locked_) clear_scripted(transition);
     if (!local_) return;
     local_.reset();p.local_asset.reset();
     if (!edit_) release_transition_=transition;
@@ -393,7 +428,7 @@ bool Control::apply_asset(const std::string& asset,std::string name,std::string 
 
 void Control::apply_waiting() {
     auto& p=*pending_;
-    if (!p.waiting) return;
+    if (!p.waiting || locked_) return;
     const auto found=p.assets.find(p.waiting->asset);
     if (found==p.assets.end() || found->second.pending) return;
     const auto apply=*std::exchange(p.waiting,std::nullopt);

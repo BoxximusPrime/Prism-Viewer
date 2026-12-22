@@ -93,7 +93,7 @@ session::AgentInput CharacterController::update(const world::Pose& pose,const Lo
         look_seated_=seated;
     }
     tap_elapsed_=std::min(.25f,tap_elapsed_+(std::isfinite(delta) ? std::max(0.f,delta) : .25f));
-    if(active() && input.enabled && input.toggle_run && !run_pressed_) {
+    if(active() && input.enabled && input.toggle_run && !run_pressed_ && !limits_.always_run) {
         always_run_=!always_run_;temporary_run_=false;tap_elapsed_=.25f;
     }
     run_pressed_=input.toggle_run;
@@ -104,12 +104,12 @@ session::AgentInput CharacterController::update(const world::Pose& pose,const Lo
         tap_elapsed_=0;
     }
     forward_pressed_=enabled && input.forward;
-    result.running=always_run_ || temporary_run_;
+    result.running=(always_run_ && !limits_.always_run) || (temporary_run_ && !limits_.temporary_run);
     if(!active() || seated || standing_up_) flying_=false;
-    if(enabled && !standing_up_ && input.fly && !fly_pressed_) flying_=!flying_;
+    if(enabled && !standing_up_ && input.fly && !fly_pressed_ && (flying_ || !limits_.fly)) flying_=!flying_;
     fly_pressed_=input.fly;
     // Holding jump flies, unless a script took the up key without passing it on (the reference viewer's upGrabbed).
-    if(enabled && !standing_up_ && input.jump && !input.crouch && !input.stop && !(script_taken_&session::control_up)) {
+    if(enabled && !standing_up_ && input.jump && !input.crouch && !input.stop && !limits_.fly && !(script_taken_&session::control_up)) {
         jump_seconds_=std::min(.5f,jump_seconds_+seconds);
         jump_frames_=std::min(jump_frames_+1,5u);
         if(jump_seconds_>=.5f && jump_frames_>4) flying_=true;
@@ -164,13 +164,29 @@ session::AgentInput CharacterController::update(const world::Pose& pose,const Lo
     const float length=std::sqrt(dx*dx+dy*dy+dz*dz);
     camera.at={dx/length,dy/length,dz/length};camera.left={-sy,cy,0};
     camera.up={-cy*camera.at[2],-sy*camera.at[2],std::sqrt(camera.at[0]*camera.at[0]+camera.at[1]*camera.at[1])};
+    if(settings.rig) {
+        // The same placing with offsets of its own, and a side to each.
+        const auto& [eye,focus]=*settings.rig;
+        const auto turned=[&](const world::Vec3& v,float size) {
+            const float ahead=(v[0]*cp-v[2]*sp)*size,left=v[1]*size;
+            return world::Vec3{cy*ahead-sy*left,sy*ahead+cy*left,(v[0]*sp+v[2]*cp)*size};
+        };
+        const auto from=turned(eye,zoom),to=turned(focus,1);
+        camera.position={pose.position[0]+from[0],pose.position[1]+from[1],pose.position[2]+settings.focus_height+from[2]};
+        float x=to[0]-from[0],y=to[1]-from[1];const float z=to[2]-settings.focus_height-from[2];
+        // Eye and focus above one another have no heading: the orbit's then, almost straight up or down.
+        if(const float flat=std::hypot(x,y),least=std::max(.02f*std::abs(z),.001f);flat<least) {x=cy*least;y=sy*least;}
+        const float size=std::sqrt(x*x+y*y+z*z),flat=std::hypot(x,y);
+        camera.at={x/size,y/size,z/size};camera.left={-y/flat,x/flat,0};
+        camera.up={-x/flat*camera.at[2],-y/flat*camera.at[2],flat/size};
+    }
     if(!mouselook_ && !reference && enabled && !input.stop && (forward || right)) {
         const float heading=std::atan2(sy*float(forward)-cy*float(right),cy*float(forward)+sy*float(right));
         // Forward input is relative to this simulator heading; ease only the rendered root, never steering.
         facing_={0,0,std::sin(heading*.5f),std::cos(heading*.5f)};camera_turning_=false;
         result.controls=session::control_forward;
     }
-    if(keys && !input.stop && input.jump!=input.crouch)
+    if(keys && !input.stop && input.jump!=input.crouch && !(limits_.jump && input.jump && !flying_ && !seated))
         result.controls|=(input.jump ? session::control_up : session::control_down)|session::control_fast_up;
     if(flying_) result.controls|=session::control_fly;
     if((flying_ || result.running) && (result.controls&(session::control_forward|session::control_back))) {

@@ -8,6 +8,7 @@
 // when the tiles in view, the scale or the canvas size change, and five times a second only if a dot or tile changed.
 #include "ui.h"
 #include "ui_elements.h"
+#include "rlv.h"
 #include "user_prefs.h"
 #include "world_map_tiles.h"
 #include <RmlUi/Core.h>
@@ -46,6 +47,7 @@ void Ui::bind_minimap(Rml::ElementDocument* document) {
 
 void Ui::show_minimap(bool wanted) {
     auto& m=minimap_;
+    if(rlv_held(rlv::Behaviour::showminimap)){refuse_rlv("Minimap");return;} // what the person had open comes back afterwards
     m.wanted=wanted;UserPrefs::Save(open_key,wanted);
     kept_element("menu-minimap")->SetClass("selected",wanted);
     update_minimap();
@@ -112,7 +114,7 @@ void Ui::render_minimap() {
     for(const auto& key:minimap_tiles_->frame())if(m.tiles_shown.erase(key)){const auto name=tile_image(key);Rml::ReleaseTexture(name,&renderer_);renderer_.remove_avatar_image(name);}
     // Avatars; friends last so their dots sit on top.
     for(const bool friends:{false,true})for(const auto& avatar:radar_avatars_) {
-        if(is_friend(avatar.id)!=friends)continue;
+        if((is_friend(avatar.id) && !person_hidden(avatar.id,false))!=friends)continue;
         const double x=sx(ax+avatar.x-radar_origin_[0]),y=sy(ay+avatar.y-radar_origin_[1]),dx=(cx-m.anchor[0])*ppm,dy=(m.anchor[1]-cy)*ppm;
         const double margin=6+std::max(width,height)*.5; // dots the camera may bring into view before the next rebuild
         if(x-dx<-margin || y-dy<-margin || x-dx>width+margin || y-dy>height+margin)continue;
@@ -125,7 +127,7 @@ void Ui::render_minimap() {
 void Ui::update_minimap() {
     auto& m=minimap_;
     if(!document_)return;
-    const bool show=m.wanted && hud_visible();
+    const bool show=m.wanted && hud_visible() && !rlv_held(rlv::Behaviour::showminimap);
     if(show!=m.open) {
         auto* window=static_cast<UiWindow*>(kept_element("minimap"));
         if(show){if(!minimap_tiles_)minimap_tiles_=std::make_unique<map::Tiles>();m.open=true;m.shown.clear();m.rendered={};window->SetOpen(true);}
@@ -180,6 +182,7 @@ bool Ui::minimap_event(Rml::Event& event) {
     } else if(type=="dblclick" && event.GetParameter<int>("button",0)==0) {
         const auto self=agent_global();
         if(!self)return true;
+        if(rlv_held(rlv::Behaviour::showworldmap)){refuse_rlv("World Map");return true;}
         const auto origin=current->GetAbsoluteOffset(Rml::BoxArea::Padding);
         const double mx=event.GetParameter<float>("mouse_x",0.f)-origin.x,my=event.GetParameter<float>("mouse_y",0.f)-origin.y,ppm=m.ppr/256.;
         const double cx=(*self)[0]+radar_camera_[0]-radar_origin_[0],cy=(*self)[1]+radar_camera_[1]-radar_origin_[1];

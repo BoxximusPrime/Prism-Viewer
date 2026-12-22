@@ -59,7 +59,7 @@
 namespace Rml { class ElementDocument; }
 
 namespace prism::pose {class Studio;}
-namespace prism::rlv {class Engine;struct Parts;}
+namespace prism::rlv {class Engine;struct Parts;class WorldActions;enum class Behaviour : std::uint8_t;}
 namespace prism {
 
 class PerformanceCapture;
@@ -126,6 +126,7 @@ public:
     bool huds_hidden() const {return huds_hidden_;}
     // Build > Show Transparent (Ctrl+Alt+T): blended and fully transparent faces are drawn red.
     bool show_transparent() const {return show_transparent_;}
+    void hide_transparent() {if(show_transparent_)toggle_show_transparent();}
     // World > Property Lines and Parcel Walls; Settings > General > Ban lines: 0 off, 1 when entering was refused, 2 nearby.
     bool property_lines() const {return property_lines_;}
     bool parcel_walls() const {return parcel_walls_;}
@@ -174,9 +175,21 @@ public:
     struct RlvAccess {
         std::function<bool()> arrived;
         std::function<std::chrono::steady_clock::time_point()> now;
+        std::function<bool(const session::Uuid& object)> own_unworn; // the agent's own, in the world and not worn
     };
     void set_rlv(rlv::Engine*,rlv::Parts*,RlvAccess);
     void hold_rlv(bool on); // on or off for this run whatever the setting says, which stays as it is (--rlv-script)
+    bool rlv_held(rlv::Behaviour) const; // Engine::held, false without an engine
+    bool place_hidden() const; // the region, the parcel and where the person stands are not to be shown (@showloc)
+    void refuse_rlv(const char* title); // says that an object forbids it
+    std::string listed_name(const session::Uuid& person,const std::string& real) const; // see person_name, below
+    // Whether an item may be worn (plain: by Wear alone, not as part of a folder), taken off, or leave the inventory, as
+    // far as the objects worn say. InventoryManager asks again.
+    bool may_wear(const std::string& item,std::uint8_t point=0,bool plain=true) const;
+    bool may_take_off(const std::string& item) const;
+    bool may_let_go(const std::string& item) const;
+    const rlv::WorldActions* rlv_world() const; // what may be done in the world (rlv_world.h); null without an engine
+    void allow_object_edit(bool);               // the open object menu offers Edit
     // Pose studio (ui_pose_studio.cpp): the window over the studio main.cpp owns, refreshed once a frame after the studio
     // has the frame's skeleton; the handles' tool and axes, and whether they show.
     void set_pose_studio(pose::Studio*);
@@ -500,6 +513,8 @@ public:
     void set_agent_region(std::uint64_t handle) {agent_region_handle_=handle;}
     // What is being worn or taken off (the unbaked preview draws it before the folder and the bake catch up).
     const InventoryManager& wearing() const {return wearing_;}
+    InventoryManager& wearing() {return wearing_;}
+    void update_wearing(); // carries on with it; once a frame (update), and from main.cpp while minimised
     bool render(nvrhi::ICommandList* commands, nvrhi::IFramebuffer* framebuffer, nvrhi::ITexture* scene,
                 nvrhi::ITimerQuery* blur_timer, unsigned width, unsigned height, bool profile=false);
     void ProcessEvent(Rml::Event& event) override;
@@ -818,6 +833,7 @@ private:
     // Indices into messages that are status lines (a friend going online or offline), not messages from either side.
     std::set<std::size_t> notices;
         std::optional<session::DirectMessage> invitation;
+        bool offer_only=false; // made by an offer or a request, not by a message or the person: no conversation yet to RLV's @startim
         unsigned unread=0, cascade_offset=0;
         UiWindow* window=nullptr;
         std::size_t rendered_messages=0;
@@ -1107,6 +1123,51 @@ private:
     bool restrictions_event(Rml::Event&);
     void start_rlv_chat();
     void update_rlv_chat();
+    // Its gates (ui_rlv_chat.cpp). What arrives comes through one of the first three before anything else sees it: false
+    // when it goes no further, and what the person may not read is taken out of it.
+    bool rlv_hears(session::LocalChat&);
+    bool rlv_receives(session::DirectMessage&);
+    bool rlv_notifies(session::Notification&);
+    bool rlv_answers(session::Notification&); // a permission request, for the person
+    bool rlv_silences(const std::string& line) const; // nothing of a typed line of chat may be said
+    bool rlv_may_open(const session::Uuid& peer) const; // a conversation with them
+    bool rlv_reply_due(const session::Uuid& peer,std::uint8_t what,std::chrono::seconds each);
+    std::string invitation_error(const session::Uuid& peer,bool request) const; // why a teleport offer or request was not sent
+    void sync_direct_locks();
+    std::map<std::pair<session::Uuid,std::uint8_t>,std::chrono::steady_clock::time_point> rlv_replied_; // automatic replies, by kind
+    bool rlv_direct_locked_=false,rlv_questions_=false; // a control in a DM window is greyed; waiting permission requests are to be asked about again
+    // What the person may read and which windows may be open under RLV (ui_rlv_names.cpp), over rlv::Names. All give back
+    // what they were given while nothing is held. person_name is for somebody in the world or in chat; listed_name for lists
+    // of people from anywhere, where only those who have been around are hidden. readable() is for text no resident wrote.
+    bool person_hidden(const session::Uuid& person,bool listed=true) const;
+    std::string person_name(const session::Uuid& person,const std::string& real) const;
+    std::string readable(const std::string& text) const;
+    std::string real_name(const session::Uuid& person,const std::string& shown) const; // for what is kept, under a stand-in
+    bool land_readable(bool selected) const; // About Land may show that parcel
+    void show_location_name(bool leaving=false); // leaving: the field is about to lose the focus
+    bool tag_shown(const session::Uuid& person,double metres) const;
+    // Floating text: whether any may be hidden, whether this prim's is, and how texts are read now: 0 as they are, else a
+    // number that changes when readable_hover_text would answer differently.
+    bool hides_hover_texts() const;
+    bool hover_text_shown(const session::Uuid& prim,bool hud) const;
+    int hover_text_reading() const;
+    std::string readable_hover_text(const std::string& text) const;
+    void meet_avatars(std::span<const avatar::NameplateAnchor>,const session::Uuid& self);
+    void meet_person(const session::Uuid&,const std::string& name);
+    void visit_places();
+    void update_rlv_names(std::chrono::steady_clock::time_point now);
+    void close_rlv_windows();
+    // What they may see and choose of the sky and the camera (ui_rlv_view.cpp), over rlv::View.
+    bool camera_focus_allowed() const;
+    bool pictures_allowed() const;
+    bool choose_environment(); // before the person's choice of an environment: false, and said, when an object forbids it
+    void choose_time_of_day(std::optional<lighting::Preset>);
+    void update_rlv_view();
+    unsigned rlv_view_shown_=7;
+    Rml::ElementDocument* rlv_view_document_=nullptr;
+    void redraw_names();
+    std::uint64_t rlv_names_held_=1,rlv_names_rules_=1,rlv_names_shown_=1; // what was last acted on: held at all, and in names
+    std::chrono::steady_clock::time_point rlv_names_next_{},rlv_people_next_{},rlv_places_next_{};
     // Test scenes (ui_test_scenes.cpp): the login screen's strip, and the Dev menu's window of scenes and their views.
     struct TestScenesState {
         std::vector<test_scenes::Scene> scenes;
@@ -1600,7 +1661,7 @@ private:
         std::uint32_t local_id=0;session::Uuid object{};std::uint64_t region=0,scene=0;std::string point;
         bool operator==(const WornAttach&) const=default;
     };
-    struct WornRow {WornAttach attachment;std::string name;session::Uuid creator{};bool props=false,selected=false;std::chrono::steady_clock::time_point asked{};};
+    struct WornRow {WornAttach attachment;std::string name;session::Uuid creator{};bool props=false,selected=false,locked=false;std::chrono::steady_clock::time_point asked{};};
     std::optional<session::Uuid> worn_avatar_;
     std::vector<WornRow> worn_rows_;
     bool worn_dirty_=false;
@@ -1798,7 +1859,7 @@ private:
         std::map<unsigned,std::pair<int,std::uint64_t>> applied;            // slot: the entry and composite revision on the avatar
         int selected=-1,committed=-1;
         std::chrono::steady_clock::time_point selected_at{};
-        bool preview_ready=false,preview_failed=false,wear_sent=false;
+        bool preview_ready=false,preview_failed=false,wear_sent=false,refused=false;
     } compare_;
 public:
     struct ComparePreview {std::shared_ptr<const texture::Image> image;std::uint64_t revision=0;};

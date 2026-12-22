@@ -418,6 +418,7 @@ InstanceView Renderer::prepare_impostors(InstanceView source,const Camera& camer
         auto quad=entry.quad;
         if(turned)XMStoreFloat4(&quad.rotation,facing);
         XMStoreFloat3(&quad.position,XMLoadFloat3(&quad.position)+XMLoadFloat3(&g.root)-XMLoadFloat3(&entry.root));
+        if(silhouette(g.root,g.self))quad.color={0,0,0};
         state.quads.push_back(std::move(quad));for(const auto index:g.objects)state.suppressed[index]=true;
         state.avatars.push_back(g.id);
         ++impostor_counts_.cached;g.shown=true;g.waiting=-1;
@@ -432,6 +433,7 @@ InstanceView Renderer::prepare_impostors(InstanceView source,const Camera& camer
         if(captured) {
             auto quad=found->second.quad;
             XMStoreFloat3(&quad.position,XMLoadFloat3(&quad.position)+XMLoadFloat3(&g.root)-XMLoadFloat3(&found->second.root));
+            if(silhouette(g.root,g.self))quad.color={0,0,0};
             state.quads.push_back(std::move(quad));++impostor_counts_.held;
         }
         for(const auto index:g.objects)state.suppressed[index]=true;

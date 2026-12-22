@@ -1,4 +1,5 @@
 #include "avatar_frame.h"
+#include "rlv_parts.h"
 #include "ui.h"
 #include "ui_elements.h"
 #include <RmlUi/Core.h>
@@ -30,7 +31,7 @@ void Ui::open_worn_attachments(const session::Uuid& avatar,const std::string& na
     release_worn_selections();
     worn_avatar_=avatar;worn_rows_.clear();worn_dirty_=true;
     auto* window=static_cast<UiWindow*>(kept_element("worn-attachments"));
-    window->SetAttribute("title","Worn attachments: "+name);
+    window->SetAttribute("title","Worn attachments: "+person_name(avatar,name));
     if(!window->IsOpen())window->SetOpen(true);
     render_worn_attachments();
 }
@@ -70,6 +71,8 @@ void Ui::set_avatar_attachments(std::span<const avatar::WornAttachment> list) {
     }
     if(rows.size()!=worn_rows_.size() || !std::equal(rows.begin(),rows.end(),worn_rows_.begin(),[](const WornRow& a,const WornRow& b){return a.attachment==b.attachment;}))worn_dirty_=true;
     worn_rows_=std::move(rows);
+    // Which of one's own can't be taken off.
+    if(rlv_parts_)for(auto& row:worn_rows_)if(const bool locked=rlv_parts_->wardrobe.locked_on(row.attachment.object);locked!=row.locked) {row.locked=locked;worn_dirty_=true;}
     unsigned sent=0;
     for(auto& row:worn_rows_) {
         if(row.props || row.attachment.object==session::Uuid{} || !row.attachment.region || sent>=16)continue;
@@ -119,14 +122,14 @@ void Ui::render_worn_attachments() {
     std::string filter;
     if(auto* field=dynamic_cast<Rml::ElementFormControlInput*>(kept_element("worn-filter")))filter=lower(field->GetValue());
     const auto names=session_ ? session_->avatar_names() : nullptr;
-    struct Line {std::string point,name,creator_name;session::Uuid creator{};std::uint64_t scene=0;};
+    struct Line {std::string point,name,creator_name;session::Uuid creator{};std::uint64_t scene=0;bool locked=false;};
     std::vector<Line> lines;
     for(const auto& row:worn_rows_) {
-        Line line;line.point=row.attachment.point;line.scene=row.attachment.scene;line.creator=row.creator;
-        line.name=!row.props ? "Loading..." : row.name.empty() ? std::string("Unnamed attachment") : row.name;
+        Line line;line.point=row.attachment.point;line.scene=row.attachment.scene;line.creator=row.creator;line.locked=row.locked;
+        line.name=!row.props ? "Loading..." : row.name.empty() ? std::string("Unnamed attachment") : readable(row.name);
         if(row.props && row.creator!=session::Uuid{}) {
             const auto name=names ? names->get(row.creator) : std::nullopt;
-            line.creator_name=name && !name->display.empty() ? name->display : "Loading...";
+            line.creator_name=name && !name->display.empty() ? listed_name(row.creator,name->display) : "Loading...";
         }
         if(!filter.empty() && lower(line.name+"\n"+line.point+"\n"+line.creator_name).find(filter)==std::string::npos)continue;
         lines.push_back(std::move(line));
@@ -135,7 +138,7 @@ void Ui::render_worn_attachments() {
     std::string rml;
     for(const auto& line:lines)
         rml+="<div class=\"worn-row\" data-scene=\""+std::to_string(line.scene)+"\" data-creator=\""+session::inventory_uuid(line.creator)+"\" data-creator-name=\""+encode(line.creator_name)+
-             "\"><span class=\"worn-point\">"+encode(line.point)+"</span><span class=\"worn-name\">"+encode(line.name)+"</span><span class=\"worn-creator\">"+encode(line.creator_name)+"</span></div>";
+             "\"><span class=\"worn-point\">"+encode(line.point)+"</span><span class=\"worn-name\">"+(line.locked ? "<span class=\"worn-lock\"><span class=\"worn-shackle\"></span><span class=\"worn-lock-body\"></span></span>" : "")+encode(line.name)+"</span><span class=\"worn-creator\">"+encode(line.creator_name)+"</span></div>";
     list->SetInnerRML(rml);
     const auto pending=std::count_if(worn_rows_.begin(),worn_rows_.end(),[](const WornRow& row){return !row.props;});
     text("worn-status",worn_rows_.empty() ? "No visible attachments were found." : pending ? "Loading attachment details..." : lines.empty() ? "No attachments match your search." : "");

@@ -1,5 +1,7 @@
 #include "ui.h"
 #include "ui_elements.h"
+#include "rlv.h"
+#include "session_gate.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <algorithm>
@@ -93,9 +95,9 @@ void Ui::render_script_dialog() {
         if(script_dialog_arming_)kept_element(id)->SetAttribute("disabled","");else kept_element(id)->RemoveAttribute("disabled");
     }
     const bool question=n.kind==Kind::script_question;
-    window->SetAttribute("title",question ? std::string("Permission request") : n.name.empty() ? std::string("Object") : n.name);
-    text("script-dialog-from",question ? "'"+n.name+"', an object owned by "+n.subject : n.subject.empty() ? std::string() : "Owned by "+n.subject);
-    linked_text(kept_element("script-dialog-body"),question ? permission_text(n) : n.message);
+    window->SetAttribute("title",question ? std::string("Permission request") : n.name.empty() ? std::string("Object") : readable(n.name));
+    text("script-dialog-from",readable(question ? "'"+n.name+"', an object owned by "+n.subject : n.subject.empty() ? std::string() : "Owned by "+n.subject));
+    linked_text(kept_element("script-dialog-body"),question ? permission_text(n) : readable(n.message));
     auto* actions=kept_element("script-dialog-actions");actions->SetInnerRML("");
     const auto add=[&](const std::string& label,auto&& attributes) {
         auto button=document_->CreateElement("button");button->SetClass("script-dialog-response",true);
@@ -117,7 +119,7 @@ void Ui::render_script_dialog() {
                 input->SetAttribute("maxlength","254");input->SetAttribute("value",entry.draft);input->SetClass("script-dialog-text",true);
                 actions->AppendChild(std::move(input));
                 add("Send",[index](Rml::Element* b){b->SetAttribute("data-choice",index);b->SetClass("notification-primary",true);});
-            } else add(buttons[choice],[index](Rml::Element* b){b->SetAttribute("data-choice",index);b->SetClass("script-dialog-choice",true);});
+            } else add(readable(buttons[choice]),[index](Rml::Element* b){b->SetAttribute("data-choice",index);b->SetClass("script-dialog-choice",true);});
         }
     }
     text("script-dialog-status",entry.status);
@@ -151,6 +153,9 @@ bool Ui::script_dialog_event(Rml::Event& event) {
             response.text=entry.draft=static_cast<Rml::ElementFormControlInput*>(input)->GetValue();
     script_dialog_answered_=entry.notification.sender;script_dialog_answered_at_=std::chrono::steady_clock::now();
     respond_to_notification(entry,std::move(response));
+    // An answer on channel 0 is said in local chat, so RLV may keep it back (Session::respond_notification).
+    if(!entry.pending && rlv_ && entry.notification.kind==Kind::script_dialog && entry.notification.channel==0 && (rlv_->held(rlv::Behaviour::sendchat) || rlv_->held(rlv::Behaviour::redirchat)))
+        entry.status=session::gate_refusal;
     render_script_dialog();return true;
 }
 bool Ui::script_dialog_response(std::uint64_t token,bool sent) {

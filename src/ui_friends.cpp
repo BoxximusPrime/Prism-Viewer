@@ -2,6 +2,7 @@
 // far away they are when nearby), quick actions over the row under the pointer, the rights granted each way, a sort, a
 // resident search to add friends, Ctrl / Shift selection with a menu for it, and typing to jump to a name.
 #include "ui.h"
+#include "rlv.h"
 #include "ui_elements.h"
 #include "user_prefs.h"
 #include <RmlUi/Core.h>
@@ -68,9 +69,10 @@ void Ui::toggle_block(const session::Uuid& peer,const std::string& name,std::fun
         if(session_->unblock(peer)){changed();if(done)done(false);}
         return;
     }
-    const auto shown=name.empty() ? session::inventory_uuid(peer) : name;
-    confirm_action("Block","Block "+shown+"? Their chat, messages, offers and voice won't reach you, and you won't see them.","Block",[this,peer,shown,changed,done=std::move(done)] {
-        if(session_ && session_->block(peer,shown)){changed();drop_blocked_notifications();if(done)done(true);}
+    // The list keeps who they are, also when they were picked by a stand-in (RLV).
+    const auto kept=real_name(peer,name.empty() ? session::inventory_uuid(peer) : name),shown=person_name(peer,kept);
+    confirm_action("Block","Block "+shown+"? Their chat, messages, offers and voice won't reach you, and you won't see them.","Block",[this,peer,kept,changed,done=std::move(done)] {
+        if(session_ && session_->block(peer,kept)){changed();drop_blocked_notifications();if(done)done(true);}
     });
 }
 
@@ -84,7 +86,7 @@ void Ui::block_from_notification(const session::Notification& n)
     const session::Uuid id=n.kind==Kind::information && n.dialog==19 ? n.transaction : n.kind==Kind::inventory_offer ? session::Uuid{} : n.sender;
     const auto type=id==session::Uuid{} ? session::block_by_name : session::block_object;
     if(type==session::block_by_name && n.name.empty())return;
-    const std::string shown=n.name.empty() ? std::string("this object") : "\""+n.name+"\"";
+    const std::string shown=n.name.empty() ? std::string("this object") : "\""+readable(n.name)+"\"";
     confirm_action("Block",type==session::block_by_name ? "Block every object named "+shown+"? Their chat, dialogs and offers won't reach you." : "Block "+shown+"? Its chat, dialogs and offers won't reach you.","Block",[this,id,name=n.name,type] {
         if(session_ && session_->block(id,name,type)){friends_dirty_=true;friends_refresh_={};drop_blocked_notifications();}
     });
@@ -119,7 +121,9 @@ void Ui::render_blocked()
         auto name=entry.name;
         if(entry.type==session::block_agent && names)if(auto known=names->get(entry.id);known && !known->display.empty())name=known->display;
         if(name.empty())name=session::inventory_uuid(entry.id);
-        if(!filter.empty() && fold(name).find(filter)==std::string::npos && fold(entry.name).find(filter)==std::string::npos)continue;
+        const bool stranger=entry.type==session::block_agent && person_hidden(entry.id);
+        if(stranger)name=person_name(entry.id,name);
+        if(!filter.empty() && fold(name).find(filter)==std::string::npos && (stranger || fold(entry.name).find(filter)==std::string::npos))continue;
         shown.push_back({&entry,std::move(name)});
     }
     std::stable_sort(shown.begin(),shown.end(),[](const Shown& a,const Shown& b){return fold(a.name)<fold(b.name);});
@@ -132,7 +136,7 @@ void Ui::render_blocked()
         const auto& entry=*item.entry;const auto id=session::inventory_uuid(entry.id);
         auto row=document_->CreateElement("div");row->SetClass("friend-row",true);row->SetAttribute("data-id",id);
         const auto detail=friend_details_.find(entry.id);
-        const std::string image=detail!=friend_details_.end() && !detail->second.image.empty() ? detail->second.image : "dm/avatar-fallback.png";
+        const std::string image=detail!=friend_details_.end() && !detail->second.image.empty() && !person_hidden(entry.id) ? detail->second.image : "dm/avatar-fallback.png";
         const char* kind=entry.type==session::block_object ? "Object" : entry.type==session::block_group ? "Group" : entry.type==session::block_by_name ? "By name" : "";
         row->SetInnerRML("<div class=\"friend-picture\"><div class=\"friend-avatar-frame\"><img class=\"friend-avatar\" src=\""+encode(image)+"\"/></div></div>"
                          "<div class=\"friend-names\"><span class=\"friend-name\">"+encode(item.name)+"</span><span class=\"friend-sub"+(*kind ? "" : " gone")+"\">"+kind+"</span></div>"
@@ -176,11 +180,12 @@ void Ui::render_friends()
     std::vector<Shown> shown;
     for(const auto& item:friends_snapshot_.entries) {
         auto& detail=friend_details_[item.id];if(detail.name.empty())detail.name=session::inventory_uuid(item.id);
-        auto user=friend_username(item.id);
+        const bool stranger=person_hidden(item.id);
+        auto user=stranger ? std::string() : friend_username(item.id);auto name=stranger ? person_name(item.id,{}) : detail.name;
         if(friends_online_only_ && !item.online)continue;
-        if(!filter.empty() && fold(detail.name).find(filter)==std::string::npos && fold(user).find(filter)==std::string::npos)continue;
-        auto key=fold(friends_sort_==2 && !user.empty() ? user : detail.name);
-        shown.push_back({&item,detail.name,std::move(user),std::move(key)});
+        if(!filter.empty() && fold(name).find(filter)==std::string::npos && fold(user).find(filter)==std::string::npos)continue;
+        auto key=fold(friends_sort_==2 && !user.empty() ? user : name);
+        shown.push_back({&item,std::move(name),std::move(user),std::move(key)});
     }
     // Sections: Favorites, then Online and Offline (sorted online first; an offline favorite is listed first under Offline)
     // or Friends (sorted by name) when there are favorites.
@@ -213,7 +218,7 @@ void Ui::render_friends()
             list->AppendChild(std::move(heading));
         }
         auto row=document_->CreateElement("div");row->SetClass("friend-row",true);row->SetClass("offline",!b.online);row->SetAttribute("data-id",id);
-        std::string rml="<div class=\"friend-picture\"><div class=\"friend-avatar-frame\"><img class=\"friend-avatar\" src=\""+encode(friend_details_[b.id].image)+"\"/></div><span class=\"friend-dot"+(b.online ? " online" : "")+"\"></span>"+
+        std::string rml="<div class=\"friend-picture\"><div class=\"friend-avatar-frame\"><img class=\"friend-avatar\" src=\""+encode(person_hidden(b.id) ? std::string("dm/avatar-fallback.png") : friend_details_[b.id].image)+"\"/></div><span class=\"friend-dot"+(b.online ? " online" : "")+"\"></span>"+
                         (is_favorite_friend(b.id) ? "<span class=\"friend-star\"><img src=\"inventory-icons/star.png\"/></span>" : "")+"</div>"
                         "<div class=\"friend-names\"><span class=\"friend-name\">"+encode(entry.name)+"</span><span class=\"friend-sub\"></span></div>"
                         "<div class=\"friend-hover\">";
@@ -246,6 +251,7 @@ void Ui::update_friend_rows()
 {
     auto* list=kept_element("friends-list");if(!list)return;
     Rml::ElementList rows;list->GetElementsByClassName(rows,"friend-row");
+    const bool nobody_near=rlv_held(rlv::Behaviour::shownearby);
     for(auto* row:rows) {
         const auto id=session::parse_uuid(row->GetAttribute<Rml::String>("data-id",""));if(!id)continue;
         if(friends_blocked_ && !row->IsClassSet("block-person"))continue;
@@ -253,7 +259,9 @@ void Ui::update_friend_rows()
         std::string sub=friend_username(*id);
         const auto detail=friend_details_.find(*id);
         if(detail!=friend_details_.end() && fold(sub)==fold(detail->second.name))sub.clear();
-        for(const auto& avatar:radar_avatars_)if(avatar.id==*id) {
+        // How far away someone behind a stand-in is would tell which avatar they are.
+        const bool stranger=person_hidden(*id);if(stranger)sub.clear();
+        if(!stranger && !nobody_near)for(const auto& avatar:radar_avatars_)if(avatar.id==*id) {
             const auto distance=std::hypot(avatar.x-radar_origin_[0],avatar.y-radar_origin_[1],avatar.z-radar_origin_[2]);
             sub+=(sub.empty() ? "" : " \xC2\xB7 ")+std::to_string(int(std::lround(distance)))+" m";
             break;
@@ -300,7 +308,7 @@ void Ui::update_friends()
             // Swapped in place: rebuilding the list for each arriving picture made it flicker.
             Rml::ElementList rows;kept_element("friends-list")->GetElementsByClassName(rows,"friend-row");
             const auto key=session::inventory_uuid(buddy.id);
-            for(auto* row:rows)if(row->GetAttribute<Rml::String>("data-id","")==key){Rml::ElementList pictures;row->GetElementsByClassName(pictures,"friend-avatar");for(auto* picture:pictures)picture->SetAttribute("src",filename);}
+            if(!person_hidden(buddy.id))for(auto* row:rows)if(row->GetAttribute<Rml::String>("data-id","")==key){Rml::ElementList pictures;row->GetElementsByClassName(pictures,"friend-avatar");for(auto* picture:pictures)picture->SetAttribute("src",filename);}
         }
     }
     // Names and pictures arrive a few at a time: the list is checked each refresh, and rebuilt only when they change it.
@@ -373,6 +381,7 @@ void Ui::friends_type_select(wchar_t character)
     prefix=fold(prefix);if(prefix.empty())return;
     for(const auto& id:friends_order_) {
         const auto detail=friend_details_.find(id);
+        if(person_hidden(id))continue;
         if((detail!=friend_details_.end() && fold(detail->second.name).starts_with(prefix)) || fold(friend_username(id)).starts_with(prefix)){select_friend(id);return;}
     }
 }
@@ -431,7 +440,7 @@ void Ui::grant_friend_right(const session::Uuid& peer,std::uint32_t bit,bool con
     if(bit==right_map && on)rights|=right_online;
     if(bit==right_modify && on && !confirmed) {
         friends_confirm_peer_=peer;friends_confirm_remove_=false;
-        text("friends-confirm-text","Let "+friend_details_[peer].name+" edit, delete or take any of your objects?");
+        text("friends-confirm-text","Let "+listed_name(peer,friend_details_[peer].name)+" edit, delete or take any of your objects?");
         text("friends-confirm-grant","Allow");
         kept_element("friends-confirm")->SetClass("gone",false);return;
     }
@@ -493,7 +502,7 @@ bool Ui::friends_event(Rml::Event& event)
         else if(act=="offer" || act=="request") {
             const bool request=act=="request";
             const bool sent=send_teleport_invitation(*peer,request);
-            text("friends-status",sent ? (request ? "Teleport request sent" : "Teleport offer sent") : "Teleport invitation could not be sent");
+            text("friends-status",sent ? (request ? "Teleport request sent" : "Teleport offer sent") : invitation_error(*peer,request));
         } else if(act=="more") {
             if(!friends_selection_.contains(*peer)){friends_selection_={*peer};friends_anchor_=*peer;update_friend_rows();}
             const auto at=current->GetAbsoluteOffset(Rml::BoxArea::Border);const auto size=current->GetBox().GetSize(Rml::BoxArea::Border);
@@ -573,19 +582,19 @@ bool Ui::friends_event(Rml::Event& event)
         else if(id=="friend-menu-remove") {
             friends_confirm_peer_=selected.front();friends_confirm_remove_=true;
             const auto name=name_of(selected.front());
-            text("friends-confirm-text","Remove "+(name.empty() ? std::string("this friend") : name)+" from your friends?");
+            text("friends-confirm-text","Remove "+(name.empty() ? std::string("this friend") : listed_name(selected.front(),name))+" from your friends?");
             text("friends-confirm-grant","Remove");
             kept_element("friends-confirm")->SetClass("gone",false);
         }
         else {
-            const bool request=id=="friend-menu-request";unsigned sent=0;
+            const bool request=id=="friend-menu-request";unsigned sent=0;std::string error="Teleport invitation could not be sent";
             for(const auto& peer:selected) {
                 const bool online=std::any_of(friends_snapshot_.entries.begin(),friends_snapshot_.entries.end(),[&](const auto& b){return b.id==peer && b.online;});
                 if(!online)continue;
-                if(send_teleport_invitation(peer,request))++sent;
+                if(send_teleport_invitation(peer,request))++sent;else error=invitation_error(peer,request);
                 if(request)break;
             }
-            text("friends-status",sent==0 ? "Teleport invitation could not be sent" : request ? "Teleport request sent" : sent==1 ? "Teleport offer sent" : "Teleport offers sent");
+            text("friends-status",sent==0 ? error : request ? "Teleport request sent" : sent==1 ? "Teleport offer sent" : "Teleport offers sent");
         }
         return true;
     }

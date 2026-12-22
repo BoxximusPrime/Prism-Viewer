@@ -424,6 +424,7 @@ struct Actor {
     XMFLOAT3 head_middle{},head_down{0,0,-1};
     std::optional<XMFLOAT3> eye_target; // photo mode's Eye contact (set_eye_contact)
     std::optional<SelfHead> self_head; // the player's avatar only
+    float pelvis_to_foot=0;            // of the skeleton last posed
     // Pose studio (set_pose_hold), the player's avatar only: the joints it is held in, and its skeleton as last evaluated.
     std::shared_ptr<const PoseHold> pose_hold;
     bool publish_skeleton=false;
@@ -915,6 +916,7 @@ void Actor::evaluate(std::stop_token stop) {
         physics.rotation={physical.rotation[0],physical.rotation[1],physical.rotation[2],physical.rotation[3]};
         // A control avatar's root is the Animesh object itself: no foot placement, hover or ground plane.
         if(!input->control) {environment.dimensions=body_dimensions(definition.skeleton,rig->locals);environment.shape_hover=shape_hover(definition,shape);}
+        pelvis_to_foot=environment.dimensions.pelvis_to_foot;
         environment.seated=input->root->description.parent_id!=0;
         if(input->appearance->hover) {const auto& h=*input->appearance->hover;environment.appearance_hover={h[0],h[1],h[2]};}
         if(hover_height)environment.appearance_hover={0,0,*hover_height};
@@ -1807,7 +1809,7 @@ const AvatarRenderFrame& AvatarFrameCoordinator::finish(const std::function<std:
     const auto latest=observe();
     s.running=false;s.frame.epoch=s.epoch;s.frame.generation=s.generation;s.frame.target=s.target;s.frame.preview_progress=s.preview_progress;
     s.frame.head_drops.clear();s.frame.finished_animations.clear();s.frame.look_targets.clear();s.frame.nameplates.clear();s.frame.revisions.clear();
-    s.frame.groups.clear();s.frame.emitters.clear();s.frame.previews.clear();s.frame.self_head.reset();s.frame.self_skeleton.reset();
+    s.frame.groups.clear();s.frame.emitters.clear();s.frame.previews.clear();s.frame.self_head.reset();s.frame.self_pelvis_to_foot.reset();s.frame.self_skeleton.reset();
     std::size_t published=0;
     const auto publish=[&](const AvatarDraw& draw) {
         if(published==s.frame.draws.size())s.frame.draws.emplace_back();
@@ -1887,6 +1889,7 @@ const AvatarRenderFrame& AvatarFrameCoordinator::finish(const std::function<std:
         } else {
         s.frame.head_drops[id]=actor.evaluated[actor.slot].head_drop;
         if(actor.self_hud && actor.self_head)s.frame.self_head=actor.self_head;
+        if(actor.self_hud && actor.pelvis_to_foot>0)s.frame.self_pelvis_to_foot=actor.pelvis_to_foot;
         if(actor.self_hud && actor.publish_skeleton)s.frame.self_skeleton=actor.self_skeleton;
         s.frame.emitters.insert(s.frame.emitters.end(),actor.emitters.begin(),actor.emitters.end());
         if(actor.look_target && current->look==actor.input->look)

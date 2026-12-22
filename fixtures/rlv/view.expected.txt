@@ -1,0 +1,485 @@
+-- nothing held
+> collar @getcam_avdistmin=20,getcam_avdistmax=20,getcam_fovmin=20,getcam_fovmax=20,getcam_zoommin=20,getcam_zoommax=20
+  20 <- ""
+  collar getcam_avdistmin=20 -> ok
+  20 <- ""
+  collar getcam_avdistmax=20 -> ok
+  20 <- ""
+  collar getcam_fovmin=20 -> ok
+  20 <- ""
+  collar getcam_fovmax=20 -> ok
+  20 <- ""
+  collar getcam_zoommin=20 -> ok
+  20 <- ""
+  collar getcam_zoommax=20 -> ok
+> avatar 128/128/25
+  nothing
+> frames 3
+> collar @getcam_fov=20,getcam_zoom=20
+  20 <- "1.047"
+  collar getcam_fov=20 -> ok
+  20 <- "1.000"
+  collar getcam_zoom=20 -> ok
+> collar @getcam_fov:1=20
+  20 <- ""
+  collar getcam_fov:1=20 -> option
+-- distance
+> collar @setcam_avdistmax:0=n
+  collar + setcam_avdistmax:0
+  collar setcam_avdistmax:0=n -> ok
+> frames 2
+> collar @getcam_avdist=20,getcam_avdistmax=20
+  20 <- "0.750"
+  collar getcam_avdist=20 -> ok
+  20 <- "0.000"
+  collar getcam_avdistmax=20 -> ok
+> collar @setcam_origindistmax:0=n
+  collar + setcam_origindistmax:0
+  collar setcam_origindistmax:0=n -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "3.473"
+  collar getcam_avdist=20 -> ok
+> collar @setcam_avdistmin:0=n
+  collar + setcam_avdistmin:0
+  collar setcam_avdistmin:0=n -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "0.750"
+  collar getcam_avdist=20 -> ok
+> collar @clear
+  collar - setcam_avdistmax:0
+  collar - setcam_origindistmax:0
+  collar - setcam_avdistmin:0
+  collar clear -> ok
+> collar @camdistmax:5=n,setcam_avdistmin:1=n
+  collar + camdistmax:5
+  collar camdistmax:5=n -> ok
+  collar + setcam_avdistmin:1
+  collar setcam_avdistmin:1=n -> ok
+> cuffs @setcam_avdistmax:4=n,camdistmin:2=n
+  cuffs + setcam_avdistmax:4
+  cuffs setcam_avdistmax:4=n -> ok
+  cuffs + camdistmin:2
+  cuffs camdistmin:2=n -> ok
+> collar @getcam_avdistmin=20,getcam_avdistmax=20
+  20 <- "2.000"
+  collar getcam_avdistmin=20 -> ok
+  20 <- "4.000"
+  collar getcam_avdistmax=20 -> ok
+> cuffs @setcam=n
+  cuffs + setcam
+  cuffs setcam=n -> ok
+> collar @getcam_avdistmin=20,getcam_avdistmax=20
+  20 <- "2.000"
+  collar getcam_avdistmin=20 -> ok
+  20 <- "4.000"
+  collar getcam_avdistmax=20 -> ok
+> cuffs @camdistmin:2=y
+  cuffs - camdistmin:2
+  cuffs camdistmin:2=y -> ok
+> collar @getcam_avdistmin=20
+  20 <- ""
+  collar getcam_avdistmin=20 -> ok
+> cuffs @clear
+  cuffs - setcam_avdistmax:4
+  cuffs - setcam
+  cuffs clear -> ok
+> collar @getcam_avdistmin=20,getcam_avdistmax=20
+  20 <- "1.000"
+  collar getcam_avdistmin=20 -> ok
+  20 <- "5.000"
+  collar getcam_avdistmax=20 -> ok
+> collar @clear
+  collar - camdistmax:5
+  collar - setcam_avdistmin:1
+  collar clear -> ok
+> collar @setcam_origindistmin:9=n,camdrawmin:1=n
+  collar + setcam_origindistmin:9
+  collar setcam_origindistmin:9=n -> ok
+  collar + camdrawmin:1
+  collar camdrawmin:1=n -> ok
+> frames 2
+> collar @getcam_avdist=20,getcam_avdistmax=20
+  20 <- "1.048"
+  collar getcam_avdist=20 -> ok
+  20 <- ""
+  collar getcam_avdistmax=20 -> ok
+> collar @camdrawmin:1=y,setcam_origindistmin:9=y,setcam_avdistmax:1=n,camdrawmin:8=n
+  collar - camdrawmin:1
+  collar camdrawmin:1=y -> ok
+  collar - setcam_origindistmin:9
+  collar setcam_origindistmin:9=y -> ok
+  collar + setcam_avdistmax:1
+  collar setcam_avdistmax:1=n -> ok
+  collar + camdrawmin:8
+  collar camdrawmin:8=n -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "1.236"
+  collar getcam_avdist=20 -> ok
+> collar @clear
+  collar - setcam_avdistmax:1
+  collar - camdrawmin:8
+  collar clear -> ok
+-- offsets
+> collar @setcam_origindistmax:0=n,setcam_eyeoffset:-2/0/0=force
+  collar + setcam_origindistmax:0
+  collar setcam_origindistmax:0=n -> ok
+  collar setcam_eyeoffset:-2/0/0=force -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "2.236"
+  collar getcam_avdist=20 -> ok
+> collar @setcam_eyeoffset=force,setcam_eyeoffsetscale:2=force
+  collar setcam_eyeoffset=force -> ok
+  collar setcam_eyeoffsetscale:2=force -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "6.500"
+  collar getcam_avdist=20 -> ok
+> collar @setcam_eyeoffsetscale=force
+  collar setcam_eyeoffsetscale=force -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "3.473"
+  collar getcam_avdist=20 -> ok
+> cuffs @setcam_eyeoffset:-4/0/0=n
+  cuffs + setcam_eyeoffset:-4/0/0
+  cuffs setcam_eyeoffset:-4/0/0=n -> ok
+> collar @setcam_eyeoffset:-9/0/0=n
+  collar + setcam_eyeoffset:-9/0/0
+  collar setcam_eyeoffset:-9/0/0=n -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "4.123"
+  collar getcam_avdist=20 -> ok
+> cuffs @setcam_eyeoffset:-1/0/0=force,setcam_focusoffset:0/0/0=force,setcam_eyeoffsetscale:3=force
+  cuffs setcam_eyeoffset:-1/0/0=force -> refused
+  cuffs setcam_focusoffset:0/0/0=force -> refused
+  cuffs setcam_eyeoffsetscale:3=force -> refused
+> cuffs @setcam_eyeoffset:-4/0/0=y
+  cuffs - setcam_eyeoffset:-4/0/0
+  cuffs setcam_eyeoffset:-4/0/0=y -> ok
+> collar @setcam_eyeoffset:-9/0/0=y
+  collar - setcam_eyeoffset:-9/0/0
+  collar setcam_eyeoffset:-9/0/0=y -> ok
+> collar @setcam_eyeoffset:1/2=force,setcam_eyeoffset:nan/0/0=force,setcam_eyeoffsetscale:big=force
+  collar setcam_eyeoffset:1/2=force -> option
+  collar setcam_eyeoffset:nan/0/0=force -> option
+  collar setcam_eyeoffsetscale:big=force -> option
+> collar @setcam=n,setcam_eyeoffset:-2/0/0=force
+  collar + setcam
+  collar setcam=n -> ok
+  collar setcam_eyeoffset:-2/0/0=force -> ok
+> cuffs @setcam_eyeoffset:-5/0/0=force,setcam_fov:0.5=force
+  cuffs setcam_eyeoffset:-5/0/0=force -> refused
+  cuffs setcam_fov:0.5=force -> refused
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "2.236"
+  collar getcam_avdist=20 -> ok
+> collar @setcam=y
+  collar - setcam
+  collar setcam=y -> ok
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "3.473"
+  collar getcam_avdist=20 -> ok
+> collar @clear
+  collar - setcam_origindistmax:0
+  collar clear -> ok
+-- angle
+> collar @setcam_fov:0.5=force,getcam_fov=20
+  collar setcam_fov:0.5=force -> ok
+  20 <- "0.500"
+  collar getcam_fov=20 -> ok
+> collar @setcam_fovmin:0.8=n,getcam_fov=20
+  collar + setcam_fovmin:0.8
+  collar setcam_fovmin:0.8=n -> ok
+  20 <- "0.800"
+  collar getcam_fov=20 -> ok
+> collar @setcam_fovmax:1.2=n,setcam_fov:1.5=force,getcam_fov=20,getcam_fovmin=20,getcam_fovmax=20
+  collar + setcam_fovmax:1.2
+  collar setcam_fovmax:1.2=n -> ok
+  collar setcam_fov:1.5=force -> ok
+  20 <- "1.200"
+  collar getcam_fov=20 -> ok
+  20 <- "0.800"
+  collar getcam_fovmin=20 -> ok
+  20 <- "1.200"
+  collar getcam_fovmax=20 -> ok
+> collar @setcam_fovmin=y,setcam_fovmin:0.8=y,setcam_fovmax:1.2=y,getcam_fov=20
+  collar setcam_fovmin=y -> unheld
+  collar - setcam_fovmin:0.8
+  collar setcam_fovmin:0.8=y -> ok
+  collar - setcam_fovmax:1.2
+  collar setcam_fovmax:1.2=y -> ok
+  20 <- "0.500"
+  collar getcam_fov=20 -> ok
+> collar @setcam_fov=force,getcam_fov=20
+  collar setcam_fov=force -> ok
+  20 <- "1.047"
+  collar getcam_fov=20 -> ok
+> collar @setcam_fov:0=force,setcam_fov:wide=force
+  collar setcam_fov:0=force -> option
+  collar setcam_fov:wide=force -> option
+> collar @camzoommax:2=n,camzoommin:0.5=n
+  collar + camzoommax:2
+  collar camzoommax:2=n -> ok
+  collar + camzoommin:0.5
+  collar camzoommin:0.5=n -> ok
+> collar @getcam_zoommax=20,getcam_zoommin=20,getcam_fovmin=20,getcam_fovmax=20
+  20 <- "2.000"
+  collar getcam_zoommax=20 -> ok
+  20 <- "0.500"
+  collar getcam_zoommin=20 -> ok
+  20 <- "0.524"
+  collar getcam_fovmin=20 -> ok
+  20 <- "2.094"
+  collar getcam_fovmax=20 -> ok
+> collar @clear
+  collar - camzoommax:2
+  collar - camzoommin:0.5
+  collar clear -> ok
+-- focus and mode
+> collar @setcam_focus:128/128/30;10;1/0/0=force
+  collar setcam_focus:128/128/30;10;1/0/0=force -> ok
+> frames 400
+> collar @getcam_avdist=20
+  20 <- "11.180"
+  collar getcam_avdist=20 -> ok
+> collar @setcam_focus:{nobody}=force
+  collar setcam_focus:nobody=force -> failed
+> collar @setcam_focus=force,setcam_focus:1/2=force,setcam_focus:128/128/30;-1=force,setcam_focus:128/128/30;5;north=force
+  collar setcam_focus=force -> option
+  collar setcam_focus:1/2=force -> option
+  collar setcam_focus:128/128/30;-1=force -> option
+  collar setcam_focus:128/128/30;5;north=force -> option
+> collar @setcam_avdistmax:5=n,setcam_focus:128/128/30;10;1/0/0=force
+  collar + setcam_avdistmax:5
+  collar setcam_avdistmax:5=n -> ok
+  collar setcam_focus:128/128/30;10;1/0/0=force -> refused
+> collar @setcam_avdistmax:5=y,setcam_unlock=n
+  collar - setcam_avdistmax:5
+  collar setcam_avdistmax:5=y -> ok
+  collar + setcam_unlock
+  collar setcam_unlock=n -> ok
+> cuffs @setcam_focus:128/128/30;10;1/0/0=force
+  cuffs setcam_focus:128/128/30;10;1/0/0=force -> refused
+> collar @setcam_focus:128/128/30;10;1/0/0=force,setcam_unlock=y
+  collar setcam_focus:128/128/30;10;1/0/0=force -> ok
+  collar - setcam_unlock
+  collar setcam_unlock=y -> ok
+> collar @setcam_mode:mouselook=force,setcam_mode:thirdperson=force,setcam_mode:reset=force,setcam_mode=force,setcam_mode:sideways=force
+  collar setcam_mode:mouselook=force -> ok
+  collar setcam_mode:thirdperson=force -> ok
+  collar setcam_mode:reset=force -> ok
+  collar setcam_mode=force -> ok
+  collar setcam_mode:sideways=force -> option
+> collar @setcam_mouselook=n,setcam_mode:mouselook=force,setcam_mouselook=y
+  collar + setcam_mouselook
+  collar setcam_mouselook=n -> ok
+  collar setcam_mode:mouselook=force -> ok
+  collar - setcam_mouselook
+  collar setcam_mouselook=y -> ok
+-- sky, nobody holding it
+> frames 2
+> collar @getenv_daytime=20
+  20 <- "-1.000000"
+  collar getenv_daytime=20 -> ok
+> collar @setenv_ambient:0.25/0.5/0.75=force,getenv_ambient=20,getenv_ambientr=20,getenv_ambienty=20,getenv_ambientd=20,getenv_ambienti=20
+  collar setenv_ambient:0.25/0.5/0.75=force -> ok
+  20 <- "0.250000/0.500000/0.750000"
+  collar getenv_ambient=20 -> ok
+  20 <- "0.250000"
+  collar getenv_ambientr=20 -> ok
+  20 <- "0.500000"
+  collar getenv_ambienty=20 -> ok
+  20 <- "0.750000"
+  collar getenv_ambientd=20 -> ok
+  20 <- "0.750000"
+  collar getenv_ambienti=20 -> ok
+> collar @setenv_ambienti:0.375=force,getenv_ambient=20,setenv_ambientg:0.5=force,getenv_ambient=20,getenv_daytime=20
+  collar setenv_ambienti:0.375=force -> ok
+  20 <- "0.125000/0.250000/0.375000"
+  collar getenv_ambient=20 -> ok
+  collar setenv_ambientg:0.5=force -> ok
+  20 <- "0.125000/0.500000/0.375000"
+  collar getenv_ambient=20 -> ok
+  20 <- "2.000000"
+  collar getenv_daytime=20 -> ok
+> collar @setenv_bluehorizon:0.25;0.5;0.125=force,getenv_bluehorizon=20,setenv_cloudscroll:1.5/-2=force,getenv_cloudscroll=20,getenv_cloudscrolly=20
+  collar setenv_bluehorizon:0.25;0.5;0.125=force -> ok
+  20 <- "0.250000/0.500000/0.125000"
+  collar getenv_bluehorizon=20 -> ok
+  collar setenv_cloudscroll:1.5/-2=force -> ok
+  20 <- "1.500000/-2.000000"
+  collar getenv_cloudscroll=20 -> ok
+  20 <- "-2.000000"
+  collar getenv_cloudscrolly=20 -> ok
+> collar @setenv_sunglowsize:1.5=force,getenv_sunglowsize=20,setenv_sunglowfocus:0.25=force,getenv_sunglowfocus=20,setenv_densitymultiplier:0.25=force,getenv_densitymultiplier=20
+  collar setenv_sunglowsize:1.5=force -> ok
+  20 <- "1.500000"
+  collar getenv_sunglowsize=20 -> ok
+  collar setenv_sunglowfocus:0.25=force -> ok
+  20 <- "0.250000"
+  collar getenv_sunglowfocus=20 -> ok
+  collar setenv_densitymultiplier:0.25=force -> ok
+  20 <- "0.250000"
+  collar getenv_densitymultiplier=20 -> ok
+> collar @setenv_cloudcoverage:0.5=force,getenv_cloudcoverage=20,setenv_cloud:0.5/0.25/1=force,getenv_clouddensity=20
+  collar setenv_cloudcoverage:0.5=force -> ok
+  20 <- "0.500000"
+  collar getenv_cloudcoverage=20 -> ok
+  collar setenv_cloud:0.5/0.25/1=force -> ok
+  20 <- "0.500000/0.250000/1.000000"
+  collar getenv_clouddensity=20 -> ok
+> collar @setenv_cloudtexture:aaaaaaaa-1111-2222-3333-444444444444=force,getenv_cloudimage=20
+  collar setenv_cloudtexture:aaaaaaaa-1111-2222-3333-444444444444=force -> ok
+  20 <- "aaaaaaaa-1111-2222-3333-444444444444"
+  collar getenv_cloudimage=20 -> ok
+> collar @setenv_eastangle:0.25=force,setenv_sunmoonposition:0.125=force,getenv_eastangle=20,getenv_sunmoonposition=20
+  collar setenv_eastangle:0.25=force -> ok
+  collar setenv_sunmoonposition:0.125=force -> ok
+  20 <- "0.250000"
+  collar getenv_eastangle=20 -> ok
+  20 <- "0.125000"
+  collar getenv_sunmoonposition=20 -> ok
+> collar @getenv_sunazimuth=20,getenv_sunelevation=20,getenv_moonazimuth=20,getenv_moonelevation=20
+  20 <- "4.712389"
+  collar getenv_sunazimuth=20 -> ok
+  20 <- "0.785398"
+  collar getenv_sunelevation=20 -> ok
+  20 <- "1.570796"
+  collar getenv_moonazimuth=20 -> ok
+  20 <- "-0.785398"
+  collar getenv_moonelevation=20 -> ok
+> collar @setenv_sunmoonposition:0.375=force,getenv_sunmoonposition=20,setenv_moonelevation:0.5=force,getenv_moonelevation=20
+  collar setenv_sunmoonposition:0.375=force -> ok
+  20 <- "0.375000"
+  collar getenv_sunmoonposition=20 -> ok
+  collar setenv_moonelevation:0.5=force -> ok
+  20 <- "0.500000"
+  collar getenv_moonelevation=20 -> ok
+> collar @setenv_starbrightness:-5=force,getenv_starbrightness=20,setenv_hazedensity:1000000000=force,getenv_hazedensity=20
+  collar setenv_starbrightness:-5=force -> ok
+  20 <- "0.000000"
+  collar getenv_starbrightness=20 -> ok
+  collar setenv_hazedensity:1000000000=force -> ok
+  20 <- "5.000000"
+  collar getenv_hazedensity=20 -> ok
+> collar @setenv_hazedensity:nan=force,setenv_hazedensity:thick=force,setenv_hazedensity=force,setenv_ambient:1/2=force,setenv_ambient:1/2/inf=force,setenv_cloudtexture:fluffy=force
+  collar setenv_hazedensity:nan=force -> option
+  collar setenv_hazedensity:thick=force -> option
+  collar setenv_hazedensity=force -> option
+  collar setenv_ambient:1/2=force -> option
+  collar setenv_ambient:1/2/inf=force -> option
+  collar setenv_cloudtexture:fluffy=force -> option
+> collar @setenv_nosuch:1=force,setenv_ambientq:1=force,setenv_daytime:2=force,setenv_daytime:noon=force,setenv_preset:Nosuch=force
+  collar setenv_nosuch:1=force -> unknown
+  collar setenv_ambientq:1=force -> unknown
+  collar setenv_daytime:2=force -> option
+  collar setenv_daytime:noon=force -> option
+  collar setenv_preset:Nosuch=force -> failed
+> collar @getenv_nosuch=20,getenv_ambientq=20,getenv_preset=20,getenv_asset=20,getenv_daycycle=20
+  20 <- ""
+  collar getenv_nosuch=20 -> option
+  collar getenv_ambientq=20 -> option
+  collar getenv_preset=20 -> option
+  collar getenv_asset=20 -> option
+  collar getenv_daycycle=20 -> option
+> collar @setenv_daytime:0.5=force,getenv_daytime=20
+  collar setenv_daytime:0.5=force -> ok
+  20 <- "2.000000"
+  collar getenv_daytime=20 -> ok
+> collar @setenv_daytime:-1=force
+  collar setenv_daytime:-1=force -> ok
+> frames 2
+> collar @getenv_daytime=20
+  20 <- "-1.000000"
+  collar getenv_daytime=20 -> ok
+-- sky, held
+> collar @setenv_ambient:0.5/0.5/0.5=force
+  collar setenv_ambient:0.5/0.5/0.5=force -> ok
+> collar @setenv=n
+  collar + setenv
+  collar setenv=n -> ok
+> collar @setenv=n
+  collar setenv=n -> refused
+> cuffs @setenv=n,setenv_ambient:1/1/1=force,getenv_ambient=20
+  cuffs setenv=n -> refused
+  cuffs setenv_ambient:1/1/1=force -> refused
+  20 <- "0.500000/0.500000/0.500000"
+  cuffs getenv_ambient=20 -> ok
+> collar @setenv_ambient:0.125/0.125/0.125=force
+  collar setenv_ambient:0.125/0.125/0.125=force -> ok
+> frames 2
+> cuffs @getenv_ambient=20
+  20 <- "0.125000/0.125000/0.125000"
+  cuffs getenv_ambient=20 -> ok
+> collar @setenv=y
+  collar - setenv
+  collar setenv=y -> ok
+> frames 2
+> collar @getenv_ambient=20,getenv_daytime=20
+  20 <- "0.500000/0.500000/0.500000"
+  collar getenv_ambient=20 -> ok
+  20 <- "2.000000"
+  collar getenv_daytime=20 -> ok
+> collar @setenv_daytime:-1=force,setenv=n
+  collar setenv_daytime:-1=force -> ok
+  collar + setenv
+  collar setenv=n -> ok
+> collar @setenv_ambient:0.125/0.125/0.125=force
+  collar setenv_ambient:0.125/0.125/0.125=force -> ok
+> enabled off
+  collar - setenv
+> enabled on
+> frames 2
+> collar @getenv_daytime=20
+  20 <- "-1.000000"
+  collar getenv_daytime=20 -> ok
+-- debug
+> collar @getdebug_avatarsex=20,getdebug_AspectRatio=20,getdebug_renderresolutiondivisor=20,getdebug_windlightuseatmosshaders=20
+  20 <- "0"
+  collar getdebug_avatarsex=20 -> ok
+  20 <- "1.778"
+  collar getdebug_AspectRatio=20 -> ok
+  20 <- "1"
+  collar getdebug_renderresolutiondivisor=20 -> ok
+  20 <- "1"
+  collar getdebug_windlightuseatmosshaders=20 -> ok
+> collar @getdebug_restrainedloveforbidgivetorlv=20,getdebug_restrainedlovenosetenv=20,getdebug_renderfarclip=20
+  20 <- "0"
+  collar getdebug_restrainedloveforbidgivetorlv=20 -> ok
+  20 <- "0"
+  collar getdebug_restrainedlovenosetenv=20 -> ok
+  20 <- ""
+  collar getdebug_renderfarclip=20 -> option
+> collar @setdebug_avatarsex:1=force,getdebug_avatarsex=20,setdebug_renderresolutiondivisor:4=force,getdebug_renderresolutiondivisor=20
+  collar setdebug_avatarsex:1=force -> ok
+  20 <- "1"
+  collar getdebug_avatarsex=20 -> ok
+  collar setdebug_renderresolutiondivisor:4=force -> ok
+  20 <- "4"
+  collar getdebug_renderresolutiondivisor=20 -> ok
+> collar @setdebug_renderresolutiondivisor:0=force,setdebug_renderresolutiondivisor:2.5=force,setdebug_aspectratio:1=force,setdebug_renderfarclip:1=force
+  collar setdebug_renderresolutiondivisor:0=force -> option
+  collar setdebug_renderresolutiondivisor:2.5=force -> option
+  collar setdebug_aspectratio:1=force -> unknown
+  collar setdebug_renderfarclip:1=force -> unknown
+> cuffs @setdebug=n
+  cuffs + setdebug
+  cuffs setdebug=n -> ok
+> collar @setdebug=n,setdebug_avatarsex:0=force,getdebug_avatarsex=20
+  collar setdebug=n -> refused
+  collar setdebug_avatarsex:0=force -> refused
+  20 <- "1"
+  collar getdebug_avatarsex=20 -> ok
+> cuffs @setdebug_avatarsex:0=force,setdebug=y,getdebug_avatarsex=20
+  cuffs setdebug_avatarsex:0=force -> ok
+  cuffs - setdebug
+  cuffs setdebug=y -> ok
+  20 <- "0"
+  cuffs getdebug_avatarsex=20 -> ok

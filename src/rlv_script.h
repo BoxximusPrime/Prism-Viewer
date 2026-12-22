@@ -19,8 +19,46 @@
 //                              highest or count; "as" asks while that object acts
 //   announce <text>            Engine::announce
 //   state                      every entry held
+//   vision                     what is drawn over the picture, with its values now (rlv_vision.h)
+//   avatar [<x/y/z>]           where the middle of the person's avatar is, for the camera (rlv_view.h); none without a place
 //   print <text>
+// Talking, for rlv_chat.h. The agent is "me".
+//   say|shout|whisper <text>   the lines that leave the viewer for one typed in local chat, "/5 " and all
+//   typing <text>              whether others see that this is being typed
+//   hear person|object[,<owner>] <who> <text>    whether a line of local chat reaches the person
+//   away <person> <metres>     how far off they are from now on; without a number, out of sight (as at first)
+//   im <person>                whether they may be written to, heard from, and whether a conversation may be started
+//   offer|request <person>     what becomes of their teleport offer or request
+//   permission <what>[,<what>...] [own]    of a script's request: debit, controls, animate, attach, teleport; "own" is an
+//                              object of the agent's that is not worn
+// The world, for rlv_world.h, which lists them: me, thing, groups, idle, and try <action>, the person's own.
+// Names and places, for rlv_names.h. The agent is "me".
+//   near <person> <display name>[|<username>]    they are around, or have spoken
+//   region|parcel <name>       the agent is there, or the map has read it
+//   called <person>            the name shown for them where they are around, and in a list of people from anywhere
+//   read <text>                a text of an object or the system, as it is shown
+//   hover [hud] <prim> <text>  a text over a prim, as it is shown
+//   tag <person> <metres>      whether their tag is drawn, that far away
+// A #RLV and what is worn, for rlv_shared.h. A path is below #RLV, or beside it in the inventory with a "/" in front; the
+// folders on the way are made. "\" in it is a "/" inside a name. An item is known by its name, which must be its own: two
+// items, or an item and an object, of one name are one.
+//   folder [<path>]            without a path, an empty #RLV
+//   item <kind>[,nomod] <path> object, gesture, or the layer of a piece of clothing or a body part
+//   link <path> = <item>       a link to an item, in that folder
+//   folderlink <path> = <path> a folder's link, of the name the first path ends with, to the second
+//   wear <item> [= <point>]    it is worn from now on; an object needs the point
+//   remove <item>
+//   from <object> <item>       the object is that item, attached
+//   shared <object> <command>  what the tree says to it without the engine: a query ("getinv:a"), the picks of a forced
+//                              action ("attachall:a"), or whether a folder lock may be given ("detachthis:a=n")
+//   locks                      the items and folders held by the folder locks the engine has
+// "wear" and "remove" are what the region or another script does: rlv_wardrobe.h answers to them as in the world, and what
+// it puts on or takes off itself is printed and done ("wears", "takes off", "gesture"). It also knows
+//   may wear <object or layer> <item> [= <point>]    whether the person may
+//   may remove <item>
+//   offered yes|no <name>      the answer to an offer of inventory
 #include "rlv.h"
+#include "rlv_shared.h"
 #include <filesystem>
 #include <utility>
 
@@ -32,6 +70,8 @@ public:
         std::function<void(Clock::duration)> pass; // lets that much time go by for both
         std::function<void(bool on)> enable;
         std::function<void()> reset;
+        // What a part prints for a directive of its own; none for one it does not know. Lines end with a newline.
+        std::function<std::optional<std::string>(std::string_view directive,std::string_view rest)> part;
     };
     // Takes over what `engine` answers with and asks presence of; the rest of `host` stays.
     ScriptRunner(Engine& engine,Host host,Viewer viewer);
@@ -44,11 +84,24 @@ public:
     void line(std::string_view text);
     std::string take_output() {return std::exchange(output_,{});}
     Uuid object(std::string_view name); // its id: a UUID as written, or one made from the name
+    // The #RLV and the outfit the script has made; none while it has made no folder.
+    std::shared_ptr<const SharedTree> shared_tree();
+    const Outfit& outfit() const {return outfit_;}
+    // What the wardrobe does to it.
+    void change(std::string_view item,bool on,std::uint8_t place);
+    void gesture(std::string_view item,bool on) {print("  gesture "+named(std::string(item))+(on ? " on" : " off"));}
 private:
     void print(std::string text);
     std::string named(std::string text) const; // ids as names
     std::string expand(std::string_view text); // "{name}" as an id
     void ask(std::string_view text);
+    bool shared_line(std::string_view directive,std::string_view rest); // false when it is none of the tree's
+    void ask_shared(std::string_view text);
+    bool chat_line(std::string_view directive,std::string_view rest); // false when it is none of rlv_chat.h's
+    void show_locks();
+    std::string folder_id(std::string_view path); // makes what is missing of it
+    void dress();                                 // outfit_ from worn_
+    bool put_on(const std::string& item,std::uint8_t place);
     Engine& engine_;
     Viewer viewer_;
     std::vector<std::string> lines_;
@@ -57,6 +110,12 @@ private:
     std::map<Uuid,std::string> names_;
     std::map<Uuid,Presence> presence_;
     std::map<Uuid,Uuid> roots_;
+    std::map<Uuid,double> away_;
+    SharedSource source_;
+    std::shared_ptr<const SharedTree> tree_;
+    std::vector<Worn> worn_;
+    Outfit outfit_;
+    std::map<Uuid,std::string> worn_from_;
     std::string output_;
 };
 }

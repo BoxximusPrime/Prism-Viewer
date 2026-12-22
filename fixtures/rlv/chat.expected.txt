@@ -1,0 +1,469 @@
+-- nothing held
+> say hello
+  0 say "hello"
+> shout /5 hello
+  5 shout "hello"
+> say /me waves (happily).
+  0 say "/me waves (happily)."
+> typing hello
+  yes
+> hear person alice hello
+  yes
+> im alice
+  write yes, hear yes, start yes
+> offer alice
+  ask
+> permission controls own
+  ask
+-- sendchat
+> gag @sendchat=n
+  gag + sendchat
+  gag sendchat=n -> ok
+> say hello
+  nothing
+> say ((red, please stop))
+  0 say "((red, please stop))"
+> say ((red
+  nothing
+> say (red)
+  nothing
+> say /me waves at everybody around
+  0 say "/me waves at everybo"
+> say /me nods. Then waves
+  0 say "/me nods"
+> say /me's tail wags
+  0 say "/me's tail wags"
+> say /me says "hello"
+  nothing
+> say /me hm?
+  nothing
+> say /me nods - yes
+  nothing
+> say /me .hello
+  nothing
+> say :waves
+  nothing
+> say /ao off
+  0 say "/ao off"
+> say /ao offf
+  nothing
+> say /5 a whole sentence. And "more"
+  5 say "a whole sentence. And "more""
+> say /2147483647 hello
+  nothing
+> typing hello
+  no
+> typing /me nods
+  yes
+> typing ((brb))
+  yes
+> typing /5 hello
+  yes
+> gag @emote=add
+  gag + emote
+  gag emote=add -> ok
+> say /me waves at everybody around. And on
+  0 say "/me waves at everybody around. And on"
+> say /me says "hello"
+  nothing
+> gag @clear
+  gag - sendchat
+  gag - emote
+  gag clear -> ok
+-- redirection
+> gag @redirchat:5=add
+  gag + redirchat:5
+  gag redirchat:5=add -> ok
+> say hello
+  5 shout "hello"
+> say ((red))
+  0 say "((red))"
+> say /me waves at everybody around
+  0 say "/me waves at everybody around"
+> say /ao off
+  0 say "/ao off"
+> say /ao offf
+  5 shout "/ao offf"
+> say /7 hello
+  7 say "hello"
+> typing hello
+  no
+> typing /me nods
+  yes
+> collar @redirchat:5=add,redirchat:6=add
+  collar + redirchat:5
+  collar redirchat:5=add -> ok
+  collar + redirchat:6
+  collar redirchat:6=add -> ok
+> say hello
+  5 shout "hello"
+  6 shout "hello"
+> gag @rediremote:9=add
+  gag + rediremote:9
+  gag rediremote:9=add -> ok
+> say /me says "hello" at length. Really.
+  9 shout "/me says "hello" at length. Really."
+> say hello
+  5 shout "hello"
+  6 shout "hello"
+> collar @clear
+  collar - redirchat:5
+  collar - redirchat:6
+  collar clear -> ok
+> gag @clear=redirchat
+  gag - redirchat:5
+  gag clear=redirchat -> ok
+> say hello
+  0 say "hello"
+> gag @sendchat=n
+  gag + sendchat
+  gag sendchat=n -> ok
+> say /me waves at everybody around
+  9 shout "/me waves at everybody around"
+> say hello
+  nothing
+> gag @redirchat:5=add
+  gag + redirchat:5
+  gag redirchat:5=add -> ok
+> collar @sendchannel=n
+  collar + sendchannel
+  collar sendchannel=n -> ok
+> say hello
+  nothing
+> collar @sendchannel:5=add
+  collar + sendchannel:5
+  collar sendchannel:5=add -> ok
+> say hello
+  5 shout "hello"
+> collar @clear
+  collar - sendchannel
+  collar - sendchannel:5
+  collar clear -> ok
+> gag @clear
+  gag - rediremote:9
+  gag - sendchat
+  gag - redirchat:5
+  gag clear -> ok
+-- volume
+> gag @chatshout=n
+  gag + chatshout
+  gag chatshout=n -> ok
+> shout hello
+  0 say "hello"
+> whisper hello
+  0 whisper "hello"
+> gag @chatwhisper=n
+  gag + chatwhisper
+  gag chatwhisper=n -> ok
+> whisper hello
+  0 say "hello"
+> say hello
+  0 say "hello"
+> gag @chatnormal=n
+  gag + chatnormal
+  gag chatnormal=n -> ok
+> shout hello
+  0 whisper "hello"
+> say hello
+  0 whisper "hello"
+> whisper hello
+  0 whisper "hello"
+> gag @clear
+  gag - chatshout
+  gag - chatwhisper
+  gag - chatnormal
+  gag clear -> ok
+-- channels
+> collar @sendchannel=n
+  collar + sendchannel
+  collar sendchannel=n -> ok
+> say /5 hello
+  nothing
+> say /-5 hello
+  nothing
+> say hello
+  0 say "hello"
+> typing /5 hello
+  no
+> cuffs @sendchannel:5=add
+  cuffs + sendchannel:5
+  cuffs sendchannel:5=add -> ok
+> say /5 hello
+  5 say "hello"
+> say /6 hello
+  nothing
+> collar @sendchannel_sec=n
+  collar + sendchannel_sec
+  collar sendchannel_sec=n -> ok
+> say /5 hello
+  nothing
+> collar @clear
+  collar - sendchannel
+  collar - sendchannel_sec
+  collar clear -> ok
+> cuffs @clear
+  cuffs - sendchannel:5
+  cuffs clear -> ok
+> collar @sendchannel_except:5=n
+  collar + sendchannel_except:5
+  collar sendchannel_except:5=n -> ok
+> say /5 hello
+  nothing
+> say /6 hello
+  6 say "hello"
+> collar @clear
+  collar - sendchannel_except:5
+  collar clear -> ok
+-- hearing
+> hood @recvchat=n
+  hood + recvchat
+  hood recvchat=n -> ok
+> hear person alice hello
+  no
+> hear person me hello
+  yes
+> hear person alice /me waves
+  yes
+> hear person alice test /me tests
+  no
+> hear person alice ((red))
+  yes
+> hear object radio hello
+  no
+> worn talker
+> hear object,me talker hello
+  yes
+> hear object,me radio hello
+  no
+> hood @recvchat:{alice}=add
+  hood + recvchat:alice
+  hood recvchat:alice=add -> ok
+> hear person alice hello
+  yes
+> hear object,alice bell hello
+  yes
+> hear person bob hello
+  no
+> hood @recvemote=n
+  hood + recvemote
+  hood recvemote=n -> ok
+> hear person alice /me waves
+  no
+> hear person bob /me's cat
+  no
+> hood @clear
+  hood - recvchat
+  hood - recvchat:alice
+  hood - recvemote
+  hood clear -> ok
+> hood @recvchatfrom:{bob}=n
+  hood + recvchatfrom:bob
+  hood recvchatfrom:bob=n -> ok
+> hear person bob hello
+  no
+> hear person bob /me waves
+  yes
+> hear object,bob bell hello
+  yes
+> hear person alice hello
+  yes
+> hood @recvemotefrom:{bob}=n
+  hood + recvemotefrom:bob
+  hood recvemotefrom:bob=n -> ok
+> hear person bob /me waves
+  no
+> hood @clear
+  hood - recvchatfrom:bob
+  hood - recvemotefrom:bob
+  hood clear -> ok
+-- messages
+> collar @sendim=n,recvim=n,startim=n
+  collar + sendim
+  collar sendim=n -> ok
+  collar + recvim
+  collar recvim=n -> ok
+  collar + startim
+  collar startim=n -> ok
+> im alice
+  write no, hear no, start no
+> collar @sendim:{alice}=add,recvim:{alice}=add
+  collar + sendim:alice
+  collar sendim:alice=add -> ok
+  collar + recvim:alice
+  collar recvim:alice=add -> ok
+> im alice
+  write yes, hear yes, start no
+> im bob
+  write no, hear no, start no
+> cuffs @sendimto:{alice}=n
+  cuffs + sendimto:alice
+  cuffs sendimto:alice=n -> ok
+> im alice
+  write no, hear yes, start no
+> collar @clear
+  collar - sendim
+  collar - recvim
+  collar - startim
+  collar - sendim:alice
+  collar - recvim:alice
+  collar clear -> ok
+> im alice
+  write no, hear yes, start yes
+> im bob
+  write yes, hear yes, start yes
+> cuffs @recvimfrom:{alice}=n,startimto:{alice}=n
+  cuffs + recvimfrom:alice
+  cuffs recvimfrom:alice=n -> ok
+  cuffs + startimto:alice
+  cuffs startimto:alice=n -> ok
+> im alice
+  write no, hear no, start no
+> cuffs @clear
+  cuffs - sendimto:alice
+  cuffs - recvimfrom:alice
+  cuffs - startimto:alice
+  cuffs clear -> ok
+> collar @sendim:0;20=n,recvim:20=n
+  collar + sendim:0;20
+  collar sendim:0;20=n -> ok
+  collar + recvim:20
+  collar recvim:20=n -> ok
+> im alice
+  write no, hear yes, start yes
+> away alice 10
+> im alice
+  write yes, hear no, start yes
+> away alice 20
+> im alice
+  write yes, hear yes, start yes
+> away alice 25
+> im alice
+  write no, hear yes, start yes
+> cuffs @sendim:5;100=n
+  cuffs + sendim:5;100
+  cuffs sendim:5;100=n -> ok
+> im alice
+  write no, hear yes, start yes
+> away alice 3
+> im alice
+  write no, hear no, start yes
+> away alice 10
+> im alice
+  write yes, hear no, start yes
+> away alice 3
+> cuffs @sendim:{alice}=add
+  cuffs + sendim:alice
+  cuffs sendim:alice=add -> ok
+> im alice
+  write yes, hear no, start yes
+> cuffs @clear
+  cuffs - sendim:5;100
+  cuffs - sendim:alice
+  cuffs clear -> ok
+> collar @clear
+  collar - sendim:0;20
+  collar - recvim:20
+  collar clear -> ok
+> collar @startim:5;5=n
+  collar + startim:5;5
+  collar startim:5;5=n -> ok
+> away alice 5
+> im alice
+  write yes, hear yes, start no
+> collar @clear
+  collar - startim:5;5
+  collar clear -> ok
+-- offers
+> collar @accepttp:{alice}=add,accepttprequest=add
+  collar + accepttp:alice
+  collar accepttp:alice=add -> ok
+  collar + accepttprequest
+  collar accepttprequest=add -> ok
+> offer alice
+  accept
+> offer bob
+  ask
+> request bob
+  accept
+> collar @tplure=n,tprequest=n
+  collar + tplure
+  collar tplure=n -> ok
+  collar + tprequest
+  collar tprequest=n -> ok
+> offer alice
+  refuse
+> request alice
+  refuse
+> collar @tplure:{alice}=add,tprequest:{bob}=add
+  collar + tplure:alice
+  collar tplure:alice=add -> ok
+  collar + tprequest:bob
+  collar tprequest:bob=add -> ok
+> offer alice
+  accept
+> offer bob
+  refuse
+> request bob
+  accept
+> request alice
+  refuse
+> collar @clear
+  collar - accepttp:alice
+  collar - accepttprequest
+  collar - tplure
+  collar - tprequest
+  collar - tplure:alice
+  collar - tprequest:bob
+  collar clear -> ok
+-- permissions
+> collar @acceptpermission=add
+  collar + acceptpermission
+  collar acceptpermission=add -> ok
+> permission controls
+  accept
+> permission attach
+  ask
+> permission attach own
+  accept
+> permission controls,attach own
+  accept
+> permission controls,animate own
+  ask
+> permission controls,debit own
+  ask
+> permission debit own
+  ask
+> permission teleport own
+  ask
+> cuffs @denypermission=add
+  cuffs + denypermission
+  cuffs denypermission=add -> ok
+> permission controls own
+  refuse
+> permission attach own
+  refuse
+> permission debit
+  ask
+> collar @clear
+  collar - acceptpermission
+  collar clear -> ok
+> permission controls
+  refuse
+> cuffs @clear
+  cuffs - denypermission
+  cuffs clear -> ok
+> permission controls
+  ask
+-- off
+> collar @sendchat=n,recvim=n
+  collar + sendchat
+  collar sendchat=n -> ok
+  collar + recvim
+  collar recvim=n -> ok
+> enabled off
+  collar - sendchat
+  collar - recvim
+> say hello
+  0 say "hello"
+> im alice
+  write yes, hear yes, start yes

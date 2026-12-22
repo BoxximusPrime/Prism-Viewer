@@ -264,6 +264,11 @@ prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/hdr_output_ps.dxil" shaders/hdr_output.hl
 set(PRISM_TAA_SHADERS "${PRISM_TAA_RESOLVE}" "${PRISM_TAA_SHARPEN}" "${CMAKE_CURRENT_BINARY_DIR}/tone_excess.dxil"
     "${CMAKE_CURRENT_BINARY_DIR}/hdr_output_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/hdr_output_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/taa_depth_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/taa_depth_ps.dxil"
     "${CMAKE_CURRENT_BINARY_DIR}/taa_canvas_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/taa_canvas_ps.dxil")
+# RLV's vision spheres and overlay (src/renderer_rlv.cpp).
+prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/rlv_vision_vs.dxil" shaders/rlv_vision.hlsl -T vs_6_0 -E vs_main DEPENDS shaders/oit.hlsli)
+prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/rlv_vision_ps.dxil" shaders/rlv_vision.hlsl -T ps_6_0 -E ps_main DEPENDS shaders/oit.hlsli)
+prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/rlv_overlay_ps.dxil" shaders/rlv_vision.hlsl -T ps_6_0 -E overlay_ps DEPENDS shaders/oit.hlsli)
+list(APPEND PRISM_TAA_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/rlv_vision_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/rlv_vision_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/rlv_overlay_ps.dxil")
 prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/taa_depth_vs.dxil" shaders/depth_upscale.hlsl -T vs_6_0 -E vs_main)
 prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/taa_depth_ps.dxil" shaders/depth_upscale.hlsl -T ps_6_0 -E ps_main)
 prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/taa_canvas_vs.dxil" shaders/particle_canvas.hlsl -T vs_6_0 -E vs_main)
@@ -628,7 +633,7 @@ target_sources(prism PRIVATE src/ui_object_commerce.cpp)
 target_sources(prism PRIVATE src/translate.cpp src/ui_translate.cpp src/radar.cpp src/ui_radar.cpp src/ui_minimap.cpp)
 target_sources(prism PRIVATE src/resource_monitor.cpp src/ui_resource_monitor.cpp src/feature_costs.cpp src/ui_feature_costs.cpp)
 # RLV's hold on the viewer (doc/rlv.md): what each part does is in its header.
-target_sources(prism PRIVATE src/rlv_parts.cpp src/rlv_wardrobe.cpp src/rlv_world.cpp src/rlv_names.cpp src/rlv_view.cpp src/ui_rlv.cpp src/ui_rlv_chat.cpp)
+target_sources(prism PRIVATE src/rlv_parts.cpp src/rlv_wardrobe.cpp src/rlv_world.cpp src/rlv_names.cpp src/rlv_view.cpp src/rlv_vision.cpp src/renderer_rlv.cpp src/ui_rlv.cpp src/ui_rlv_chat.cpp src/ui_rlv_names.cpp src/ui_rlv_view.cpp)
 # The Environment window and editor (doc/environment-ui.md).
 target_sources(prism PRIVATE src/environment_fields.cpp src/environment_control.cpp src/ui_environment.cpp src/ui_environment_editor.cpp src/ui_day_timeline.cpp src/ui_environment_glue.cpp)
 # AMD FSR frame generation (src/frame_generation.cpp): AMD's API headers, and its signed loader and frame generation

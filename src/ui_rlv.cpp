@@ -14,13 +14,19 @@ constexpr auto arriving=std::chrono::seconds(10);
 
 void Ui::set_rlv(rlv::Engine* engine,rlv::Parts* parts,RlvAccess access) {
     rlv_=engine;rlv_parts_=parts;rlv_access_=std::move(access);
-    if(session_)session_->set_rlv(rlv_);
+    if(session_) {session_->set_rlv(rlv_);session_->set_gate(rlv_parts_ ? &rlv_parts_->world : nullptr);}
+    wearing_.set_gate(rlv_parts_ ? &rlv_parts_->wardrobe : nullptr);
     if(!rlv_)return;
     start_rlv_chat();
     apply_rlv();
 }
 
 void Ui::hold_rlv(bool on) {rlv_held_=on;apply_rlv();}
+
+bool Ui::may_wear(const std::string& item,std::uint8_t point,bool plain) const {return !rlv_parts_ || rlv_parts_->wardrobe.may_wear(item,point,plain);}
+bool Ui::may_take_off(const std::string& item) const {return !rlv_parts_ || rlv_parts_->wardrobe.may_take_off(item);}
+bool Ui::may_let_go(const std::string& item) const {return !rlv_parts_ || rlv_parts_->wardrobe.may_let_go(item);}
+const rlv::WorldActions* Ui::rlv_world() const {return rlv_parts_ ? &rlv_parts_->world : nullptr;}
 
 void Ui::bind_restrictions(Rml::ElementDocument* document) {
     document->GetElementById("menu-restrictions")->AddEventListener("click",this);
@@ -40,6 +46,7 @@ void Ui::apply_rlv() {
     }
     rlv_->set_enabled(on);
     if(!on && rlv_parts_)rlv_parts_->reset();
+    if(!on){update_rlv_names(std::chrono::steady_clock::now());update_rlv_view();} // nothing asks for them again while it is off
 }
 
 // A logout, a lost connection or a new login. Not a teleport: what is held stays held.
@@ -69,8 +76,8 @@ void Ui::update_rlv(std::chrono::steady_clock::time_point real_now) {
         const bool here=session_state_==session::State::online && rlv_access_.arrived && rlv_access_.arrived();
         if(!here || session_->teleporting())rlv_paused_until_=now+arriving;
         rlv_->set_presence_paused(now<rlv_paused_until_);
-        // The folders are known from the login; their items may still be loading.
-        if(!rlv_->ready() && here && session_->inventory())rlv_->set_ready(true);
+        // Once #RLV and the outfit are loaded (or have taken too long), what objects said at login is acted on.
+        if(!rlv_->ready() && here && (!rlv_parts_ || rlv_parts_->wardrobe.folders_ready(now)))rlv_->set_ready(true);
         feed_rlv(real_now);
         // What the person blocked can no longer let go of anything itself, so what it holds goes with it.
         if(const auto blocks=session_->block_revision();blocks!=rlv_blocks_) {
@@ -81,6 +88,8 @@ void Ui::update_rlv(std::chrono::steady_clock::time_point real_now) {
     rlv_->update(now);
     if(rlv_parts_)rlv_parts_->update(now);
     update_rlv_chat();
+    update_rlv_names(real_now);
+    update_rlv_view();
     if(restrictions_open_ && restrictions_shown_!=rlv_->revision())render_restrictions();
 }
 

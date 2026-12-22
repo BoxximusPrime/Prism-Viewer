@@ -213,6 +213,8 @@ Water default_water() {
     return w;
 }
 
+void bound(Sky& sky) {clamp_sky(sky);}
+
 Quat from_azimuth_altitude(float azimuth,float altitude) {
     const Vec3 dir{std::cos(azimuth)*std::cos(altitude),std::sin(azimuth)*std::cos(altitude),std::sin(altitude)};
     // axis = +X cross dir, angle = acos(+X . dir)

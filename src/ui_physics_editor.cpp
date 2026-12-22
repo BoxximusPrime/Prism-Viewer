@@ -2,6 +2,7 @@
 // Butt Bounce and Sway, Advanced), each a list of 0-100 sliders for the Physics wearable's parameters.
 // Edits show live on the own avatar through the same override as the shape editor
 // (Ui::apply_self_parameters), so both can be open at once. Saving for both editors is here too.
+#include "rlv_parts.h"
 #include "ui.h"
 #include "wearable_save.h"
 #include "ui_elements.h"
@@ -77,7 +78,11 @@ Ui::WearableSaveState Ui::wearable_save_state(unsigned wearable) const {
     if(worn->empty()) {
         // The reference viewer makes a new physics wearable for someone who wears none.
         if(wearable==avatar::shape_wearable)state.reason="You are not wearing a shape, so there is nothing to save to.";
-        else state.none=state.savable=true;
+        else {
+            session::InventoryItem made;made.type="clothing";made.flags=wearable;
+            state.none=true;state.savable=!rlv_parts_ || rlv_parts_->wardrobe.may_wear(made,0,WearGate::Asker{});
+            if(!state.savable)state.reason=session::gate_refusal;
+        }
         return state;
     }
     if(!session::wearable_savable(worn->front(),inventory->account_id())) {state.reason="This "+noun+" is no-modify, so changes to it can't be saved.";return state;}
@@ -97,6 +102,11 @@ bool Ui::start_wearable_save(unsigned wearable,const std::vector<std::uint8_t>& 
     save.weights=avatar::changed_weights(*shape_definition_,name,base,values);
     if(save.weights.empty())return false;
     if(wearable==avatar::physics_wearable)save.defaults=avatar::default_weights(*shape_definition_,name);
+    // Without a physics on, saving makes one and wears it.
+    if(const auto inventory=session_->inventory();rlv_parts_ && inventory)if(const auto worn=inventory->worn_wearables(wearable);worn && worn->empty()) {
+        session::InventoryItem made;made.type="clothing";made.flags=wearable;
+        if(!rlv_parts_->wardrobe.may_wear(made,0,WearGate::Asker{}))return false;
+    }
     if(!session_->save_wearable(std::move(save)))return false;
     wearable_saving_=wearable;wearable_saving_base_=base;wearable_saving_values_=values;
     wearable_saved_values_=avatar::saved_values(*shape_definition_,name,base,values);

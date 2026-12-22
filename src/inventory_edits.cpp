@@ -19,6 +19,7 @@
 #define NOMINMAX
 #endif
 #include "inventory.h"
+#include "rlv_shared.h"
 #include <windows.h>
 #include <bcrypt.h>
 #include <algorithm>
@@ -733,5 +734,115 @@ std::string Inventory::plan_outfit_locked(Op& op,const ao::Edit& edit) {
     }
     default: return "This change is not available here";
     }
+}
+
+// --- For RLV (rlv_wardrobe.h) ----------------------------------------------------------------------------------------
+
+bool Inventory::shared_folder(rlv::SharedSource& out) {
+    std::lock_guard lock(mutex_);
+    out={};out.root=child_named_locked(root_,"#RLV");
+    if (out.root.empty()) return true;
+    bool complete=true;
+    std::set<std::string,std::less<>> seen{out.root};std::vector<std::pair<std::string,unsigned>> tree{{out.root,0}};std::vector<std::string> wanted;
+    for (std::size_t n=0;n<tree.size();++n) {
+        const auto [id,depth]=tree[n];
+        const auto folder=folders_.find(id); if (folder==folders_.end() || folder->second.owner!=agent_) continue;
+        // Past what the tree keeps nothing is waited for.
+        if (depth>=rlv::max_shared_depth || tree.size()>rlv::max_shared_folders+rlv::max_shared_linked) break;
+        if (folder->second.state!=InventoryLoad::complete && folder->second.state!=InventoryLoad::failed) {
+            complete=false;if (folder->second.state!=InventoryLoad::loading && shared_asked_.insert(id).second) wanted.push_back(id);
+        }
+        const auto add=[&,depth=depth](const std::string& child,const std::string& parent) {
+            const auto f=folders_.find(child);
+            if (f!=folders_.end() && f->second.owner==agent_ && seen.insert(child).second) {out.folders.push_back({child,parent,f->second.name});tree.emplace_back(child,depth+1);}
+        };
+        if (auto children=child_folders_.find(id);children!=child_folders_.end()) for (const auto& child:children->second) add(child,id);
+        if (auto children=child_items_.find(id);children!=child_items_.end()) for (const auto& key:children->second) {
+            const auto found=items_.find(key); if (found==items_.end() || out.items.size()>=rlv::max_shared_items) continue;
+            const auto& entry=found->second;
+            if (is_folder_link(entry)) {
+                const auto target=folders_.find(link_target(entry)); if (target==folders_.end() || target->second.preferred_type==46) continue;
+                out.links.push_back({id,target->first,entry.name});add(target->first,target->second.parent);continue;
+            }
+            const auto* item=link_end_locked(entry); if (!item || is_folder_link(*item)) continue;
+            rlv::SharedSource::Item copy;
+            if (is_object(*item)) copy.kind=rlv::ItemKind::object;
+            else if (is_clothing(*item)) copy.kind=rlv::ItemKind::clothing;
+            else if (is_bodypart(*item)) copy.kind=rlv::ItemKind::body_part;
+            else if (item->type=="gesture" || item->type=="21") copy.kind=rlv::ItemKind::gesture;
+            else continue;
+            copy.id=item->id;copy.folder=id;copy.name=item->name;copy.layer=std::uint8_t(is_object(*item) ? 0 : item->flags&255);
+            copy.no_modify=!(item->owner_mask&0x4000u);copy.link=item!=&entry;
+            out.items.push_back(std::move(copy));
+        }
+    }
+    // The last asked for is fetched first: the folders nearest #RLV.
+    if (!wanted.empty()) {
+        const std::set<std::string,std::less<>> first(wanted.begin(),wanted.end());
+        std::erase_if(queue_,[&](const std::string& id){return first.contains(id);});
+        for (auto id=wanted.rbegin();id!=wanted.rend();++id) {queued_.insert(*id);queue_.push_front(*id);}
+        changed_.notify_all();
+    }
+    return complete;
+}
+Inventory::WornRecords Inventory::worn_records(const std::set<std::string>& also) const {
+    std::lock_guard lock(mutex_);
+    WornRecords out;std::set<std::string> added;
+    const auto add=[&](const InventoryItem& item,bool linked) {
+        if (!wearable(item) || !added.insert(item.id).second) return;
+        const auto folder=folders_.find(item.parent);
+        out.items.push_back({item,folder==folders_.end() ? std::string() : folder->second.name,linked});
+    };
+    for (const auto& [key,folder]:folders_) if (folder.owner==agent_ && folder.preferred_type==46) {
+        out.outfit=folder.state==InventoryLoad::complete;
+        if (auto children=child_items_.find(key);out.outfit && children!=child_items_.end()) for (const auto& id:children->second) {
+            const auto link=items_.find(id); if (link==items_.end() || !is_link(link->second)) continue;
+            out.links.insert(link_target(link->second));
+            if (const auto* item=link_end_locked(link->second)) {out.links.insert(item->id);add(*item,true);}
+        }
+        break;
+    }
+    for (const auto& id:also) if (const auto item=items_.find(id);item!=items_.end()) add(item->second,false);
+    return out;
+}
+void Inventory::set_held(std::map<std::string,bool,std::less<>> folders,bool fence) {
+    std::lock_guard lock(mutex_);
+    // The folders a linked one is really in, too: with them in the Trash it would be gone.
+    std::vector<std::string> above;
+    for (const auto& [id,inside]:folders) {
+        auto at=folders_.find(id);
+        for (unsigned depth=0;depth<128 && at!=folders_.end() && at->first!=root_;++depth) {at=folders_.find(at->second.parent);if (at!=folders_.end() && at->first!=root_) above.push_back(at->first);}
+    }
+    for (auto& id:above) folders.emplace(std::move(id),false);
+    held_folders_=std::move(folders);fenced_=fence;
+}
+bool Inventory::item_held(std::string_view id) const {
+    std::lock_guard lock(mutex_);
+    const auto item=items_.find(id);return item!=items_.end() && held_inside_locked(item->second.parent);
+}
+bool Inventory::free_locked(std::string_view id) const {
+    if (held_folders_.empty() && !fenced_) return true;
+    if (held_folders_.contains(id) || (fenced_ && id==child_named_locked(root_,"#RLV"))) return false;
+    if (const auto item=items_.find(id);item!=items_.end()) return !held_inside_locked(item->second.parent);
+    const auto folder=folders_.find(id);return folder==folders_.end() || !held_inside_locked(folder->second.parent);
+}
+bool Inventory::shared_locked(std::string_view folder) const {
+    const auto shared=child_named_locked(root_,"#RLV");
+    for (unsigned depth=0;depth<=128 && !shared.empty();++depth) {
+        if (folder==shared) return true;
+        const auto at=folders_.find(folder); if (at==folders_.end() || at->first==root_) break;
+        folder=at->second.parent;
+    }
+    return false;
+}
+std::string Inventory::child_folder(std::string_view parent,std::string_view name,const std::set<std::string>& except) const {
+    std::lock_guard lock(mutex_);
+    if (auto children=child_folders_.find(parent);children!=child_folders_.end()) for (const auto& id:children->second)
+        if (const auto f=folders_.find(id);f!=folders_.end() && f->second.owner==agent_ && f->second.name==name && !except.contains(id)) return id;
+    return {};
+}
+bool Inventory::edit_pending(std::string_view id) const {
+    std::lock_guard lock(mutex_);
+    return std::any_of(ops_.begin(),ops_.end(),[&](const Op& op){return op.uses.contains(std::string(id));});
 }
 }

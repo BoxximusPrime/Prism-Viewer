@@ -99,6 +99,7 @@ struct Window {
     FreeCamera free_camera;
     HudController hud;
     Renderer* renderer=nullptr;
+    rlv::View* rlv=nullptr; // what RLV lets the camera do (rlv_view.h)
     bool free_pressed=false,free_picked=false,free_clipped=false,raw_mouse=false;
     bool free_pick_pending=false;
     struct CameraMotion {LONG x,y;CameraDrag mode;};
@@ -123,6 +124,7 @@ struct Window {
     std::optional<SelectionKey> object_menu_zoom,zoom_object;
     // Build mode: the pending selection click was Shift+click (adds to, or takes from, the objects selected).
     bool select_add=false;
+    std::optional<POINT> build_click; // where, until what it selected is known
     bool left_pending=false,left_dragging=false;
     int left_x=0,left_y=0;
     // A left press on the world picks what it touches at once, and the touch begins when the pick returns, as the reference
@@ -166,6 +168,14 @@ struct Window {
     std::function<bool(int x,int y,bool face,bool add)> select_hud;
     // A right-click on a HUD prim selects it, as a right-click selects a world object, so the menu's Edit edits it.
     std::function<void(SceneId)> select_hud_part;
+    bool away=false; // shown as away (RLV's @allowidle): the simulator is told with the movement keys
+    // RLV's hold on what is done in the world (rlv_world.h), once it is made; where a click landed on a prim is told to it.
+    rlv::WorldActions* rlv_world=nullptr;
+    std::function<void(SceneId part,int x,int y)> note_click;
+    // The id of a drawn prim, for asking it.
+    std::function<session::Uuid(SceneId)> prim_id;
+    // What a menu just opened for a prim may not offer goes.
+    std::function<void(SceneId part)> limit_object_menu;
     // A right-click that picked no object: opens the land menu when the ray meets the agent's region's ground.
     std::function<void(int x,int y,bool held)> land_menu;
     std::uint64_t world_touch_epoch=0;
@@ -175,8 +185,11 @@ struct Window {
     // Mouselook (M, set_mouselook): the view from the avatar's head, its left button held, and where the head was last posed.
     bool mouselook = false, mouselook_button = false;
     std::optional<avatar::SelfHead> self_head;
+    std::optional<float> pelvis_to_foot; // metres, of the own avatar (RLV's @adjustheight)
     // The own avatar's eyes, in the renderer's space, while it is in the world: what photo mode's lens focuses on by itself.
     std::optional<DirectX::XMFLOAT3> self_eyes;
+    // RLV's overlay stops clicks on the world at this point of the view (rlv_vision.h, blocks_touch).
+    std::function<bool(int x,int y)> covered;
     // Photo mode's lens: a click in the picture waiting for the frame that finds the surface under it, and the point
     // it found, with what that point stays on (as the free camera's focus does).
     bool photo_focus_pending=false;
@@ -334,9 +347,17 @@ void finish_object_pick(Window& window)
         return;
     }
     if(std::exchange(window.commerce_highlight,false))window.renderer->clear_selection();
-    const bool selected=window.renderer->selected_object().root!=0;
+    bool selected=window.renderer->selected_object().root!=0;
     const bool right_held=std::exchange(window.object_menu_right_held,false);
     const auto press=std::exchange(window.object_menu_press,std::nullopt);
+    if(press && selected && window.note_click) {
+        const auto part=window.renderer->selected_part();window.note_click(part,press->x,press->y);
+        // Out of reach, or hands off: no menu, and nothing stays selected.
+        if(!window.rlv_world->may_reach(window.prim_id(part))) {
+            if(!window.build_mode)window.renderer->clear_selection();
+            window.object_menu_zoom.reset();window.ui->hide_object_menu();return;
+        }
+    }
     const auto zoom=press ? std::exchange(window.object_menu_zoom,std::nullopt) : std::nullopt;
     if(press && !selected && window.land_menu)window.land_menu(press->x,press->y,right_held);
     if(press && selected) {
@@ -354,6 +375,7 @@ void finish_object_pick(Window& window)
             if(window.offer_object_delete)window.offer_object_delete(window.renderer->selected_object());
             if(window.inspect_object_commerce)window.inspect_object_commerce(id);
         }
+        if(window.limit_object_menu)window.limit_object_menu(id);
     }
     window.ui->update_object_menu(selected);
 }
@@ -493,11 +515,20 @@ bool choose_camera_cursor(Window& window)
     else if(window.editor && (window.editor->dragging() || window.editor->hovering())) cursor=LoadCursor(nullptr,IDC_SIZEALL);
     else if(window.create_cursor && window.ui && window.ui->build_create_shape()) cursor=window.create_cursor;
     else if(window.renderer && window.width==window.renderer->width() && window.height==window.renderer->height() &&
-       window.renderer->hover_hud(point.x,point.y)) cursor=LoadCursor(nullptr,IDC_HAND);
+       window.renderer->hover_hud(point.x,point.y)) {
+        if(!window.rlv_world || !window.rlv_world->touch_limited() || window.rlv_world->may_touch(window.prim_id(window.renderer->hovered_hud())))cursor=LoadCursor(nullptr,IDC_HAND);
+    }
     else if(window.world_touch_epoch && !window.left_dragging && !window.right_dragging && window.renderer &&
             window.width==window.renderer->width() && window.height==window.renderer->height() &&
             (!window.ui || !window.ui->object_commerce_open())) {
-        const auto action=window.renderer->hover_world_action(point.x,point.y);
+        auto action=window.covered && window.covered(point.x,point.y) ? Renderer::WorldHover::none : window.renderer->hover_world_action(point.x,point.y);
+        // No hand over what may not be touched (RLV).
+        if(action!=Renderer::WorldHover::none && window.rlv_world && window.rlv_world->any()) {
+            const auto& hovered=window.renderer->hovered_world();const auto prim=window.prim_id(hovered.id);
+            if(!(action==Renderer::WorldHover::touch ? window.rlv_world->may_touch(prim,hovered.surface.position) :
+                 window.rlv_world->may_reach(prim,hovered.surface.position) && (action==Renderer::WorldHover::sit ? window.rlv_world->may_sit() : window.rlv_world->may_buy())))
+                action=Renderer::WorldHover::none;
+        }
         if (action==Renderer::WorldHover::commerce) cursor=window.buy_cursor;
         else if (action==Renderer::WorldHover::sit) cursor=!window.seated && window.sit_cursor ? window.sit_cursor : LoadCursor(nullptr,IDC_ARROW);
         else if (action==Renderer::WorldHover::touch) cursor=LoadCursor(nullptr,IDC_HAND);
@@ -522,6 +553,30 @@ void center_camera_mouse(Window& window)
         POINT point{window.mouse_x,window.mouse_y};ClientToScreen(window.handle,&point);SetCursorPos(point.x,point.y);
     }
 }
+// Moves the free camera, unless that would take it out of the distances RLV holds it to: it stays where it was then,
+// instead of pulling against the limit (rlv_view.h).
+template<class Move> bool move_free_camera(Window& window,Move&& move)
+{
+    if(!window.rlv || !window.rlv->distance_limited()) {move(window.free_camera);return true;}
+    auto moved=window.free_camera;move(moved);
+    if(moved.active() && !window.rlv->within(moved.eye()))return false;
+    window.free_camera=moved;return true;
+}
+// The camera's zoom, by whatever moves it now.
+void zoom_camera(Window& window,float notches)
+{
+    if(!notches)return;
+    if(window.free_camera.active()) {
+        if(!window.rlv || window.rlv->focus_allowed())move_free_camera(window,[&](FreeCamera& camera) {camera.zoom(notches);});
+        return;
+    }
+    if(window.rlv && !window.rlv->zoom_allowed(notches))return;
+    if(window.script_camera.following())window.script_camera.zoom(notches);
+    else if(window.character.active()) {
+        if(window.rlv)window.character.settings.distance*=window.rlv->take_rest_zoom();
+        window.character.zoom(notches);
+    }
+}
 void camera_mouse_motion(Window& window,LONG dx,LONG dy,CameraDrag mode)
 {
     if(!dx && !dy)return;
@@ -533,7 +588,7 @@ void camera_mouse_motion(Window& window,LONG dx,LONG dy,CameraDrag mode)
         return std::copysign(std::max(0.f,std::abs(delta)-remaining),delta);
     };
     const float x=past_slop(float(dx)/dpi,window.free_accum_x),y=past_slop(float(dy)/dpi,window.free_accum_y);
-    if(x || y) {window.agent_camera=false;window.free_camera.drag(window.camera,x,y,float(window.width)/dpi,mode);}
+    if(x || y) {window.agent_camera=false;move_free_camera(window,[&](FreeCamera& camera) {camera.drag(window.camera,x,y,float(window.width)/dpi,mode);});}
 }
 void camera_cursor_motion(Window& window,POINT cursor,CameraDrag mode)
 {
@@ -569,7 +624,7 @@ void finish_camera_pick(Window& window,const Camera& view) {
     // The answer may come with a later frame; the drag's motion is kept until it does.
     if(window.renderer->camera_focus_pending())return;
     window.free_pick_pending=false;
-    if(const auto hit=window.renderer->take_camera_focus();hit && window.free_camera.focus(view,hit->point)) {
+    if(const auto hit=window.renderer->take_camera_focus();hit && (!window.rlv || window.rlv->focus_allowed()) && window.free_camera.focus(view,hit->point)) {
         window.agent_camera=false;window.free_camera.track(hit->anchor,hit->origin);
         for(const auto& motion:window.free_pending_motion)camera_mouse_motion(window,motion.x,motion.y,motion.mode);
         if(window.free_pressed) {
@@ -620,12 +675,15 @@ void apply_camera_pads(Window& window,const Ui::CameraPads& pads,float seconds)
     window.agent_camera=false;
     const bool pan=pads.pan_x || pads.pan_y;
     const bool follow=window.character.active() && !window.free_camera.active() && !window.free_camera.returning();
-    if(follow && !pan) {
+    const bool focus=!window.rlv || window.rlv->focus_allowed();
+    if(follow && (!pan || !focus)) {
         const float sensitivity=window.character.settings.sensitivity;
         window.character.orbit(-pads.orbit_x*orbit_rate*seconds/sensitivity,pads.orbit_y*orbit_rate*seconds/sensitivity);
-        window.character.zoom(pads.zoom*zoom_rate*seconds);
+        if(window.rlv && window.rlv->distance_limited())zoom_camera(window,pads.zoom*zoom_rate*seconds);
+        else window.character.zoom(pads.zoom*zoom_rate*seconds);
         return;
     }
+    if(!focus)return;
     if(!window.free_camera.active()) {
         end_free_drag(window,false);
         const float distance=window.character.active() ? window.character.settings.distance : 5.f;
@@ -633,9 +691,11 @@ void apply_camera_pads(Window& window,const Ui::CameraPads& pads,float seconds)
         const DirectX::XMFLOAT3 point{window.camera.position.x+ahead.x*distance,window.camera.position.y+ahead.y*distance,window.camera.position.z+ahead.z*distance};
         if(!window.free_camera.focus(window.camera,point))return;
     }
-    window.free_camera.orbit(pads.orbit_x*orbit_rate*seconds,-pads.orbit_y*orbit_rate*seconds);
-    window.free_camera.pan(-pads.pan_x*pan_rate*seconds,pads.pan_y*pan_rate*seconds);
-    window.free_camera.zoom(pads.zoom*zoom_rate*seconds);
+    move_free_camera(window,[&](FreeCamera& camera) {
+        camera.orbit(pads.orbit_x*orbit_rate*seconds,-pads.orbit_y*orbit_rate*seconds);
+        camera.pan(-pads.pan_x*pan_rate*seconds,pads.pan_y*pan_rate*seconds);
+        camera.zoom(pads.zoom*zoom_rate*seconds);
+    });
 }
 // Mouselook holds the pointer, hidden, at the middle of the window; raw input turns the view.
 void hold_mouselook_cursor(Window& window)
@@ -647,6 +707,7 @@ void hold_mouselook_cursor(Window& window)
 void set_mouselook(Window& window,bool on)
 {
     if(on && (!window.character.active() || !window.raw_mouse || GetForegroundWindow()!=window.handle))return;
+    if(on && window.rlv && !window.rlv->mouselook_allowed())return;
     if(on==window.mouselook)return;
     // The camera's heading in the region (z up): where mouselook starts, and where the camera behind the avatar resumes.
     const float heading=std::atan2(-std::cos(window.camera.yaw),std::sin(window.camera.yaw));
@@ -961,6 +1022,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             window->ui_releasing_mouse=true;window->ui->cancel_input();window->ui_releasing_mouse=false;
         }
         window->left_pending=window->left_dragging=false;
+        if(window->rlv && !window->rlv->focus_allowed()) return 0;
         if(GetCapture()!=hwnd) SetCapture(hwnd);
         window->free_pressed=window->free_pick_pending=true;window->free_picked=false;
         window->free_accum_x=window->free_accum_y=0;
@@ -994,6 +1056,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             if(window->renderer && window->world_touch_epoch && !key_down(VK_MENU) && window->width==window->renderer->width() && window->height==window->renderer->height() &&
                (!window->ui || (!window->ui->build_mode() && !window->ui->texture_pipette_active() && !(window->ui->photo_aperture()>0) &&
                                 !window->ui->camera_pivot_picking() && !window->ui->object_commerce_open() && window->ui->scene_at(x,y)))) {
+                if(window->covered && window->covered(x,y))return 0;
                 window->renderer->queue_world_touch(x,y);
                 window->world_press=Window::WorldPress{++window->world_press_serial,false,std::chrono::steady_clock::now()};
             }
@@ -1074,7 +1137,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
                     if(window->ui)window->ui->show_object_menu(x,y,[window,id=hud->id] {
                         return window->attachment_detach_item ? window->attachment_detach_item(id) : std::nullopt;
                     });
-                } else {
+                    if(window->ui && window->limit_object_menu)window->limit_object_menu(hud->id);
+                } else if(!(window->covered && window->covered(x,y))) {
                     // As the previous viewer's "Allow right-click on transparent objects" (on by default).
                     window->renderer->select_object(x,y,window->ui && window->ui->right_click_transparent());
                     window->object_menu_press=POINT{x,y};window->object_menu_zoom.reset();
@@ -1089,7 +1153,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             const bool build_click=window->left_pending && window->renderer && window->ui && window->ui->build_mode() && !key_down(VK_MENU) &&
                std::abs(x-window->left_x)<4 && std::abs(y-window->left_y)<4 &&
                window->width==window->renderer->width() && window->height==window->renderer->height() && window->ui->scene_at(x,y);
-            const bool pipette_click=window->left_pending && window->renderer && window->ui && window->ui->texture_pipette_active() && !key_down(VK_MENU) &&
+            const bool covered=window->covered && window->covered(window->left_x,window->left_y);
+            const bool pipette_click=!covered && window->left_pending && window->renderer && window->ui && window->ui->texture_pipette_active() && !key_down(VK_MENU) &&
                std::abs(x-window->left_x)<4 && std::abs(y-window->left_y)<4 &&
                window->width==window->renderer->width() && window->height==window->renderer->height() && window->ui->scene_at(x,y);
             // Photo mode with its aperture open: the click puts the focus on what it lands on, and touches nothing.
@@ -1118,19 +1183,20 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
                 window->renderer->queue_world_touch(window->left_x,window->left_y,true);window->pipette_pending=std::chrono::steady_clock::now();
             }
             // The Create tool makes its shape where a click lands, once the next frame finds the surface there.
-            else if(build_click && window->ui->build_create_shape()) {
+            else if(build_click && !covered && window->ui->build_create_shape()) {
                 if(!window->free_pick_pending) {window->renderer->queue_camera_focus(window->left_x,window->left_y);window->create_pick_pending=true;}
             }
             // Select face: the click picks a face (of a world prim, or of the agent's own attachment) for the Texture tab;
             // with Shift it adds that face, or takes it away again.
             else if(build_click && window->select_hud &&
                     window->select_hud(window->left_x,window->left_y,window->ui->build_face_mode(),key_down(VK_SHIFT))) {}
+            else if(build_click && covered) {} // RLV's overlay is in the way of the world, not of a HUD
             else if(build_click && window->ui->build_face_mode()) {
                 window->renderer->queue_world_touch(window->left_x,window->left_y,true,true);
                 window->face_pick_pending=std::chrono::steady_clock::now();window->face_pick_add=key_down(VK_SHIFT);
             }
             // In build mode a click selects what it lands on (or nothing) instead of touching it.
-            else if(build_click){window->select_add=key_down(VK_SHIFT);window->renderer->select_object(window->left_x,window->left_y);}
+            else if(build_click){window->select_add=key_down(VK_SHIFT);window->build_click=POINT{window->left_x,window->left_y};window->renderer->select_object(window->left_x,window->left_y);}
             window->left_pending=window->left_dragging=false;
             window->ui_releasing_mouse=true;if(GetCapture()==hwnd)ReleaseCapture();window->ui_releasing_mouse=false;
             if(dragged)return 0;
@@ -1142,10 +1208,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             const float notches=float(GET_WHEEL_DELTA_WPARAM(wparam))/WHEEL_DELTA;
             if(window->editor && window->editor->on_hud()) window->hud_zoom_target=std::clamp(window->hud_zoom_target*std::pow(.8f,-notches),.1f,1.f);
             else {
-                window->agent_camera=false;
-                if(window->free_camera.active()) window->free_camera.zoom(notches);
-                else if(window->script_camera.following()) window->script_camera.zoom(notches);
-                else if(window->character.active()) window->character.zoom(notches);
+                window->agent_camera=false;zoom_camera(*window,notches);
             }
             return 0;
         }
@@ -1207,7 +1270,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
                         window->ui->show_object_menu(x,y,[window,id=hud->id] {
                             return window->attachment_detach_item ? window->attachment_detach_item(id) : std::nullopt;
                         },true);
-                    } else if(!window->pipette_pending && !window->face_pick_pending) {
+                    } else if(!window->pipette_pending && !window->face_pick_pending && !(window->covered && window->covered(x,y))) {
                         window->renderer->queue_world_touch(x,y,true,true);window->attachment_probe=std::chrono::steady_clock::now();
                     }
                 }
@@ -1864,6 +1927,9 @@ int main(int argc, char** argv)
             rlv::Engine rlv_engine;
             std::unique_ptr<rlv::Parts> rlv_parts;
             std::unique_ptr<rlv::ScriptRunner> rlv_runner;
+            std::optional<float> rlv_zoom;                                 // the person's camera distance, while a script's offsets are in force
+            std::shared_ptr<const environment::DayCycle> rlv_default_day;  // for a sky set by the time of day, where the land has none
+            std::unique_ptr<environment::Control> rlv_sky;                 // the Ui's stand-in for --rlv-script without an interface
             Clock::duration rlv_ahead{};
             const auto rlv_now=[&rlv_ahead] {return Clock::now()+rlv_ahead;};
             std::unique_ptr<session::Session> online;
@@ -1965,7 +2031,16 @@ int main(int argc, char** argv)
                 }
                 const auto touch=world_scene.hud_touch(*held,face,view,px,py);
                 if(!touch)return {};return HudController::Target{*held,*touch};
-            },[&](const session::Touch& touch){return online && online->touch(touch);});
+            },[&](const session::Touch& touch) {
+                if(!online)return false;
+                // A HUD that may not be touched (RLV) still takes the click, so that it does not go on to what is behind it.
+                // One held when that began is let go; the circuit passes over an end without a beginning.
+                if(touch.phase!=session::Touch::Phase::end && window.rlv_world && !window.rlv_world->may_touch(touch.object)) {
+                    if(touch.phase==session::Touch::Phase::update) {auto end=touch;end.phase=session::Touch::Phase::end;online->touch(end);}
+                    return true;
+                }
+                return online->touch(touch);
+            });
             window.attachment_detach_item=[&](SceneId id)->std::optional<session::AttachmentItem> {
                 if(!online || !locomotion_online)return {};
                 return world_scene.attachment_detach_item(id,self_id);
@@ -1978,12 +2053,12 @@ int main(int argc, char** argv)
                 if(!online || !locomotion_online || !ui)return;
                 if(const auto target=world_scene.object_commerce(id)) {
                     // Any world prim, in any region: the request goes to the prim's own region, as the reference sends it.
-                    ui->set_sit_action([&,id,pinned=*target]() -> std::optional<session::CommerceObject> {
+                    if(!window.rlv_world || window.rlv_world->may_sit_on(target->target.part.id))ui->set_sit_action([&,id,pinned=*target]() -> std::optional<session::CommerceObject> {
                         if(commerce_live(id,pinned))return pinned.target.part;
                         return {};
                     });
                     ui->inspect_object_commerce(target->target,[&,id,pinned=*target] {return commerce_live(id,pinned);});
-                    if(target->target.root.region==avatar_region)
+                    if(target->target.root.region==avatar_region && (!window.rlv_world || window.rlv_world->may_edit(target->target.part.id)))
                         ui->set_open_action([&,id,pinned=*target]() -> std::optional<Ui::OpenTarget> {
                             if(avatar_region!=pinned.target.root.region || !commerce_live(id,pinned))return {};
                             const auto edit=world_scene.edit_target(pinned.selection);if(!edit)return {};
@@ -2000,7 +2075,7 @@ int main(int argc, char** argv)
             build::ContentsController build_contents;
             // The script editor's VS Code button (script_link.h): listens from its first click.
             ScriptLink script_link;
-            struct ResetEditor {Window& window;~ResetEditor(){window.editor=nullptr;window.offer_object_delete={};window.delete_selected={};window.select_hud={};window.select_hud_part={};window.gesture_key={};window.land_menu={};}} reset_editor{window};
+            struct ResetEditor {Window& window;~ResetEditor(){window.editor=nullptr;window.offer_object_delete={};window.delete_selected={};window.select_hud={};window.select_hud_part={};window.gesture_key={};window.land_menu={};window.rlv_world=nullptr;window.note_click={};window.prim_id={};window.limit_object_menu={};window.covered={};window.rlv=nullptr;}} reset_editor{window};
             // The Build window's General tab: what the simulator has said about the selected linkset, shown as the
             // agent's rights allow, and changes sent back only where they do.
             std::map<session::Uuid,session::ObjectProperties> object_properties;
@@ -2046,7 +2121,8 @@ int main(int argc, char** argv)
                 if(const auto key=world_scene.selection_of(id)){more_selected.clear();renderer.highlight_part(*key,id);}
             };
             const auto editable_target=[&](const world::WorldScene::EditTarget& target) {
-                return target.attachment ? target.self_attachment : target.root.region==avatar_region;
+                return (target.attachment ? target.self_attachment : target.root.region==avatar_region) &&
+                       (!window.rlv_world || window.rlv_world->may_edit(target.root.id));
             };
             const auto general_input=[&](const world::WorldScene::EditTarget& target) {
                 build::GeneralInput input;
@@ -2058,8 +2134,8 @@ int main(int argc, char** argv)
                     input.person=[&,names=online->avatar_names()](const session::Uuid& id)->std::string {
                         const auto name=names ? names->get(id) : std::nullopt;
                         if(!name)return {};
-                        if(name->username.empty())return name->display;
-                        return name->display.empty() || name->display_is_default ? name->username : name->display+" ("+name->username+")";
+                        const auto real=name->username.empty() ? name->display : name->display.empty() || name->display_is_default ? name->username : name->display+" ("+name->username+")";
+                        return ui ? ui->listed_name(id,real) : real;
                     };
                 }
                 return input;
@@ -2387,7 +2463,7 @@ int main(int argc, char** argv)
                 for(auto& wait:stretch_waits) {
                     std::optional<world::WorldScene::EditTarget> target;
                     if(online && locomotion_online)target=world_scene.edit_target(wait.key);
-                    if(!target){wait.before.clear();continue;}
+                    if(!target || (window.rlv_world && !window.rlv_world->may_edit(target->root.id))){wait.before.clear();continue;}
                     for(const auto& member:target->members) {
                         const auto found=wait.before.find(member.scene);
                         if(found==wait.before.end())continue;
@@ -2717,6 +2793,7 @@ int main(int argc, char** argv)
                 if(!online || !locomotion_online || !key.root)return {};
                 auto target=world_scene.edit_target(key);
                 if(!target || target->attachment || target->root.region!=avatar_region || !build::Editor::deletable(target->flags))return {};
+                if(window.rlv_world && (!window.rlv_world->may_rez() || !window.rlv_world->may_edit(target->root.id)))return {};
                 return target;
             };
             const auto delete_object=[&](const SelectionKey& key) {
@@ -2789,7 +2866,7 @@ int main(int argc, char** argv)
                 }
                 const auto offset=session::region_offset(avatar_region,scene_origin);
                 const float x=hit.point.x-offset[0],y=-hit.point.z-offset[1];
-                return x>=0 && x<256 && y>=0 && y<256;
+                return x>=0 && x<256 && y>=0 && y<256 && (!window.rlv_world || window.rlv_world->may_rez());
             };
             // The marker shown while an object is dragged over the world: the last pick under the pointer, picked again when
             // the pointer moves (a camera pick waits for the GPU, so not every frame).
@@ -2814,7 +2891,7 @@ int main(int argc, char** argv)
                 for(const auto& id:ids) {
                     const auto found=inventory->resolve_item(id);
                     const auto item=found ? build::task_item(*found) : std::nullopt;
-                    if(!item || item->type!=session::asset_object)continue;
+                    if(!item || item->type!=session::asset_object || (rlv_parts && !rlv_parts->wardrobe.may_let_go(found->id)))continue;
                     session::TaskRequest request;request.kind=session::TaskRequest::Kind::rez_object;request.object.region=avatar_region;
                     auto& rez=request.rez;rez.item=*item;rez.ray_start=eye;rez.bypass_raycast=!target;
                     for(unsigned i=0;i<3;++i)rez.ray_end[i]=target ? point[i]+(point[i]-eye[i]) : point[i];
@@ -2879,13 +2956,14 @@ int main(int argc, char** argv)
                 if(!target || target->attachment || target->root.region!=avatar_region)return;
                 const bool take=(target->flags&(world::object_you_owner_flag|world::object_modify_flag))!=0;
                 const bool copy=(target->flags&world::object_copy_flag)!=0;
+                if(window.rlv_world && !window.rlv_world->may_reach(target->root.id))return;
                 ui->set_take_actions(take ? std::function<void()>([&,key]{take_object(key,false);}) : std::function<void()>{},
                                      copy ? std::function<void()>([&,key]{take_object(key,true);}) : std::function<void()>{});
             };
             window.delete_selected=[&] {if(!build_editor.dragging())delete_object(renderer.selected_object());};
             window.gesture_key=[&](unsigned virtual_key,bool down) {
                 const auto key=gesture::key_from_virtual(virtual_key);
-                if(key==gesture::no_key || !online || !locomotion_online)return false;
+                if(key==gesture::no_key || !online || !locomotion_online || rlv_engine.held(rlv::Behaviour::sendgesture))return false;
                 const auto mask=gesture_mask();
                 if(!down) {gesture_player.key_released(key,mask);return false;}
                 // A gesture held at its key-release wait is not started again by the same key.
@@ -2956,6 +3034,8 @@ int main(int argc, char** argv)
                         gesture_revision=active.revision;gesture_library.set_active(active.items);
                     }
                     gesture_library.update();
+                    // RLV's @sendgesture: none starts (a trigger word is then plain text), and one that plays ends here.
+                    if (rlv_engine.held(rlv::Behaviour::sendgesture)) {gesture_player.stop();gesture_play_pending.reset();}
                     if (gesture_play_pending) {
                         if (auto gesture=gesture_library.asset(*gesture_play_pending)) {gesture_player.play(std::move(gesture),false,std::chrono::steady_clock::now());gesture_play_pending.reset();}
                         else if (std::chrono::steady_clock::now()-gesture_play_since>std::chrono::seconds(20)) gesture_play_pending.reset();
@@ -3114,7 +3194,7 @@ int main(int argc, char** argv)
             const auto update_character=[&]() -> std::optional<session::AgentInput> {
                 camera_subject.reset();mouselook_frame.reset();
                 const auto now=Clock::now();
-                window.self_eyes.reset();
+                window.self_eyes.reset();if(rlv_parts) {rlv_parts->view.set_body({});rlv_parts->vision.set_places({});}
                 update_hud_touch(window,locomotion_online,std::chrono::duration<double>(now.time_since_epoch()).count());
                 const float movement_delta=std::chrono::duration<float>(now-last_character_update).count();last_character_update=now;
                 const auto* self=controller_frame ? controller_frame->find(self_id) : nullptr;
@@ -3176,6 +3256,13 @@ int main(int argc, char** argv)
                 if (self->root->description.region==avatar_region) crossing_controller=false;
                 window.character.observe(*self->root,self->animations.get());self_motion.self_grounded=window.character.grounded() ? 1. : 0.;
                 if(ui) window.character.settings.shoulder=ui->shoulder_camera();
+                if(const auto& rig=rlv_parts->view.rig();rig!=window.character.settings.rig) {
+                    // Offsets are for the usual distance; the person's zoom is back when they end.
+                    auto& settings=window.character.settings;
+                    if(!settings.rig) {rlv_zoom=settings.distance;settings.distance=CharacterController::Settings{}.distance;}
+                    else if(!rig)settings.distance=std::exchange(rlv_zoom,std::nullopt).value_or(settings.distance);
+                    settings.rig=rig;
+                }
                 LocomotionInput input;input.enabled=!world_frozen && !window.posing && !window.minimized && GetForegroundWindow()==window.handle && !(window.ui && window.ui->keyboard_captured());
                 // Keys an action has (Freeze world's F while Photo is open, a key bound to anything) do not move the avatar.
                 const auto down=[&window](int key){return polled_key(window,key);};
@@ -3199,9 +3286,22 @@ int main(int argc, char** argv)
                 const bool seated=self->root->description.parent_id!=0;window.seated=seated;
                 const auto script_controls=online->script_controls();
                 window.character.set_script_controls(script_controls.held(),script_controls.taken,window.script_camera.following() || window.script_camera.seat_camera());
+                if(window.rlv_world) {
+                    const auto held=window.rlv_world->moves();
+                    window.character.set_limits({held.no_fly,held.no_jump,held.no_temporary_run,held.no_always_run});
+                }
                 auto state=window.character.update(physical,input,seated,movement_delta);
+                if(window.away)state.controls|=session::control_away;
                 const float facing=2.f*std::atan2(state.body_rotation[2],state.body_rotation[3]);
                 world_worker.set_self_facing(self->root->description.parent_id ? std::nullopt : std::optional<float>(facing));
+                if(rlv_engine.enabled()) {
+                    // Where RLV measures the camera from.
+                    const auto rest=rlv_parts->view.camera_rest();const auto& p=physical.position;
+                    const float yaw=seated ? 2.f*std::atan2(physical.rotation[2],physical.rotation[3]) : facing,c=std::cos(yaw),s=std::sin(yaw);
+                    rlv_parts->view.set_body(rlv::View::Body{*window.self_eyes,
+                        {p[0]+c*rest[0]-s*rest[1],p[2]+window.character.settings.focus_height+rest[2],-(p[1]+s*rest[0]+c*rest[1])},{p[0],p[2],-p[1]}});
+                    rlv_parts->vision.set_places(rlv::Vision::Places{{p[0],p[2],-p[1]},*window.self_eyes});
+                }
                 // Turning in place: the reference viewer sets TURN_LEFT/RIGHT while the body is in a turn toward its facing,
                 // which is when the simulator plays its turn animations (and an animation overrider its own). Never from the
                 // angle alone: the hips hold up to 1.5 degrees off their facing, and a turn set there never ended.
@@ -3307,11 +3407,31 @@ int main(int argc, char** argv)
             };
             bool photo_roll=false; // the camera's roll is photo mode's, to be levelled when the mode is left
             float photo_focus=0;   // metres along the view to where photo mode's lens is focused now; 0 outside the mode
+            Camera drawn_camera;   // what update_view gave last
+            std::optional<DirectX::XMFLOAT3> rlv_stand_in; // --rlv-script's "avatar": where its middle is, there being none
+            // What scripts asked of the camera since the last frame, and what they no longer let it do (rlv_view.h).
+            const auto obey_rlv=[&](rlv::View& rlv) {
+                if(window.mouselook && !rlv.mouselook_allowed())set_mouselook(window,false);
+                if(window.agent_camera && !rlv.pictures_allowed())return_to_avatar(window);
+                if(rlv.take_return()) {end_free_drag(window,false);return_to_avatar(window);}
+                if(const auto mode=rlv.take_mode()) {
+                    set_mouselook(window,*mode==rlv::View::Mode::mouselook);
+                    if(*mode==rlv::View::Mode::reset) {end_free_drag(window,false);return_to_avatar(window);window.character.behind();}
+                }
+                if(const auto look=rlv.take_look()) {
+                    set_mouselook(window,false);end_free_drag(window,false);window.agent_camera=false;
+                    if(window.free_camera.look(window.camera,look->eye,look->point) && look->anchor.id)window.free_camera.track(look->anchor,look->origin);
+                }
+                // The avatar has walked away from a camera left behind.
+                if(window.free_camera.active() && !rlv.within(window.free_camera.eye(),.25f)) {end_free_drag(window,false);return_to_avatar(window);}
+            };
             const auto update_view=[&](float seconds) {
+                auto& rlv=rlv_parts->view;
+                if(rlv.camera_acts())obey_rlv(rlv);
                 if(window.mouselook) {if(GetForegroundWindow()!=window.handle)set_mouselook(window,false);else hold_mouselook_cursor(window);}
                 else if(ui) {
                     if(const auto reset=ui->take_camera_reset();reset!=Ui::CameraReset::none) {
-                        end_free_drag(window,false);return_to_avatar(window);if(reset==Ui::CameraReset::all)window.character.behind();
+                        end_free_drag(window,false);return_to_avatar(window);if(reset==Ui::CameraReset::all) {window.character.behind();rlv.release_camera();}
                     }
                     apply_camera_pads(window,ui->camera_pads(),seconds);
                 }
@@ -3319,16 +3439,20 @@ int main(int argc, char** argv)
                     window.free_camera.update_anchor(world_scene.camera_anchor(anchor));
                 if(!window.agent_camera)window.free_camera.update(window.camera,seconds);
                 auto state=update_character();
+                if(rlv_stand_in) {const auto p=*rlv_stand_in;const auto rest=rlv.camera_rest();rlv.set_body(rlv::View::Body{{p.x,p.y+.75f,p.z},{p.x+rest[0],p.y+1+rest[2],p.z-rest[1]},p});rlv_parts->vision.set_places(rlv::Vision::Places{p,{p.x,p.y+.75f,p.z}});}
                 // Photo mode's lens: its field of view, and its roll (mouselook keeps the head's own tilt).
                 // camera.set's lens while it holds the camera, then --fov.
                 window.camera.fov=window.agent_camera && window.agent_fov ? *window.agent_fov : fixed_fov ? *fixed_fov*std::numbers::pi_v<float>/180.f :
                                   ui && ui->photo_mode() ? ui->photo_fov() : view_fov ? *view_fov*std::numbers::pi_v<float>/180.f :
                                   ui ? ui->photo_fov() : default_camera_fov;
+                if(rlv_engine.enabled())window.camera.fov=rlv.view_angle(window.camera.fov,!(window.agent_camera && window.agent_fov) && !(ui && ui->photo_mode()));
+                if(rlv.camera_acts() && !window.mouselook)rlv.hold(window.camera,true);
                 if(const bool photo=ui && ui->photo_mode();(photo || photo_roll) && !window.mouselook) {
                     window.camera.roll=photo ? ui->photo_roll() : 0.f;photo_roll=photo;
                 }
                 window.camera.near_clip=window.mouselook ? .03f : .1f;
                 auto view=window.camera_smoothing.update(window.camera,seconds,window.mouselook ? 0.f : ui ? ui->camera_smoothing() : default_camera_smoothing,camera_subject);
+                if(rlv.camera_acts() && !window.mouselook)rlv.hold(view,false); // easing lags behind the avatar
                 if(state) {
                     const float sy=std::sin(view.yaw),cy=std::cos(view.yaw),sp=std::sin(view.pitch),cp=std::cos(view.pitch);
                     state->camera.position={view.position.x,-view.position.z,view.position.y};
@@ -3347,6 +3471,7 @@ int main(int argc, char** argv)
                 if(ui && ui->photo_mode() && !window.mouselook) {
                     view.yaw-=ui->photo_yaw();view.pitch=std::clamp(view.pitch+ui->photo_pitch(),-1.56f,1.56f);
                 }
+                drawn_camera=view;
                 return view;
             };
             world_scene.adaptive_streaming(adaptive);
@@ -3552,6 +3677,7 @@ int main(int argc, char** argv)
                 ui->set_parcel_music(parcel_music);
                 ui->set_gesture_chat({
                     [&](const std::string& line) -> std::optional<std::string> {
+                        if(rlv_engine.held(rlv::Behaviour::sendgesture))return std::nullopt;
                         auto triggered=gesture::trigger_text(gesture_library.active(),line,gesture_random);
                         if(!triggered)return std::nullopt;
                         gesture_player.play(std::move(triggered->gesture),false,std::chrono::steady_clock::now());
@@ -3559,10 +3685,11 @@ int main(int argc, char** argv)
                     },
                     [&](const std::string& typed) {
                         std::vector<std::pair<std::string,std::string>> rows;
+                        if(rlv_engine.held(rlv::Behaviour::sendgesture))return rows;
                         for(auto& row:gesture::suggest(gesture_library.active(),typed,8))rows.emplace_back(std::move(row.trigger),std::move(row.replace));
                         return rows;
                     },
-                    [&](const std::string& typed){return gesture::complete(gesture_library.active(),typed);},
+                    [&](const std::string& typed) -> std::optional<std::string> {if(rlv_engine.held(rlv::Behaviour::sendgesture))return std::nullopt;return gesture::complete(gesture_library.active(),typed);},
                     [&](const std::string& item) {
                         const auto id=session::parse_uuid(item);return id && gesture_library.is_active(*id);
                     },
@@ -3585,7 +3712,7 @@ int main(int argc, char** argv)
                     },
                     [&](const std::string& asset) {
                         const auto id=session::parse_uuid(asset);
-                        if(!online || !id || *id==session::Uuid{})return false;
+                        if(!online || !id || *id==session::Uuid{} || rlv_engine.held(rlv::Behaviour::sendgesture))return false;
                         gesture_play_pending=*id;gesture_play_since=std::chrono::steady_clock::now();
                         return true;
                     }});
@@ -3829,6 +3956,8 @@ int main(int argc, char** argv)
                 // One pass over what is worn, however many are asked about.
                 for(const auto& object:self->attachments)
                     if(const auto at=std::lower_bound(ids.begin(),ids.end(),object->description.global_id);at!=ids.end() && *at==object->description.global_id)out[std::size_t(at-ids.begin())]=rlv::Presence::worn;
+                // A locked attachment that is being put back on is not gone.
+                if(rlv_parts)for(std::size_t i=0;i<ids.size();++i)if(out[i]==rlv::Presence::absent && rlv_parts->wardrobe.returning(ids[i]))out[i]=rlv::Presence::unknown;
                 return out;
             };
             rlv_host.root=[&](const session::Uuid& id) {
@@ -3846,6 +3975,12 @@ int main(int argc, char** argv)
                 return root!=session::Uuid{} ? root : id;
             };
             rlv_host.worn=[&](const session::Uuid& id) {return rlv_worn(id)!=nullptr;};
+            rlv_host.distance=[&](const session::Uuid& id) {
+                const auto* self=rlv_self();const auto* other=self ? controller_frame->find(id) : nullptr;
+                if(!other || !other->pose || !self->pose)return std::numeric_limits<double>::infinity();
+                double sum=0;for(unsigned i=0;i<3;++i) {const double d=double(other->pose->position[i])-self->pose->position[i];sum+=d*d;}
+                return std::sqrt(sum);
+            };
             rlv_host.viewer_version=[] {return std::string(version_text());};
             if(rlv_log)rlv_host.log=[](const std::string& line) {std::cout << "RLV " << line << std::endl;};
             rlv_engine.set_host(rlv_host);
@@ -3855,20 +3990,150 @@ int main(int argc, char** argv)
                 const auto the_agent=[&] {return self_id;};
                 // rlv_wardrobe.h
                 access.wardrobe.session=the_session;access.wardrobe.agent=the_agent;
+                access.wardrobe.manager=[&]() -> InventoryManager* {return ui ? &ui->wearing() : nullptr;};
+                access.wardrobe.attachments=[&]() -> std::optional<std::vector<rlv::Wardrobe::Attached>> {
+                    const auto* self=rlv_self();if(!self || !online)return std::nullopt;
+                    std::vector<rlv::Wardrobe::Attached> out;
+                    for(const auto& object:self->attachments)if(const auto& d=object->description;d.parent_id==self->root->description.local_id) {
+                        const auto item=d.attachment_item.value_or(session::Uuid{});
+                        out.push_back({d.global_id,item==session::Uuid{} ? std::string() : session::inventory_uuid(item),std::uint8_t(avatar::attachment_selector(object->state))});
+                    }
+                    return out;
+                };
+                access.wardrobe.gesture=[&](const std::string& item,const std::string& asset,bool on) {
+                    // As the Inventory window's Activate and Deactivate.
+                    const auto id=session::parse_uuid(item),asset_id=session::parse_uuid(asset);
+                    if(!online || !id || gesture_library.is_active(*id)==on)return;
+                    if(!on) {if(online->deactivate_gestures({*id}))gesture_library.deactivate(*id);}
+                    else if(asset_id && *asset_id!=session::Uuid{} && online->activate_gesture(*id,*asset_id))gesture_library.activate(*id,*asset_id);
+                };
+                access.wardrobe.stand_in=[&]() -> std::optional<rlv::Wardrobe::StandIn> {
+                    if(online || !rlv_runner)return std::nullopt;
+                    return rlv::Wardrobe::StandIn{rlv_runner->shared_tree(),&rlv_runner->outfit(),[&](std::string_view item,bool on,std::uint8_t place) {rlv_runner->change(item,on,place);},
+                                                  [&](std::string_view item,bool on) {rlv_runner->gesture(item,on);}};
+                };
                 // rlv_world.h
                 access.world.session=the_session;access.world.agent=the_agent;
+                access.world.thing=[&](const session::Uuid& id) -> std::optional<rlv::WorldActions::Thing> {
+                    rlv::WorldActions::Thing thing;
+                    if(const auto drawn=world_scene.prim_place(id)) {
+                        thing.root=drawn->root;thing.wearer=drawn->wearer;thing.hud=drawn->hud;thing.position=drawn->position;thing.part=drawn->part;
+                        return thing;
+                    }
+                    // What the agent wears is known whether or not it is drawn.
+                    const auto* worn=rlv_worn(id);if(!worn)return {};
+                    thing.root=rlv_engine.host().root(id);thing.wearer=self_id;
+                    const auto* root=rlv_worn(thing.root);const auto point=root ? avatar::attachment_selector(root->description.state) : 0u;
+                    thing.hud=point>=31 && point<=38;thing.part={worn->description.region,worn->description.local_id,id};
+                    return thing;
+                };
+                access.world.roots=[&](std::uint64_t region,std::span<const std::uint32_t> locals) {
+                    std::vector<session::Uuid> out;
+                    for(const auto& key:world_scene.local_selections(region,locals))if(const auto object=world_scene.prim_object(key.root);object.id!=session::Uuid{})out.push_back(object.id);
+                    return out;
+                };
+                access.world.place=[&]() -> std::optional<rlv::WorldActions::Place> {
+                    const auto* self=rlv_self();if(!self || !self->pose || !online || !locomotion_online || crossing_controller)return {};
+                    const auto& root=self->root->description;
+                    rlv::WorldActions::Place place;place.region=root.region;place.at={self->pose->position[0],self->pose->position[1],self->pose->position[2]};
+                    const auto offset=session::region_offset(root.region,scene_origin);
+                    for(unsigned i=0;i<3;++i)place.local[i]=place.at[i]-offset[i];
+                    place.self={root.region,root.local_id,root.global_id};
+                    if(root.parent_id) {place.seated=true;place.seat=world_scene.prim_object(self->root->parent).id;}
+                    else place.seated=online->ground_sitting();
+                    return place;
+                };
+                access.world.face=[&](float yaw) {window.character.face(yaw);};
+                access.world.fly=[&](bool on) {window.character.set_flying(on);};
+                access.world.pelvis_to_foot=[&] {return window.pelvis_to_foot;};
+                access.world.idle=[&,moved=Clock::now()]() mutable {
+                    // The person's last key or mouse move in the viewer. Asked each frame while it matters, and never before.
+                    LASTINPUTINFO last{sizeof(LASTINPUTINFO)};
+                    if(GetForegroundWindow()==window.handle && GetLastInputInfo(&last))moved=std::max(moved,Clock::now()-std::chrono::milliseconds(GetTickCount()-last.dwTime));
+                    return std::chrono::duration<double>(Clock::now()-moved).count();
+                };
+                access.world.away=[&](bool on) {
+                    window.away=on;
+                    static const auto pose=*session::parse_uuid("fd037134-85d4-f241-72c6-4f42164fedee"); // the stock "away" animation
+                    if(online) {if(on)online->start_animation(pose);else online->finish_animation(pose);}
+                };
+                access.world.stop_building=[&] {if(ui)ui->set_build_mode(false);};
                 // rlv_names.h
                 access.names.session=the_session;access.names.agent=the_agent;
                 // rlv_view.h
                 access.view.session=the_session;access.view.agent=the_agent;
+                access.view.camera=[&] {return drawn_camera;};
+                access.view.aspect=[&] {return window.height ? float(window.width)/float(window.height) : 0.f;};
+                access.view.place=[&](const session::Vec3& p) -> std::optional<rlv::View::Point> {
+                    const auto offset=session::region_offset(avatar_region,scene_origin);
+                    return rlv::View::Point{p[0]+offset[0],p[2],-(p[1]+offset[1])};
+                };
+                access.view.target=[&](const session::Uuid& id) -> std::optional<rlv::View::Target> {
+                    if(id==self_id && window.self_eyes)return rlv::View::Target{*window.self_eyes,2};
+                    if(const auto* other=controller_frame && !controller_frame->failed ? controller_frame->find(id) : nullptr;other && other->root && other->pose) {
+                        const auto p=(other->motion.valid ? avatar::evaluate_root(other->motion,root_target,avatar_target) : *other->pose).position;
+                        return rlv::View::Target{{p[0],p[2]+.75f,-p[1]},2};
+                    }
+                    if(const auto frame=world_scene.prim_frame(id))return rlv::View::Target{frame->center,frame->radius,frame->anchor,frame->origin};
+                    return std::nullopt;
+                };
+                access.view.male=[&]() -> std::optional<bool> {
+                    const auto* self=rlv_self();
+                    if(!self || !self->appearance || !avatar_definition)return std::nullopt;
+                    return avatar::shape_male(*avatar_definition,self->appearance->parameters);
+                };
+                access.view.sky=[&] {return ui ? &ui->environment() : rlv_sky.get();};
+                access.view.day=[&]() -> std::shared_ptr<const environment::DayCycle> {
+                    const auto land=environment_reply ? environment_reply : online ? online->region_environment().value : nullptr;
+                    return land ? std::shared_ptr<const environment::DayCycle>(land,&land->day) : rlv_default_day;
+                };
+                // rlv_vision.h
+                access.vision.now=rlv_now;
+                access.vision.link=[&](const session::Uuid& id) -> unsigned {
+                    if(const auto* object=rlv_worn(id)) {
+                        // In the order they came, as link_order has it for the world.
+                        unsigned place=1;
+                        for(const auto& other:rlv_self()->attachments) {if(other.get()==object)break;place+=other->description.parent_id==object->description.parent_id;}
+                        return place;
+                    }
+                    const auto key=world_scene.object_selection(id);const auto frame=key ? world_scene.prim_frame(id) : std::nullopt;if(!frame)return 1;
+                    const auto order=world_scene.link_order(*key);
+                    return unsigned(std::ranges::find(order,frame->anchor.id)-order.begin());
+                };
+                access.vision.squares=[&] {return rlv_parts->view.resolution_divisor();};
                 rlv_parts=std::make_unique<rlv::Parts>(rlv_engine,std::move(access));
+                window.covered=[&](int x,int y) {
+                    return rlv_engine.any() && window.width && window.height && rlv_parts->vision.blocks_touch((float(x)+.5f)/float(window.width),(float(y)+.5f)/float(window.height));
+                };
+                window.rlv=&rlv_parts->view;
+                window.prim_id=[&](SceneId id) {return world_scene.prim_object(id).id;};
+                window.note_click=[&](SceneId part,int x,int y) {
+                    const auto id=window.prim_id(part);const auto view=renderer.drawn_camera();
+                    if(id==session::Uuid{} || !rlv_engine.any())return;
+                    std::optional<session::Vec3> at;
+                    if(view)if(const auto beyond=camera_surface(*view,x,y,.5f,renderer.width(),renderer.height())) {
+                        using namespace DirectX;
+                        XMFLOAT3 toward;XMStoreFloat3(&toward,XMVector3Normalize(XMLoadFloat3(&*beyond)-XMLoadFloat3(&view->position)));
+                        at=world_scene.prim_hit(part,view->position,toward);
+                    }
+                    // A menu from a list was not opened by a click on the object: its own place counts.
+                    if(!at)if(const auto prim=world_scene.prim_place(id))at=prim->position;
+                    if(at)rlv_parts->world.clicked(id,*at);
+                };
+                window.limit_object_menu=[&](SceneId part) {if(ui)ui->allow_object_edit(rlv_parts->world.may_build() && rlv_parts->world.may_edit(window.prim_id(part)));};
+                window.rlv_world=&rlv_parts->world;
             }
-            if(ui)ui->set_rlv(&rlv_engine,rlv_parts.get(),{[&] {return rlv_self() && !crossing_controller;},rlv_now});
+            if(ui)ui->set_rlv(&rlv_engine,rlv_parts.get(),{[&] {return rlv_self() && !crossing_controller;},rlv_now,[&](const session::Uuid& id) {
+                if(rlv_worn(id))return false;
+                const auto key=world_scene.object_selection(id);const auto target=key ? world_scene.edit_target(*key) : std::nullopt;
+                return target && !target->attachment && (target->flags&world::object_you_owner_flag);
+            }});
             // Commands without a login (--rlv-script, the pipe's rlv.command). Never made while there is a session: nothing can
             // pass for an object of a person who is logged in.
             const auto rlv_offline=[&]() -> rlv::ScriptRunner* {
                 if(online)return nullptr;
                 if(!rlv_runner) {
+                    if(!ui) {rlv_sky=std::make_unique<environment::Control>();if(environment_local)rlv_sky->set_local(*environment_local,false);}
                     // Switched and reset as Ui::apply_rlv and Ui::reset_rlv do it, the parts with the engine.
                     const auto enable=[&](bool on) {
                         if(ui)ui->hold_rlv(on);
@@ -3876,7 +4141,16 @@ int main(int argc, char** argv)
                     };
                     rlv_runner=std::make_unique<rlv::ScriptRunner>(rlv_engine,rlv_host,rlv::ScriptRunner::Viewer{[&](Clock::duration pass) {
                         rlv_ahead+=pass;const auto now=rlv_now();rlv_engine.update(now);rlv_parts->update(now);
-                    },enable,[&] {rlv_engine.reset();rlv_parts->reset();}});
+                    },enable,[&] {rlv_engine.reset();rlv_parts->reset();},[&](std::string_view directive,std::string_view rest) -> std::optional<std::string> {
+                        if(directive=="vision")return rlv_parts->vision.describe();
+                        if(directive=="avatar") {
+                            const auto at=rlv::vector(rest);if(!at)return std::nullopt;
+                            rlv_stand_in=DirectX::XMFLOAT3{(*at)[0],(*at)[2],-(*at)[1]};return "";
+                        }
+                        if(auto told=rlv_parts->names.offline(directive,rest,[&](std::string_view name) {return rlv_runner->object(name);}))return told;
+                        if(auto told=rlv_parts->wardrobe.offline(directive,rest,[&](std::string_view name) {return rlv_runner->object(name);}))return told;
+                        return rlv_parts->world.offline(directive,rest,[&](std::string_view name) {return rlv_runner->object(name);});
+                    }});
                     enable(true);
                     rlv_engine.set_ready(true);rlv_engine.set_presence_paused(false);
                 }
@@ -3930,6 +4204,8 @@ int main(int argc, char** argv)
                 json out{{"state",ui ? state_names[unsigned(ui->session_state())] : "offline"},{"online",online && locomotion_online}};
                 if(ui && ui->session_failure()!=session::Failure::none)out["failure"]=failure_names[unsigned(ui->session_failure())];
                 if(ui && !ui->session_account().empty() && ui->session_state()!=session::State::offline)out["account"]=ui->session_account();
+                // Hidden from the person (RLV), so from whoever drives the viewer for them.
+                if(ui && ui->place_hidden())return out;
                 if(ui && !ui->region_name().empty())out["region"]=ui->region_name();
                 if(ui && locomotion_online)if(const auto p=ui->region_position())out["position"]={(*p)[0],(*p)[1],(*p)[2]};
                 return out;
@@ -4002,6 +4278,7 @@ int main(int argc, char** argv)
             });
             agent.handle("camera.get",[&](const json&) {return AgentReply{agent_camera()};});
             agent.handle("camera.set",[&](const json& params) {
+                if(!rlv_parts->view.pictures_allowed())throw AgentError("refused",std::string(session::gate_refusal));
                 if(!params.contains("position"))throw AgentError("invalid","position is required: [x, y, z] in region metres, z up");
                 const auto position=agent_vector3(params["position"],"position");
                 std::optional<std::array<float,3>> forward;
@@ -4122,6 +4399,8 @@ int main(int argc, char** argv)
                     }
                     const auto* setting=agent_setting(key);
                     if(!setting)throw AgentError("not_found","No setting "+key+"; settings_list names them");
+                    if(!rlv_parts->view.sky_allowed() && (key=="graphics.time_of_day" || key=="graphics.day_position" || key=="graphics.sun_heading" || key=="graphics.sun_elevation"))
+                        throw AgentError("refused",std::string(session::gate_refusal));
                     if(persist && !setting->saved)throw AgentError("refused",key+" is not kept in the preferences; set it without persist");
                     try {setting->set(preview,value);} catch(const std::invalid_argument& e) {throw AgentError("invalid",e.what());}
                     changes.emplace_back(setting,value);
@@ -4586,12 +4865,14 @@ int main(int argc, char** argv)
             };
             const auto default_day=lighting::load_default_day(PRISM_DEFAULT_DAY);
             if (!default_day) std::cout << "Default day did not load; time of day presets move only the light\n";
+            rlv_default_day=default_day;
             const auto frame_environment=[&](std::optional<lighting::Preset> preset) {
                 sky_images={};cloud_sky.reset();region_water.reset();
+                bool scripted=false; // the sky is a script's (RLV): the person's own time and sun do not turn it
                 const auto drawn=[&](const environment::Sky& given) {
                     // graphics.sun_heading and sun_elevation hold the sun where a test wants it, whatever the sky.
                     auto sky=given;
-                    if(graphics.sun_heading && graphics.sun_elevation)sky.sun_rotation=compass_sun(*graphics.sun_heading,*graphics.sun_elevation);
+                    if(graphics.sun_heading && graphics.sun_elevation && !scripted)sky.sun_rotation=compass_sun(*graphics.sun_heading,*graphics.sun_elevation);
                     // Cloud textures only while clouds are drawn, so turning them off fetches nothing more.
                     const bool cloudy=graphics.clouds.mode!=CloudMode::off;
                     sky_images={sky.textures.sun,sky.textures.moon,sky.textures.bloom,cloudy ? sky.textures.cloud : session::Uuid{},cloudy ? sky.next.cloud : session::Uuid{}};cloud_sky=sky;
@@ -4610,15 +4891,16 @@ int main(int argc, char** argv)
                         water->scale_above,water->scale_below,water->blur_multiplier,water->normal_scale,water->wave1_direction,water->wave2_direction};
                 };
                 using Source=environment::Shown::Source;
-                auto* const control=ui ? &ui->environment() : nullptr;
+                auto* const control=ui ? &ui->environment() : rlv_sky.get();
                 const auto report=[&](Source source,std::string_view name,std::optional<float> position,std::int32_t length,std::int32_t offset) {
                     if (!control) return;
                     shown_report.source=source;shown_report.name.assign(name);shown_report.sky=shown_sky;shown_report.water=shown_water;
-                    shown_report.day_position=position;shown_report.day_length=length;shown_report.day_offset=offset;
+                    shown_report.day_position=position;shown_report.day_length=length;shown_report.day_offset=offset;shown_report.layer=layer_key;
                     control->set_shown(shown_report);
                 };
                 // The edit layer, else the local one (with no interface, --environment-local's).
                 const environment::Layer* const layer=control ? control->active() : environment_local ? &*environment_local : nullptr;
+                scripted=control && layer && control->scripted() && layer==&*control->scripted();
                 // The layers going this frame: a region or parcel change made under them blends in over their release
                 // transition, not its own 5 s.
                 bool released=false;
@@ -4634,16 +4916,16 @@ int main(int argc, char** argv)
                     std::optional<environment::Sky> sky;std::optional<environment::Water> water;std::optional<float> position;
                     if (layer->day) {
                         const double now=world_frozen ? frozen_day : std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-                        position=layer->position ? *layer->position : graphics.day_position ? *graphics.day_position :
-                            day_position_override ? *day_position_override : environment::day_position(now,layer->day_length,layer->day_offset);
-                        if(ui)ui->follow_day_position(*position);
+                        position=layer->position ? *layer->position : graphics.day_position && !scripted ? *graphics.day_position :
+                            day_position_override && !scripted ? *day_position_override : environment::day_position(now,layer->day_length,layer->day_offset);
+                        if(ui && !scripted)ui->follow_day_position(*position);
                         sky=environment::sample_sky(*layer->day,*position,1);water=environment::sample_water(*layer->day,*position);
                     } else {
                         if (layer->sky) sky=*layer->sky;
                         if (layer->water) water=*layer->water;
                     }
                     settle(sky,water);
-                    report(control && control->edit() && layer==&*control->edit() ? Source::edit : Source::local,layer->name,position,
+                    report(scripted ? Source::script : control && control->edit() && layer==&*control->edit() ? Source::edit : Source::local,layer->name,position,
                         layer->day ? layer->day_length : 0,layer->day ? layer->day_offset : 0);
                     return sky ? drawn(*sky) : lighting::midday_environment();
                 }
@@ -4796,6 +5078,16 @@ int main(int argc, char** argv)
                     if (ui) ui->reset_frame_stats();
                     check(!frame_limit,"bounded capture was minimized");
                     if (ui) ui->service_session();
+                    // What scripts put on and take off goes on while nobody looks.
+                    if (ui && online && rlv_engine.enabled()) {
+                        const auto* self=controller_frame ? controller_frame->find(self_id) : nullptr;
+                        std::set<std::string> worn;std::map<std::string,unsigned> points;
+                        if (self && self->root) for (const auto& attachment:self->attachments)
+                            if (attachment && attachment->description.parent_id==self->root->description.local_id && attachment->description.attachment_item)
+                                {const auto id=session::inventory_uuid(*attachment->description.attachment_item);worn.insert(id);points[id]=avatar::attachment_selector(attachment->state);}
+                        ui->set_attached_items(std::move(worn),self && self->root && !controller_frame->failed,std::move(points));
+                        ui->update_wearing();
+                    }
                     if (ui && ui->take_close()) { save_window_state(window); PostQuitMessage(0); }
                     feed_replay(fixed_tick ? double(frame)/60. : std::chrono::duration<double>(Clock::now()-start).count());
                     const bool was_live = world_scene.active();
@@ -4803,7 +5095,7 @@ int main(int argc, char** argv)
                     if(!overlapped_frame)begin_avatars(assets);
                     sync_bake_previews();sync_local_textures();world_scene.update(world_worker,renderer,window.camera,assets);scene_ahead=false;
                     const auto& avatar_frame=overlapped_frame ? *overlapped_frame : avatars.finish(observe_avatars,true);
-                    const auto head=avatar_frame.head_drops.find(self_id);window.self_head=avatar_frame.self_head;
+                    const auto head=avatar_frame.head_drops.find(self_id);window.self_head=avatar_frame.self_head;window.pelvis_to_foot=avatar_frame.self_pelvis_to_foot;
                     pose_studio.update(avatar_frame.self_skeleton);window.posing=pose_studio.active();if(ui)ui->update_pose_studio();
                     if(const auto& p=avatar_frame.preview_progress;ui)ui->set_animation_progress(p ? std::optional{p->phase} : std::nullopt,p ? p->duration : 0.f,p ? p->keys : nullptr);
                     window.character.settings.head_drop=head==avatar_frame.head_drops.end() ? 0.f : head->second;
@@ -4876,7 +5168,7 @@ int main(int argc, char** argv)
                     app_metrics.world_update_ms=elapsed_ms(phase_start);phase_start=stamp();
                     app_metrics.scene_changes_held=world_scene.membership_held();
                     const auto& avatar_frame=overlapped_frame ? *overlapped_frame : avatars.finish(observe_avatars,true);
-                    const auto head=avatar_frame.head_drops.find(self_id);window.self_head=avatar_frame.self_head;
+                    const auto head=avatar_frame.head_drops.find(self_id);window.self_head=avatar_frame.self_head;window.pelvis_to_foot=avatar_frame.self_pelvis_to_foot;
                     pose_studio.update(avatar_frame.self_skeleton);window.posing=pose_studio.active();if(ui)ui->update_pose_studio();
                     if(const auto& p=avatar_frame.preview_progress;ui)ui->set_animation_progress(p ? std::optional{p->phase} : std::nullopt,p ? p->duration : 0.f,p ? p->keys : nullptr);
                     window.character.settings.head_drop=head==avatar_frame.head_drops.end() ? 0.f : head->second;
@@ -4959,9 +5251,12 @@ int main(int argc, char** argv)
                     ui->set_look_targets(avatar_frame.look_targets,camera,self_id);
                     ui->set_crosshair(window.mouselook);
                     // Mouselook looks from under the player's own nameplate: it is left out.
-                    if(window.mouselook) {
+                    // So are those RLV's @camdraw... hides, and hover text below.
+                    const bool dark=rlv_parts->vision.limits_sight();
+                    if(window.mouselook || dark) {
                         std::vector<avatar::NameplateAnchor> others;
-                        for(const auto& anchor:avatar_frame.nameplates)if(anchor.id!=self_id)others.push_back(anchor);
+                        for(const auto& anchor:avatar_frame.nameplates)if(!(window.mouselook && anchor.id==self_id) &&
+                            !(dark && anchor.id!=self_id && rlv_parts->vision.beyond_sight({anchor.position.x,anchor.position.z,-anchor.position.y})))others.push_back(anchor);
                         ui->set_nameplates(others,camera,window.width,window.height,self_id);
                     } else ui->set_nameplates(avatar_frame.nameplates,camera,window.width,window.height,self_id);
                     ui->set_radar(avatar_frame.nameplates,camera,self_id,typing_avatars);
@@ -4976,9 +5271,10 @@ int main(int argc, char** argv)
                     // nameplate's anchor; the anchors are region axes, z up, the camera's y up).
                     if(window.zoom_avatar) {
                         const auto wanted=*std::exchange(window.zoom_avatar,std::nullopt);
-                        for(const auto& anchor:avatar_frame.nameplates)if(anchor.id==wanted) {
+                        for(const auto& anchor:avatar_frame.nameplates)if(anchor.id==wanted && rlv_parts->view.focus_allowed()) {
                             const DirectX::XMFLOAT3 head{anchor.position.x,anchor.position.z-.5f,-anchor.position.y};
-                            if(window.free_camera.approach(window.camera,head,2.5f))window.agent_camera=false;
+                            bool near_it=false;
+                            if(move_free_camera(window,[&](FreeCamera& free) {near_it=free.approach(window.camera,head,2.5f);}) && near_it)window.agent_camera=false;
                             break;
                         }
                     }
@@ -4986,7 +5282,9 @@ int main(int argc, char** argv)
                     // and follows its root if it moves.
                     if(window.zoom_object) {
                         const auto key=*std::exchange(window.zoom_object,std::nullopt);
-                        if(const auto frame=world_scene.object_frame(key);frame && window.free_camera.approach(window.camera,frame->center,std::max(frame->radius*2.5f,1.5f))) {
+                        const auto frame=rlv_parts->view.focus_allowed() ? world_scene.object_frame(key) : std::nullopt;
+                        bool near_it=false;
+                        if(frame && move_free_camera(window,[&](FreeCamera& free) {near_it=free.approach(window.camera,frame->center,std::max(frame->radius*2.5f,1.5f));}) && near_it) {
                             window.agent_camera=false;
                             if(frame->anchor.id)window.free_camera.track(frame->anchor,frame->origin);
                         }
@@ -4996,6 +5294,9 @@ int main(int argc, char** argv)
                         const auto hover_start=stamp();
                         const auto hover_texts=world_worker.hover_texts();
                         world_scene.place_hover_texts(*hover_texts,hover_text_placements);
+                        if(rlv_parts->vision.limits_sight())std::erase_if(hover_text_placements,[&](const world::HoverTextPlacement& text) {
+                            return !text.hud && rlv_parts->vision.beyond_sight({text.position[0],text.position[1],text.position[2]});
+                        });
                         ui->set_hover_texts(hover_text_placements,camera,renderer.hud_view(),window.width,window.height);
                         app_metrics.app_hover_ms=elapsed_ms(hover_start);
                     }
@@ -5071,6 +5372,14 @@ int main(int argc, char** argv)
                                 } else if(more_selected.size()<255)more_selected.push_back(last_selected);
                             } else more_selected.clear();
                             window.select_add=false;
+                            if(const auto click=std::exchange(window.build_click,std::nullopt);click && now.key.root && window.note_click)
+                                window.note_click(renderer.selected_part() ? renderer.selected_part() : now.key.root,click->x,click->y);
+                        }
+                        // What may not be edited (RLV) does not stay selected in build mode, from the frame that is so.
+                        if(window.rlv_world && window.rlv_world->any() && ui && ui->build_mode()) {
+                            const auto barred=[&](const SelectionKey& key,SceneId part) {return !window.rlv_world->may_edit(window.prim_id(part ? part : key.root));};
+                            if(const auto key=renderer.selected_object();key.root && barred(key,renderer.selected_part()))renderer.clear_selection();
+                            std::erase_if(more_selected,[&](const Renderer::Selected& s){return barred(s.key,s.part);});
                         }
                         last_selected={renderer.selected_object(),parts ? renderer.selected_part() : 0};
                         if(!ui || !ui->build_mode() || !last_selected.key.root)more_selected.clear();
@@ -5435,7 +5744,7 @@ int main(int argc, char** argv)
                 const FrameLighting scene_lighting{frame_environment(graphics.time_of_day),scene_lights,scene_probes,world_scene.epoch(),world_scene.active(),world_scene.static_scene_revision(),graphics.automatic_exposure,graphics.reflection_probes,water_level,graphics.water,graphics.temporal_aa || graphics.resolution_scaling || graphics.dlss,graphics.taa_sharpen,graphics.bloom,graphics.ambient_occlusion,graphics.shadows.contact,
                     graphics.skin,graphics.volumetric_fog,sky_handles(sky_textures.update(sky_images,renderer,assets)),
                     probe_refresh_hold,frame_clouds(elapsed),
-                    graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) && !(ui && ui->photo_full_resolution()) ? graphics.resolution_scale : 1.f,graphics.screen_gi,graphics.screen_reflections,graphics.rez,water_wakes,graphics.depth_of_field,region_water,graphics.hair,graphics.motion_blur};
+                    graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) && !(ui && ui->photo_full_resolution()) ? graphics.resolution_scale : 1.f,graphics.screen_gi,graphics.screen_reflections,graphics.rez,water_wakes,graphics.depth_of_field,region_water,graphics.hair,graphics.motion_blur,rlv_parts->vision.frame(camera.position,renderer,assets)};
                 app_metrics.app_lighting_ms=elapsed_ms(lighting_start);
                 if (profile) {
                     const auto collect_start=stamp();
@@ -5534,7 +5843,9 @@ int main(int argc, char** argv)
                     renderer.set_depth_of_field(0,0);
                     renderer.set_photo_grade({});
                 }
-                renderer.set_show_transparent(show_transparent || (ui && ui->show_transparent()));
+                const bool see_through=!rlv_parts->vision.forbids_transparent();
+                if(!see_through && ui)ui->hide_transparent();
+                renderer.set_show_transparent(see_through && (show_transparent || (ui && ui->show_transparent())));
                 if(ui)ui->set_preparing(renderer.pipeline_progress());
                 std::vector<std::uint8_t> pixels;
                 const auto draw_frame=[&] {
@@ -5710,6 +6021,7 @@ int main(int argc, char** argv)
                                 if(live && (live->id!=expected || live->owner!=owner))live.reset();
                                 return live;
                             },true);
+                            if(window.limit_object_menu)window.limit_object_menu(pick->id);
                             ui->update_object_menu(true);
                         }
                     } else if(Clock::now()-*window.attachment_probe>std::chrono::milliseconds(750)) window.attachment_probe.reset();
@@ -5720,13 +6032,13 @@ int main(int argc, char** argv)
                     const bool buy=commerce && commerce->target.click_action==session::click_buy;
                     const bool pay=commerce && commerce->target.click_action==session::click_pay && commerce->target.takes_money;
                     if(ui && (buy || pay)) {
-                        ui->open_object_commerce(buy ? session::CommerceKind::buy : session::CommerceKind::pay,
+                        if(!window.rlv_world || (window.rlv_world->may_buy() && window.rlv_world->may_reach(commerce->target.part.id,pick->surface.position)))ui->open_object_commerce(buy ? session::CommerceKind::buy : session::CommerceKind::pay,
                             commerce->target,[&,part=pick->id,pinned=*commerce] {return commerce_live(part,pinned);});
                         if(ui->object_commerce_open()) {
                             renderer.highlight_object(commerce->selection);
                             window.commerce_highlight=true;
                         }
-                    } else if(auto touch=world_scene.world_touch(pick->id,pick->identity,pick->surface)) {
+                    } else if(auto touch=buy || pay ? std::optional<session::Touch>{} : world_scene.world_touch(pick->id,pick->identity,pick->surface)) {
                         // Still pressed: the touch begins now and the release ends it. Released already: a whole click.
                         const bool held=window.world_press && !window.world_press->released;
                         if(held) {
@@ -5742,7 +6054,9 @@ int main(int argc, char** argv)
                     // after its last word, so a held one is renewed every 100 ms.
                     const bool down=GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON)<0 || window.test_camera_capture;
                     const auto& press=window.world_press;
-                    if(!online || !press || press->serial!=world_touch_held->serial || press->released || !down) {
+                    const auto& holding=world_touch_held->touch;
+                    if(!online || !press || press->serial!=world_touch_held->serial || press->released || !down ||
+                       (window.rlv_world && !window.rlv_world->may_touch(holding.object,holding.surface.position))) {
                         auto end=world_touch_held->touch;end.phase=session::Touch::Phase::end;
                         if(online)online->touch(end);
                         world_touch_held.reset();
@@ -6032,7 +6346,7 @@ int main(int argc, char** argv)
                           << ",\"failed\":" << int(world.failed || world.assets.failed || texture_stats.failed || material_stats.failed || legacy_stats.failed || world_scene.failed()) << "}\n";
             }
             end_free_drag(window,false);window.attachment_detach_item={};window.inspect_object_commerce={};
-            window.renderer=nullptr;window.ui = nullptr;
+            window.renderer=nullptr;window.ui = nullptr;window.rlv=nullptr;
         }
         DestroyWindow(window.handle);
         return 0;

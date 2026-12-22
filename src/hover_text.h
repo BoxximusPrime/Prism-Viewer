@@ -18,6 +18,7 @@ struct HoverText {
     Vec3 scale{};
     // Worn by an avatar (HUDs included): placed from the attachment as drawn, not the world pose.
     bool attached=false;
+    session::Uuid prim{}; // the prim's own id, which RLV names it by
     bool operator==(const HoverText&) const = default;
 };
 struct HoverTexts {

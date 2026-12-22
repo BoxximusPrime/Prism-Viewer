@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "rlv.h"
 #include "ui_elements.h"
 #include "inventory.h"
 #include <RmlUi/Core.h>
@@ -42,6 +43,7 @@ void Ui::bind_item_properties(Rml::ElementDocument* document) {
 
 void Ui::open_item_properties(const std::string& id) {
     if(!inventory_model_)return;
+    if(rlv_held(rlv::Behaviour::showinv)){refuse_rlv("Properties");return;}
     auto item=inventory_model_->item_record(id);
     const auto folder=item ? std::nullopt : inventory_model_->folder_record(id);
     if(!item && !folder)return;
@@ -108,7 +110,7 @@ void Ui::update_item_properties() {
             if(names && names->unresolved(*id)) {text(control,"Unknown");continue;}
             pending=true;text(control,"Loading…");continue;
         }
-        text(control,name->display.empty()?name->username:name->display);
+        text(control,listed_name(*id,name->display.empty()?name->username:name->display));
     }
     item_properties_names_=pending;
 }

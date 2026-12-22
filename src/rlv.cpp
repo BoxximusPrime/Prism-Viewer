@@ -587,12 +587,12 @@ void Engine::announce(std::string_view text,std::string_view matched) {
         ++announced_;reply(c,line);
     }
 }
+std::string Engine::version(std::string_view brand) const {
+    return std::string(brand)+" viewer v"+std::string(protocol_version)+" (RLVa "+std::string(rlva_version)+"; Prism "+
+        (host_.viewer_version ? host_.viewer_version() : std::string("0"))+")";
+}
 std::optional<std::string> Engine::own_query(const Call& call,bool& known) const {
     known=true;
-    const auto version=[&](std::string_view brand) {
-        return std::string(brand)+" viewer v"+std::string(protocol_version)+" (RLVa "+std::string(rlva_version)+"; Prism "+
-            (host_.viewer_version ? host_.viewer_version() : std::string("0"))+")";
-    };
     if(call.name=="version")return version("RestrainedLife"); // the old word, on purpose
     if(call.name=="versionnew")return version("RestrainedLove");
     if(call.name=="versionnum") {

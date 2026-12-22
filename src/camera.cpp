@@ -127,6 +127,18 @@ bool FreeCamera::approach(const Camera& camera,const XMFLOAT3& point,float dista
     if(is_finite(distance) && distance>0 && length>distance)XMStoreFloat3(&goal_.position,XMLoadFloat3(&point)-delta/length*distance);
     return true;
 }
+bool FreeCamera::look(const Camera& camera,const XMFLOAT3& eye,const XMFLOAT3& point) {
+    if(!finite(eye) || !finite(point))return false;
+    const float distance=XMVectorGetX(XMVector3Length(XMLoadFloat3(&point)-XMLoadFloat3(&eye)));
+    if(!is_finite(distance) || distance<.01f || !focus(camera,point))return false;
+    // Straight up or down has no heading: as an orbit, it stops a degree short.
+    constexpr float limit=89.f*std::numbers::pi_v<float>/180.f;
+    if(std::hypot(point.x-eye.x,point.z-eye.z)>.0001f)goal_.yaw=std::atan2(point.x-eye.x,point.z-eye.z);
+    else goal_.yaw=camera.yaw;
+    goal_.pitch=std::clamp(std::asin(std::clamp((point.y-eye.y)/distance,-1.f,1.f)),-limit,limit);
+    XMStoreFloat3(&goal_.position,XMLoadFloat3(&point)-forward(goal_)*distance);
+    return true;
+}
 void FreeCamera::update_anchor(const std::optional<XMFLOAT3>& origin) {
     if(!anchor_.id || !focus_)return;
     if(!origin || !finite(*origin)) {anchor_={};return;}

@@ -4,6 +4,7 @@
 // (ParcelPropertiesUpdate) and shows as sent until the simulator answers. The location bar also shows what the parcel
 // turns off.
 #include "ui.h"
+#include "rlv_parts.h"
 #include "ui_elements.h"
 #include "environment.h"
 #include "inventory.h"
@@ -103,6 +104,7 @@ void Ui::select_parcel_info_page(const std::string& page) {
 
 void Ui::open_parcel_info(bool selected) {
     auto& p=parcel_info_;
+    if(!land_readable(selected)){refuse_rlv("About Land");return;}
     if(p.selected && !selected && session_ && !land_menu_point_)session_->deselect_parcel();
     p.open=true;p.selected=selected;p.asked_parcel.reset();p.revision.reset();
     p.point=selected ? land_menu_point_ : std::nullopt;p.draft.reset();p.draft_base=nullptr;p.selling=false;p.environment_dirty=false;
@@ -118,7 +120,7 @@ void Ui::open_parcel_info(bool selected) {
 std::string Ui::parcel_person_name(const session::Uuid& id,bool group) {
     if(id==session::Uuid{})return "\xE2\x80\x94";
     if(group) {if(auto name=session_->group_name(id))return *name;}
-    else if(auto names=session_->avatar_names()) {if(auto name=names->get(id))return name->display.empty()?name->username:name->display;}
+    else if(auto names=session_->avatar_names()) {if(auto name=names->get(id))return listed_name(id,name->display.empty()?name->username:name->display);}
     parcel_info_.names_pending=true;return "Loading\xE2\x80\xA6";
 }
 
@@ -442,7 +444,9 @@ void Ui::update_parcel_info() {
 // Script Info, as the reference viewer's script_limits floater: asked for the parcel About Land shows (the point it was
 // selected at, or where the agent stands), which must be in the agent's region.
 void Ui::open_parcel_scripts() {
-    auto& s=parcel_scripts_;s.open=true;
+    auto& s=parcel_scripts_;
+    if(!land_readable(parcel_info_.selected)){refuse_rlv("Script Info");return;}
+    s.open=true;
     auto* window=static_cast<UiWindow*>(kept_element("parcel-scripts"));
     window->SetOpen(true);window->Activate();
     request_parcel_scripts();
@@ -489,7 +493,7 @@ void Ui::update_parcel_scripts() {
         const bool names_before=parcel_info_.names_pending;parcel_info_.names_pending=false;
         for(std::size_t i=0;i<sorted.size() && i<max_rows;++i) {
             const auto& o=*sorted[i];
-            const auto owner=!o.owner_name.empty()?o.owner_name:parcel_person_name(o.owner,o.group_owned);
+            const auto owner=!o.owner_name.empty()?listed_name(o.owner,o.owner_name):parcel_person_name(o.owner,o.group_owned);
             const auto at=o.location?std::format("{:.0f}, {:.0f}, {:.0f}",(*o.location)[0],(*o.location)[1],(*o.location)[2]):std::string();
             rows+=std::format("<div class=\"pl-table-row\"><span class=\"ps-col-size\">{}</span><span class=\"ps-col-urls\">{}</span><span class=\"ps-col-name\">{}</span><span class=\"ps-col-owner\">{}</span><span class=\"ps-col-at\">{}</span></div>",
                 grouped(o.memory/1024),grouped(o.urls),encode(o.name),encode(owner),at);
@@ -706,6 +710,7 @@ bool Ui::parcel_info_event(Rml::Event& event) {
         return true;
     }
     if(id=="pl-return-owner" || id=="pl-return-group" || id=="pl-return-other") {
+        if(rlv_world() && !rlv_world()->may_return()) {parcel_status(std::string(session::gate_refusal));return true;}
         auto a=action(session::ParcelAction::Kind::return_objects);
         std::string message;
         if(id=="pl-return-owner"){a.type=session::return_owner;message=std::format("Return the {} objects owned by the parcel's owner to their inventory?",grouped(parcel->owner_prims));}
@@ -717,6 +722,7 @@ bool Ui::parcel_info_event(Rml::Event& event) {
     if(id=="pl-owners-refresh"){if(!session_->refresh_parcel_owners())parcel_status("That can't be done right now.");if(std::exchange(p.chosen_owner,{})!=session::Uuid{})session_->clear_parcel_highlight();return true;}
     if(id=="pl-owners-return") {
         if(p.chosen_owner==session::Uuid{})return true;
+        if(rlv_world() && !rlv_world()->may_return()) {parcel_status(std::string(session::gate_refusal));return true;}
         bool group=false;std::int32_t count=0;
         if(land.owners)for(const auto& o:*land.owners)if(o.owner==p.chosen_owner){group=o.group;count=o.count;}
         auto a=action(session::ParcelAction::Kind::return_objects);a.type=session::return_list;a.ids={p.chosen_owner};

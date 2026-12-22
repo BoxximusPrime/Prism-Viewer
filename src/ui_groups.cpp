@@ -6,6 +6,7 @@
 // group left, each after a question. A group the agent is in has three more tabs: its members (GroupMemberData, which
 // those allowed can eject from), its roles with who holds them, and its notices, which those allowed can add to.
 #include "ui.h"
+#include "rlv_parts.h"
 #include "ui_elements.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
@@ -135,7 +136,7 @@ void Ui::group_tab(int tab) {
 }
 
 void Ui::update_groups() {
-    if(session_)for(auto& reply:session_->poll_group_replies())group_reply(reply);
+    if(session_)for(auto& reply:session_->poll_group_replies())if(!rlv_parts_ || !rlv_parts_->world.group_reply(reply))group_reply(reply);
     {
         std::lock_guard lock(groups_members_mutex_);
         if(groups_members_result_) {
@@ -316,7 +317,8 @@ void Ui::render_group_members(const session::AgentGroup& mine) {
         rows.clear();
         for(const auto& member:view.members) {
             if(!filter.empty()) {
-                const auto found=view.folded.find(member.id);
+                // Finding somebody by their name would tell who is behind the stand-in.
+                const auto found=person_hidden(member.id) ? view.folded.end() : view.folded.find(member.id);
                 if((found==view.folded.end() || found->second.find(filter)==std::string::npos) && fold(member.title).find(filter)==std::string::npos)continue;
             }
             rows.push_back(&member);
@@ -352,8 +354,8 @@ void Ui::render_group_members(const session::AgentGroup& mine) {
             if(!element->GetAttribute<Rml::String>("data-name","").empty())continue;
             const auto id=session::parse_uuid(element->GetAttribute<Rml::String>("data-id",""));if(!id)continue;
             const auto found=view.names.find(*id);if(found==view.names.end())continue;
-            element->SetAttribute("data-name",found->second);
-            Rml::ElementList parts;element->GetElementsByClassName(parts,"group-member-name");if(!parts.empty())text(parts[0],found->second);
+            const auto name=listed_name(*id,found->second);element->SetAttribute("data-name",name);
+            Rml::ElementList parts;element->GetElementsByClassName(parts,"group-member-name");if(!parts.empty())text(parts[0],name);
         }
         return;
     }
@@ -364,7 +366,7 @@ void Ui::render_group_members(const session::AgentGroup& mine) {
     for(auto i=first;i<end;++i) {
         const auto* row=rows[i];
         const auto found=view.names.find(row->id);
-        const auto name=found!=view.names.end() ? found->second : std::string();
+        const auto name=found!=view.names.end() ? listed_name(row->id,found->second) : std::string();
         std::string sub=row->title;
         if(!row->online && !row->last_login.empty())sub+=(sub.empty() ? "" : " \xC2\xB7 ")+login_words(row->last_login);
         rml+="<div class=\"group-member"+std::string(row->online ? " online" : "")+"\" data-id=\""+session::inventory_uuid(row->id)+"\" data-name=\""+encode(name)+"\">"
@@ -457,12 +459,12 @@ void Ui::render_group_notices(const session::AgentGroup& mine) {
         rml+="<div class=\"group-notice"+std::string(open ? " open" : "")+"\" data-id=\""+session::inventory_uuid(notice.id)+"\">"
              "<div class=\"group-notice-subject\"><span>"+encode(notice.subject.empty() ? "(No subject)" : notice.subject)+"</span>"+
              (notice.attachment ? "<img src=\"groups/clip.png\"/>" : "")+"</div>"
-             "<div class=\"group-notice-sub\">"+encode(notice.from+(notice.timestamp ? " \xC2\xB7 "+notice_date(notice.timestamp) : std::string()))+"</div></div>";
+             "<div class=\"group-notice-sub\">"+encode(readable(notice.from)+(notice.timestamp ? " \xC2\xB7 "+notice_date(notice.timestamp) : std::string()))+"</div></div>";
         if(open)rml+="<div id=\"group-notice-body\" class=\"group-notice-body\"></div>";
     }
     if(view.notices.empty())rml="<div class=\"group-empty\">"+std::string(view.loading ? "Loading..." : "No notices")+"</div>";
     list->SetInnerRML(rml);
-    if(auto* body=list->GetElementById("group-notice-body"))linked_text(body,view.body_pending ? std::string("Loading...") : view.body);
+    if(auto* body=list->GetElementById("group-notice-body"))linked_text(body,view.body_pending ? std::string("Loading...") : readable(view.body));
     Rml::ElementList rows;list->GetElementsByClassName(rows,"group-notice");
     for(auto* row:rows)row->AddEventListener("click",this);
     list->SetScrollTop(scroll);
@@ -505,7 +507,7 @@ bool Ui::groups_event(Rml::Event& event) {
     if(id=="group-page-activate" && type=="click") {
         if(!mine() || !session_)return true;
         const bool active=session_->agent_data().active_group==groups_page_;
-        text("group-page-status",session_->activate_group(active ? session::Uuid{} : groups_page_) ? "" : "That can't be changed right now");
+        text("group-page-status",session_->activate_group(active ? session::Uuid{} : groups_page_) ? std::string() : rlv_held(rlv::Behaviour::setgroup) ? std::string(session::gate_refusal) : std::string("That can't be changed right now"));
         return true;
     }
     if((id=="group-page-join-button" || id=="group-page-leave") && type=="click") {

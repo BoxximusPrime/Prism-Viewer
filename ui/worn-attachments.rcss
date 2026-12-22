@@ -8,5 +8,8 @@
 .worn-row:hover { background-color: rgba(120, 190, 255, 40); }
 .worn-point { flex: 0 0 26%; padding-right: 8dp; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
 .worn-name { flex: 1 1 0; min-width: 0; padding-right: 8dp; overflow: hidden; white-space: nowrap; }
+.worn-lock { display: inline-block; position: relative; width: 9dp; height: 12dp; margin-right: 6dp; vertical-align: -1dp; }
+.worn-shackle { display: block; position: absolute; left: 1.5dp; top: 0; width: 6dp; height: 8dp; box-sizing: border-box; border: 1.5dp var(--muted); border-radius: 3dp; }
+.worn-lock-body { display: block; position: absolute; left: 0; bottom: 0; width: 9dp; height: 7dp; border-radius: 1.5dp; background-color: var(--muted); }
 .worn-creator { flex: 0 0 30%; box-sizing: border-box; overflow: hidden; white-space: nowrap; color: var(--muted); }
 #worn-status { flex-shrink: 0; margin-top: 6dp; min-height: 18dp; color: var(--muted); font-size: 12dp; }

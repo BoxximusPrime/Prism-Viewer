@@ -93,6 +93,7 @@ bool Renderer::hover_hud(int x,int y) {
     const auto now=std::chrono::steady_clock::now();
     if(probe.pending && device_->pollEventQuery(probe.done)) {
         const auto index=read_hud(probe);hud.hovered=index!=0;hud.hover_completed=hud.hover_sample;
+        hud.hovered_id=index && index<=hud.records.size() ? hud.records[index-1].id : 0;
     }
     // One reusable probe, at most 30 Hz, including when animated HUD pixels move
     // beneath a stationary pointer. Never wait for the GPU on mouse movement.

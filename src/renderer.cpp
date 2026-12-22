@@ -3789,6 +3789,7 @@ void Renderer::release_targets()
     world_pointer_.pending=false;world_pointer_.hover_completed={};world_pointer_.hover_started={};
     world_pointer_.hover_pixel.reset();world_pointer_.click_pixel.reset();world_pointer_.result.reset();
     cancel_camera_focus();
+    vision_.reset();
     for (auto& framebuffer : framebuffers_) framebuffer = nullptr;
     for (auto& backbuffer : backbuffers_) backbuffer = nullptr;
     hdr_output_.reset();for (auto& buffer : swap_buffers_) buffer = nullptr;
@@ -3930,6 +3931,8 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         return {};
     }
     drop_dead_bindings();
+    vision_frame_=lighting ? lighting->vision : VisionFrame{};
+    if(vision_ && !vision_frame_.sphere_count && !vision_frame_.overlay_count && !vision_frame_.blank)age_vision();
     {
         std::vector<std::optional<MeshData>> changes;
         {std::lock_guard lock(resources_);changes.swap(water_changes_);}
@@ -4949,6 +4952,19 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         state.matched=true;state.matched_published=capture_tail ? published : SIZE_MAX;
         }
         state.matched_mesh_events=state.mesh_event_base+state.mesh_events.size();
+        // RLV's plain textures came, went or changed: every face of the world's objects is made again, once.
+        if(const auto& vision=vision_frame_;vision.blank!=vision_blank_ || (vision.blank && vision.blank_texture!=vision_blank_texture_)) {
+            constexpr auto user=~std::uint64_t{}; // no object's identity; keeps the texture among those the slots hold
+            if(vision_blank_)if(const auto held=state.texture_users.find(vision_blank_texture_);held!=state.texture_users.end()) {
+                held->second.erase(user);if(held->second.empty())state.texture_users.erase(held);
+            }
+            vision_blank_=vision.blank;vision_blank_texture_=vision.blank ? vision.blank_texture : no_texture;
+            if(vision_blank_texture_!=no_texture) {
+                state.texture_users[vision_blank_texture_].insert(user);state.texture_event(vision_blank_texture_,IndirectState::object_resources);
+            }
+            for(std::size_t i=0;i<instances.size();++i)if(state.active_objects[i] && !instances[i].hud && !instances[i].avatar)++state.active_objects[i]->content_revision;
+            probe_content_pending_=true;
+        }
     }
     if(detailed)retain_ms+=milliseconds(retain_start,Clock::now());
     };
@@ -5058,6 +5074,21 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     const float small_casters=shadow_settings_.small_casters;
     const bool avatar_shadow_lod=shadow_settings_.avatar_lod;
     const bool first_person=first_person_.load(std::memory_order_relaxed);
+    const auto& vision=vision_frame_;
+    // RLV's @showself and @showselfhead: left out of the picture and of reflections; the shadow stays.
+    const auto self_hidden=[&vision](const Instance& instance) {
+        return vision.self_hidden && instance.avatar_self && !instance.hud && (vision.self_hidden==2 || instance.avatar_head);
+    };
+    // Wholly beyond what @camdraw... lets be made out.
+    const auto out_of_sight=[&vision](const XMFLOAT4& sphere) {
+        if(vision.sight==std::numeric_limits<float>::infinity())return false;
+        const float x=sphere.x-vision.head.x,y=sphere.y-vision.head.y,z=sphere.z-vision.head.z;
+        return std::sqrt(x*x+y*y+z*z)-sphere.w>vision.sight;
+    };
+    // The material a face is drawn with: its own, but for the world's objects under @setcam_textures.
+    const auto drawn_material=[&](const Instance& instance,const FaceMaterial& material)->const FaceMaterial& {
+        return vision.blank && !instance.avatar && !instance.hud && !avatar_scene_id(instance.id) ? blank_face(material) : material;
+    };
     // A cut-out avatar (set_cutout): the player's own, body and attachments (2); every avatar where the player has
     // none (1); and where there is no avatar at all, as in a replay of prims, every object (0).
     int cutout_subject=0;
@@ -5170,9 +5201,9 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         }
         object.impostor_capture=impostors_ ? impostors_->capture[object_index] : -1;
         object.main_visible=!instance.hud && !(impostors_ && impostors_->suppressed[object_index]) && !(first_person && instance.avatar_head && instance.avatar_self) &&
-            !cut_away(instance) && main_frustum.intersects(object.sphere);
+            !cut_away(instance) && !self_hidden(instance) && main_frustum.intersects(object.sphere);
         // A planar reflection holds what the main view could, less what lies wholly under the water.
-        object.probe_visible=!instance.hud && !instance.impostor && !capture_only(object_index) &&
+        object.probe_visible=!instance.hud && !instance.impostor && !capture_only(object_index) && !self_hidden(instance) &&
             (planar ? !(impostors_ && impostors_->suppressed[object_index]) && object.sphere.y+object.sphere.w>planar_height && planar_large(object.sphere) :
                       probe_capture && ((probe_capture->probe.flags&2) || !(instance.skin || instance.animated || avatar_scene_id(instance.id))) && probe_large(object.sphere)) &&
             probe_frustum.intersects(object.sphere);
@@ -6240,6 +6271,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 object.normal[row]={n.x,n.y,n.z,0};
             }
             object.tint={instance.color.x,instance.color.y,instance.color.z,1};
+            if(instance.avatar && !instance.avatar_preview && silhouette(instance.avatar_root,instance.avatar_self))object.tint={0,0,0,1};
             object.scale={instance.scale.x,instance.scale.z,instance.scale.y,0};
             object.sphere=source.sphere;
             object.skin={source.constants.normal[0].extra,source.constants.normal[2].extra,source.constants.normal[1].extra>>1,0};
@@ -6468,7 +6500,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
             auto& operations=blended ? transparent_operations : opaque_operations;
             if(shadow_source_item && prepared[item.object].main_visible)continue;
             const auto shadow_record_start=stamp();
-            const auto& instance=*item.instance; const auto& mesh=*item.mesh; const auto& face=*item.material;
+            const auto& instance=*item.instance; const auto& mesh=*item.mesh; const auto& face=drawn_material(instance,*item.material);
             if ((!mesh.index_page && !scene_source) || (main_source && main_indirect_count>=std::min(65536u,scene_table_limit_))) {
                 if(main_source)operations.push_back({&item,{},{},0});continue;
             }
@@ -7023,21 +7055,21 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 ++batches;
             } else {
                 const auto& range=shadow_ranges[c][op.range];const auto& item=shadow_draws[range.draw];const auto& draw=item.draw;
-                const auto& mesh=*draw.mesh;const auto& object=prepared[draw.object];
+                const auto& mesh=*draw.mesh;const auto& object=prepared[draw.object];const auto& material=drawn_material(*draw.instance,*draw.material);
                 // Opaque draws bind a shared harmless material but never upload or sample one.
-                state.setPipeline(density ? hair_maps.direct[op.kind] : shadows_->direct[op.kind]).addBindingSet(material_binding(op.kind>=2 ? *draw.material : default_material))
+                state.setPipeline(density ? hair_maps.direct[op.kind] : shadows_->direct[op.kind]).addBindingSet(material_binding(op.kind>=2 ? material : default_material))
                     .addBindingSet(skin_binding(mesh.weights ? draw.instance->mesh : no_texture)).addBindingSet(taa ? material_sampler_binding_taa_ : material_sampler_binding_).addBindingSet(frame.terrain_binding)
                     .addVertexBuffer(nvrhi::VertexBufferBinding().setBuffer(mesh.vertices).setSlot(0))
                     .setIndexBuffer(nvrhi::IndexBufferBinding().setBuffer(mesh.indices).setFormat(nvrhi::Format::R32_UINT));
                 if(density)state.addBindingSet(hair_maps.caster_binding);
                 if(op.kind>=2) {
-                    auto value=material_values(*draw.material);value.world=object.world;value.animation_mode.w=std::bit_cast<std::uint32_t>(animation_time);
+                    auto value=material_values(material);value.world=object.world;value.animation_mode.w=std::bit_cast<std::uint32_t>(animation_time);
                     value.object_scale={draw.instance->scale.x,draw.instance->scale.z,draw.instance->scale.y,0};
                     write(material_buffer_,&value,sizeof(value));frame.metrics.shadow_upload_bytes+=sizeof(value);
                 }
                 auto constants=object.constants;
                 XMStoreFloat4x4(&constants.wvp,eye_relative(object.world,camera.position)*XMLoadFloat4x4(&clip));
-                constants.tint=draw.material->surface ? XMFLOAT4{1,1,1,1} : draw.material->color;
+                constants.tint=material.surface ? XMFLOAT4{1,1,1,1} : material.color;
                 commands->setGraphicsState(state);commands->setPushConstants(&constants,sizeof(constants));
                 commands->drawIndexed(nvrhi::DrawArguments().setVertexCount(range.count).setStartIndexLocation(range.first));
             }
@@ -7289,7 +7321,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         return nvrhi::ViewportState().addViewport(nvrhi::Viewport(float(extra_width),float(extra_height))).addScissorRect(extra_scissor);
     };
     const auto draw_face=[&](const Draw& item,bool blended,const ReflectionProbes::Capture* capture=nullptr,std::uint32_t hud_pick=0,unsigned index_count=0,std::uint32_t selection_id=0,unsigned pointer=0,int impostor_capture=-1) {
-        const auto& instance=*item.instance; const auto& mesh=*item.mesh; const auto& material=*item.material;
+        const auto& instance=*item.instance; const auto& mesh=*item.mesh; const auto& material=drawn_material(instance,*item.material);
         const auto& object=prepared[item.object];
         if (impostor_capture<0 && !(hud_pick ? object.hud_visible : capture ? object.probe_visible : object.main_visible)) return;
         if((capture || hud_pick) && indirect_slot && item.record!=UINT32_MAX) {
@@ -7368,6 +7400,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         constants.tint = material.surface ? XMFLOAT4{instance.color.x,instance.color.y,instance.color.z,1} :
             XMFLOAT4{instance.color.x*material.color.x,instance.color.y*material.color.y,instance.color.z*material.color.z,material.color.w};
         if(pointer==2)constants.tint.w=1;
+        if(impostor_capture<0 && instance.avatar && !instance.avatar_preview && silhouette(instance.avatar_root,instance.avatar_self))constants.tint={0,0,0,constants.tint.w};
         commands->setPushConstants(&constants,sizeof(constants));
         if(!index_count)index_count=item.section->index_count;
         commands->drawIndexed(nvrhi::DrawArguments().setVertexCount(index_count).setStartIndexLocation(item.section->first_index));
@@ -8156,6 +8189,9 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         }
         end_stage(tone_map,pass_start);
     } else {exposure_initialized_=false;if(hdr_output_)hdr_output_->excess_written=false;}
+    // RLV's vision spheres: part of the scene, so before what is drawn over it and before frame generation takes it.
+    if(vision.sphere_count)draw_vision(commands,resolved_target,vision,relative_view_projection,camera,jitter,taa!=nullptr,
+        oit ? oit->heads.Get() : nullptr,oit ? oit->nodes.Get() : nullptr);
     // Frame generation takes the finished scene before what is drawn over it: build handles, the selection outline and
     // HUD objects then differ from the back buffer as the interface does, and are kept from being warped as it is.
     const bool generate=(frame_generation_on_ || (dlssg_frames_ && !dlssg_closing_)) && taa && ui && lighting;
@@ -8204,7 +8240,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         XMFLOAT3 arrival_low{1e30f,1e30f,1e30f},arrival_high{-1e30f,-1e30f,-1e30f};
         for(std::size_t i=0;i<instances.size();++i) {
             const auto& instance=instances[i];const auto& object=prepared[i];
-            if(!object.valid || !object.main_visible || instance.hud)continue;
+            if(!object.valid || !object.main_visible || instance.hud || out_of_sight(object.sphere))continue;
             // The other selected objects (Shift+click) are outlined whole, or the one prim picked in each.
             const bool more=!selection_pixel_ && instance.selection.root && instance.selection!=selection_ &&
                 std::ranges::any_of(std::ranges::equal_range(more_selected_,instance.selection.root,{},[](const Selected& s){return s.key.root;}),
@@ -8298,7 +8334,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 const auto& object=prepared[i];
                 if(surface && (instances[i].avatar || instances[i].hud || std::binary_search(skip.begin(),skip.end(),instances[i].id)))return false;
                 if(!camera_pick && !any_face && instances[i].click_ignore)return false; // games layer these over their boards
-                return object.valid && object.main_visible && pixel_frustum.intersects(object.sphere);
+                return object.valid && object.main_visible && !out_of_sight(object.sphere) && pixel_frustum.intersects(object.sphere);
             };
             bool has_touchable=camera_pick;
             for(std::size_t i=0;i<instances.size() && !has_touchable;++i)
@@ -8349,6 +8385,8 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
             }
         }
     }
+    // RLV's overlay: over the world and what is drawn on it, under the HUDs.
+    if(vision.overlay_count)draw_vision_overlays(commands,resolved_target,vision);
     if(!hud_opaque.empty() || !hud_transparent.empty()) {
         hud_framebuffer=prepare_hud(resolved_framebuffer,hud_layouts());
         if(indirect_slot) {
@@ -8664,6 +8702,8 @@ void Renderer::poll_world_pointer(bool wait)
     const bool hit=token && token<=pointer.faces.size();
     if(!pointer.click) {
         pointer.completed_pixel=pointer.sample_pixel;pointer.hover_action=hit ? pointer.faces[token-1].action : WorldHover::none;pointer.hover_completed=Clock::now();
+        pointer.hovered=hit ? pointer.faces[token-1] : WorldTouchPick{};
+        if(hit)if(const auto at=camera_surface(pointer.camera,x,y,std::bit_cast<float>(sample[1]),width_,height_))pointer.hovered.surface.position={at->x,-at->z,at->y};
         return;
     }
     if(!hit)return;
@@ -8716,8 +8756,16 @@ void Renderer::draw_overlay(nvrhi::ICommandList* commands,nvrhi::IFramebuffer* f
             .addItem(nvrhi::BindingSetItem::PushConstants(0,sizeof(XMFLOAT4X4))),overlay_layout_);
         check(bool(overlay_binding_),"overlay binding unavailable");
     }
+    // What RLV's @camdraw... hides has no lines or handles drawn over it (VisionFrame::sight).
+    std::vector<build::OverlayVertex> seen;
+    if(vision_frame_.sight!=std::numeric_limits<float>::infinity()) {
+        for(std::size_t i=0;i+2<overlay_.size();i+=3)
+            if(std::none_of(overlay_.begin()+std::ptrdiff_t(i),overlay_.begin()+std::ptrdiff_t(i)+3,[&](const auto& v) {return vision_frame_.beyond_sight(v.position);}))
+                seen.insert(seen.end(),overlay_.begin()+std::ptrdiff_t(i),overlay_.begin()+std::ptrdiff_t(i)+3);
+        if(seen.empty())return;
+    }
     // Positions go relative to the eye before upload, like the scene's.
-    draw_overlay_vertices(commands,target,relative_view_projection,camera.position,overlay_,overlay_binding_,overlay_buffer_,overlay_capacity_);
+    draw_overlay_vertices(commands,target,relative_view_projection,camera.position,seen.empty() ? overlay_ : seen,overlay_binding_,overlay_buffer_,overlay_capacity_);
 }
 void Renderer::draw_overlay_vertices(nvrhi::ICommandList* commands,nvrhi::IFramebuffer* target,const XMMATRIX& matrix,const XMFLOAT3& origin,
                                      const std::vector<build::OverlayVertex>& source,nvrhi::IBindingSet* binding,nvrhi::BufferHandle& buffer,std::size_t& capacity)

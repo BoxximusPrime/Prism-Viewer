@@ -28,7 +28,7 @@ void Ui::show_region_restart(const std::string& region,int seconds) {
     restart_active_=true;restart_end_=Clock::now()+std::chrono::seconds(std::clamp(seconds,0,86400));
     restart_region_=region_name_;restart_name_=region.empty() ? region_name_ : region;
     auto* window=static_cast<UiWindow*>(kept_element("region-restart"));
-    const std::string name=restart_name_.empty() ? std::string("The region you are in") : "The region you are in now ("+restart_name_+")";
+    const std::string name=restart_name_.empty() ? std::string("The region you are in") : "The region you are in now ("+(place_hidden() ? std::string("hidden") : restart_name_)+")";
     text("region-restart-message",name+" is about to restart.\n\nIf you stay in this region you will be logged out.");
     if(!window->IsOpen())window->SetOpen(true);
     update_region_restart();

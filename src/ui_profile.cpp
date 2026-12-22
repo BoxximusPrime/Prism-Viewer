@@ -20,6 +20,7 @@ void Ui::set_profile_groups_open(bool open) {
 }
 void Ui::open_profile(const session::Uuid& avatar,const std::string& name) {
     if(avatar==session::Uuid{})return;
+    if(person_hidden(avatar)){refuse_rlv("Profile");return;} // from a list, a link or a name in chat
     for(const auto& image:{profile_data_.image,profile_data_.first_life_image,profile_pick_.image})renderer_.remove_avatar_image("avatar-profile-"+session::inventory_uuid(image)+".png");
     profile_avatar_=avatar;profile_name_=name.empty()?session::inventory_uuid(avatar):name;profile_username_.clear();
     profile_data_={};profile_pick_={};profile_pick_id_={};profile_ready_=false;profile_pick_ready_=false;profile_tab_="main";
@@ -54,10 +55,10 @@ void Ui::render_profile() {
     auto* picks=kept_element("profile-picks-list");const auto scroll=picks->GetScrollTop();picks->SetInnerRML("");
     for(const auto& [id,name]:profile_data_.picks) {
         auto row=document_->CreateElement("button");row->SetClassNames("flat profile-pick-row");row->SetClass("selected",id==profile_pick_id_);
-        row->SetAttribute("data-pick",session::inventory_uuid(id));row->AppendChild(document_->CreateTextNode(name));row->AddEventListener("click",this);picks->AppendChild(std::move(row));
+        row->SetAttribute("data-pick",session::inventory_uuid(id));row->AppendChild(document_->CreateTextNode(readable(name)));row->AddEventListener("click",this);picks->AppendChild(std::move(row));
     }
     picks->SetScrollTop(scroll);
-    text("profile-pick-name",profile_pick_.name);linked_text(kept_element("profile-pick-description"),profile_pick_.description);text("profile-pick-location",profile_pick_.region);
+    text("profile-pick-name",readable(profile_pick_.name));linked_text(kept_element("profile-pick-description"),readable(profile_pick_.description));text("profile-pick-location",readable(profile_pick_.region));
     auto* teleport=kept_element("profile-pick-teleport");
     if(profile_pick_ready_ && !profile_pick_.region.empty())teleport->RemoveAttribute("disabled");else teleport->SetAttribute("disabled","");
     const char* images[]{"profile-image","profile-life-image","profile-pick-image"};
@@ -139,7 +140,7 @@ bool Ui::profile_event(Rml::Event& event) {
     if(id=="profile-block"){toggle_block(profile_avatar_,profile_name_,[this](bool){render_profile();});return true;}
     if(id=="profile-add-friend"){if(!element->HasAttribute("disabled"))open_friend_request(profile_avatar_,profile_name_);return true;}
     if(id=="profile-message"){open_direct_message(profile_avatar_,profile_name_,true);return true;}
-    if(id=="profile-offer"){text("profile-status",send_teleport_invitation(profile_avatar_,false)?"":"Teleport offer could not be sent");return true;}
+    if(id=="profile-offer"){text("profile-status",send_teleport_invitation(profile_avatar_,false)?std::string():invitation_error(profile_avatar_,false));return true;}
     if(id=="profile-retry") {if(profile_tab_=="picks" && profile_pick_id_!=session::Uuid{})select_profile_pick(profile_pick_id_);else open_profile(profile_avatar_,profile_name_);return true;}
     if(id=="profile-tab-main" || id=="profile-tab-picks" || id=="profile-tab-life") {
         profile_tab_=id.substr(12);render_profile();
@@ -152,7 +153,7 @@ bool Ui::profile_event(Rml::Event& event) {
         std::string url="secondlife://";constexpr char hex[]="0123456789ABCDEF";
         for(unsigned char c:profile_pick_.region) {if(std::isalnum(c) || c=='-' || c=='_' || c=='.' || c=='~')url+=char(c);else{url+='%';url+=hex[c>>4];url+=hex[c&15];}}
         url+="/"+std::to_string(int(std::fmod(profile_pick_.global[0],256.)))+"/"+std::to_string(int(std::fmod(profile_pick_.global[1],256.)))+"/"+std::to_string(int(std::min(profile_pick_.global[2],1048576.)));
-        text("profile-status",session_?session_->teleport(url):"You must be connected to teleport.");return true;
+        text("profile-status",session_?session_->teleport(url,true):"You must be connected to teleport.");return true;
     }
     return false;
 }

@@ -51,7 +51,7 @@ void Ui::sync_area_search_controls() {
     input(kept_element("as-radius"))->SetValue(std::to_string(int(a.radius)));
     const auto check=[&](const char* id,bool on){auto* e=kept_element(id);if(on)e->SetAttribute("checked","");else e->RemoveAttribute("checked");};
     check("as-fuzzy",a.fuzzy);check("as-payable",a.payable);check("as-scripted",a.scripted);check("as-for-sale",a.for_sale);check("as-mine",a.mine);
-    text("as-owner-name",a.owner==session::Uuid{} ? std::string("Anyone") : a.owner_name);
+    text("as-owner-name",a.owner==session::Uuid{} ? std::string("Anyone") : listed_name(a.owner,a.owner_name));
     if(a.owner==session::Uuid{})kept_element("as-owner-clear")->SetAttribute("disabled","");else kept_element("as-owner-clear")->RemoveAttribute("disabled");
     Rml::ElementList headers;kept_element("as-header")->GetElementsByClassName(headers,"as-sort");
     for(auto* header:headers)header->SetClass("selected",header->GetAttribute<int>("data-column",-1)==a.column);
@@ -191,7 +191,7 @@ void Ui::render_area_search(bool force) {
     for(std::size_t i=first;i<last;++i) {
         const auto& entry=*a.rows[i];
         const bool failed=!entry.ready && entry.attempts>=max_attempts && now-entry.requested>=request_timeout;
-        const std::string name=entry.ready ? (entry.name.empty() ? "(Unnamed)" : entry.name) : failed ? "Unavailable (Refresh to retry)" : "Loading...";
+        const std::string name=entry.ready ? (entry.name.empty() ? "(Unnamed)" : readable(entry.name)) : failed ? "Unavailable (Refresh to retry)" : "Loading...";
         std::string flags;
         if(entry.object.flags&world::object_takes_money_flag)flags+="Payable ";
         if(entry.object.flags&world::object_scripted_flag)flags+="Scripted ";
@@ -199,7 +199,7 @@ void Ui::render_area_search(bool force) {
         const auto id=session::inventory_uuid(entry.object.root.id);
         rml+="<div class=\"as-item"+std::string(entry.object.root.id==a.chosen ? " selected" : "")+"\" data-id=\""+id+"\">"
              "<span class=\"as-metres\">"+metres_text(entry.object.metres)+"</span><span class=\"as-name\">"+encode(name)+"</span>"
-             "<span class=\"as-desc\">"+encode(entry.description)+"</span><span class=\"as-flags\">"+flags+"</span></div>";
+             "<span class=\"as-desc\">"+encode(readable(entry.description))+"</span><span class=\"as-flags\">"+flags+"</span></div>";
     }
     if(rml!=a.shown){a.shown=rml;kept_element("as-list-rows")->SetInnerRML(rml);}
     const auto spacer=[&](const char* id,std::size_t rows) {
@@ -213,7 +213,7 @@ void Ui::set_area_owner(const session::Uuid& owner,std::string name) {
     auto& a=area_search_;
     a.owner=owner;a.owner_name=owner==session::Uuid{} ? std::string{} : name.empty() ? session::inventory_uuid(owner) : std::move(name);
     if(owner!=session::Uuid{}){a.mine=false;kept_element("as-mine")->RemoveAttribute("checked");}
-    text("as-owner-name",owner==session::Uuid{} ? std::string("Anyone") : a.owner_name);
+    text("as-owner-name",owner==session::Uuid{} ? std::string("Anyone") : listed_name(owner,a.owner_name));
     if(owner==session::Uuid{})kept_element("as-owner-clear")->SetAttribute("disabled","");else kept_element("as-owner-clear")->RemoveAttribute("disabled");
     filter_area_search();render_area_search(true);
 }

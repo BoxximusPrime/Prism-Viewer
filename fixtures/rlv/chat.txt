@@ -1,0 +1,217 @@
+# What is said, heard and answered (src/rlv_chat.h) against doc/rlv-reference.md 6 to 9, doc/rlva-reference.md 8, 10, 11 and
+# 13, and doc/rlv.md. The output expected was worked out from those, not taken from a run.
+
+print -- nothing held
+say hello
+shout /5 hello
+say /me waves (happily).
+typing hello
+hear person alice hello
+im alice
+offer alice
+permission controls own
+
+# ---- Chat is dropped; emotes are cut to 20 characters, "/me " counted, or the first full stop, and dropped with one of the
+# signs people talk with; short "/" lines pass, and so does what is said out of character.
+print -- sendchat
+gag @sendchat=n
+say hello
+say ((red, please stop))
+say ((red
+say (red)
+say /me waves at everybody around
+say /me nods. Then waves
+say /me's tail wags
+say /me says "hello"
+say /me hm?
+say /me nods - yes
+say /me .hello
+say :waves
+say /ao off
+say /ao offf
+say /5 a whole sentence. And "more"
+say /2147483647 hello
+typing hello
+typing /me nods
+typing ((brb))
+typing /5 hello
+gag @emote=add
+say /me waves at everybody around. And on
+say /me says "hello"
+gag @clear
+
+# ---- To every channel once, shouted, and not to local chat. Only what @sendchat would drop goes there.
+print -- redirection
+gag @redirchat:5=add
+say hello
+say ((red))
+say /me waves at everybody around
+say /ao off
+say /ao offf
+say /7 hello
+typing hello
+typing /me nods
+collar @redirchat:5=add,redirchat:6=add
+say hello
+gag @rediremote:9=add
+say /me says "hello" at length. Really.
+say hello
+collar @clear
+gag @clear=redirchat
+say hello
+gag @sendchat=n
+say /me waves at everybody around
+say hello
+# A redirection does not open a channel that is closed.
+gag @redirchat:5=add
+collar @sendchannel=n
+say hello
+collar @sendchannel:5=add
+say hello
+collar @clear
+gag @clear
+
+# ---- Whispering wins over the rest.
+print -- volume
+gag @chatshout=n
+shout hello
+whisper hello
+gag @chatwhisper=n
+whisper hello
+say hello
+gag @chatnormal=n
+shout hello
+say hello
+whisper hello
+gag @clear
+
+# ---- Private channels; none is closed to local chat.
+print -- channels
+collar @sendchannel=n
+say /5 hello
+say /-5 hello
+say hello
+typing /5 hello
+cuffs @sendchannel:5=add
+say /5 hello
+say /6 hello
+collar @sendchannel_sec=n
+say /5 hello
+collar @clear
+cuffs @clear
+collar @sendchannel_except:5=n
+say /5 hello
+say /6 hello
+collar @clear
+
+# ---- Chat and emotes apart. An object goes by its own id in the lists of who is not heard; what the agent wears is heard.
+print -- hearing
+hood @recvchat=n
+hear person alice hello
+hear person me hello
+hear person alice /me waves
+hear person alice test /me tests
+hear person alice ((red))
+hear object radio hello
+worn talker
+hear object,me talker hello
+hear object,me radio hello
+hood @recvchat:{alice}=add
+hear person alice hello
+hear object,alice bell hello
+hear person bob hello
+hood @recvemote=n
+hear person alice /me waves
+hear person bob /me's cat
+hood @clear
+hood @recvchatfrom:{bob}=n
+hear person bob hello
+hear person bob /me waves
+hear object,bob bell hello
+hear person alice hello
+hood @recvemotefrom:{bob}=n
+hear person bob /me waves
+hood @clear
+
+# ---- Instant messages. Lists of who is blocked are lifted by no exception. A distance is a restriction by itself, "from
+# 20 m" or "within 20 m", and whoever is out of sight is infinitely far.
+print -- messages
+collar @sendim=n,recvim=n,startim=n
+im alice
+collar @sendim:{alice}=add,recvim:{alice}=add
+im alice
+im bob
+cuffs @sendimto:{alice}=n
+im alice
+collar @clear
+im alice
+im bob
+cuffs @recvimfrom:{alice}=n,startimto:{alice}=n
+im alice
+cuffs @clear
+collar @sendim:0;20=n,recvim:20=n
+im alice
+away alice 10
+im alice
+away alice 20
+im alice
+away alice 25
+im alice
+cuffs @sendim:5;100=n
+im alice
+away alice 3
+im alice
+away alice 10
+im alice
+away alice 3
+cuffs @sendim:{alice}=add
+im alice
+cuffs @clear
+collar @clear
+collar @startim:5;5=n
+away alice 5
+im alice
+collar @clear
+
+# ---- Offers. A refusal wins over an acceptance.
+print -- offers
+collar @accepttp:{alice}=add,accepttprequest=add
+offer alice
+offer bob
+request bob
+collar @tplure=n,tprequest=n
+offer alice
+request alice
+collar @tplure:{alice}=add,tprequest:{bob}=add
+offer alice
+offer bob
+request bob
+request alice
+collar @clear
+
+# ---- Only controls, and attaching an object of the agent's that is not worn; never with anything else in the request.
+print -- permissions
+collar @acceptpermission=add
+permission controls
+permission attach
+permission attach own
+permission controls,attach own
+permission controls,animate own
+permission controls,debit own
+permission debit own
+permission teleport own
+cuffs @denypermission=add
+permission controls own
+permission attach own
+permission debit
+collar @clear
+permission controls
+cuffs @clear
+permission controls
+
+# ---- With the setting off nothing is asked.
+print -- off
+collar @sendchat=n,recvim=n
+enabled off
+say hello
+im alice

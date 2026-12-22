@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "rlv_parts.h"
 #include "ui_elements.h"
 #include "inventory.h"
 #include "ui_color_picker.h"
@@ -54,6 +55,7 @@ void Ui::bind_build(Rml::ElementDocument* document) {
 }
 void Ui::set_build_mode(bool on,const char* tool) {
     if(!document_ || (on && !hud_visible()))return;
+    if(on && !build_visible_ && rlv_world() && !rlv_world()->may_build()) {refuse_rlv("Build");return;}
     if(on && !build_visible_)choose(kept_element("build"),"tool",tool);
     if(build_visible_==on)return;
     // Leaving build mode cancels a texture being chosen: what it previewed is put back.

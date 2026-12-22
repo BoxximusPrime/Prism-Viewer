@@ -160,6 +160,8 @@ Vec3 sun_direction(const Sky&);
 Vec3 moon_direction(const Sky&);
 // Unit +X rotated by q.
 Vec3 rotate_x(const Quat& q);
+// Values outside what a settings asset may hold are brought back in (section 2), as reading one does.
+void bound(Sky&);
 // The quaternion legacy WindLight conversion builds for an azimuth and
 // altitude in radians (azimuth counter-clockwise from east).
 Quat from_azimuth_altitude(float azimuth,float altitude);

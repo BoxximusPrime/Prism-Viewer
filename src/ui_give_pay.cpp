@@ -1,5 +1,7 @@
 #include "ui.h"
 #include "ui_elements.h"
+#include "rlv_chat.h"
+#include "session_gate.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <algorithm>
@@ -51,6 +53,7 @@ bool Ui::direct_drop_event(Rml::Event& event,const session::Uuid& peer,DirectCon
 // Inventory offered to a person: what can be given goes after an "are you sure"; the first reason something can't is returned.
 // A folder goes whole, with everything below it (links left out), as Second Life gives folders.
 std::string Ui::offer_inventory(const session::Uuid& peer,std::string who,const std::vector<std::string>& ids) {
+    if(rlv_ && !rlv_->allowed(rlv::Behaviour::share,peer))return std::string(session::gate_refusal);
     struct Gift {std::vector<std::pair<std::int8_t,session::Uuid>> entries;std::string name;unsigned no_copy=0;};
     std::vector<Gift> gifts;std::string refused;unsigned total=0;
     const auto agent=session_ ? session_->hover_height().avatar : session::Uuid{};
@@ -62,6 +65,7 @@ std::string Ui::offer_inventory(const session::Uuid& peer,std::string who,const 
         if(task->owner!=agent && task->owner!=session::Uuid{})return item.name+" is not yours to give.";
         if(!(task->owner_mask&permission_transfer))return item.name+" is not transferable.";
         if(attached_items_.contains(item.id) || worn_clothing_.contains(item.id))return item.name+" is being worn.";
+        if(!may_let_go(item.id))return std::string(session::gate_refusal);
         return {};
     };
     for(const auto& id:ids) {
@@ -91,6 +95,7 @@ std::string Ui::offer_inventory(const session::Uuid& peer,std::string who,const 
     }
     if(gifts.empty())return refused;
     if(who.empty())who=session::inventory_uuid(peer);
+    who=listed_name(peer,who);
     std::string message=gifts.size()==1 ? "Give "+gifts.front().name+" to "+who+"?" : "Give "+std::to_string(gifts.size())+" items to "+who+"?";
     if(std::any_of(gifts.begin(),gifts.end(),[](const Gift& g){return g.no_copy>0;}))message+=" No-copy items leave your inventory when taken.";
     confirm_action("Give inventory",message,"Give",[this,peer,gifts] {
@@ -110,6 +115,7 @@ void Ui::bind_share_picker(Rml::ElementDocument* document) {
 
 void Ui::open_share_picker(std::vector<std::string> ids) {
     if(ids.empty() || !document_)return;
+    if(rlv_held(rlv::Behaviour::showinv)){refuse_rlv("Share");return;}
     share_items_=std::move(ids);share_shown_.clear();
     std::string what=share_items_.size()==1 ? std::string{} : std::to_string(share_items_.size())+" items";
     if(what.empty() && inventory_model_)what=inventory_model_->name(share_items_.front()).value_or(std::string{});
@@ -130,7 +136,7 @@ void Ui::render_share_picker() {
     const auto matches=[&](const Person& p){return query.empty() || fold(p.name).find(query)!=std::string::npos || fold(p.username).find(query)!=std::string::npos;};
     {
         std::vector<std::pair<float,const RadarAvatar*>> close;
-        for(const auto& other:radar_avatars_)if(other.id!=self)
+        if(!rlv_held(rlv::Behaviour::shownearby))for(const auto& other:radar_avatars_)if(other.id!=self)
             close.emplace_back(std::hypot(other.x-radar_origin_[0],other.y-radar_origin_[1],other.z-radar_origin_[2]),&other);
         std::sort(close.begin(),close.end(),[](const auto& a,const auto& b){return a.first<b.first;});
         for(const auto& [distance,other]:close) {
@@ -144,6 +150,7 @@ void Ui::render_share_picker() {
             if(entry.id==self || seen.contains(entry.id))continue;
             Person p{entry.id};p.online=entry.online;
             if(names)if(const auto found=names->get(entry.id)){p.name=found->display.empty() ? found->username : found->display;p.username=found->username;}
+            if(person_hidden(p.id)){p.name=person_name(p.id,p.name);p.username.clear();}
             if(p.name.empty())p.name="(loading...)";
             if(seen.insert(p.id).second && matches(p))friends.push_back(std::move(p));
         }

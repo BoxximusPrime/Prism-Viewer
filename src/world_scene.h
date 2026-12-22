@@ -142,10 +142,19 @@ public:
     bool has_prim(const session::Uuid&) const;
     // The root's id of the world linkset (not worn, not a HUD) this prim is part of; null when it is not in the scene.
     session::Uuid linkset_root(const session::Uuid&) const;
+    // A prim by its id, worn and on HUDs too, as RLV asks about it (rlv_world.h): its linkset's root, who wears it (null in
+    // the world), and its place in Second Life's axes (scene coordinates, z up; a skinned one's is its wearer's).
+    struct PrimPlace {session::Uuid root{},wearer{};bool hud=false;Vec3 position{};session::CommerceObject part;};
+    std::optional<PrimPlace> prim_place(const session::Uuid&) const;
+    session::CommerceObject prim_object(SceneId) const; // what a drawn prim is on the grid; empty for none
+    // Where a ray (renderer axes, unit length) first meets the box around a prim, in Second Life's axes.
+    std::optional<Vec3> prim_hit(SceneId,const DirectX::XMFLOAT3& origin,const DirectX::XMFLOAT3& direction) const;
     // A linkset in the world as the camera frames it: a sphere around all its prims (scene coordinates), and its root
     // as the anchor the camera follows.
     struct ObjectFrame {DirectX::XMFLOAT3 center{};float radius=0;CameraAnchor anchor{};DirectX::XMFLOAT3 origin{};};
     std::optional<ObjectFrame> object_frame(const SelectionKey&) const;
+    // One prim in the world by its id, in the same way: its middle, the length of its size as the radius, itself as anchor.
+    std::optional<ObjectFrame> prim_frame(const session::Uuid&) const;
     // Build mode (world_edit.cpp). Placements are in Second Life world coordinates.
     struct EditTarget {
         SelectionKey key;

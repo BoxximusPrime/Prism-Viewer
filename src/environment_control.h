@@ -43,14 +43,15 @@ struct Layer {
 
 // What main.cpp drew in the last frame, for the windows.
 struct Shown {
-    enum class Source : std::uint8_t { none, edit, local, preset, parcel, region, default_day, midday } source=Source::none;
+    enum class Source : std::uint8_t { none, edit, local, preset, parcel, region, default_day, midday, script } source=Source::none;
     std::string name;                    // the day's or settings' name; empty when unknown
     std::optional<Sky> sky;              // as drawn, after blending
     std::optional<Water> water;          // none when Prism's own water is drawn (presets)
     std::optional<float> day_position;   // none for a fixed sky
     std::int32_t day_length=0,day_offset=0; // of the day drawn, 0 when there is none
+    std::uint64_t layer=0;               // the revision of the layer drawn, 0 for none
 };
-std::string_view source_name(Shown::Source); // "Region", "Parcel", "Personal", "Preset", "Editing", "Default", ""
+std::string_view source_name(Shown::Source); // "Region", "Parcel", "Personal", "Preset", "Editing", "Default", "Object", ""
 
 // A settings item as the windows list it. A Library item can always be copied; its other rights are everyone's.
 struct Item {
@@ -93,8 +94,10 @@ public:
     // ---- Layers (main.cpp reads these every frame; edit wins over local)
     const std::optional<Layer>& edit() const {return edit_;}
     const std::optional<Layer>& local() const {return local_;}
-    // A layer to draw now: edit, else local (unless suppressed), else none.
-    const Layer* active() const {return edit_ ? &*edit_ : local_ && !local_suppressed_ ? &*local_ : nullptr;}
+    // A layer to draw now: edit, else a script's, else local (unless suppressed), else none. Locked, the edit layer waits.
+    const Layer* active() const {
+        return edit_ && !locked_ ? &*edit_ : scripted_ ? &*scripted_ : local_ && !local_suppressed_ ? &*local_ : nullptr;
+    }
     void set_edit(Layer);
     void clear_edit(float transition=1);
     // notify false: the local listener is not called and nothing is written to the preferences (--environment-local).
@@ -103,6 +106,19 @@ public:
     // While suppressed the local layer stays set but is not drawn: a temporary preset (photo mode's) shows instead.
     void set_local_suppressed(bool);
     bool local_suppressed() const {return local_suppressed_;}
+    // ---- RLV (rlv_view.h): the sky a worn script set. It is over the person's own, which stays as it was underneath, and is
+    // never saved. The person choosing an environment ends it, and so does a teleport that goes back to the shared one.
+    // Locked (@setenv), neither does, the edit layer is not drawn and an asset still on its way to become the local layer
+    // waits; unlocking puts back what was there before. Refusing the person's choices is up to Ui.
+    const std::optional<Layer>& scripted() const {return scripted_;}
+    void set_scripted(Layer);
+    void clear_scripted(float transition=0);
+    void lock(bool);
+    bool locked() const {return locked_;}
+    // What was drawn last shows the layers as they are now: false between a change and the next frame.
+    bool shown_current() const {return shown_.source!=Shown::Source::none && shown_.layer==(active() ? active()->revision : 0);}
+    // What was drawn last, holding still. No sky while plain midday is drawn, no water while Prism's own is.
+    Layer drawn() const;
     // Clearing a layer blends to the one below: a layer still set below takes a new revision with this transition;
     // with none, main.cpp blends to the shared environment over release_transition().
     float release_transition() const {return release_transition_;}
@@ -197,7 +213,8 @@ private:
     void restore_local();
     std::uint64_t next_revision();
     session::Session* session_=nullptr;
-    std::optional<Layer> edit_,local_;
+    std::optional<Layer> edit_,local_,scripted_,scripted_before_; // before: what unlocking puts back
+    bool locked_=false;
     std::uint64_t revision_=0;
     float release_transition_=0;
     bool local_suppressed_=false,clouds_paused_=false,shared_after_teleport_=true,keep_after_relog_=false;

@@ -4,6 +4,8 @@
 #include "session.h"
 #include "io_counters.h"
 #include "rlv.h"
+#include "rlv_chat.h"
+#include "session_gate.h"
 #include "user_prefs.h"
 #include <limits>
 #include "outfit_sync.h"
@@ -154,7 +156,7 @@ bool Session::start(LoginInput input)
         {const auto revision=blocks_.revision+1;blocks_={};blocks_.revision=revision;} block_out_.assign(1,BlockEdit{}); block_early_.clear(); block_requests_=1;
         parcel_music_.reset(); parcel_requests_out_.clear(); parcel_actions_out_.clear(); parcel_highlight_wanted_=false; parcel_highlight_.objects.clear(); ++parcel_highlight_.revision; selection_.reset(); selection_wanted_=false; parcel_overlays_.clear(); ban_lines_.reset(); {const auto revision=about_land_.revision+1;about_land_={};about_land_.revision=revision;} about_land_parcel_=0;
         groups_.clear(); agent_data_={}; group_names_.clear(); group_names_asked_.clear(); group_names_out_.clear();
-        chat_ready_=false; chat_out_.clear(); dm_out_.clear(); dm_in_.clear(); notifications_in_.clear(); notifications_out_.clear(); notification_http_out_.clear(); notification_accept_cap_=false; notification_decline_cap_=false; friendship_accept_cap_=false; friendship_decline_cap_=false;experience_cap_=false; notification_results_.clear(); region_flags_.clear(); voice_regions_.clear(); ++voice_revision_; profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); profiles_in_.clear(); friends_={}; landmark_out_.reset(); landmark_result_.reset(); landmark_busy_=false; landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); landmark_info_in_.clear(); session_name_=input.first+" "+input.last; animations_out_.clear(); animations_start_out_.clear(); stop_all_out_=false; controls_taken_={}; controls_passed_={}; control_release_out_=false; follow_cams_in_.clear(); follow_cams_in_.push_back(FollowCamChange{.clear=true}); sit_responses_in_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; session_agent_={}; chat_in_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); inventory_.reset(); avatar_names_.reset(); teleporting_=false; teleport_out_.reset();
+        chat_ready_=false; hold_detached_=false; detached_in_.clear(); chat_out_.clear(); dm_out_.clear(); dm_in_.clear(); notifications_in_.clear(); notifications_out_.clear(); notification_http_out_.clear(); notification_accept_cap_=false; notification_decline_cap_=false; friendship_accept_cap_=false; friendship_decline_cap_=false;experience_cap_=false; notification_results_.clear(); region_flags_.clear(); voice_regions_.clear(); ++voice_revision_; profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); profiles_in_.clear(); friends_={}; landmark_out_.reset(); landmark_result_.reset(); landmark_busy_=false; landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); landmark_info_in_.clear(); session_name_=input.first+" "+input.last; animations_out_.clear(); animations_start_out_.clear(); stop_all_out_=false; controls_taken_={}; controls_passed_={}; control_release_out_=false; follow_cams_in_.clear(); follow_cams_in_.push_back(FollowCamChange{.clear=true}); sit_responses_in_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; session_agent_={}; chat_in_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); inventory_.reset(); avatar_names_.reset(); teleporting_=false; teleport_out_.reset();
         wipe(answer_token_); camera_.reset(); input_.reset(); money_balance_.reset(); last_packet_ticks_=0; appearance_service_flags_=0; mesh_endpoint_.reset(); texture_endpoint_.reset(); legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); appearance_endpoint_.reset();
         asset_stop_=std::stop_source{}; mesh_capability_flags_ = 0; legacy_material_capability_flags_=0; logout_ = false;
         tasks_out_.clear(); tasks_in_.clear(); update_script_endpoint_.reset(); update_agent_script_endpoint_.reset(); update_notecard_task_endpoint_.reset(); update_notecard_agent_endpoint_.reset();
@@ -186,15 +188,53 @@ void Session::answer(bool accept, std::string token)
     accepted_ = accept; wipe(answer_token_); answer_token_ = std::move(token); answered_ = true; changed_.notify_all();
 }
 void Session::logout() { logout_ = true; std::lock_guard lock(mutex_); reset_directory(); landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); typing_in_.clear(); typing_out_.clear(); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); changed_.notify_all(); }
-std::string Session::teleport(std::string_view slurl)
+std::string Session::ask_teleport(const TeleportDestination& destination,TeleportLimits& limits)
+{
+    return gate_ && !gate_->teleport(destination,limits) ? std::string(gate_refusal) : std::string{};
+}
+void Session::set_teleport_limits(const TeleportLimits& limits)
+{
+    std::lock_guard lock(mutex_); if (teleporting_) teleport_limits_=limits;
+}
+// Taken out, asked about without the mutex, and put back in front: this thread alone adds to them. What the circuit
+// has taken by then is on its way.
+void Session::recheck_actions()
+{
+    if (!gate_) return;
+    std::optional<SeatCommand> seat; std::deque<Touch> touches; std::deque<ObjectEdit> edits; std::deque<TaskRequest> tasks;
+    std::deque<CommerceCommand> commerce; std::deque<ParcelAction> parcels;
+    {
+        std::lock_guard lock(mutex_); if (teleporting_ || logout_) return;
+        seat.swap(seat_out_); touches.swap(touches_out_); edits.swap(edits_out_); tasks.swap(tasks_out_); commerce.swap(commerce_out_); parcels.swap(parcel_actions_out_);
+    }
+    if (seat && !seat->forced && !gate_->seat(*seat)) {if (seat->ground && !seat->stand) ground_sitting_=false; seat.reset();}
+    // An end always goes, or the touch stays held; without its beginning the circuit passes it over.
+    std::erase_if(touches,[&](const Touch& touch) {return touch.phase!=Touch::Phase::end && !gate_->touch(touch);});
+    std::erase_if(edits,[&](const ObjectEdit& edit) {return !gate_->edit(edit);});
+    std::erase_if(tasks,[&](const TaskRequest& task) {return !gate_->task(task);});
+    std::erase_if(commerce,[&](const CommerceCommand& command) {return !gate_->commerce(command);});
+    std::erase_if(parcels,[&](const ParcelAction& action) {return !gate_->parcel(action);});
+    std::lock_guard lock(mutex_); if (teleporting_ || logout_) return;
+    if (seat) seat_out_=seat;
+    const auto back=[](auto& queue,auto& kept) {queue.insert(queue.begin(),std::make_move_iterator(kept.begin()),std::make_move_iterator(kept.end()));};
+    back(touches_out_,touches); back(edits_out_,edits); back(tasks_out_,tasks); back(commerce_out_,commerce); back(parcel_actions_out_,parcels);
+}
+std::string Session::teleport(std::string_view slurl,bool preset)
 {
     auto destination=parse_slurl(slurl);
     if (!destination) return "Enter a valid Second Life SLURL.";
+    destination->preset=preset;
+    return teleport(std::move(*destination));
+}
+std::string Session::teleport(TeleportDestination destination)
+{
+    TeleportLimits limits;
+    if (auto refused=ask_teleport(destination,limits); !refused.empty()) return refused;
     std::lock_guard lock(mutex_);
     if (!chat_ready_ || logout_) return "You must be connected to teleport.";
     if (teleporting_) return "A teleport is already in progress.";
     if (landmark_busy_) return "Wait for the landmark to finish saving before teleporting.";
-    teleport_label_=destination->region; teleport_out_=std::move(destination); teleporting_=true;
+    teleport_label_=destination.region; teleport_limits_=limits; teleport_out_=std::move(destination); teleporting_=true;
     typing_in_.clear(); typing_out_.clear();
     if (input_) input_->controls=0;
     animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false;
@@ -209,28 +249,40 @@ std::string Session::teleport_home() { return teleport_landmark_destination({});
 std::string Session::teleport_landmark_destination(const Uuid& asset)
 {
     // SL uses a null landmark asset to request the agent's home location.
+    TeleportDestination destination; destination.landmark=asset;
+    TeleportLimits limits;
+    if (auto refused=ask_teleport(destination,limits); !refused.empty()) return refused;
     std::lock_guard lock(mutex_);
     if (!chat_ready_ || logout_) return "You must be connected to teleport.";
     if (teleporting_) return "A teleport is already in progress.";
     if (landmark_busy_) return "Wait for the landmark to finish saving before teleporting.";
-    TeleportDestination destination; destination.landmark=asset; teleport_label_=asset==Uuid{} ? "home" : ""; teleport_out_=std::move(destination); teleporting_=true; typing_in_.clear(); typing_out_.clear();
+    teleport_label_=asset==Uuid{} ? "home" : ""; teleport_limits_=limits; teleport_out_=std::move(destination); teleporting_=true; typing_in_.clear(); typing_out_.clear();
     if (input_) input_->controls=0; animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; return {};
 }
-std::string Session::teleport_lure(const Uuid& invitation)
+std::string Session::teleport_lure(const Uuid& peer,const Uuid& invitation)
 {
+    if(rlv_ && !rlv_->allowed(rlv::Behaviour::tplure,peer))return std::string(gate_refusal);
     if(invitation==Uuid{})return "This teleport offer is unavailable.";
+    TeleportDestination destination;destination.lure=invitation;
+    TeleportLimits limits;
+    if(auto refused=ask_teleport(destination,limits);!refused.empty())return refused;
     std::lock_guard lock(mutex_);
     if(!chat_ready_ || logout_)return "You must be connected to teleport.";
     if(teleporting_)return "A teleport is already in progress.";
     if(landmark_busy_)return "Wait for the landmark to finish saving before teleporting.";
-    TeleportDestination destination;destination.lure=invitation;teleport_label_.clear();teleport_out_=std::move(destination);teleporting_=true;typing_in_.clear();typing_out_.clear();
+    teleport_label_.clear();teleport_limits_=limits;teleport_out_=std::move(destination);teleporting_=true;typing_in_.clear();typing_out_.clear();
     if(input_)input_->controls=0;
     animations_start_out_.clear();touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear();attachments_out_.clear();outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false;return {};
 }
 bool Session::send_teleport_offer(const Uuid& peer,bool request)
 {
+    if(rlv_ && request && !rlv_->allowed(rlv::Behaviour::tprequest,peer))return false;
+    // Under @showloc an offer, which tells where the agent is, goes only to those excepted from @tplure and to friends who
+    // are online and let the agent see them on the map (RLVa).
+    const bool hidden=rlv_ && !request && !rlv::may_offer_place(*rlv_,peer);
     std::lock_guard lock(mutex_);
     if(!chat_ready_ || logout_ || teleporting_ || peer==Uuid{} || peer==session_agent_ || dm_out_.size()>=32)return false;
+    if(hidden && std::none_of(friends_.entries.begin(),friends_.entries.end(),[&](const auto& entry){return entry.id==peer && entry.online && (entry.rights_has&2u);}))return false;
     dm_out_.push_back({peer,session_name_,request?"I'd like to teleport to you.":"Join me at my location.",request?DirectMessage::Kind::teleport_request:DirectMessage::Kind::teleport_offer});return true;
 }
 bool Session::decline_teleport(const Uuid& peer,const Uuid& invitation)
@@ -261,18 +313,21 @@ std::optional<Session::LandmarkResult> Session::poll_landmark_result()
 bool Session::send_local_chat(std::string message,ChatVolume volume)
 {
     if (message.empty() || message.size()>1023 || message.find('\0')!=message.npos) return false;
-    std::lock_guard lock(mutex_);
-    if (!chat_ready_ || logout_ || chat_out_.size()>=32) return false;
     const auto [channel,text]=chat_channel(message);
     if (text.empty()) return false;
-    std::string said(text);
-    // Nothing comes back for chat on another channel: the line shows from here, marked with its channel.
+    // What RLV leaves of it: the line, a shorter one, one for each channel it is redirected to, or nothing (rlv_chat.h).
+    auto lines=rlv_ ? rlv::said(*rlv_,channel,text,volume) : std::vector<OutgoingChat>{{channel,std::string(text),volume}};
+    std::lock_guard lock(mutex_);
+    if (lines.empty() || !chat_ready_ || logout_ || chat_out_.size()+lines.size()>32) return false;
+    // Nothing comes back for chat on another channel: the line shows from here, marked with its channel. One that was
+    // redirected does not show: what wears the agent's voice says what becomes of it.
     if (channel!=0) {
-        LocalChat echo; echo.name=session_name_; echo.message=said; echo.source=session_agent_; echo.source_type=1; echo.type=std::uint8_t(volume); echo.audible=1; echo.channel=channel;
+        LocalChat echo; echo.name=session_name_; echo.message=lines.front().text; echo.source=session_agent_; echo.source_type=1; echo.type=std::uint8_t(lines.front().volume); echo.audible=1; echo.channel=channel;
         if (chat_in_.size()>=128) chat_in_.pop_front();
         chat_in_.push_back(std::move(echo));
     }
-    chat_out_.push_back({channel,std::move(said),volume}); return true;
+    for (auto& line:lines) chat_out_.push_back(std::move(line));
+    return true;
 }
 bool Session::send_script_reply(std::int32_t channel,std::string text)
 {
@@ -296,6 +351,7 @@ std::deque<LocalChat> Session::poll_local_chat()
 }
 bool Session::set_direct_typing(const Uuid& peer,bool typing)
 {
+    if (typing && rlv_ && !rlv::may_send_im(*rlv_,peer)) return false;
     std::lock_guard lock(mutex_);
     if (!chat_ready_ || logout_ || teleporting_ || peer==Uuid{} || dm_out_.size()>=32) return false;
     dm_out_.push_back({peer,session_name_,"typing",typing?DirectMessage::Kind::typing_start:DirectMessage::Kind::typing_stop});
@@ -303,9 +359,40 @@ bool Session::set_direct_typing(const Uuid& peer,bool typing)
 }
 bool Session::send_direct_message(const Uuid& peer,std::string message)
 {
+    if (rlv_ && !rlv::may_send_im(*rlv_,peer)) return false;
     std::lock_guard lock(mutex_);
     if (!chat_ready_ || logout_ || peer==Uuid{} || message.empty() || message.size()>1023 || message.find('\0')!=std::string::npos || dm_out_.size()>=32) return false;
     dm_out_.push_back({peer,session_name_,std::move(message)}); return true;
+}
+void Session::recheck_talk()
+{
+    if (!rlv_) return;
+    std::deque<OutgoingChat> chat; std::deque<DirectMessage> messages;
+    {
+        std::lock_guard lock(mutex_); if (logout_) return;
+        chat.swap(chat_out_); messages.swap(dm_out_);
+    }
+    std::deque<OutgoingChat> kept;
+    for (auto& line:chat) {
+        if (line.channel!=0) {if (rlv::channel_open(*rlv_,line.channel)) kept.push_back(std::move(line)); continue;}
+        for (auto& now:rlv::said(*rlv_,0,line.text,line.volume)) if (kept.size()<32) kept.push_back(std::move(now));
+    }
+    std::erase_if(messages,[&](const DirectMessage& message) {
+        using Kind=DirectMessage::Kind;
+        if (message.kind==Kind::message && !message.automatic) return !rlv::may_send_im(*rlv_,message.peer);
+        if (message.kind==Kind::teleport_request) return !rlv_->allowed(rlv::Behaviour::tprequest,message.peer);
+        return message.kind==Kind::inventory_offered && !rlv_->allowed(rlv::Behaviour::share,message.peer);
+    });
+    std::lock_guard lock(mutex_); if (logout_) return;
+    chat_out_.insert(chat_out_.begin(),std::make_move_iterator(kept.begin()),std::make_move_iterator(kept.end()));
+    dm_out_.insert(dm_out_.begin(),std::make_move_iterator(messages.begin()),std::make_move_iterator(messages.end()));
+}
+bool Session::send_automatic_reply(const Uuid& peer,std::string message)
+{
+    std::lock_guard lock(mutex_);
+    if (!chat_ready_ || logout_ || peer==Uuid{} || peer==session_agent_ || message.empty() || message.size()>1023 || message.find('\0')!=std::string::npos || dm_out_.size()>=32) return false;
+    DirectMessage reply{peer,session_name_,std::move(message)}; reply.automatic=true;
+    dm_out_.push_back(std::move(reply)); return true;
 }
 bool Session::give_inventory(const Uuid& peer,const Uuid& item,std::int8_t asset_type,std::string name)
 {
@@ -314,6 +401,7 @@ bool Session::give_inventory(const Uuid& peer,const Uuid& item,std::int8_t asset
 bool Session::give_inventory(const Uuid& peer,const std::vector<std::pair<std::int8_t,Uuid>>& entries,std::string name)
 {
     if (name.size()>254 || name.find('\0')!=std::string::npos || entries.empty() || entries.size()>42 || entries.front().second==Uuid{}) return false;
+    if (rlv_ && !rlv_->allowed(rlv::Behaviour::share,peer)) return false;
     std::lock_guard lock(mutex_);
     if (!chat_ready_ || logout_ || teleporting_ || peer==Uuid{} || peer==session_agent_ || dm_out_.size()>=32) return false;
     DirectMessage offer{peer,session_name_,name.empty()?std::string("(no name)"):std::move(name),DirectMessage::Kind::inventory_offered};
@@ -324,6 +412,8 @@ bool Session::give_inventory(const Uuid& peer,const std::vector<std::pair<std::i
 bool Session::send_friend_request(const Uuid& peer,std::string message)
 {
     if (message.size()>1023 || message.find('\0')!=message.npos) return false;
+    // The request goes, but not as a way to write to them.
+    if (rlv_ && (!rlv::may_send_im(*rlv_,peer) || !rlv::may_start_im(*rlv_,peer))) message.clear();
     auto model=inventory();
     const auto folder=model?model->folder_for_asset(2):std::nullopt;
     std::lock_guard lock(mutex_);
@@ -385,6 +475,17 @@ bool Session::outfit_links(OutfitLinkEdit edit)
 std::vector<std::pair<std::uint64_t,std::string>> Session::poll_outfit_links()
 {
     std::lock_guard lock(mutex_); std::vector<std::pair<std::uint64_t,std::string>> results; results.swap(link_results_); return results;
+}
+void Session::hold_detached(bool on)
+{
+    std::lock_guard lock(mutex_);
+    hold_detached_=on; if (on || detached_in_.empty()) return;
+    OutfitLinkEdit edit;edit.remove.swap(detached_in_);
+    if (circuit_active_ && !logout_) link_edits_.push_back(std::move(edit));
+}
+std::vector<Uuid> Session::take_detached()
+{
+    std::lock_guard lock(mutex_); std::vector<Uuid> items; items.swap(detached_in_); return items;
 }
 std::string Session::parcel_name()
 {
@@ -478,6 +579,7 @@ bool Session::request_about_land(bool selected)
 }
 bool Session::parcel_action(ParcelAction action)
 {
+    if (gate_ && !gate_->parcel(action)) return false;
     std::lock_guard lock(mutex_);
     if (!chat_ready_ || logout_ || teleporting_ || parcel_actions_out_.size()>=32) return false;
     if (action.kind==ParcelAction::Kind::select_objects) {parcel_highlight_wanted_=true;parcel_highlight_.objects.clear();++parcel_highlight_.revision;}
@@ -870,6 +972,17 @@ void Session::friendship_accepted(const Uuid& peer) {
     if (friend_presence_out_.size()<128) friend_presence_out_.push_back(peer);
 }
 bool Session::respond_notification(NotificationResponse response) {
+    // Only the main thread answers scripts; the circuit declines offers of what is blocked through here too, and asks nothing.
+    if (rlv_ && response.notification.kind==Notification::Kind::script_dialog && response.notification.channel==0) {
+        // An answer on channel 0 is the agent speaking in local chat.
+        const auto& buttons=response.notification.buttons;
+        const std::string_view label=response.choice<0 || std::size_t(response.choice)>=buttons.size() ? std::string_view{} :
+            buttons[response.choice]=="!!llTextBox!!" ? std::string_view(response.text) : std::string_view(buttons[response.choice]);
+        const auto lines=rlv::said(*rlv_,0,label,ChatVolume::say);
+        if (!label.empty() && (lines.size()!=1 || lines.front().channel!=0 || lines.front().text!=label)) return false;
+    }
+    if (rlv_ && response.notification.kind==Notification::Kind::script_question && rlv_->held(rlv::Behaviour::tploc))
+        response.notification.questions&=~rlv::permission_teleport;
     std::lock_guard lock(mutex_); if (!chat_ready_ || logout_ || teleporting_ || notifications_out_.size()+notification_http_out_.size()>=32 || response.token==0) return false;
     const auto& n=response.notification;
     if(n.kind==Notification::Kind::experience_permission) {
@@ -902,8 +1015,9 @@ bool Session::request_group_profile(const Uuid& group)
     if(std::find(groups_out_.begin(),groups_out_.end(),group)==groups_out_.end())groups_out_.push_back(group);
     changed_.notify_all();return true;
 }
-bool Session::activate_group(const Uuid& group)
+bool Session::activate_group(const Uuid& group,bool restore)
 {
+    if(gate_ && !restore && !gate_->group())return false;
     std::lock_guard lock(mutex_);if(!chat_ready_ || logout_ || group_settings_out_.size()>=32)return false;
     if(group!=Uuid{} && std::none_of(groups_.begin(),groups_.end(),[&](const auto& g){return g.id==group;}))return false;
     GroupSetting setting;setting.kind=GroupSetting::Kind::activate;setting.group=group;group_settings_out_.push_back(setting);
@@ -1370,6 +1484,7 @@ bool Session::put_legacy_materials(std::string body) {
 bool Session::can_apply_pbr() {std::lock_guard lock(mutex_);return modify_material_endpoint_!=nullptr;}
 bool Session::can_set_media() {std::lock_guard lock(mutex_);return object_media_endpoint_!=nullptr;}
 bool Session::apply_pbr_materials(std::vector<PbrApply> faces) {
+    if (gate_) std::erase_if(faces,[&](const PbrApply& face) {return !gate_->change(face.object);});
     if (faces.empty() || !can_apply_pbr()) return false;
     bool queued=true;
     for (std::size_t first=0;first<faces.size();first+=255) {
@@ -1424,7 +1539,7 @@ std::optional<Session::ObjectMediaFaces> Session::object_media(const Uuid& objec
     return std::nullopt;
 }
 bool Session::set_object_media(const Uuid& object,std::vector<std::uint32_t> faces,std::uint32_t face_count,std::string url,bool auto_play) {
-    if (faces.empty() || url.empty() || url.size()>1024 || face_count>45 || !can_set_media()) return false;
+    if (faces.empty() || url.empty() || url.size()>1024 || face_count>45 || !can_set_media() || !may_change(object)) return false;
     return object_job([this,object,faces=std::move(faces),face_count,url=std::move(url),auto_play](std::stop_token stop) {
         std::shared_ptr<const HttpsUrl> endpoint;
         { std::lock_guard lock(mutex_); endpoint=object_media_endpoint_; }
@@ -1570,7 +1685,7 @@ std::optional<AgentInput> Session::agent_input(std::chrono::steady_clock::time_p
     return result;
 }
 bool Session::touch(const Touch& touch) {
-    if(!session::valid(touch))return false;
+    if(!session::valid(touch) || (gate_ && touch.phase!=Touch::Phase::end && !gate_->touch(touch)))return false;
     std::lock_guard lock(mutex_);
     if(!chat_ready_ || teleporting_ || logout_)return false;
     if(touch.phase==Touch::Phase::update && !touches_out_.empty() && touches_out_.back().phase==Touch::Phase::update && touches_out_.back().object==touch.object)
@@ -1594,6 +1709,7 @@ std::deque<ObjectProperties> Session::poll_properties() {
     return replies;
 }
 bool Session::task_request(TaskRequest request) {
+    if(gate_ && !gate_->task(request))return false;
     std::lock_guard lock(mutex_);
     if(!chat_ready_ || teleporting_ || logout_ || tasks_out_.size()>=64)return false;
     tasks_out_.push_back(std::move(request));changed_.notify_all();return true;
@@ -1809,7 +1925,7 @@ std::optional<std::string> Session::group_name(const Uuid& id) {
     return {};
 }
 bool Session::edit_object(ObjectEdit edit) {
-    if(!valid(edit))return false;
+    if(!valid(edit) || (gate_ && !gate_->edit(edit)))return false;
     std::lock_guard lock(mutex_);
     if(!chat_ready_ || teleporting_ || logout_)return false;
     // A newer placement of the same object replaces one not yet sent.
@@ -1820,6 +1936,7 @@ bool Session::edit_object(ObjectEdit edit) {
     edits_out_.push_back(std::move(edit));changed_.notify_all();return true;
 }
 bool Session::object_commerce(CommerceCommand command) {
+    if(gate_ && !gate_->commerce(command))return false;
     std::lock_guard lock(mutex_);
     const bool avatar=command.kind==CommerceKind::pay_avatar;
     if(!chat_ready_ || teleporting_ || logout_ || commerce_out_.size()>=16 ||
@@ -1845,24 +1962,25 @@ std::deque<CommerceQuote> Session::poll_commerce() {
 }
 
 bool Session::request_seat(SeatCommand command) {
+    if(gate_ && !gate_->seat(command))return false;
     std::lock_guard lock(mutex_);
-    if(!chat_ready_ || teleporting_ || logout_ || !command.target.region ||
-       !command.target.local || command.target.id==Uuid{})return false;
-    seat_out_=command;seat_out_time_=std::chrono::steady_clock::now();
-    return true;
-}
-bool Session::request_ground_seat(bool stand) {
-    std::lock_guard lock(mutex_);
-    if(!chat_ready_ || teleporting_ || logout_)return false;
-    SeatCommand command;command.stand=stand;command.ground=true;
-    ground_sit_seen_=false;ground_sitting_=!stand;
+    if(!chat_ready_ || teleporting_ || logout_ || (!command.ground && (!command.target.region ||
+       !command.target.local || command.target.id==Uuid{})))return false;
+    if(!command.ground) {
+        seat_out_=command;seat_out_time_=std::chrono::steady_clock::now();
+        return true;
+    }
+    ground_sit_seen_=false;ground_sitting_=!command.stand;
     ground_sit_grace_=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()+4000;
     seat_out_=command;seat_out_time_=std::chrono::steady_clock::now();
     return true;
 }
+bool Session::request_ground_seat(bool stand) {
+    SeatCommand command;command.stand=stand;command.ground=true;return request_seat(command);
+}
 bool Session::click_touch(Touch touch) {
     touch.phase=Touch::Phase::begin;
-    if(!session::valid(touch))return false;
+    if(!session::valid(touch) || (gate_ && !gate_->touch(touch)))return false;
     std::lock_guard lock(mutex_);
     if(!chat_ready_ || teleporting_ || logout_ || touches_out_.size()>62)return false;
     touches_out_.push_back(touch);
@@ -2379,8 +2497,10 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
     };
     // Failures always give a reason. None means TeleportLocal: the agent arrived, within the region.
     auto teleport_result = [&](std::string reason) {
-        { std::lock_guard lock(mutex_); if (reason.empty()) ++teleport_arrivals_; teleporting_=false; teleport_out_.reset(); input_.reset(); camera_.reset(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); tasks_out_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); }
-        if (!reason.empty()) {
+        bool quiet=false;
+        { std::lock_guard lock(mutex_); quiet=teleport_limits_.quiet; if (reason.empty()) ++teleport_arrivals_; teleporting_=false; teleport_out_.reset(); input_.reset(); camera_.reset(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); tasks_out_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); }
+        // A script's teleport that a restriction stops ends without a word to the person.
+        if (!reason.empty() && !(quiet && reason==gate_refusal)) {
             Event event; event.generation=generation; event.state=State::online; event.teleport_error=std::move(reason); emit(std::move(event));
         }
     };
@@ -2893,6 +3013,10 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
     callbacks.outgoing_teleport = [&] {
         std::lock_guard lock(mutex_); auto result=std::move(teleport_out_); teleport_out_.reset(); return result;
     };
+    callbacks.teleport_refused = [&](std::uint64_t handle,const Vec3& position) {
+        std::lock_guard lock(mutex_); return teleport_limits_.allows(handle,position) ? std::string{} : std::string(gate_refusal);
+    };
+    callbacks.keep_seat = [&] {return keep_seat_.load();};
     callbacks.teleport_finish = [&] {
         std::lock_guard lock(teleport_mutex); auto result=std::move(pending_finish); pending_finish.reset(); return result;
     };
@@ -3496,10 +3620,12 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         if(sit_responses_in_.size()>=16) sit_responses_in_.pop_front();
         sit_responses_in_.push_back(response);
     };
-    callbacks.outgoing_seat = [&](std::uint64_t region,bool primary) -> std::optional<SeatCommand> {
+    callbacks.outgoing_seat = [&](std::uint64_t region,bool primary,bool ready) -> std::optional<SeatCommand> {
         std::lock_guard lock(mutex_);
         if(teleporting_ || logout_ || !seat_out_)return {};
         if(std::chrono::steady_clock::now()-seat_out_time_>std::chrono::seconds(5)){seat_out_.reset();return {};}
+        // The circuit drops a sit while it waits for the answer to one before; a script's waits its turn.
+        if(seat_out_->forced && !seat_out_->stand && !seat_out_->ground && !ready)return {};
         if(seat_out_->ground || seat_out_->stand ? !primary : seat_out_->target.region!=region)return {};
         auto command=seat_out_;seat_out_.reset();return command;
     };
@@ -3539,6 +3665,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
     callbacks.attachments_detached = [&](std::vector<Uuid> items) {
         std::lock_guard lock(mutex_);
         if (teleporting_ || logout_ || link_edits_.size()>=64) return;
+        if (hold_detached_ && detached_in_.size()<256) {detached_in_.insert(detached_in_.end(),items.begin(),items.end());return;}
         OutfitLinkEdit edit;edit.remove=std::move(items);link_edits_.push_back(std::move(edit));
     };
     callbacks.received = [&] {last_packet_ticks_=std::chrono::steady_clock::now().time_since_epoch().count();};

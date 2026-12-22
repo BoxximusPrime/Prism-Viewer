@@ -1,0 +1,377 @@
+-- a wardrobe
+> folder
+> item object Cuffs/cuff left (l forearm)
+> item object Keep/ring nostrip (left ring finger)
+> item object Things/box (chest)
+> item shirt Outfits/Blue/blue shirt
+> item gesture Outfits/Blue/wave
+> item object Outfits/Blue/blue hat (skull)
+> item shirt Outfits/Red/red shirt
+> item shape Outfits/Red/red shape
+> item object /Toys/ball
+> item shirt /Clothes/plain shirt
+> item pants /Clothes/plain pants
+> item shape /Clothes/plain shape
+> wear plain shape
+> wear cuff left (l forearm) = l forearm
+-- what is worn, asked
+> collar @getattach=5
+  5 <- "00000000000000000000010000000000000000000000000000000000"
+  collar getattach=5 -> ok
+> collar @getattach:l forearm=5
+  5 <- "1"
+  collar getattach:l forearm=5 -> ok
+> collar @getattach:skull=5
+  5 <- "0"
+  collar getattach:skull=5 -> ok
+> collar @getattach:elbow=5
+  5 <- ""
+  collar getattach:elbow=5 -> option
+> collar @getoutfit=5
+  5 <- "00000000000010000"
+  collar getoutfit=5 -> ok
+> collar @getoutfit:shape=5
+  5 <- "1"
+  collar getoutfit:shape=5 -> ok
+> collar @getoutfit:hat=5
+  5 <- ""
+  collar getoutfit:hat=5 -> option
+> collar @getattachnames=5
+  5 <- "L Forearm"
+  collar getattachnames=5 -> ok
+> collar @getattachnames:legs=5
+  5 <- ""
+  collar getattachnames:legs=5 -> ok
+> collar @getremattachnames:arms=5
+  5 <- "L Forearm"
+  collar getremattachnames:arms=5 -> ok
+> collar @getoutfitnames=5
+  5 <- "shape"
+  collar getoutfitnames=5 -> ok
+> collar @getremoutfitnames=5
+  5 <- ""
+  collar getremoutfitnames=5 -> ok
+> collar @getaddoutfitnames=5
+  5 <- "shape,skin,hair,eyes,shirt,pants,shoes,socks,jacket,gloves,undershirt,underpants,skirt,alpha,tattoo,physics,universal"
+  collar getaddoutfitnames=5 -> ok
+> collar @getinvworn:cuffs=5
+  5 <- "|30"
+  collar getinvworn:cuffs=5 -> ok
+-- locked by itself
+> from collar cuff left (l forearm)
+> may remove cuff left (l forearm)
+  yes
+> collar @detach=n
+  collar + detach
+  collar detach=n -> ok
+> may remove cuff left (l forearm)
+  no
+> may remove plain shape
+  yes
+> may wear object box (chest)
+  yes
+> collar @getremattachnames=5
+  5 <- ""
+  collar getremattachnames=5 -> ok
+> stranger @detach:cuffs=force
+  stranger detach:cuffs=force -> ok
+> stranger @detach=force
+  stranger detach=force -> ok
+> collar @detachme=force
+  collar detachme=force -> refused
+> stranger @detachme=force
+  stranger detachme=force -> failed
+> collar @detach=y
+  collar - detach
+  collar detach=y -> ok
+> may remove cuff left (l forearm)
+  yes
+-- points
+> collar @detach:chest=n
+  collar + detach:chest
+  collar detach:chest=n -> ok
+> may wear object box (chest) = chest
+  no
+> may wear object box (chest) = skull
+  yes
+> stranger @attach:things=force
+  stranger attach:things=force -> ok
+> collar @getaddattachnames:torso=5
+  5 <- "Spine,Pelvis,Stomach,Left Pec,Right Pec,Neck,Avatar Center,Tail Base,Tail Tip,Left Wing,Right Wing,Groin"
+  collar getaddattachnames:torso=5 -> ok
+> collar @clear
+  collar - detach:chest
+  collar clear -> ok
+> collar @addattach=n
+  collar + addattach
+  collar addattach=n -> ok
+> may wear object box (chest)
+  no
+> may wear shirt plain shirt
+  yes
+> may remove cuff left (l forearm)
+  yes
+> collar @getaddattachnames=5
+  5 <- ""
+  collar getaddattachnames=5 -> ok
+> collar @clear
+  collar - addattach
+  collar clear -> ok
+> collar @remattach:l forearm=n
+  collar + remattach:l forearm
+  collar remattach:l forearm=n -> ok
+> may remove cuff left (l forearm)
+  no
+> may wear object box (chest) = l forearm
+  yes
+> collar @clear
+  collar - remattach:l forearm
+  collar clear -> ok
+-- clothes and body parts
+> collar @addoutfit:shirt=n
+  collar + addoutfit:shirt
+  collar addoutfit:shirt=n -> ok
+> may wear shirt plain shirt
+  no
+> may wear pants plain pants
+  yes
+> may wear shape red shape
+  yes
+> collar @clear
+  collar - addoutfit:shirt
+  collar clear -> ok
+> collar @remoutfit=n
+  collar + remoutfit
+  collar remoutfit=n -> ok
+> may wear shape red shape
+  no
+> may wear shirt plain shirt
+  yes
+> stranger @attach:outfits/red=force
+  stranger attach:outfits/red=force -> ok
+  wears red shirt, shirt
+> stranger @remoutfit=force
+  stranger remoutfit=force -> ok
+> collar @getremoutfitnames=5
+  5 <- ""
+  collar getremoutfitnames=5 -> ok
+> collar @clear
+  collar - remoutfit
+  collar clear -> ok
+> collar @getremoutfitnames=5
+  5 <- "shirt"
+  collar getremoutfitnames=5 -> ok
+> stranger @remoutfit:shape=force
+  stranger remoutfit:shape=force -> ok
+> stranger @remoutfit:hat=force
+  stranger remoutfit:hat=force -> option
+> stranger @remoutfit:shirt=force
+  stranger remoutfit:shirt=force -> ok
+  takes off red shirt
+> stranger @attach:outfits/red=force
+  stranger attach:outfits/red=force -> ok
+  wears red shape, shape
+  wears red shirt, shirt
+-- within one message
+> stranger @attach:outfits/blue=force,addoutfit=n
+  stranger attach:outfits/blue=force -> ok
+  takes off red shirt
+  wears blue hat (skull), skull
+  wears blue shirt, shirt
+  gesture wave on
+  stranger + addoutfit
+  stranger addoutfit=n -> ok
+> stranger @attach:outfits/red=force
+  stranger attach:outfits/red=force -> ok
+> stranger @clear,detach:outfits/blue=force,attach:outfits/blue=force
+  stranger - addoutfit
+  stranger clear -> ok
+  stranger detach:outfits/blue=force -> ok
+  stranger attach:outfits/blue=force -> ok
+  gesture wave on
+> stranger @attach:outfits/blue=force,detach:outfits/blue=force
+  stranger attach:outfits/blue=force -> ok
+  stranger detach:outfits/blue=force -> ok
+  takes off blue hat (skull)
+  takes off blue shirt
+  gesture wave off
+> stranger @attach:outfits/blue=force
+  stranger attach:outfits/blue=force -> ok
+  wears blue hat (skull), skull
+  wears blue shirt, shirt
+  gesture wave on
+-- nostrip
+> wear ring nostrip (left ring finger) = left ring finger
+> from gem ring nostrip (left ring finger)
+> collar @getremattachnames=5
+  5 <- "Skull,L Forearm"
+  collar getremattachnames=5 -> ok
+> stranger @detach=force
+  stranger detach=force -> ok
+  takes off cuff left (l forearm)
+  takes off blue hat (skull)
+> gem @detachme=force
+  takes off ring nostrip (left ring finger)
+  gem detachme=force -> ok
+-- folders
+> wear cuff left (l forearm) = l forearm
+> collar @detachthis=n
+  collar + detachthis
+  collar detachthis=n -> ok
+> may remove cuff left (l forearm)
+  no
+> may remove blue shirt
+  yes
+> collar @attachallthis:outfits=n
+  collar + attachallthis:outfits
+  collar attachallthis:outfits=n -> ok
+> may wear shirt red shirt
+  no
+> may wear shirt plain shirt
+  yes
+> stranger @attachall:outfits/red=force
+  stranger attachall:outfits/red=force -> ok
+> collar @attachthis:nowhere=n
+  collar attachthis:nowhere=n -> option
+> collar @clear
+  collar - detachthis
+  collar - attachallthis:outfits
+  collar clear -> ok
+-- shared and not
+> collar @unsharedwear=n
+  collar + unsharedwear
+  collar unsharedwear=n -> ok
+> may wear shirt plain shirt
+  no
+> may wear shirt red shirt
+  yes
+> collar @unsharedwear=y,sharedunwear=n
+  collar - unsharedwear
+  collar unsharedwear=y -> ok
+  collar + sharedunwear
+  collar sharedunwear=n -> ok
+> may remove blue shirt
+  no
+> may wear shirt plain shirt
+  yes
+> collar @clear
+  collar - sharedunwear
+  collar clear -> ok
+-- defaultwear
+> collar @defaultwear=n
+  collar + defaultwear
+  collar defaultwear=n -> ok
+> may wear object ball
+  yes
+> collar @detach=n
+  collar + detach
+  collar detach=n -> ok
+> may wear object ball
+  no
+> may wear object box (chest)
+  yes
+> may wear object ball = skull
+  yes
+> may wear shirt plain shirt
+  yes
+> collar @defaultwear=y
+  collar - defaultwear
+  collar defaultwear=y -> ok
+-- the region takes off and puts on
+> hud @notify:5;tached=add
+  hud + notify:5;tached
+  5 <- "/notify:5;tached=add"
+  hud notify:5;tached=add -> ok
+> wait 1
+> remove cuff left (l forearm)
+> wait 1
+  5 <- "/detached illegally l forearm"
+> wait 3
+> wait 3
+  wears cuff left (l forearm), l forearm
+  5 <- "/reattached legally l forearm"
+> collar @addattach:chest=n
+  collar + addattach:chest
+  collar addattach:chest=n -> ok
+> wear box (chest) = chest
+> wait 1
+  takes off box (chest)
+  5 <- "/attached illegally chest"
+  5 <- "/detached legally chest"
+> wear box (chest) = skull
+> wait 1
+  5 <- "/attached legally skull"
+> remove box (chest)
+> wait 1
+  5 <- "/detached legally skull"
+> remove cuff left (l forearm)
+> wait 1
+  5 <- "/detached illegally l forearm"
+> collar @clear
+  collar - detach
+  collar - addattach:chest
+  collar clear -> ok
+> wait 10
+> hud @notify:6;worn=add
+  hud + notify:6;worn
+  6 <- "/notify:6;worn=add"
+  hud notify:6;worn=add -> ok
+> wear plain shirt
+> wait 1
+  6 <- "/worn legally shirt"
+> remove plain shirt
+> wait 1
+  6 <- "/unworn legally shirt"
+-- nothing is judged while arriving
+> wear cuff left (l forearm) = l forearm
+> wait 1
+  5 <- "/attached legally l forearm"
+> collar @detach=n
+  collar + detach
+  collar detach=n -> ok
+> wait 1
+> paused on
+> remove cuff left (l forearm)
+> wait 10
+> paused off
+> wait 10
+> wear cuff left (l forearm) = l forearm
+> wait 40
+> collar @clear
+  collar - detach
+  collar clear -> ok
+-- a folder not known yet
+> absent late
+> late @detachthis=force
+  late detachthis=force -> ok
+> wait 1
+> wear box (chest) = chest
+> from late box (chest)
+> wait 1
+  takes off box (chest)
+> stranger @detachthis=force
+  stranger detachthis=force -> failed
+-- offers
+> hud @notify:7;inv_offer=add
+  hud + notify:7;inv_offer
+  7 <- "/notify:7;inv_offer=add"
+  hud notify:7;inv_offer=add -> ok
+> offered no #RLV/~gift
+  7 <- "/declined inv_offer #RLV/~gift"
+  nothing
+> offered yes letter
+  7 <- "/accepted_in_inv inv_offer letter"
+  nothing
+-- switched off
+> collar @detach=n
+  collar + detach
+  collar detach=n -> ok
+> enabled off
+  hud - notify:5;tached
+  hud - notify:6;worn
+  hud - notify:7;inv_offer
+  collar - detach
+> may remove cuff left (l forearm)
+  yes
+> remove cuff left (l forearm)
+> wait 10

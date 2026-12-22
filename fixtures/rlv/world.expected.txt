@@ -1,0 +1,791 @@
+> me 2688 2688 25
+  nothing
+> thing chair 2690 2688 25
+  nothing
+> thing lamp 2698 2688 25
+  nothing
+> thing cuffs 2688 2688 25 on mine
+  nothing
+> thing hat 2688 2688 26 on mine
+  nothing
+> thing panel 0 0 0 on hud
+  nothing
+> thing bob 2688.5 2688 25 on bobby
+  nothing
+> thing coat 2689 2688 25 on bobby
+  nothing
+> worn cuffs
+-- nothing held
+> try touch lamp
+  allowed
+> try sit chair
+  allowed
+> try edit chair
+  allowed
+> try rez
+  allowed
+> try teleport 9000 9000 30
+  allowed
+> try move
+  flying, jumping, running by tapping, always running
+-- sitting
+> cuffs @getsitid=5
+  5 <- "00000000-0000-0000-0000-000000000000"
+  cuffs getsitid=5 -> ok
+> cuffs @sit:{chair}=force
+  sends sit on chair
+  cuffs sit:chair=force -> ok
+> cuffs @sit:{nowhere}=force
+  cuffs sit:nowhere=force -> failed
+> cuffs @sit:{coat}=force
+  cuffs sit:coat=force -> failed
+> cuffs @sit:abc=force
+  cuffs sit:abc=force -> option
+> cuffs @sit=force
+  sends sit on the ground
+  cuffs sit=force -> ok
+> cuffs @sitground=force
+  sends sit on the ground
+  cuffs sitground=force -> ok
+> cuffs @unsit=force
+  cuffs unsit=force -> ok
+> cuffs @sit=n
+  cuffs + sit
+  cuffs sit=n -> ok
+> try sit chair
+  refused
+> try sitground
+  refused
+> cuffs @sit:{chair}=force
+  cuffs sit:chair=force -> refused
+> cuffs @sit=force
+  cuffs sit=force -> refused
+> cuffs @sitground=force
+  sends sit on the ground
+  cuffs sitground=force -> ok
+> rope @sitground=force
+  rope sitground=force -> refused
+> cuffs @sit=y
+  cuffs - sit
+  cuffs sit=y -> ok
+> me 2688 2688 25 on chair
+  nothing
+> cuffs @getsitid=5
+  5 <- "chair"
+  cuffs getsitid=5 -> ok
+> cuffs @unsit=n
+  cuffs + unsit
+  cuffs unsit=n -> ok
+> try stand
+  refused
+> try sit lamp
+  refused
+> try sitground
+  refused
+> try teleport 2700 2688 25
+  refused
+> try home
+  refused
+> try offer
+  refused
+> cuffs @sit:{lamp}=force
+  cuffs sit:lamp=force -> refused
+> cuffs @tpto:2700/2688/25=force
+  sends teleport to 2560,2560 140/128/25 facing 1.00,0.00
+  cuffs tpto:2700/2688/25=force -> ok
+> rope @tpto:2700/2688/25=force
+  refused: teleport
+  rope tpto:2700/2688/25=force -> ok
+> rope @unsit=force
+  rope unsit=force -> refused
+> cuffs @unsit=force
+  sends stand
+  cuffs unsit=force -> ok
+> cuffs @unsit=y
+  cuffs - unsit
+  cuffs unsit=y -> ok
+> me 2688 2688 25 on ground
+  nothing
+> cuffs @getsitid=5
+  5 <- "00000000-0000-0000-0000-000000000000"
+  cuffs getsitid=5 -> ok
+> cuffs @unsit=force
+  sends stand
+  cuffs unsit=force -> ok
+> me 2688 2688 25
+  nothing
+-- how near
+> cuffs @sittp:2=n
+  cuffs + sittp:2
+  cuffs sittp:2=n -> ok
+> try sit chair
+  refused
+> try sit chair 2689.9 2688 25
+  allowed
+> try sit lamp
+  refused
+> cuffs @sit:{lamp}=force
+  sends sit on lamp
+  cuffs sit:lamp=force -> ok
+> cuffs @sittp=n
+  cuffs + sittp
+  cuffs sittp=n -> ok
+> try sit chair 2689.5 2688 25
+  refused
+> try sit chair 2689.4 2688 25
+  allowed
+> cuffs @clear
+  cuffs - sittp:2
+  cuffs - sittp
+  cuffs clear -> ok
+> cuffs @fartouch:2=n
+  cuffs + fartouch:2
+  cuffs fartouch:2=n -> ok
+> try sit chair
+  refused
+> try touch chair
+  allowed
+> try touch chair 2690.1 2688 25
+  refused
+> try touch coat 2688 2691 25
+  refused
+> try touch cuffs 2688 2691 25
+  allowed
+> try touch panel
+  allowed
+> try edit lamp
+  refused
+> try edit cuffs
+  allowed
+> try menu lamp
+  refused
+> try menu coat
+  allowed
+> try payobject lamp
+  refused
+> cuffs @clear
+  cuffs - fartouch:2
+  cuffs clear -> ok
+-- teleports
+> cuffs @tploc=n
+  cuffs + tploc
+  cuffs tploc=n -> ok
+> try teleport 2943.9 2688 25
+  allowed
+> try teleport 2944 2688 25
+  refused
+> try teleport 2688 2433 25
+  allowed
+> try landmark
+  allowed
+> try home
+  allowed
+> try offer
+  allowed
+> cuffs @tplm=n
+  cuffs + tplm
+  cuffs tplm=n -> ok
+> try landmark
+  refused
+> try home
+  refused
+> try offer
+  allowed
+> cuffs @tploc=y
+  cuffs - tploc
+  cuffs tploc=y -> ok
+> try landmark
+  refused
+> try home
+  allowed
+> try teleport 9000 9000 30
+  allowed
+> cuffs @tplm=y
+  cuffs - tplm
+  cuffs tplm=y -> ok
+> cuffs @tplocal:10=n
+  cuffs + tplocal:10
+  cuffs tplocal:10=n -> ok
+> try teleport 2697.9 2688 25
+  allowed
+> try teleport 2698 2688 25
+  refused
+> try teleport 2688 2688 36
+  refused
+> try teleport 9000 9000 30
+  allowed
+> rope @sittp:3=n
+  rope + sittp:3
+  rope sittp:3=n -> ok
+> try teleport 2691 2688 25
+  refused
+> try teleport 2690.9 2688 25
+  allowed
+> try landmark
+  allowed
+> cuffs @tpto:2697/2688/25=force
+  refused: teleport
+  cuffs tpto:2697/2688/25=force -> ok
+> rope @tpto:2697/2688/25=force
+  sends teleport to 2560,2560 137/128/25 facing 1.00,0.00
+  rope tpto:2697/2688/25=force -> ok
+> rope @clear
+  rope - sittp:3
+  rope clear -> ok
+> cuffs @clear
+  cuffs - tplocal:10
+  cuffs clear -> ok
+-- tpto
+> cuffs @tpto:2700.5/2688.25/30.75=force
+  sends teleport to 2560,2560 140.5/128.25/30.75 facing 1.00,0.00
+  cuffs tpto:2700.5/2688.25/30.75=force -> ok
+> cuffs @tpto:Da Boom/10.5/20/30=force
+  sends teleport to Da Boom 10.5/20/30 facing 1.00,0.00
+  cuffs tpto:Da Boom/10.5/20/30=force -> ok
+> cuffs @tpto:Da Boom/10.5/20/30;1.5707963=force
+  sends teleport to Da Boom 10.5/20/30 facing 0.00,1.00
+  cuffs tpto:Da Boom/10.5/20/30;1.5707963=force -> ok
+> cuffs @tpto:2700/2688/25;3.1415926=force
+  sends teleport to 2560,2560 140/128/25 facing -1.00,0.00
+  cuffs tpto:2700/2688/25;3.1415926=force -> ok
+> cuffs @tpto:1/2=force
+  cuffs tpto:1/2=force -> option
+> cuffs @tpto:a/b/1/2/3=force
+  cuffs tpto:a/b/1/2/3=force -> option
+> cuffs @tpto:Da Boom/x/2/3=force
+  cuffs tpto:Da Boom/x/2/3=force -> option
+> cuffs @tpto:nan/2688/25=force
+  cuffs tpto:nan/2688/25=force -> option
+> cuffs @tpto=force
+  cuffs tpto=force -> option
+> cuffs @tploc=n
+  cuffs + tploc
+  cuffs tploc=n -> ok
+> cuffs @tpto:9000/9000/30=force
+  sends teleport to 8960,8960 40/40/30 facing 1.00,0.00
+  cuffs tpto:9000/9000/30=force -> ok
+> rope @tpto:9000/9000/30=force
+  refused: teleport
+  rope tpto:9000/9000/30=force -> ok
+> cuffs @clear
+  cuffs - tploc
+  cuffs clear -> ok
+-- back to where it stood
+> cuffs @standtp=n
+  cuffs + standtp
+  cuffs standtp=n -> ok
+> wait 0.1
+> me 2690 2688 25 on chair
+  nothing
+> wait 0.1
+> try sit lamp
+  allowed, standing up instead
+> cuffs @sit:{lamp}=force
+  cuffs sit:lamp=force -> refused
+> me 2691 2688 25
+  nothing
+> wait 0.1
+  sends teleport to 2560,2560 128/128/25 facing 1.00,0.00
+> wait 0.1
+> me 2690 2688 25 on chair
+  nothing
+> wait 0.1
+> cuffs @standtp=y
+  cuffs - standtp
+  cuffs standtp=y -> ok
+> me 2691 2688 25
+  nothing
+> wait 0.1
+> me 2690 2688 25 on chair
+  nothing
+> cuffs @standtp=n
+  cuffs + standtp
+  cuffs standtp=n -> ok
+> wait 0.1
+> me 2691 2688 25
+  nothing
+> wait 0.1
+> cuffs @clear
+  cuffs - standtp
+  cuffs clear -> ok
+> me 2688 2688 25
+  nothing
+-- moving
+> cuffs @fly=force
+  flies
+  cuffs fly=force -> ok
+> cuffs @fly:false=force
+  lands
+  cuffs fly:false=force -> ok
+> cuffs @fly:maybe=force
+  cuffs fly:maybe=force -> option
+> cuffs @fly=force
+  flies
+  cuffs fly=force -> ok
+> rope @fly=n
+  rope + fly
+  rope fly=n -> ok
+  lands
+> try move
+  no flying, jumping, running by tapping, always running
+> cuffs @fly=force
+  cuffs fly=force -> refused
+> cuffs @fly:false=force
+  lands
+  cuffs fly:false=force -> ok
+> rope @fly=force
+  flies
+  rope fly=force -> ok
+> rope @clear
+  rope - fly
+  rope clear -> ok
+> cuffs @jump=n,temprun=n,alwaysrun=n
+  cuffs + jump
+  cuffs jump=n -> ok
+  cuffs + temprun
+  cuffs temprun=n -> ok
+  cuffs + alwaysrun
+  cuffs alwaysrun=n -> ok
+> try move
+  flying, no jumping, no running by tapping, no always running
+> cuffs @clear
+  cuffs - jump
+  cuffs - temprun
+  cuffs - alwaysrun
+  cuffs clear -> ok
+> cuffs @setrot:0=force
+  faces 1.5708
+  cuffs setrot:0=force -> ok
+> cuffs @setrot:1.5707963=force
+  faces 0.0000
+  cuffs setrot:1.5707963=force -> ok
+> cuffs @setrot:3.1415927=force
+  faces -1.5708
+  cuffs setrot:3.1415927=force -> ok
+> cuffs @setrot:north=force
+  cuffs setrot:north=force -> option
+> me 2688 2688 25 on chair
+  nothing
+> cuffs @setrot:0=force
+  cuffs setrot:0=force -> failed
+> me 2688 2688 25
+  nothing
+> cuffs @adjustheight:-5=force
+  hovers at -0.050
+  cuffs adjustheight:-5=force -> ok
+> cuffs @getheightoffset=5
+  5 <- "-5.00"
+  cuffs getheightoffset=5 -> ok
+> cuffs @adjustheight:1.2;0.5=force
+  hovers at 0.100
+  cuffs adjustheight:1.2;0.5=force -> ok
+> cuffs @adjustheight:1.2;0.5;-0.05=force
+  hovers at 0.050
+  cuffs adjustheight:1.2;0.5;-0.05=force -> ok
+> cuffs @adjustheight:900=force
+  hovers at 3.000
+  cuffs adjustheight:900=force -> ok
+> cuffs @adjustheight:1;2;3;4=force
+  cuffs adjustheight:1;2;3;4=force -> option
+> cuffs @adjustheight:high=force
+  cuffs adjustheight:high=force -> option
+> cuffs @adjustheight:0=force
+  hovers at 0.000
+  cuffs adjustheight:0=force -> ok
+> cuffs @getheightoffset=5
+  5 <- "0.00"
+  cuffs getheightoffset=5 -> ok
+> cuffs @getheightoffset:x=5
+  5 <- ""
+  cuffs getheightoffset:x=5 -> option
+> cuffs @allowidle=n
+  cuffs + allowidle
+  cuffs allowidle=n -> ok
+> idle 1799
+  nothing
+> wait 0.1
+> idle 1800
+  nothing
+> wait 0.1
+  is away
+> cuffs @allowidle=y
+  cuffs - allowidle
+  cuffs allowidle=y -> ok
+> wait 0.1
+> idle 0
+  nothing
+> wait 0.1
+  is back
+-- touching
+> cuffs @touchworld=n
+  cuffs + touchworld
+  cuffs touchworld=n -> ok
+> try touch chair
+  refused
+> try touch cuffs
+  allowed
+> try touch panel
+  allowed
+> cuffs @touchworld:{chair}=add
+  cuffs + touchworld:chair
+  cuffs touchworld:chair=add -> ok
+> try touch chair
+  allowed
+> try touch lamp
+  refused
+> cuffs @touchme=n
+  cuffs + touchme
+  cuffs touchme=n -> ok
+> rope @touchme=add
+  rope + touchme
+  rope touchme=add -> ok
+> cuffs @clear
+  cuffs - touchworld
+  cuffs - touchworld:chair
+  cuffs - touchme
+  cuffs clear -> ok
+> rope @clear
+  rope - touchme
+  rope clear -> ok
+> cuffs @touchall=n
+  cuffs + touchall
+  cuffs touchall=n -> ok
+> try touch chair
+  refused
+> try touch hat
+  refused
+> try touch coat
+  refused
+> try touch panel
+  allowed
+> hat @touchme=add
+  hat + touchme
+  hat touchme=add -> ok
+> try touch hat
+  allowed
+> cuffs @interact=n
+  cuffs + interact
+  cuffs interact=n -> ok
+> try touch hat
+  refused
+> hat @clear
+  hat - touchme
+  hat clear -> ok
+> cuffs @clear
+  cuffs - touchall
+  cuffs - interact
+  cuffs clear -> ok
+> cuffs @touchattach=n
+  cuffs + touchattach
+  cuffs touchattach=n -> ok
+> try touch hat
+  refused
+> try touch coat
+  refused
+> try touch chair
+  allowed
+> cuffs @touchattach:{hat}=add,touchattach:{bobby}=add
+  cuffs + touchattach:hat
+  cuffs touchattach:hat=add -> ok
+  cuffs + touchattach:bobby
+  cuffs touchattach:bobby=add -> ok
+> try touch hat
+  allowed
+> try touch coat
+  allowed
+> cuffs @clear
+  cuffs - touchattach
+  cuffs - touchattach:hat
+  cuffs - touchattach:bobby
+  cuffs clear -> ok
+> cuffs @touchattachself=n
+  cuffs + touchattachself
+  cuffs touchattachself=n -> ok
+> try touch hat
+  refused
+> try touch coat
+  allowed
+> cuffs @clear
+  cuffs - touchattachself
+  cuffs clear -> ok
+> cuffs @touchattachother=n
+  cuffs + touchattachother
+  cuffs touchattachother=n -> ok
+> try touch hat
+  allowed
+> try touch coat
+  refused
+> cuffs @touchattach:{coat}=add
+  cuffs + touchattach:coat
+  cuffs touchattach:coat=add -> ok
+> try touch coat
+  allowed
+> cuffs @clear
+  cuffs - touchattachother
+  cuffs - touchattach:coat
+  cuffs clear -> ok
+> cuffs @touchattachother:{bobby}=n
+  cuffs + touchattachother:bobby
+  cuffs touchattachother:bobby=n -> ok
+> try touch coat
+  refused
+> try touch hat
+  allowed
+> cuffs @clear
+  cuffs - touchattachother:bobby
+  cuffs clear -> ok
+> cuffs @touchthis:{panel}=n
+  cuffs + touchthis:panel
+  cuffs touchthis:panel=n -> ok
+> try touch panel
+  refused
+> try touch chair
+  allowed
+> cuffs @clear
+  cuffs - touchthis:panel
+  cuffs clear -> ok
+> cuffs @touchhud:{panel}=n
+  cuffs + touchhud:panel
+  cuffs touchhud:panel=n -> ok
+> try touch panel
+  allowed
+> cuffs @touchhud=n
+  cuffs + touchhud
+  cuffs touchhud=n -> ok
+> try touch panel
+  allowed
+> cuffs @touchhud:{panel}=y
+  cuffs - touchhud:panel
+  cuffs touchhud:panel=y -> ok
+> try touch panel
+  refused
+> cuffs @clear
+  cuffs - touchhud
+  cuffs clear -> ok
+> cuffs @interact=n
+  cuffs + interact
+  cuffs interact=n -> ok
+> try touch chair
+  refused
+> try touch panel
+  allowed
+> try sit chair
+  refused
+> try edit chair
+  refused
+> try edit panel
+  allowed
+> try rez
+  refused
+> try buy chair
+  refused
+> try pay bobby
+  allowed
+> try menu chair
+  refused
+> try menu hat
+  allowed
+> cuffs @sit:{chair}=force
+  sends sit on chair
+  cuffs sit:chair=force -> ok
+> cuffs @clear
+  cuffs - interact
+  cuffs clear -> ok
+-- building
+> cuffs @edit=n
+  cuffs + edit
+  cuffs edit=n -> ok
+  leaves build mode
+> try build
+  allowed
+> try edit chair
+  refused
+> try contents chair
+  refused
+> try delete chair
+  refused
+> try take chair
+  allowed
+> try create
+  allowed
+> cuffs @edit:{chair}=add
+  cuffs + edit:chair
+  cuffs edit:chair=add -> ok
+> try edit chair
+  allowed
+> cuffs @editworld=n
+  cuffs + editworld
+  cuffs editworld=n -> ok
+> try edit chair
+  refused
+> cuffs @editworld=y
+  cuffs - editworld
+  cuffs editworld=y -> ok
+> cuffs @editobj:{chair}=n
+  cuffs + editobj:chair
+  cuffs editobj:chair=n -> ok
+> try edit chair
+  refused
+> cuffs @rez=n
+  cuffs + rez
+  cuffs rez=n -> ok
+  leaves build mode
+> try build
+  refused
+> cuffs @clear
+  cuffs - edit
+  cuffs - edit:chair
+  cuffs - editobj:chair
+  cuffs - rez
+  cuffs clear -> ok
+> cuffs @editattach=n
+  cuffs + editattach
+  cuffs editattach=n -> ok
+> try edit hat
+  refused
+> try edit panel
+  allowed
+> try edit chair
+  allowed
+> cuffs @clear
+  cuffs - editattach
+  cuffs clear -> ok
+> cuffs @editworld=n
+  cuffs + editworld
+  cuffs editworld=n -> ok
+> try edit hat
+  allowed
+> try edit chair
+  refused
+> cuffs @clear
+  cuffs - editworld
+  cuffs clear -> ok
+> cuffs @rez=n
+  cuffs + rez
+  cuffs rez=n -> ok
+> try build
+  allowed
+> try create
+  refused
+> try copy chair
+  refused
+> try delete chair
+  refused
+> try rez
+  refused
+> try return
+  refused
+> try take chair
+  allowed
+> try edit chair
+  allowed
+> try contents chair
+  allowed
+> cuffs @clear
+  cuffs - rez
+  cuffs clear -> ok
+-- money
+> cuffs @buy=n
+  cuffs + buy
+  cuffs buy=n -> ok
+> try buy chair
+  refused
+> try payobject chair
+  refused
+> try pay bobby
+  allowed
+> cuffs @buy=y,pay=n
+  cuffs - buy
+  cuffs buy=y -> ok
+  cuffs + pay
+  cuffs pay=n -> ok
+> try buy chair
+  allowed
+> try payobject chair
+  allowed
+> try pay bobby
+  refused
+> cuffs @clear
+  cuffs - pay
+  cuffs clear -> ok
+-- groups
+> groups Rovers; Red Team; Red Teapots
+  nothing
+> cuffs @getgroup=5
+  5 <- "Rovers"
+  cuffs getgroup=5 -> ok
+> cuffs @setgroup:red team=force
+  sends group Red Team
+  cuffs setgroup:red team=force -> ok
+> cuffs @getgroup=5
+  5 <- "Red Team"
+  cuffs getgroup=5 -> ok
+> cuffs @setgroup:none=force
+  cuffs setgroup:none=force -> refused
+> wait 61
+> cuffs @setgroup:none=force
+  sends group 00000000-0000-0000-0000-000000000000
+  cuffs setgroup:none=force -> ok
+> cuffs @getgroup=5
+  5 <- "none"
+  cuffs getgroup=5 -> ok
+> wait 61
+> cuffs @setgroup:re=force
+  sends group Red Teapots
+  cuffs setgroup:re=force -> ok
+> cuffs @setgroup:blue=force
+  cuffs setgroup:blue=force -> option
+> cuffs @setgroup=force
+  cuffs setgroup=force -> option
+> rope @setgroup=n
+  rope + setgroup
+  rope setgroup=n -> ok
+> try group
+  refused
+> cuffs @setgroup:rovers=force
+  cuffs setgroup:rovers=force -> refused
+> rope @setgroup:rovers=force
+  sends group Rovers
+  rope setgroup:rovers=force -> ok
+> rope @setgroup:red team=force
+  rope setgroup:red team=force -> refused
+> groups Newcomers; Rovers
+  nothing
+> wait 6
+  sends group Rovers
+> groups Newcomers; Red Team; Rovers
+  nothing
+> wait 6
+  sends group Rovers
+> rope @setgroup=y
+  rope - setgroup
+  rope setgroup=y -> ok
+> wait 6
+> wait 61
+> cuffs @setgroup:rovers;scout=force
+  asks for the group's titles
+  cuffs setgroup:rovers;scout=force -> ok
+-- telling
+> cuffs @notify:5;sat=add
+  cuffs + notify:5;sat
+  5 <- "/notify:5;sat=add"
+  cuffs notify:5;sat=add -> ok
+> me 2688 2688 25
+  nothing
+> wait 0.1
+> me 2688 2688 25 on chair
+  nothing
+> wait 0.1
+  5 <- "/sat object legally chair"
+> cuffs @unsit=n
+  cuffs + unsit
+  cuffs unsit=n -> ok
+> me 2688 2688 25 on ground
+  nothing
+> wait 0.1
+  5 <- "/unsat object illegally chair"
+  5 <- "/sat ground legally"
+> cuffs @clear
+  cuffs - notify:5;sat
+  cuffs - unsit
+  cuffs clear -> ok

@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "rlv.h"
 #include "ui_elements.h"
 #include "inventory.h"
 #include "user_prefs.h"
@@ -92,6 +93,7 @@ void Ui::inventory_action(const std::string& id) {
     }
     if (open_environment_item(item->id)) return;
     if (item->type!="texture" && item->type!="0") return;
+    if (rlv_held(rlv::Behaviour::viewtexture)) { refuse_rlv("Texture"); return; }
     if (const auto asset=session::parse_uuid(item->asset))
         open_texture_viewer(*asset,item->name,item->created_at);
 }

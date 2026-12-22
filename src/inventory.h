@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include <variant>
 
+namespace prism::rlv { struct SharedSource; }
 namespace prism::session {
 
 enum class InventoryLoad { unknown, loading, complete, stale, failed };
@@ -264,6 +265,22 @@ public:
     bool ao_busy() const;
     const std::string& account_id() const {return agent_;}
     const std::string& root_id() const {return root_;}
+    // ---- For RLV (rlv_wardrobe.h, doc/rlv.md); copies, each made under one lock.
+    // The #RLV folder and what is linked from it, for scripts. False while a folder of it is still to load; those are then
+    // asked for before others. A person without one has it empty and true.
+    bool shared_folder(rlv::SharedSource&);
+    // What the outfit folder links to, and the items `also` names (the attachments): the record and its folder's name.
+    // Items not in the inventory are left out. `outfit` is false while the outfit folder is loading.
+    struct WornRecord { InventoryItem item; std::string folder; bool linked=false; };
+    struct WornRecords { std::vector<WornRecord> items; std::set<std::string> links; bool outfit=false; };
+    WornRecords worn_records(const std::set<std::string>& also) const;
+    // Folders an object holds: not renamed, moved or deleted, and where true, neither is what is in them, nor does anything
+    // come in but from another such folder. `fence`: nothing crosses the edge of #RLV either.
+    void set_held(std::map<std::string,bool,std::less<>> folders,bool fence);
+    bool item_held(std::string_view id) const; // it is in a folder held with what is in it
+    // The folder of that name directly in `parent`, but none of `except`; empty for none.
+    std::string child_folder(std::string_view parent,std::string_view name,const std::set<std::string>& except={}) const;
+    bool edit_pending(std::string_view id) const; // the server has not answered yet for an edit made to it here
     void refresh(std::string_view id);
     void refresh_item_parent(const Uuid& item);
     // Fetches the folder an item is in again (after its asset changed); an item create_named_item or copy_named_item made
@@ -467,6 +484,12 @@ private:
     void plan_rewrite_locked(Op&, const std::vector<std::string>& tree, const std::vector<LinkEntry>& desired, bool outfit) const;
     std::string plan_outfit_locked(Op&, const ao::Edit&);
     std::string child_named_locked(std::string_view parent, std::string_view name) const;
+    std::map<std::string,bool,std::less<>> held_folders_;
+    bool fenced_=false;
+    std::set<std::string,std::less<>> shared_asked_; // folders shared_folder() put first in the queue, each once
+    bool held_inside_locked(std::string_view folder) const {const auto it=held_folders_.find(folder);return it!=held_folders_.end() && it->second;}
+    bool free_locked(std::string_view id) const; // no object holds it: it may be renamed or changed
+    bool shared_locked(std::string_view folder) const; // it is #RLV or in it
     std::optional<ao::Edit> ao_edit_;
     std::optional<ao::EditResult> ao_result_;
     bool ao_busy_=false;

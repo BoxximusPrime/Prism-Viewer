@@ -314,7 +314,7 @@ void Ui::render_login_transit()
     const std::string picture=account && !account->avatar.empty() ? account->avatar : std::string(fallback_avatar);
     if (avatar->GetAttribute<Rml::String>("src","")!=picture) avatar->SetAttribute("src",picture);
     // The region the simulator names once it has, which may not be the one that was asked for.
-    std::string place=session_state_==State::connecting || session_state_==State::online ? region_name_ : std::string();
+    std::string place=session_state_==State::connecting || session_state_==State::online ? (place_hidden() ? std::string() : region_name_) : std::string();
     if (place.empty()) place=!login_transit_place_.empty() && !departing ? login_transit_place_ : home ? "Home" : account ? account->card.region : std::string();
     auto* place_element=kept_element("login-wait-place");
     text(place_element,place); place_element->SetClass("none",place.empty());
@@ -441,7 +441,9 @@ void Ui::parting_frame(std::span<const std::uint8_t> rgba,unsigned width,unsigne
     if (login_remembered() && session_ && !region_name_.empty()) {
         auto card=login_cards_.load(session_account_);
         card.account=session_account_; card.region=region_name_; card.parcel=session_->parcel_name(); card.seen=unix_now();
-        if (region_position_) { card.x=int(std::lround((*region_position_)[0])); card.y=int(std::lround((*region_position_)[1])); card.z=int(std::lround((*region_position_)[2])); }
+        // A place an object hides is not written down (RLV): the card outlives the restriction.
+        if (place_hidden()) { card.region.clear(); card.parcel.clear(); card.x=card.y=card.z=0; }
+        else if (region_position_) { card.x=int(std::lround((*region_position_)[0])); card.y=int(std::lround((*region_position_)[1])); card.z=int(std::lround((*region_position_)[2])); }
         if (login_cards_.save(card) && !rgba.empty()) login_cards_.save_preview(session_account_,rgba,width,height);
     }
     if (kind==Parting::close) { close_ready_=true; return; }

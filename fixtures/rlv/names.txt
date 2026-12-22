@@ -1,0 +1,131 @@
+# Names, places and floating text (src/rlv_names.h) against doc/rlv-reference.md 14 and doc/rlva-reference.md 9. The
+# output expected was worked out from those, not taken from a run; which stand-in a person gets, from the hash
+# described in rlv_names.cpp, reckoned apart from the viewer.
+
+print -- nothing held
+near alice Alice Smith|alice.smith
+region Ahern
+called alice
+tag alice 5000
+read Alice Smith is at Ahern/10/20/30
+hover sign Alice Smith at Ahern
+# Whom it was told of before it needed to know is not kept.
+collar @shownames=n
+read Alice Smith is here
+called alice
+collar @shownames=y
+
+# ---- Stand-ins: whole names, any case, display name and username; the agent's own stays.
+print -- shownames
+collar @shownames=n
+near me Red Riding|red.riding
+near alice Alice Smith|alice.smith
+near bob b0b|bob.resident
+near carol Mo No|mo.no
+near kana かな|kana.hoshi
+called alice
+called dan
+called me
+read Alice Smith, ALICE SMITH and alice.smith; not Alice, nor Malice Smith or Alice Smithson.
+read *Alice Smith* has touched "mo.no"
+read There is no moment to lose, Mo Nolan
+read bob.resident, Bob Resident, bob and b0b
+read かなさんがきました
+read Red Riding and red.riding were seen by Alice Smith
+read secondlife:///app/agent/alice.smith/about Alice Smith
+tag alice 5000
+hover sign [Alice Smith] 12 m
+# Under a new display name they are the same person.
+near alice Wonder|alice.smith
+read Wonder is Alice Smith
+
+# ---- Exceptions, for every use at once; a strict restriction takes them from its own object only.
+print -- exceptions
+ring @shownames:{alice}=n
+called alice
+read alice.smith and mo.no
+collar @shownames=y,shownames_sec=n
+called alice
+collar @shownames:{alice}=add
+called alice
+collar @clear
+ring @clear
+read mo.no
+
+# ---- Tags: a distance in metres, the smallest wins, the plain form beats them all. Nothing else changes.
+print -- shownametags
+collar @shownametags:20=n
+near alice Alice Smith|alice.smith
+tag alice 19.9
+tag alice 20.1
+ring @shownametags:10=n
+tag alice 19.9
+tag alice 9.9
+cuffs @shownametags=n
+tag alice 0.5
+tag me 0
+ring @shownametags:{alice}=n
+tag alice 5000
+tag bob 0.5
+called alice
+read Alice Smith
+collar @clear
+ring @clear
+cuffs @clear
+
+# ---- Nobody nearby: their names go from floating text, exceptions of @shownames included; from nothing else.
+print -- shownearby
+collar @shownearby=n
+ring @shownames:{alice}=n
+near alice Alice Smith|alice.smith
+near bob b0b|bob.resident
+hover radar 1. Alice Smith 2. bob.resident
+read Alice Smith is here
+called alice
+tag alice 1
+collar @clear
+ring @clear
+
+# ---- Floating text: one prim, on HUDs, in the world, all of it.
+print -- hovertext
+collar @showhovertext:{sign}=n
+hover sign Open
+hover other Open
+hover hud sign Open
+collar @clear,showhovertexthud=n
+hover sign Open
+hover hud meter 100
+collar @clear,showhovertextworld=n
+hover sign Open
+hover hud meter 100
+collar @clear,showhovertextall=n
+hover sign Open
+hover hud meter 100
+collar @clear
+hover sign Open
+
+# ---- Places: the names, and the position said after one, in every text of an object or the system.
+print -- showloc
+collar @showloc=n
+region Ahern
+region Da Boom
+parcel Welcome Area
+read Teleporting to Ahern (128, 128, 24) from da boom
+read You are in Welcome Area, AHERN <10.5, 20, 30.25>; Ahernia is elsewhere
+read Ahern/12/34/56 and Ahern 7
+read See http://maps.secondlife.com/secondlife/Da%20Boom/1/2/3.
+read See http://maps.secondlife.com/secondlife/Elsewhere/1/2/3.
+read Join secondlife://Ahern/1/2/3 now
+hover sign Welcome Area
+near alice Alice Smith|alice.smith
+read Alice Smith
+collar @shownames=n
+near alice Alice Smith|alice.smith
+read Alice Smith is at Ahern
+collar @clear
+read Alice Smith is at Ahern
+
+# ---- What a script may ask.
+print -- questions
+collar @getcommand:showl=5
+collar @getcommand:shownametag=5

@@ -35,7 +35,7 @@ std::vector<AboutRow> about_rows(const std::string& region,void* window,const st
 void Ui::render_about() {
     if(!document_ || !about_open_)return;
     std::string rml,section;
-    for(const auto& row:about_rows(region_name_,window_,about_details_)) {
+    for(const auto& row:about_rows(readable(region_name_),window_,about_details_)) {
         if(row.section!=section) {section=row.section;rml+="<div class=\"about-section\">"+encode(section)+"</div>";}
         rml+="<div class=\"about-row\"><span class=\"about-label\">"+encode(row.label)+"</span><span class=\"about-value\">"+encode(row.value)+"</span></div>";
     }
@@ -134,7 +134,7 @@ bool Ui::about_event(Rml::Event& event) {
     if(id=="about-logs" && type=="click") {ShellExecuteW(window_,L"open",log_directory().c_str(),nullptr,nullptr,SW_SHOWNORMAL);return true;}
     if(id=="about-copy" && type=="click") {
         std::string copied="Prism "+std::string(version_text()),section;
-        for(const auto& row:about_rows(region_name_,window_,about_details_)) {
+        for(const auto& row:about_rows(readable(region_name_),window_,about_details_)) {
             if(row.section!=section) {section=row.section;copied+="\n\n"+section;}
             copied+="\n"+row.label+": "+row.value;
         }

@@ -57,7 +57,7 @@ struct CircuitCallbacks {
     std::function<std::optional<Touch>()> outgoing_touch;
     // The seat command for a circuit (its region handle, whether it is the agent's): a sit on a prim goes to the prim's
     // region, ground sits and stands to the agent's.
-    std::function<std::optional<SeatCommand>(std::uint64_t,bool)> outgoing_seat;
+    std::function<std::optional<SeatCommand>(std::uint64_t,bool primary,bool ready)> outgoing_seat; // ready: no sit is being answered
     std::function<std::optional<CommerceCommand>()> outgoing_commerce;
     std::function<std::optional<ObjectEdit>()> outgoing_edit;
     // Area Search's property requests for the circuit's region (by handle).
@@ -161,6 +161,9 @@ struct CircuitCallbacks {
     std::function<std::optional<AssetUpload>()> outgoing_asset_upload;
     std::function<void(const AssetUpload&,std::optional<Uuid>)> asset_uploaded;
     std::function<std::optional<TeleportDestination>()> outgoing_teleport;
+    // Why the teleport under way may not go to a region (0: not known yet, or a landmark's or an offer's); empty when it may.
+    std::function<std::string(std::uint64_t handle,const Vec3& position)> teleport_refused;
+    std::function<bool()> keep_seat; // Stop Animations does not stand the avatar up
     std::function<std::optional<TeleportFinish>()> teleport_finish;
     // A TeleportFailed reason that arrived on the event queue.
     std::function<std::optional<std::string>()> teleport_failed;

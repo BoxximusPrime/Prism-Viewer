@@ -212,6 +212,9 @@ button.flat.check-item.selected:focus { border-color: transparent; }
 button:disabled, button.primary:disabled, button.button-accent:disabled, button.flat:disabled {
     color: #898989; background-color: #282828; border-color: #3e3e3e; cursor: default;
 }
+/* Greyed because an object forbids it (RLV): menu items and dock buttons have labels and pictures of their own. */
+button.rlv-off:disabled { opacity: 0.4; }
+button.flat.rlv-off:disabled { background-color: transparent; border-color: transparent; }
 button.glass { background-color: transparent; border-color: transparent; }
 button.glass:hover { decorator: prism-glass(rgba(41, 41, 41, 246) var(--glass-edge) var(--glass-shadow-opacity) var(--glass-shadow-softness) var(--glass-shadow-x) var(--glass-shadow-y)) border-box; }
 button.glass:focus { decorator: prism-glass(var(--glass-tint) #3fd17a var(--glass-shadow-opacity) var(--glass-shadow-softness) var(--glass-shadow-x) var(--glass-shadow-y)) border-box; }

@@ -126,10 +126,10 @@ std::optional<AgentFound> read_find_agent(const Packet& p,const CircuitIdentity&
     for (unsigned i=1;i<count;++i) {r.u64();r.u64();}
     if (!r.done() || !std::isfinite(found.x) || !std::isfinite(found.y)) return {}; return found;
 }
-Packet teleport_location_request(const CircuitIdentity& id,std::uint64_t handle,const Vec3& position) {
+Packet teleport_location_request(const CircuitIdentity& id,std::uint64_t handle,const Vec3& position,const Vec3& look_at) {
     auto p=request(id,63); u32(p,std::uint32_t(handle)); u32(p,std::uint32_t(handle>>32));
     for (float value:position) u32(p,std::bit_cast<std::uint32_t>(value));
-    for (float value:Vec3{1,0,0}) u32(p,std::bit_cast<std::uint32_t>(value)); return p;
+    for (float value:look_at) u32(p,std::bit_cast<std::uint32_t>(value)); return p;
 }
 Packet teleport_landmark_request(const CircuitIdentity& id,const Uuid& asset) {auto p=request(id,65);p.payload.insert(p.payload.end(),asset.begin(),asset.end());return p;}
 Packet teleport_lure_request(const CircuitIdentity& id,const Uuid& lure) {auto p=request(id,71);p.payload.insert(p.payload.end(),lure.begin(),lure.end());u32(p,1u<<2);return p;}
