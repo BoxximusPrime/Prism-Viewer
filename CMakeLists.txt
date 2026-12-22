@@ -240,7 +240,7 @@ function(prism_dxc output source)
         COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" ${arg_UNPARSED_ARGUMENTS} -Fo "${output}" "${CMAKE_CURRENT_SOURCE_DIR}/${source}"
         DEPENDS ${source} ${arg_DEPENDS} VERBATIM)
 endfunction()
-set(PRISM_SCENE_DEPENDS shaders/shadows.hlsli shaders/projector_shadows.hlsli shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/reflection_probes.hlsli shaders/terrain_pbr.hlsli shaders/indirect_abi.hlsli shaders/avatar_skinning.hlsli shaders/oit.hlsli)
+set(PRISM_SCENE_DEPENDS shaders/shadows.hlsli shaders/projector_shadows.hlsli shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/reflection_probes.hlsli shaders/cloud_panorama.hlsli shaders/terrain_pbr.hlsli shaders/indirect_abi.hlsli shaders/avatar_skinning.hlsli shaders/oit.hlsli)
 prism_dxc("${PRISM_VS}" shaders/scene.hlsl -T vs_6_0 -E vs_main DEPENDS ${PRISM_SCENE_DEPENDS})
 prism_dxc("${PRISM_PS}" shaders/scene.hlsl -T ps_6_0 -E ps_main DEPENDS ${PRISM_SCENE_DEPENDS})
 prism_dxc("${PRISM_IMPOSTOR_PS}" shaders/scene.hlsl -T ps_6_0 -E ps_impostor_opaque DEPENDS ${PRISM_SCENE_DEPENDS})
@@ -378,14 +378,16 @@ add_custom_command(OUTPUT ${PRISM_SKY_BODY_SHADERS}
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E bodies_ps -Fo "${CMAKE_CURRENT_BINARY_DIR}/sky_bodies_ps.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/sky_bodies.hlsl"
     DEPENDS shaders/sky_bodies.hlsl shaders/scene.hlsl ${PRISM_SCENE_DEPENDS} VERBATIM)
 # Clouds (shaders/clouds.hlsl): a full-screen vertex shader, the volumetric march and its resolve, and the composite.
-set(PRISM_CLOUD_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/clouds_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_march_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_resolve_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_composite_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_eye_light_ps.dxil")
+set(PRISM_CLOUD_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/clouds_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_march_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_panorama_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_mips.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_resolve_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_composite_ps.dxil" "${CMAKE_CURRENT_BINARY_DIR}/clouds_eye_light_ps.dxil")
 add_custom_command(OUTPUT ${PRISM_CLOUD_SHADERS}
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T vs_6_0 -E cloud_vs -Fo "${CMAKE_CURRENT_BINARY_DIR}/clouds_vs.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/clouds.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E cloud_march_ps -Fo "${CMAKE_CURRENT_BINARY_DIR}/clouds_march_ps.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/clouds.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E cloud_resolve_ps -Fo "${CMAKE_CURRENT_BINARY_DIR}/clouds_resolve_ps.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/clouds.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E cloud_composite_ps -Fo "${CMAKE_CURRENT_BINARY_DIR}/clouds_composite_ps.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/clouds.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E cloud_eye_light_ps -Fo "${CMAKE_CURRENT_BINARY_DIR}/clouds_eye_light_ps.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/clouds.hlsl"
-    DEPENDS shaders/clouds.hlsl shaders/scene.hlsl ${PRISM_SCENE_DEPENDS} VERBATIM)
+    COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E cloud_panorama_ps -Fo "${CMAKE_CURRENT_BINARY_DIR}/clouds_panorama_ps.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/clouds.hlsl"
+    COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T cs_6_0 -E mips -Fo "${CMAKE_CURRENT_BINARY_DIR}/clouds_mips.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/cloud_panorama.hlsl"
+    DEPENDS shaders/clouds.hlsl shaders/cloud_panorama.hlsl shaders/scene.hlsl ${PRISM_SCENE_DEPENDS} VERBATIM)
 add_custom_command(OUTPUT "${PRISM_FOG_VOLUME_SHADER}"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T cs_6_0 -E build -Fo "${PRISM_FOG_VOLUME_SHADER}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/fog_volume.hlsl"
     DEPENDS shaders/fog_volume.hlsl shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/shadows.hlsli VERBATIM)
@@ -606,7 +608,7 @@ add_custom_command(OUTPUT "${PRISM_SELECTION_PS}" "${PRISM_OUTLINE_VS}" "${PRISM
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E ps_world_pointer -Fo "${PRISM_WORLD_POINTER_PS}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/selection.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T vs_6_0 -E vs_main -Fo "${PRISM_OUTLINE_VS}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/selection_outline.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E ps_main -Fo "${PRISM_OUTLINE_PS}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/selection_outline.hlsl"
-    DEPENDS shaders/selection.hlsl shaders/selection_outline.hlsl shaders/scene.hlsl shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/shadows.hlsli shaders/reflection_probes.hlsli shaders/terrain_pbr.hlsli shaders/indirect_abi.hlsli shaders/avatar_skinning.hlsli VERBATIM)
+    DEPENDS shaders/selection.hlsl shaders/selection_outline.hlsl shaders/scene.hlsl shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/shadows.hlsli shaders/reflection_probes.hlsli shaders/cloud_panorama.hlsli shaders/terrain_pbr.hlsli shaders/indirect_abi.hlsli shaders/avatar_skinning.hlsli VERBATIM)
 add_custom_target(prism_selection_shaders DEPENDS "${PRISM_SELECTION_PS}" "${PRISM_OUTLINE_VS}" "${PRISM_OUTLINE_PS}" "${PRISM_WORLD_POINTER_PS}" "${PRISM_SELECTION_SHAPE_PS}")
 add_dependencies(prism prism_selection_shaders)
 target_compile_definitions(prism PRIVATE "PRISM_SELECTION_PS_PATH=PRISM_RUNTIME_PATH(\"${PRISM_SELECTION_PS}\")" "PRISM_OUTLINE_VS_PATH=PRISM_RUNTIME_PATH(\"${PRISM_OUTLINE_VS}\")" "PRISM_OUTLINE_PS_PATH=PRISM_RUNTIME_PATH(\"${PRISM_OUTLINE_PS}\")")
@@ -617,7 +619,7 @@ add_custom_command(OUTPUT "${PRISM_HUD_PS}" "${PRISM_HUD_INDIRECT_PS}" "${PRISM_
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E ps_hud -Fo "${PRISM_HUD_PS}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/avatar_hud.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D PRISM_INDIRECT=1 -T ps_6_0 -E ps_hud -Fo "${PRISM_HUD_INDIRECT_PS}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/avatar_hud.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T cs_6_0 -E main -Fo "${PRISM_HUD_PICK}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/avatar_hud_pick.hlsl"
-    DEPENDS shaders/avatar_hud.hlsl shaders/avatar_hud_pick.hlsl shaders/scene.hlsl shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/shadows.hlsli shaders/reflection_probes.hlsli shaders/terrain_pbr.hlsli shaders/indirect_abi.hlsli shaders/avatar_skinning.hlsli VERBATIM)
+    DEPENDS shaders/avatar_hud.hlsl shaders/avatar_hud_pick.hlsl shaders/scene.hlsl shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/shadows.hlsli shaders/reflection_probes.hlsli shaders/cloud_panorama.hlsli shaders/terrain_pbr.hlsli shaders/indirect_abi.hlsli shaders/avatar_skinning.hlsli VERBATIM)
 add_custom_target(prism_hud_shaders DEPENDS "${PRISM_HUD_PS}" "${PRISM_HUD_INDIRECT_PS}" "${PRISM_HUD_PICK}")
 add_dependencies(prism prism_hud_shaders)
 target_sources(prism PRIVATE src/renderer_hud.cpp src/world_hud.cpp src/world_edit.cpp)

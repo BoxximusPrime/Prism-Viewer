@@ -93,6 +93,7 @@ std::vector<AgentSetting> make() {
     flag("graphics.hdr.enabled",[](auto& s) -> auto& {return s.hdr.enabled;});
     flag("graphics.water.nearby_reflections",[](auto& s) -> auto& {return s.water.nearby_reflections;});
     flag("graphics.water.planar_reflections",[](auto& s) -> auto& {return s.water.planar_reflections;});
+    flag("graphics.water.cloud_reflections",[](auto& s) -> auto& {return s.water.cloud_reflections;});
     out.push_back({"graphics.taa_sharpen","number",0.f,1.f,nullptr,true,false,
         [](const GraphicsSettings& s) {return json(s.taa_sharpen);},
         [](GraphicsSettings& s,const json& v) {s.taa_sharpen=number(v,"graphics.taa_sharpen",0,1);}});

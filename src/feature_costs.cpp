@@ -30,7 +30,7 @@ std::array<double,feature_count> split(const Metrics& m) {
     f[skin]=stage(prism::skin_diffusion);
     f[volumetric_fog]=stage(prism::volumetric_fog);
     f[physical_sky]=stage(prism::physical_sky);
-    f[clouds]=stage(prism::cloud_march)+stage(prism::cloud_composite);
+    f[clouds]=stage(prism::cloud_march)+stage(prism::cloud_composite)+stage(prism::cloud_reflection);
     f[water_reflections]=stage(prism::water_reflection);
     f[temporal_aa]=std::max(0.,stage(prism::taa_resolve)-stage(prism::photo_depth_of_field));
     f[automatic_exposure]=stage(prism::exposure_meter);

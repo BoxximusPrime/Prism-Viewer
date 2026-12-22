@@ -6,7 +6,7 @@ cbuffer WaterFrame : register(b0,space8) {
     float4 waterOptics; // clarity, roughness, reflections, refraction
     float4 waterEffects; // foam, caustics, nearby reflections, glitter
     row_major float4x4 waterReflectionVP; // world to the planar reflection's clip space
-    float4 waterReflectionState; // x: 1 when there is a planar reflection
+    float4 waterReflectionState; // x: 1 when there is a planar reflection; y: 1 while its own sky is drawn, with the clouds
     float4 waterWake;     // the wakes' square: x and z of its corner, 1 / its side in metres, metres a texel
     float4 waterWakeLook; // their strength, their foam, 1 while there are any
     // A region's own water (src/water_settings.h, WaterLook): Second Life's Fresnel scale and offset, how much more the
@@ -40,6 +40,8 @@ float3 background(float3 ray) {
 float4 sky_ps(float4 p:SV_Position):SV_Target {
     // Alpha in the scene target is glow (scene.hlsl surface_glow); the sky has none.
     float3 ray=normalize(unproject(p.xy/waterViewport.xy,.999)-waterEye.xyz),c=background(ray);
+    // The main view's clouds are laid over it later (clouds.hlsl); the planar reflection has only this.
+    [branch] if(waterReflectionState.y*cloudReflection.y>0)c=reflect_clouds(c,ray,0,cloudReflection.y);
     // The sky already holds Second Life's haze; volumetric fog's extra mist lies in front of it.
     float2 volume;float3 mist;
     if(fog_sample(ray*(2*fogFlags.z),2*fogFlags.z,volume,mist))c=c*volume.y+mist;
@@ -53,6 +55,8 @@ float3 water_horizon(float3 ray) {
     // cubed, so that under thin air the sea seen from high up, whose far part lies well below level, keeps clear of it too.
     float3 view=ray;if(atmosphere_on() && ray.y<0) {float air=saturate(25*atmosphereBlueDensity.w*atmosphereHaze.y);view.y*=air*air*air;view=normalize(view);}
     float3 sky=sky_radiance(view);float2 volume;float3 mist;
+    // The clouds as far above level as it lies below, which are the sky itself at the horizon.
+    [branch] if(cloudReflection.y>0)sky=reflect_clouds(sky,float3(ray.x,abs(ray.y),ray.z),0,cloudReflection.y);
     if(fog_sample(ray*(2*fogFlags.z),2*fogFlags.z,volume,mist))sky=sky*volume.y+mist;
     return sky;
 }
@@ -322,8 +326,7 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     ssr.a*=mirror_share();
     if(!underwater && planar.a<1) {
         float3 ambient=diffuse_sky(n);
-        radiance=filtered_sky(reflectedRay,waterOptics.y);
-        probe_lighting(p,n,reflectedRay,waterOptics.y,ambient,radiance);
+        radiance=surroundings(p,n,reflectedRay,waterOptics.y,ambient,cloudReflection.y);
         // What the trace above found near by covers them.
         radiance=lerp(radiance,ssr.rgb,ssr.a);
     }

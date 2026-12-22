@@ -200,6 +200,7 @@ constexpr TogglePreference toggle_preferences[] = {
     {"vsync","graphics.vsync",true},
     {"water-nearby-reflections","graphics.water.nearby_reflections",true},
     {"water-planar-reflections","graphics.water.planar_reflections",true},
+    {"water-cloud-reflections","graphics.water.cloud_reflections",true},
     {"parcel-music-autoplay","audio.parcel_autoplay",false},
     {"show-look-targets","debug.show_look_targets",false},
     {"show-dev-menu","interface.show_dev_menu",false},
@@ -1173,6 +1174,7 @@ GraphicsSettings Ui::graphics_settings() const {
     result.water=bounded_water_settings(result.water);
     result.water.nearby_reflections=kept_element("water-nearby-reflections")->HasAttribute("checked");
     result.water.planar_reflections=kept_element("water-planar-reflections")->HasAttribute("checked");
+    result.water.cloud_reflections=kept_element("water-cloud-reflections")->HasAttribute("checked");
     for(const auto& control:bloom_controls) {
         const auto text=static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->GetValue();
         float value=control.fallback;const auto parsed=std::from_chars(text.data(),text.data()+text.size(),value);
@@ -1494,7 +1496,7 @@ void Ui::set_graphics_settings(const GraphicsSettings& value) {
         static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->SetValue(formatted);
         text((Rml::String(control.id)+"-value").c_str(),shadow_label(control,shadow_settings.*control.member));
     }
-    for(const auto& [id,enabled]:{std::pair{"water-nearby-reflections",water.nearby_reflections},std::pair{"water-planar-reflections",water.planar_reflections},std::pair{"sun-shadows",value.sun_shadows},std::pair{"contact-shadows",value.shadows.contact},std::pair{"projector-shadow-soft",value.shadows.projector_soft},std::pair{"shadow-cache-middle",value.shadows.cache_middle},std::pair{"projector-shadow-contact",value.shadows.projector_contact},std::pair{"reflection-probes",value.reflection_probes},
+    for(const auto& [id,enabled]:{std::pair{"water-nearby-reflections",water.nearby_reflections},std::pair{"water-planar-reflections",water.planar_reflections},std::pair{"water-cloud-reflections",water.cloud_reflections},std::pair{"sun-shadows",value.sun_shadows},std::pair{"contact-shadows",value.shadows.contact},std::pair{"projector-shadow-soft",value.shadows.projector_soft},std::pair{"shadow-cache-middle",value.shadows.cache_middle},std::pair{"projector-shadow-contact",value.shadows.projector_contact},std::pair{"reflection-probes",value.reflection_probes},
                                   std::pair{"ambient-occlusion",ambient_occlusion.enabled},std::pair{"ssgi",screen_gi.enabled},std::pair{"ssr",screen_reflections.enabled},std::pair{"skin-shading",skin.enabled},std::pair{"skin-outfit",skin.outfit},std::pair{"skin-hair-shadows",skin.hair_shadows},std::pair{"skin-show",skin.show},std::pair{"hair-shading",hair.enabled},std::pair{"hair-styled",hair.styled},std::pair{"hair-show",hair.show},std::pair{"avatar-physics",physics.enabled},std::pair{"avatar-physics-others",physics.others},std::pair{"volumetric-fog",fog.enabled},std::pair{"motion-blur",blur.enabled},std::pair{"motion-blur-camera",blur.camera},std::pair{"motion-blur-objects",blur.objects},std::pair{"physical-sky",value.physical_sky},std::pair{"physical-sky-matched",value.physical_sky_look.matched},std::pair{"automatic-exposure",value.automatic_exposure},std::pair{"resolution-scaling",value.resolution_scaling},std::pair{"aa-resolution-scaling",value.resolution_scaling},std::pair{"frame-generation",value.frame_generation},std::pair{"variable-rate-shading",value.variable_rate_shading},std::pair{"bloom-automatic",bloom.automatic},std::pair{"hdr",hdr.enabled},std::pair{"vsync",value.vsync}}) {
         auto* control=kept_element(id);if(enabled)control->SetAttribute("checked","");else control->RemoveAttribute("checked");
     }
@@ -2014,7 +2016,7 @@ bool Ui::reload()
         complete = complete && candidate->GetElementById("shoulder-camera") && candidate->GetElementById("camera-smoothing-value") &&
             candidate->GetElementById("camera-smoothing-reset") && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById("camera-smoothing"));
         complete = complete && candidate->GetElementById("sun-shadows") && candidate->GetElementById("settings-link-detail") && candidate->GetElementById("settings-page-detail");
-        complete=complete && candidate->GetElementById("settings-link-water") && candidate->GetElementById("settings-page-water") && candidate->GetElementById("water-reset") && candidate->GetElementById("water-planar-reflections");
+        complete=complete && candidate->GetElementById("settings-link-water") && candidate->GetElementById("settings-page-water") && candidate->GetElementById("water-reset") && candidate->GetElementById("water-planar-reflections") && candidate->GetElementById("water-cloud-reflections");
         complete=complete && candidate->GetElementById("settings-link-antialiasing") && candidate->GetElementById("settings-page-antialiasing") &&
             dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById("taa-sharpen")) && candidate->GetElementById("taa-sharpen-value");
         complete=complete && candidate->GetElementById("settings-link-resolution") && candidate->GetElementById("settings-page-resolution") &&
@@ -2243,6 +2245,7 @@ bool Ui::reload()
         candidate->GetElementById("water-reset")->AddEventListener("focus",this);
         candidate->GetElementById("water-nearby-reflections")->AddEventListener("focus",this);
         candidate->GetElementById("water-planar-reflections")->AddEventListener("focus",this);
+        candidate->GetElementById("water-cloud-reflections")->AddEventListener("focus",this);
         for(const auto& choice:graphics_choices)candidate->GetElementById(choice.control)->AddEventListener("change",this);
         {
             auto* preset=static_cast<Rml::ElementFormControlSelect*>(candidate->GetElementById("graphics-preset"));
@@ -4466,6 +4469,7 @@ void Ui::restore_preferences()
     for(const auto& control:water_controls)settings.water.*control.member=UserPrefs::Get(control.key,control.fallback);
     settings.water.nearby_reflections=UserPrefs::Get("graphics.water.nearby_reflections",true);
     settings.water.planar_reflections=UserPrefs::Get("graphics.water.planar_reflections",true);
+    settings.water.cloud_reflections=UserPrefs::Get("graphics.water.cloud_reflections",true);
     settings.taa_sharpen=UserPrefs::Get("graphics.taa_sharpen",1.f);
     settings.shading_rate_threshold=UserPrefs::Get("graphics.shading_rate_threshold",.02f);
     for(const auto& control:shadow_controls)settings.shadows.*control.member=UserPrefs::Get(control.key,control.fallback);
@@ -7559,7 +7563,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if(id=="water-reset" && event.GetType()=="click") {
         auto settings=graphics_settings();settings.water={};set_graphics_settings(settings);
         for(const auto& control:water_controls)UserPrefs::Save(control.key,settings.water.*control.member);
-        UserPrefs::Save("graphics.water.nearby_reflections",true);UserPrefs::Save("graphics.water.planar_reflections",true);return;
+        UserPrefs::Save("graphics.water.nearby_reflections",true);UserPrefs::Save("graphics.water.planar_reflections",true);UserPrefs::Save("graphics.water.cloud_reflections",true);return;
     }
     if(id=="dof-reset" && event.GetType()=="click") {
         auto settings=graphics_settings();settings.depth_of_field={};set_graphics_settings(settings);

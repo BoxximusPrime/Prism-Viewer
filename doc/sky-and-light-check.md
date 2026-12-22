@@ -66,6 +66,8 @@ Pictures: before on the left, after on the right.
 
 - At sunset a lit strip lay at the foot of every wall, and thin posts lost their shadows.
 - A comb of false shadow close to the eye, and a speck of sky in mirror reflections.
+- Water and shiny things mirrored a sky without its clouds: a red overcast over a blue sea. Fixed after the check; how, and
+  what it costs, is in [environment settings](environment-settings.md), "In reflections".
 
 The reasoning behind each is in the comments beside the code, and in [environment settings](environment-settings.md),
 [dynamic shadows](dynamic-shadows.md) and [screen-space lighting](screen-space-lighting.md).
@@ -94,7 +96,6 @@ Try a mostly clear sky as well as an overcast one: clear skies are where the clo
 - The tone curve works per channel, so an orange glow turns yellow as it brightens.
 - Trees and hills wholly hidden by extreme fog still show as flat cut-outs.
 - A hill's own shadow has a scalloped edge under a low sun, and a shadow's edge across a box top has small teeth.
-- Water and shiny things mirror a sky without its clouds. The most visible one left: a red overcast over a blue sea.
 - Under PBR skies, rooms get the open sky's light through walls and roof.
 - The brighter stars show through thick cloud.
 - The glint outshines a sun that cloud or haze hides, and far towers mirror without a ripple.

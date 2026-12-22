@@ -15,6 +15,8 @@
 //   ambient light from the summary's gradient, and the physical haze in front.
 // Both are laid over the scene by cloud_composite_ps after the water surface, before the blended faces
 // in front of the water: scene x transmittance + light, with volumetric fog's mist kept in front.
+// Water and shiny surfaces reflect them from small pictures of the whole sky's (cloud_panorama_ps), drawn a tile a frame;
+// scene.hlsl's reflect_clouds lays them over the sky they reflect.
 #include "scene.hlsl"
 cbuffer Clouds : register(b0,space11) {
     row_major float4x4 cloudInverseClip; // clip position (not jittered) to the eye-relative position
@@ -385,27 +387,12 @@ int2 cloud_turn()
 }
 
 struct CloudMarched {float4 light : SV_Target0;float distance : SV_Target1;};
-CloudMarched cloud_march_ps(float4 position : SV_Position)
+// The volumetric layer along `ray` as far as `limit` metres: its light, how much of what is behind comes through, and
+// about how far off it is. `pixel` is for the noise that starts the steps.
+CloudMarched cloud_march(float3 ray,float limit,float2 pixel)
 {
     CloudMarched o;o.light=float4(0,0,0,1);
-    // This frame's pixel of the clouds' target.
-    float2 pixel=floor(position.xy)*cloudTemporal.x+cloud_turn()+.5;
-    float2 uv=pixel/cloudTarget.xy;
-    float3 ray=normalize(cloud_unproject(uv,.5));
-    // The farthest opaque surface under this pixel's block of scene pixels: the composite leaves out
-    // pixels whose surface is nearer than the layer.
-    float2 block=cloudTarget.zw/cloudTarget.xy;
-    int2 first=int2(floor(pixel-.5)*block),last=min(int2(cloudTarget.zw)-1,first+int2(block)-1);
-    float depth=max(max(cloudDepth.Load(int3(first,0)),cloudDepth.Load(int3(last.x,first.y,0))),
-                    max(cloudDepth.Load(int3(first.x,last.y,0)),cloudDepth.Load(int3(last,0))));
-    // One marched pixel further round as well: the sky just beside an edge is drawn partly from the pixels behind
-    // the edge, which left empty gave every roof and tree against a cloud a rim of clear sky.
-    int2 beyond=int2(block*cloudTemporal.x),bound=int2(cloudTarget.zw)-1;
-    int2 before=clamp(first-beyond,0,bound),after=clamp(last+beyond,0,bound);
-    depth=max(depth,max(max(cloudDepth.Load(int3(before,0)),cloudDepth.Load(int3(after.x,before.y,0))),
-                        max(cloudDepth.Load(int3(before.x,after.y,0)),cloudDepth.Load(int3(after,0)))));
-    float far=cloudLayer.w,limit=far;
-    if(depth<cloudSkyDepth)limit=min(limit,length(cloud_unproject(uv,depth)));
+    float far=cloudLayer.w;
     float base=cloudLayer.x,top=cloudLayer.y,t0,t1;
     if(abs(ray.y)<1e-5) {
         o.distance=far;
@@ -498,6 +485,37 @@ CloudMarched cloud_march_ps(float4 position : SV_Position)
     o.light=float4(color*alpha,1-alpha);o.distance=distance;
     return o;
 }
+CloudMarched cloud_march_ps(float4 position : SV_Position)
+{
+    // This frame's pixel of the clouds' target.
+    float2 pixel=floor(position.xy)*cloudTemporal.x+cloud_turn()+.5;
+    float2 uv=pixel/cloudTarget.xy;
+    float3 ray=normalize(cloud_unproject(uv,.5));
+    // The farthest opaque surface under this pixel's block of scene pixels: the composite leaves out
+    // pixels whose surface is nearer than the layer.
+    float2 block=cloudTarget.zw/cloudTarget.xy;
+    int2 first=int2(floor(pixel-.5)*block),last=min(int2(cloudTarget.zw)-1,first+int2(block)-1);
+    float depth=max(max(cloudDepth.Load(int3(first,0)),cloudDepth.Load(int3(last.x,first.y,0))),
+                    max(cloudDepth.Load(int3(first.x,last.y,0)),cloudDepth.Load(int3(last,0))));
+    // One marched pixel further round as well: the sky just beside an edge is drawn partly from the pixels behind
+    // the edge, which left empty gave every roof and tree against a cloud a rim of clear sky.
+    int2 beyond=int2(block*cloudTemporal.x),bound=int2(cloudTarget.zw)-1;
+    int2 before=clamp(first-beyond,0,bound),after=clamp(last+beyond,0,bound);
+    depth=max(depth,max(max(cloudDepth.Load(int3(before,0)),cloudDepth.Load(int3(after.x,before.y,0))),
+                        max(cloudDepth.Load(int3(before.x,after.y,0)),cloudDepth.Load(int3(after,0)))));
+    float limit=cloudLayer.w;
+    if(depth<cloudSkyDepth)limit=min(limit,length(cloud_unproject(uv,depth)));
+    return cloud_march(ray,limit,pixel);
+}
+// The clouds in reflections: the sky's upper half (cloud_panorama.hlsli), drawn a tile a frame as the clouds stood when
+// its first was. Nothing is in front of them here but the haze.
+float4 cloud_panorama_ps(float4 position : SV_Position) : SV_Target
+{
+    float3 ray=panorama_direction(position.xy/cloudTarget.xy);float4 cloud;
+    [branch] if(cloudMarch.w<2) {float4 dome=flat_cloud(ray);cloud=float4(dome.rgb*dome.a,1-dome.a);}
+    else cloud=cloud_march(ray,cloudLayer.w,position.xy).light;
+    return float4(safe_hdr(cloud.rgb),saturate(cloud.a));
+}
 
 // Fills the clouds' target: the pixel marched this frame mostly as found, the others from last frame's
 // clouds carried to where they now are, each held within the range this frame's marched pixels around it
@@ -543,8 +561,8 @@ float4 cloud_composite_ps(float4 position : SV_Position) : SV_Target
     if(depth<cloudSkyDepth) {relative=cloud_unproject(uv,depth);distance=length(relative);}
     float4 cloud;
     [branch] if(cloudMarch.w<2) {
-        // Second Life's dome lies behind everything.
-        if(depth<cloudSkyDepth)discard;
+        // Second Life's dome lies behind everything. Far water, at cloudSkyDepth or past it, has its own reflection of it.
+        if(depth<cloudSkyDepth || (depth<1 && cloudReflection.y>0))discard;
         float4 dome=flat_cloud(ray);
         if(dome.a<=0)discard;
         cloud=float4(dome.rgb*dome.a,1-dome.a);

@@ -916,6 +916,18 @@ private:
     std::uint64_t water_shown_=0,water_pixels_=0;
     bool water_reported_=false,water_query_failed_=false,water_visibility_=true,water_gated_in_=false;
     bool water_query_ready();
+    // The clouds in reflections: small pictures of the whole sky's, of which draw_cloud_panorama marches one tile a frame
+    // (march_clouds has it do so beside its own march, where volumetric clouds are drawn).
+    // prepare_cloud_panorama picks the two that are shown and what the shaders need of them (scene.hlsl, cloudReflection
+    // and cloudDrift); false when there are none to show, or neither shiny surfaces nor the water (`water`) show clouds.
+    std::array<nvrhi::TextureHandle,2> cloud_panorama_;
+    bool prepare_cloud_panorama(const FrameLighting*,const Camera&,bool water,DirectX::XMFLOAT4& reflection,DirectX::XMFLOAT4& drift);
+    void draw_cloud_panorama(nvrhi::ICommandList*,nvrhi::IBindingSet* lighting);
+    void finish_cloud_panorama(nvrhi::ICommandList*); // the mips, once all its tiles are drawn
+    bool cloud_panorama_waiting() const; // this frame's tile, or all of them, is still to be drawn
+    void upload_cloud_textures(nvrhi::ICommandList*);
+    void choose_cloud_textures(const CloudFrame&);
+    nvrhi::BindingSetHandle cloud_binding(nvrhi::IBuffer* constants,nvrhi::ITexture* depth,nvrhi::ITexture* t4,nvrhi::ITexture* t5,nvrhi::ITexture* t6,nvrhi::ITexture* t7);
     CloudMode prepare_clouds(const FrameLighting*,const Camera&,const DirectX::XMMATRIX& relative_view_projection,const DirectX::XMMATRIX& projection,bool taa);
     void march_clouds(nvrhi::ICommandList*,nvrhi::IBindingSet* lighting);
     const char* cloud_texture_source_=nullptr;

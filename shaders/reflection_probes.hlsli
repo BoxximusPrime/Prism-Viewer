@@ -5,8 +5,9 @@ TextureCubeArray<float4> probeIrradiance : register(t34,space1);
 // reflection (the sky) that still shows beside it: one where no probe reaches, zero where the automatic
 // probe or a manual volume covers the point. The caller adds its own reflection times that share, and
 // need not work it out where the share is zero, which is nearly everywhere while probes are on.
-void probe_lighting(float3 position,float3 n,float3 reflection,float roughness,inout float3 diffuse,out float3 specular,out float surroundings) {
-    float total=0,automaticWeight=0,automaticShare=0,coverage=0; float3 d=0,s=0,automaticD=0,automaticS=0;
+// `open` is how much of what the probes reflect there is the open sky (1 less a capture's alpha), where clouds show.
+void probe_lighting(float3 position,float3 n,float3 reflection,float roughness,inout float3 diffuse,out float3 specular,out float surroundings,out float open) {
+    float total=0,automaticWeight=0,automaticShare=0,coverage=0; float3 d=0,automaticD=0;float4 s=0,automaticS=0;
     // As Second Life's probes (reflectionProbeF.glsl, tapIrradianceMap and doProbeSample): under a PBR-era sky
     // a probe's irradiance times its ambiance is mixed with the grey amblit below an ambiance of one, not with
     // the caller's `diffuse`, which already holds that mix for where no probe reaches (diffuse_sky) and mixed
@@ -37,20 +38,15 @@ void probe_lighting(float3 position,float3 n,float3 reflection,float roughness,i
                 direction=delta+reflection*travel;
             }
         }
-        float3 sampled=probeRadiance.SampleLevel(projectorSampler,float4(direction,p.params.x),roughness*7).rgb;
+        float4 sampled=probeRadiance.SampleLevel(projectorSampler,float4(direction,p.params.x),roughness*7);sampled.a=1-sampled.a;
         float3 irradiance=probeIrradiance.SampleLevel(projectorSampler,float4(n,p.params.x),0).rgb;
         float3 ambient=classic ? diffuse : lerp(base,irradiance*p.params.y,saturate(p.params.y));
         if(p.params.z==0) {automaticD+=ambient*weight;automaticS+=sampled*weight;automaticWeight+=weight;automaticShare=max(automaticShare,saturate(2*fade));}
         else {d+=ambient*weight;s+=sampled*weight;total+=weight;coverage=max(coverage,fade);}
     }
-    specular=0;surroundings=1;
+    float4 shown=0;surroundings=1;
     // The automatic probe gives way to the caller's own light over the last quarter of its reach, not at an edge.
-    if(automaticWeight>0) {diffuse=lerp(diffuse,automaticD/automaticWeight,automaticShare);specular=automaticS/automaticWeight*automaticShare;surroundings=1-automaticShare;}
-    if(total>0) {diffuse=lerp(diffuse,d/total,coverage);specular=lerp(specular,s/total,coverage);surroundings*=1-coverage;}
-}
-// The same with the caller's reflection already in `specular`.
-void probe_lighting(float3 position,float3 n,float3 reflection,float roughness,inout float3 diffuse,inout float3 specular) {
-    float3 own=specular;float surroundings;
-    probe_lighting(position,n,reflection,roughness,diffuse,specular,surroundings);
-    specular+=own*surroundings;
+    if(automaticWeight>0) {diffuse=lerp(diffuse,automaticD/automaticWeight,automaticShare);shown=automaticS/automaticWeight*automaticShare;surroundings=1-automaticShare;}
+    if(total>0) {diffuse=lerp(diffuse,d/total,coverage);shown=lerp(shown,s/total,coverage);surroundings*=1-coverage;}
+    specular=shown.rgb;open=shown.a;
 }
