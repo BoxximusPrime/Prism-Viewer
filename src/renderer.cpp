@@ -4962,7 +4962,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
             if(vision_blank_texture_!=no_texture) {
                 state.texture_users[vision_blank_texture_].insert(user);state.texture_event(vision_blank_texture_,IndirectState::object_resources);
             }
-            for(std::size_t i=0;i<instances.size();++i)if(state.active_objects[i] && !instances[i].hud && !instances[i].avatar)++state.active_objects[i]->content_revision;
+            for(std::size_t i=0;i<instances.size();++i)if(state.active_objects[i] && !instances[i].hud && (!instances[i].avatar || instances[i].animesh_object))++state.active_objects[i]->content_revision;
             probe_content_pending_=true;
         }
     }
@@ -5077,9 +5077,9 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     const auto& vision=vision_frame_;
     // RLV's @showself and @showselfhead: left out of the picture and of reflections; the shadow stays.
     const auto self_hidden=[&vision](const Instance& instance) {
-        return vision.self_hidden && instance.avatar_self && !instance.hud && (vision.self_hidden==2 || instance.avatar_head);
+        return vision.self_hidden && instance.avatar_own && !instance.hud && (vision.self_hidden==2 || instance.avatar_head);
     };
-    // Wholly beyond what @camdraw... lets be made out.
+    // Wholly beyond what @camdraw... lets be made out. What is not can still reach there: a pick is judged by the point it hits.
     const auto out_of_sight=[&vision](const XMFLOAT4& sphere) {
         if(vision.sight==std::numeric_limits<float>::infinity())return false;
         const float x=sphere.x-vision.head.x,y=sphere.y-vision.head.y,z=sphere.z-vision.head.z;
@@ -5087,7 +5087,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     };
     // The material a face is drawn with: its own, but for the world's objects under @setcam_textures.
     const auto drawn_material=[&](const Instance& instance,const FaceMaterial& material)->const FaceMaterial& {
-        return vision.blank && !instance.avatar && !instance.hud && !avatar_scene_id(instance.id) ? blank_face(material) : material;
+        return vision.blank && !instance.hud && (instance.animesh_object || (!instance.avatar && !avatar_scene_id(instance.id))) ? blank_face(material) : material;
     };
     // A cut-out avatar (set_cutout): the player's own, body and attachments (2); every avatar where the player has
     // none (1); and where there is no avatar at all, as in a replay of prims, every object (0).
@@ -6271,7 +6271,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 object.normal[row]={n.x,n.y,n.z,0};
             }
             object.tint={instance.color.x,instance.color.y,instance.color.z,1};
-            if(instance.avatar && !instance.avatar_preview && silhouette(instance.avatar_root,instance.avatar_self))object.tint={0,0,0,1};
+            if(instance.avatar && !instance.avatar_preview && silhouette(instance.avatar_root,instance.avatar_own || instance.animesh_object))object.tint={0,0,0,1};
             object.scale={instance.scale.x,instance.scale.z,instance.scale.y,0};
             object.sphere=source.sphere;
             object.skin={source.constants.normal[0].extra,source.constants.normal[2].extra,source.constants.normal[1].extra>>1,0};
@@ -7400,7 +7400,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         constants.tint = material.surface ? XMFLOAT4{instance.color.x,instance.color.y,instance.color.z,1} :
             XMFLOAT4{instance.color.x*material.color.x,instance.color.y*material.color.y,instance.color.z*material.color.z,material.color.w};
         if(pointer==2)constants.tint.w=1;
-        if(impostor_capture<0 && instance.avatar && !instance.avatar_preview && silhouette(instance.avatar_root,instance.avatar_self))constants.tint={0,0,0,constants.tint.w};
+        if(impostor_capture<0 && instance.avatar && !instance.avatar_preview && silhouette(instance.avatar_root,instance.avatar_own || instance.animesh_object))constants.tint={0,0,0,constants.tint.w};
         commands->setPushConstants(&constants,sizeof(constants));
         if(!index_count)index_count=item.section->index_count;
         commands->drawIndexed(nvrhi::DrawArguments().setVertexCount(index_count).setStartIndexLocation(item.section->first_index));
@@ -8240,7 +8240,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         XMFLOAT3 arrival_low{1e30f,1e30f,1e30f},arrival_high{-1e30f,-1e30f,-1e30f};
         for(std::size_t i=0;i<instances.size();++i) {
             const auto& instance=instances[i];const auto& object=prepared[i];
-            if(!object.valid || !object.main_visible || instance.hud || out_of_sight(object.sphere))continue;
+            if(!object.valid || !object.main_visible || instance.hud || (!selection_pixel_ && out_of_sight(object.sphere)))continue; // to a click it is still in the way
             // The other selected objects (Shift+click) are outlined whole, or the one prim picked in each.
             const bool more=!selection_pixel_ && instance.selection.root && instance.selection!=selection_ &&
                 std::ranges::any_of(std::ranges::equal_range(more_selected_,instance.selection.root,{},[](const Selected& s){return s.key.root;}),
@@ -8284,7 +8284,9 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
             commands->setGraphicsState(nvrhi::GraphicsState().setPipeline(outline_pipeline_).setFramebuffer(target)
                 .setViewport(nvrhi::ViewportState().addViewport(nvrhi::Viewport(float(width_),float(height_))).addScissorRect(outline_bounds))
                 .addBindingSet(outline_binding_));
-            struct {XMFLOAT4X4 unproject;XMFLOAT4 sphere,arrival,origin;} constants{};
+            struct {XMFLOAT4X4 unproject;XMFLOAT4 sphere,arrival,origin,sight;} constants{};
+            if(vision.sight!=std::numeric_limits<float>::infinity())constants.sight={vision.head.x-camera.position.x,vision.head.y-camera.position.y,
+                vision.head.z-camera.position.z,std::max(vision.sight,.001f)};
             constants.origin={arrival_pixel_[0],arrival_pixel_[1],0,0};
             XMStoreFloat4x4(&constants.unproject,XMMatrixInverse(nullptr,relative_view_projection));
             const auto now=std::chrono::steady_clock::now();
@@ -8334,11 +8336,11 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 const auto& object=prepared[i];
                 if(surface && (instances[i].avatar || instances[i].hud || std::binary_search(skip.begin(),skip.end(),instances[i].id)))return false;
                 if(!camera_pick && !any_face && instances[i].click_ignore)return false; // games layer these over their boards
-                return object.valid && object.main_visible && !out_of_sight(object.sphere) && pixel_frustum.intersects(object.sphere);
+                return object.valid && object.main_visible && pixel_frustum.intersects(object.sphere);
             };
             bool has_touchable=camera_pick;
             for(std::size_t i=0;i<instances.size() && !has_touchable;++i)
-                has_touchable=pickable(instances[i]) && candidate(i);
+                has_touchable=pickable(instances[i]) && candidate(i) && !out_of_sight(prepared[i].sphere);
             if(has_touchable) {
                 prepare_world_pointer();
                 pointer.sample_pixel=pixel;pointer.camera=camera;pointer.click=click;pointer.camera_pick=camera_pick;
@@ -8587,7 +8589,13 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     }
     if(pointer_wait_ && pointer_submitted && (pointer.click || pointer.camera_pick))poll_world_pointer(true);
     if(selection_pixel_) {
-        const auto [x,y]=*selection_pixel_;const auto token=read_selection(x,y);
+        const auto [x,y]=*selection_pixel_;auto token=read_selection(x,y);
+        // Nothing is found where @camdraw... hides it.
+        if(token && vision.sight!=std::numeric_limits<float>::infinity()) {
+            const auto depth=sample_depth(x,y,selection_depth_);
+            const auto at=depth ? camera_surface(camera,x,y,*depth,width_,height_) : std::nullopt;
+            if(!at || vision.beyond_sight(*at))token=0;
+        }
         selection_=token && token<=instances.size() ? instances[token-1].selection : SelectionKey{};
         selected_part_=selection_.root ? instances[token-1].id : 0;
         selection_pixel_.reset();selection_picked_=true;
@@ -8681,10 +8689,12 @@ void Renderer::poll_world_pointer(bool wait)
     pointer.pending=false;
     const auto token=sample[0];
     const auto [x,y]=pointer.sample_pixel;
+    const auto position=token ? camera_surface(pointer.camera,x,y,std::bit_cast<float>(sample[1]),width_,height_) : std::nullopt;
+    const bool dark=position && vision_frame_.beyond_sight(*position); // RLV's @camdraw... hides it: nothing is found there
     if(pointer.camera_pick) {
         if(pointer.submitted_serial!=pointer.camera_serial)return; // called off, or asked again since
         if(token && token<=pointer.focus_objects.size())
-            if(const auto position=camera_surface(pointer.camera,x,y,std::bit_cast<float>(sample[1]),width_,height_)) {
+            if(position && !dark) {
                 auto focus=pointer.focus_objects[token-1];focus.point=*position;
                 if(pointer.surface) {
                     std::size_t normal_pitch=0;std::array<std::uint32_t,4> normal{};
@@ -8699,16 +8709,14 @@ void Renderer::poll_world_pointer(bool wait)
             }
         return;
     }
-    const bool hit=token && token<=pointer.faces.size();
+    const bool hit=token && token<=pointer.faces.size() && !dark;
     if(!pointer.click) {
         pointer.completed_pixel=pointer.sample_pixel;pointer.hover_action=hit ? pointer.faces[token-1].action : WorldHover::none;pointer.hover_completed=Clock::now();
         pointer.hovered=hit ? pointer.faces[token-1] : WorldTouchPick{};
-        if(hit)if(const auto at=camera_surface(pointer.camera,x,y,std::bit_cast<float>(sample[1]),width_,height_))pointer.hovered.surface.position={at->x,-at->z,at->y};
+        if(hit && position)pointer.hovered.surface.position={position->x,-position->z,position->y};
         return;
     }
-    if(!hit)return;
-    const auto position=camera_surface(pointer.camera,x,y,std::bit_cast<float>(sample[1]),width_,height_);
-    if(!position)return;
+    if(!hit || !position)return;
     const auto unpack=[](std::uint32_t uv) -> session::Vec3 {
         using DirectX::PackedVector::XMConvertHalfToFloat;
         return {XMConvertHalfToFloat(std::uint16_t(uv)),XMConvertHalfToFloat(std::uint16_t(uv>>16)),0};
@@ -8820,7 +8828,7 @@ void Renderer::prepare_selection()
         const auto fragment=device_->createShader(nvrhi::ShaderDesc().setShaderType(nvrhi::ShaderType::Pixel),ps.data(),ps.size());
         outline_layout_=device_->createBindingLayout(nvrhi::BindingLayoutDesc().setVisibility(nvrhi::ShaderType::Pixel)
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
-            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2)).addItem(nvrhi::BindingLayoutItem::PushConstants(0,112)));
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2)).addItem(nvrhi::BindingLayoutItem::PushConstants(0,128)));
         state.depthStencilState.disableDepthTest().disableDepthWrite();
         // The outline is opaque; the selection's arrival is light laid over the object.
         state.blendState.targets[0].enableBlend().setSrcBlend(nvrhi::BlendFactor::SrcAlpha).setDestBlend(nvrhi::BlendFactor::InvSrcAlpha)
@@ -8834,7 +8842,7 @@ void Renderer::prepare_selection()
     if(!outline_binding_) {
         outline_binding_=device_->createBindingSet(nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::Texture_SRV(0,selection_mask_))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(1,selection_depth_)).addItem(nvrhi::BindingSetItem::Texture_SRV(2,display_depth()))
-            .addItem(nvrhi::BindingSetItem::PushConstants(0,112)),outline_layout_);
+            .addItem(nvrhi::BindingSetItem::PushConstants(0,128)),outline_layout_);
         check(bool(outline_binding_),"outline binding unavailable");
     }
 }
@@ -8855,13 +8863,13 @@ std::uint32_t Renderer::read_selection(int x,int y)
 }
 
 std::optional<DirectX::XMFLOAT3> Renderer::pick_surface(int x,int y) {
-    const auto depth=sample_depth(x,y);
+    const auto depth=sample_depth(x,y,display_depth());
     return depth ? camera_surface(*depth_camera_,x,y,*depth,width_,height_,depth_jitter_) : std::nullopt;
 }
 bool Renderer::depth_visible(int x,int y,float depth) {
-    const auto surface=sample_depth(x,y);return !surface || depth<=*surface;
+    const auto surface=sample_depth(x,y,display_depth());return !surface || depth<=*surface;
 }
-std::optional<float> Renderer::sample_depth(int x,int y)
+std::optional<float> Renderer::sample_depth(int x,int y,nvrhi::ITexture* from)
 {
     if(!depth_camera_ || x<0 || y<0 || unsigned(x)>=width_ || unsigned(y)>=height_) return {};
     if(!pick_pipeline_) {
@@ -8880,7 +8888,7 @@ std::optional<float> Renderer::sample_depth(int x,int y)
         .setDebugName("camera pick readback").enableAutomaticStateTracking(nvrhi::ResourceStates::CopyDest));
     check(result && readback,"camera pick buffer creation failed");
     auto binding=device_->createBindingSet(nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::PushConstants(0,8))
-        .addItem(nvrhi::BindingSetItem::Texture_SRV(0,display_depth())).addItem(nvrhi::BindingSetItem::RawBuffer_UAV(0,result)),pick_layout_);
+        .addItem(nvrhi::BindingSetItem::Texture_SRV(0,from)).addItem(nvrhi::BindingSetItem::RawBuffer_UAV(0,result)),pick_layout_);
     auto commands=device_->createCommandList();auto done=device_->createEventQuery();
     check(binding && commands && done,"camera pick command creation failed");
     commands->open();

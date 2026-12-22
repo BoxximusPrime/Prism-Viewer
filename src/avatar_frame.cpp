@@ -435,6 +435,7 @@ struct Actor {
     bool self_hud=false,prepared_self_hud=false;
     // The player's avatar or Animesh the player wears: self streaming tier and full detail.
     bool player=false;
+    bool own=false; // the same, but not of a picture's copy (Instance::avatar_own)
     // A hidden copy of the player's avatar for a picture (AvatarInput::preview): where its picture's joint
     // stands in the region and which way the avatar faces, from its last evaluation.
     bool preview=false;
@@ -1045,6 +1046,7 @@ void Actor::evaluate(std::stop_token stop) {
             if(draw.content!=part.content)draw.content=part.content;
             draw.pose=location;draw.skin=part.geometry==UINT_MAX ? part.flex_rest : output.skins[part.geometry];
             draw.root=placed;draw.head=head_point;draw.head_down=head_below;draw.self=self_hud;draw.preview=preview;
+            draw.own=own;draw.animesh_object=input->control && input->wearer==session::Uuid{};
             if(adaptive && !part.hud) {
                 const auto& skin=draw.skin;
                 if(skin && part.geometry!=UINT_MAX)bound_radius=std::max(bound_radius,XMVectorGetX(XMVector3Length(XMLoadFloat3(&skin->bounds_center)))+skin->bounds_radius+placement_offset);
@@ -1400,7 +1402,7 @@ void AvatarFrameCoordinator::begin(AvatarChanges changes,const streaming::AssetC
         actor.self_hud=hud && hud->self!=session::Uuid{} && hud->self==input->id;actor.hud_aspect=hud ? hud->aspect : 1;
         actor.player=actor.self_hud || (input->control && hud && hud->self!=session::Uuid{} && input->wearer==hud->self);
         // A picture's copy of the player's avatar loads and renders as the player's does.
-        actor.preview=input->preview;actor.player|=actor.preview;
+        actor.own=actor.player;actor.preview=input->preview;actor.player|=actor.preview;
         actor.impostor=std::find(impostors.begin(),impostors.end(),actor.serial<<32)!=impostors.end();
         // An impostor's parts are out of the renderer's list, so its shadow copies would be drawn into nothing.
         actor.shadow_copies=s.shadow_copies && !actor.impostor;

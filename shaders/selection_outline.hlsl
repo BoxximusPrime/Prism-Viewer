@@ -5,7 +5,8 @@ Texture2D<float> sceneDepth : register(t2);
 // eye-relative space; `sphere` bounds what was selected (eye-relative centre, radius); `arrival` is x how far through
 // (0 to 1, 1 or more when done), y a clock in seconds, zw where the colours run round on screen (the pointer, else the
 // selection's centre); `origin.xy` the pointer as the selection began, where the light starts when it is over the selection.
-cbuffer Selection : register(b0) { row_major float4x4 unproject; float4 sphere; float4 arrival; float4 origin; };
+// `sight`: what is further than w from xyz (the head, eye-relative) has no outline (RLV's @camdraw...); w 0 for no limit.
+cbuffer Selection : register(b0) { row_major float4x4 unproject; float4 sphere; float4 arrival; float4 origin; float4 sight; };
 
 // The scene's depth is drawn with the temporal antialiasing jitter and the selection's without it, so a
 // pixel is only hidden by what covers its whole 3x3 neighbourhood. Comparing single pixels flips at
@@ -15,6 +16,11 @@ float farthestScene(int2 p,uint width,uint height) {
     [unroll] for(int y=-1;y<=1;++y) [unroll] for(int x=-1;x<=1;++x)
         depth=max(depth,sceneDepth.Load(int3(clamp(p+int2(x,y),int2(0,0),int2(width-1,height-1)),0)));
     return depth;
+}
+bool hidden(int2 p,float depth,uint width,uint height) {
+    if(sight.w<=0)return false;
+    float4 at=mul(float4((p.x+.5)/width*2-1,1-(p.y+.5)/height*2,depth,1),unproject);
+    return length(at.xyz/at.w-sight.xyz)>sight.w;
 }
 float3 spectrum(float hue) {return saturate(abs(frac(hue+float3(0,2./3,1./3))*6-3)-1);}
 
@@ -47,7 +53,7 @@ float4 ps_main(float4 position : SV_Position) : SV_Target {
             uint id=selection.Load(int3(q,0));
             if(id==0 || id==center)continue;
             float sampleDepth=selectedDepth.Load(int3(q,0));
-            if(sampleDepth>min(depth,farthestScene(q,width,height))+0.000001)continue;
+            if(sampleDepth>min(depth,farthestScene(q,width,height))+0.000001 || hidden(q,sampleDepth,width,height))continue;
             if(radius==reach)return float4(.018,.023,.03,1);
             float3 usual=(id&0x80000000u)!=0 ? float3(1,1,0) : float3(0,0.3,1);
             if(!live)return float4(usual,1);
@@ -57,7 +63,7 @@ float4 ps_main(float4 position : SV_Position) : SV_Target {
     // Inside the selection, where it is seen.
     if(!live || center==0)discard;
     float own=selectedDepth.Load(int3(p,0));
-    if(own>scene+0.000001)discard;
+    if(own>scene+0.000001 || hidden(p,own,width,height))discard;
     float2 ndc=float2((p.x+.5)/width*2-1,1-(p.y+.5)/height*2);
     float4 at=mul(float4(ndc,own,1),unproject);
     // From the surface point under the pointer, reaching as far as the selection's far side.

@@ -212,7 +212,7 @@ bool WorldActions::seat(session::SeatCommand& command) {
     return true;
 }
 void WorldActions::asked_seat(const session::SeatCommand& command) {
-    if(command.stand) {stand_asked_=now_;return;}
+    if(command.stand) {stand_asked_=now_;sit_asked_.reset();return;} // the circuit drops a sit's answer then
     stand_asked_.reset();stand_.reset();
     if(!command.ground)sit_asked_=now_;
 }
@@ -320,8 +320,9 @@ Result WorldActions::force_stand(const Call& call) {
     // One that comes through all the same is stood up from (watch_seat).
     if(!me->seated) {
         if(!sit_asked_ || now_-*sit_asked_>=sit_patience)return Result::ok;
+        const auto until=*sit_asked_+sit_patience;
         command.ground=true;if(!send(command))return Result::failed;
-        stand_=Pending{call.object,*sit_asked_+sit_patience};sit_asked_.reset();
+        stand_=Pending{call.object,until};
         return Result::ok;
     }
     command.ground=me->seat==Uuid{};

@@ -140,7 +140,7 @@ private:
     Access access_;
     std::optional<Offline> offline_;
     std::optional<Click> click_;
-    Clock::time_point now_{};
+    Clock::time_point now_=Clock::now();            // the last update's; commands can come before the first
     bool changed_=false,land_=false,leave_build_=false;
     // The teleport under way, whose limits are worked out again when what is held changes.
     struct Trip { std::optional<Uuid> actor; bool landmark=false,home=false,lure=false,free=false; };

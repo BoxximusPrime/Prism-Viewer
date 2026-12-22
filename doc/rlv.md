@@ -37,6 +37,9 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `@sitground=force` while on an object | Stands up first and sits as soon as it has, for 5 s |
 | `interact` and sitting | No object by hand; the ground still |
 | A person's sit under `standtp` while seated | Stands up instead, and so goes back |
+| `standtp`, and teleports from the seat | The way back stays until a teleport has arrived: one that fails or is refused changes nothing |
+| When a seat was left (`standtp`, `@notify`'s `/unsat`) | At once when a stand was asked for, else after 1.5 s without it: at a region border it is gone for a moment |
+| `@unsit=force` right after a sit on an object | Counts against that sit too: it is dropped, or stood up from when it comes through within 8 s. A later sit counts again |
 | Places the person saved: landmarks, favourites, picks | `tplm`. Search, the map, the history and typed addresses go by distance |
 | `@tpto` that a restriction stops | `ok` for the script, and nothing on screen (RLVa) |
 | A teleport under way when what is held changes | Measured again when the region's place arrives, and stopped if it is now too far |
@@ -46,9 +49,9 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `edit` and Delete | What may not be edited may not be deleted either. Take asks only for reach and `interact` |
 | `edit`, what counts | Everything that changes an object: contents, saving a script or note in it, materials, media, linking, dropping onto it |
 | `buy` | Buying objects and contents, and paying objects; `pay` is for people |
-| `allowidle` | Away, with its pose, after 30 minutes without input; back at the next input, also when it was lifted before |
+| `allowidle` | Away, with its pose, after 30 minutes without input, counted from when it is held at the earliest; back at the next input, also when it was lifted before |
 | `@setgroup` | One change in 60 s by all scripts. A group joined while it is held does not stay active: the one before comes back |
-| `@setrot`, `@adjustheight` by a script | Turns the avatar at once, not while seated. The height is kept as the person's own, 3 m at most either way |
+| `@setrot`, `@adjustheight` by a script | Turns the avatar at once, not while seated. The height is kept as the person's own, 3 m at most either way: it counts at once and is saved once, 3 s after the last change or at logout |
 | Walking to a double-clicked place | Not restricted: it is walking |
 | Logging in while `tploc` or `unsit` is held | The start location is still the person's choice |
 | `((...))` under `sendchat`, `recvchat`, `redirchat` | Always passes, both pairs needed, blanks before and after it aside: it is how people safeword |
@@ -95,6 +98,7 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | An item in several folders of #RLV | Held when one of them is locked |
 | Folder locks and the object that set them | They bind what it forces too; it lifts them first, as with `@detach=n` |
 | Folders above a locked one | Not renamed, moved or deleted either: the lock's path would lead nowhere |
+| An outfit or collection set that a folder lock reaches through a link | Not saved over, edited, renamed or deleted, also when it lies in the Trash: what it links to would be free. Its photo may change |
 | `@getattach` | 56 digits, points 0 to 55. Neither reference says whether viewers go past 40 |
 | Wearing locks and the object that set them | Bind its own forced commands too (RLVa), in the order of the message: `@clear,detachme=force` works |
 | Forced wears | One change of the outfit for each message, and what comes while one is under way is put together. What is locked is left out, the rest goes on. Judged by the locks held when the message picked them |
@@ -103,6 +107,8 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `@remoutfit:<body part>=force` | Succeeds and does nothing: a body part is only ever replaced |
 | `@defaultwear` | Only Wear and Attach of single items. Folders, outfits and Attach To stay |
 | A locked attachment that came off | Put back at the same point after 5 s, added, at most 3 times 20 s apart. Not when the lock is lifted meanwhile, RLV switched off or the person logged out. Its object's restrictions stand until then |
+| A locked attachment that takes itself off each time, such as a box that unpacks when worn | After three times back it stays off, also at the next login, and what locks it and what it holds stay. The count is forgotten once it was on for a minute or the lock is gone |
+| A forced change that came to nothing | Two seconds after nothing of it is under way any more, the same command is tried anew |
 | After a teleport or a login | What was worn and does not show is waited for 30 s. Then, if it was locked, it is put back; scripts are not told of it |
 | Something put on against a lock by a script or the region | Taken off at once, at most 3 times 8 s apart. What the outfit holds is not judged: the region puts it on at login |
 | `sharedwear`, `unsharedwear`, `sharedunwear`, `unsharedunwear` and the inventory | While one is held nothing is moved into or out of #RLV |
@@ -110,7 +116,7 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | Outfits, sets and folders with locked items | Worn as far as they may be; "Not allowed by an object you are wearing" is shown once |
 | A person without #RLV | It is made once RLV is on and the avatar has arrived (RLVa) |
 | The wait at login | Commands wait for #RLV and the outfit to load, at most 20 s |
-| Folders offered as `#RLV/~a/b` | At most three deep, else kept as they came. Folders on the way are used again, the last is always new. Scripts are told once the server has moved it; after 60 s they are told `/accepted_in_inv` |
+| Folders offered as `#RLV/~a/b` | At most three deep, else kept as they came. Folders on the way are used again, the last is always new. Scripts are told once the server has moved it and what is in it is known; one not moved after 60 s is `/accepted_in_inv` |
 | A camera's least distance or angle above its greatest | The greatest wins |
 | `setcam_origindist...` "from the default focus point" | From where the camera rests behind the avatar (RLVa's own sum: centre, head offset, scaled eye offset) |
 | A script's own camera limits | Hold what it forces too, or the camera would be pulled back a frame later |
@@ -133,14 +139,16 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `getenv_` with an unknown name | An empty reply |
 | `setdebug_renderresolutiondivisor` | Lasts as long as the object that forced it last is about, by the rule for restrictions. Also ends when that object is blocked, with the person's Reset in Camera Controls unless `setdebug` is held, at a logout and with RLV |
 | `getdebug_restrainedloveforbidgivetorlv`, `...nosetenv` | Always 0: Prism has neither setting |
-| Stand-in names | One of Prism's own 32 phrases, by a hash of the person's id: the same after a relog, and two people may share one. Display name, username and "First Last" are looked for, whole and in any case; one letter alone is no name |
+| Stand-in names | One of Prism's own 32 phrases, by a hash of the person's id: the same after a relog, and two people may share one. Display name, username and "First Last" are looked for, whole and in any case, accented letters too. One character alone, or a name without a letter or digit, is no name |
+| Names of people and places in an address (`http`, `https`, `secondlife`) | Stay, also where the address shows, so that it opens what it opened; the label of a link is read. A link to a hidden place goes whole |
 | Lists of people from anywhere (friends, conversations, groups, owners, blocked) | Hide only those who have been around, or spoken, since the restriction came. Tags, the radar and the speaker of a chat line always |
 | Searching for a resident by name | Shows the names found: a stand-in there would tell that the person is around |
-| A person with a stand-in | No profile, message, friend request or favorite from the avatar menu and the radar; no friend or VIP mark, picture or distance. Zoom In, Block, Worn Attachments and Reset Skeleton stay. Paying shows the stand-in |
+| A person with a stand-in | No profile, message, friend request or favorite from the avatar menu and the radar; no friend or VIP mark, picture or distance, and no tag where only friends have one. Zoom In, Block, Worn Attachments and Reset Skeleton stay. Paying shows the stand-in |
 | `llOwnerSay` under `shownames`, `showloc` | Filtered like any text of an object (RLVa) |
 | `shownearby` | Empties the radar, the Nearby part of Share and the distances in Friends |
-| Regions and parcels hidden under `showloc` | Where the agent is and has been since, and the regions the world map has read. A position said after the name goes with it, a link to such a place whole |
+| Regions and parcels hidden under `showloc` | Where the agent is and has been since, the last 1024, and as many of the regions the world map has read, none once it has read more than 2048. A position said after the name goes with it, a link to such a place whole |
 | Windows under `showloc` | Teleport history, landmarks and new picks are closed. The world map stays, without names, place card or SLURL. About Land opens only for the parcel's or region's owner |
+| Somebody or somewhere new under `shownames`, `showloc` | Looked for in what is on screen already every 2 s. Chat, notifications, a script's dialog and a profile are drawn again only when one of them reads otherwise. Open menus stay, but one about a person whose name has just been hidden or shown |
 | What is kept of a hidden place | Nothing: arrivals are not put in the teleport history, and the login card is saved without the place |
 | `viewnote`, `viewscript`, `viewtexture` | Close what is open too, by rule 4 below (RLV leaves it), but not an editor with unsaved changes. Textures are those of the inventory: profile pictures and the preview of an upload stay |
 | `showinv` | Also closes Outfits, item properties, Share and Compare. The texture picker in Build and other editors stays (RLVa) |
@@ -154,14 +162,15 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `setsphere_...`, `setoverlay_...` without the sphere or overlay | Fail |
 | `camdraw...` of several objects | Largest `min` (at least 0.4 m) and `alphamin`, smallest `max` and `alphamax`, colours multiplied |
 | `camdraw...` rising | Only with both distances and two different alphas, as 40 stacked shells do: 1 - exp(-20 t^2). Otherwise one shell, at `max`, or at `min` when that is all there is or the alphas are equal. No distance: nothing |
-| What `camdraw...` hides | Also takes away name tags, hover text, outlines, build lines, clicks and Show Transparent beyond its first shell |
+| What `camdraw...` hides | Also takes away name tags, hover text, outlines, build lines, clicks and Show Transparent beyond its first shell. A click counts where it lands: what is in the dark is not found, and hides what is behind it |
 | `camdrawmin` and the camera | Never further from the head than 0.75 of it (RLV). `setcam_origindist...` then gives way, as it does to equal head distances |
 | `setoverlay` of several objects | One linkset's is shown, the one shown already stays. Lowest link on top, at most the top 8 |
 | `setoverlay_touch` | Stops a click, a menu and the hand cursor where the overlay's picture is at least half solid, over the world only: HUDs and windows work. Turning the camera with the right button works |
 | `setoverlay_tween` | An alpha or tint that cannot be read is skipped; without a time it fails; a time of 0 or less is at once |
-| `setcam_textures` | The base texture of faces in the world. Face colours, placing, glow and other maps stay, cut-outs become whole. White until the texture is there, or when it never comes. Terrain, water, avatars and what they wear keep theirs. The oldest restriction's texture counts |
-| `setcam_avdist` | The largest distance. Black, but in the haze like all else |
-| `showself`, `showselfhead` | Not drawn, nor mirrored; the shadow stays |
+| `setcam_textures` | The base texture of faces in the world. Face colours, placing, glow and other maps stay, cut-outs become whole. White until the texture is there, or when it never comes. Terrain, water, avatars and what they wear keep theirs; Animesh that nobody wears does not. The oldest restriction's texture counts |
+| `setcam_textures` that blinks | On at once, off once it has been lifted for 1 s, and one texture for another 1 s after the last change at the earliest: each remakes every face. A logout and switching RLV off end it at once |
+| `setcam_avdist` | The largest distance. Black, but in the haze like all else. Animesh worn by others too, but not the agent's own nor Animesh that nobody wears |
+| `showself`, `showselfhead` | Not drawn, nor mirrored; the shadow stays. `showself` takes worn Animesh along |
 | `viewwireframe` | Accepted: Prism has no wireframe |
 | A texture for the overlay that is not there | Nothing is shown and nothing is stopped until it arrives |
 | The agent pipe (`ui_click`, `ui_type`) | Refuses the RLV setting and the Restrictions window, always: whether scripts may restrict them is the person's to say. All else is as before RLV |

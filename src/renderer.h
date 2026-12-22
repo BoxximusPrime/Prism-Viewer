@@ -532,7 +532,7 @@ private:
     std::atomic<bool> rebuild_requested_{false};
     bool loading_screen_=false,rebuild_error_=false;
     unsigned cache_kinds_=0;  // driver shader caches turned off for a rebuild
-    std::optional<float> sample_depth(int x,int y);
+    std::optional<float> sample_depth(int x,int y,nvrhi::ITexture* from);
     struct ImpostorState;
     InstanceView prepare_impostors(InstanceView,const Camera&,double,const FrameLighting*);
     struct PictureState;
@@ -915,9 +915,10 @@ private:
     void draw_vision_overlays(nvrhi::ICommandList*,nvrhi::ITexture* target,const VisionFrame&);
     // The face as it is drawn while every world texture gives way to one (VisionFrame::blank). Good until the next call.
     const FaceMaterial& blank_face(const FaceMaterial&);
-    // An avatar shown as a black shape: not the agent's own, and further from it than VisionFrame::avatar_detail.
-    bool silhouette(const DirectX::XMFLOAT3& root,bool self) const {
-        if(vision_frame_.avatar_detail==std::numeric_limits<float>::infinity() || self)return false;
+    // An avatar shown as a black shape: further from the agent than VisionFrame::avatar_detail, and not `spared` as the
+    // agent's own and Animesh objects are.
+    bool silhouette(const DirectX::XMFLOAT3& root,bool spared) const {
+        if(vision_frame_.avatar_detail==std::numeric_limits<float>::infinity() || spared)return false;
         const float x=root.x-vision_frame_.self.x,y=root.y-vision_frame_.self.y,z=root.z-vision_frame_.self.z;
         return x*x+y*y+z*z>vision_frame_.avatar_detail*vision_frame_.avatar_detail;
     }

@@ -1115,6 +1115,7 @@ bool WorldScene::publish_avatar_frame(const avatar::AvatarRenderFrame& frame,Ren
         if(auto item=objects_.find(content.id);item!=objects_.end()) {
             auto& instance=item->second.instance;
             instance.avatar=content.id&0xffffffff00000000ull;instance.avatar_self=draw.self;instance.avatar_preview=draw.preview;
+            instance.avatar_own=draw.own;instance.animesh_object=draw.animesh_object;
             instance.avatar_root={draw.root.position[0],draw.root.position[2],-draw.root.position[1]};
             instance.avatar_rotation={draw.root.rotation[0],draw.root.rotation[2],-draw.root.rotation[1],draw.root.rotation[3]};
             instance.skull_middle={draw.head.x,draw.head.z,-draw.head.y};instance.skull_down={draw.head_down.x,draw.head_down.z,-draw.head_down.y};

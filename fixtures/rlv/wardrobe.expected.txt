@@ -388,6 +388,7 @@
 > remove box (chest)
 > wait 100
   5 <- "/detached illegally chest"
+  a locked attachment keeps coming off and stays off: box (chest)
 > ask count remattach
   1
 > may wear object box (chest) = chest
@@ -398,6 +399,7 @@
 > remove box (chest)
 > wait 100
   5 <- "/detached illegally chest"
+  a locked attachment keeps coming off and stays off: box (chest)
 -- the count ends with the lock
 > collar @remattach:chest=y
   collar - remattach:chest
@@ -435,6 +437,7 @@
 > remove box (chest)
 > wait 100
   5 <- "/detached illegally chest"
+  a locked attachment keeps coming off and stays off: box (chest)
 > collar @clear
   collar - remattach:chest
   collar clear -> ok

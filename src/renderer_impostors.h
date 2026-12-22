@@ -54,6 +54,7 @@ struct Renderer::ImpostorState {
         bool textures_dirty=false,dependencies_dirty=false;
         // What the last look at every part left: all of them ready with bounds, and one of them the player's.
         bool parts_ready=false,self_parts=false;
+        bool own=false,animesh_object=false; // Instance's, the same for all its parts
         unsigned resolution=64;
         double priority=0;
     };
@@ -80,6 +81,7 @@ struct Renderer::ImpostorState {
     bool layout_valid=false;
     unsigned width=0,height=0;
     bool lit=false,probes=false;
+    bool blank=false;std::uint64_t blank_texture=no_texture; // VisionFrame's, as the groups' content last counted it
     shadows::Mode shadows=shadows::Mode::off;
     // Captures are lit. A region's day moves the sun a little every frame, so a new direction does not
     // discard them (it did, all of them, every frame: 56 of 58 drawn in full, 2026-11-23); one lit by a

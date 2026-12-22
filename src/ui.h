@@ -1176,6 +1176,8 @@ private:
     unsigned rlv_view_shown_=7;
     Rml::ElementDocument* rlv_view_document_=nullptr;
     void redraw_names(bool rules); // false: only somebody or somewhere new is known
+    std::size_t names_said() const; // what the texts redrawn seldom say under what is known now, as one number
+    std::size_t rlv_names_said_=0;
     std::uint64_t rlv_names_held_=1,rlv_names_rules_=1,rlv_names_shown_=1; // what was last acted on: held at all, and in names
     std::chrono::steady_clock::time_point rlv_names_next_{},rlv_people_next_{},rlv_places_next_{};
     // Test scenes (ui_test_scenes.cpp): the login screen's strip, and the Dev menu's window of scenes and their views.

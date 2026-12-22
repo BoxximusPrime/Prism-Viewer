@@ -4,6 +4,8 @@ doc/**/artifacts/** -text
 doc/ui-artifacts/** -text
 doc/ui-concepts/** -text
 fixtures/** -text
+# A blank at the end of a line there is part of what is said.
+fixtures/rlv/*.txt whitespace=-blank-at-eol
 third_party/sl/upstream/** -text
 fixtures/*.layer binary
 fixtures/*.reference.txt -text

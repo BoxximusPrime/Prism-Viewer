@@ -1267,7 +1267,7 @@ bool Inventory::purge(const std::set<std::string>& ids) {
     if (ids.empty() || ids.size()>256) return false;
     Op op; op.kind=Op::Kind::edit; op.destructive=true; op.edit.kind=ao::Edit::inventory_purge;
     op.failure=ids.size()==1?"Could not delete it permanently":"Could not delete them permanently";
-    for (const auto& id:ids) if (!in_trash_locked(id) || placeholders_.contains(id)) return false;
+    for (const auto& id:ids) if (!in_trash_locked(id) || placeholders_.contains(id) || !free_locked(id)) return false;
     for (const auto& id:ids) {
         if (!folders_.contains(id) && !items_.contains(id)) continue; // inside a folder deleted with it
         op.watch.insert(id); op.uses.insert(id);
@@ -1290,7 +1290,7 @@ bool Inventory::empty_trash() {
     std::lock_guard lock(mutex_);
     std::string trash;
     for (const auto& [id,folder]:folders_) if (folder.owner==agent_ && folder.preferred_type==14) {trash=id;break;}
-    if (trash.empty()) return false;
+    if (trash.empty() || !free_locked(trash)) return false; // held: a linked folder lies in it (set_held)
     Op op; op.kind=Op::Kind::edit; op.destructive=true; op.edit.kind=ao::Edit::inventory_empty_trash; op.edit.set=trash;
     op.failure="Could not empty Trash"; op.folders={trash}; op.uses={trash}; op.watch={trash};
     for (const auto& key:descendants_locked(trash)) op.watch.insert(key);

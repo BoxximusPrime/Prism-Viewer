@@ -61,6 +61,7 @@ InstanceView Renderer::prepare_impostors(InstanceView source,const Camera& camer
     const auto examine=[&](Group& group,std::size_t part_index,std::size_t i) {
         const auto& object=source[i];
         group.root=object.avatar_root;group.rotation=object.avatar_rotation;group.self|=object.avatar_self;
+        group.own=object.avatar_own;group.animesh_object=object.animesh_object;
         if(part_index==group.parts.size()) {group.parts.emplace_back();group.dirty=true;group.content=state.next_content++;}
         auto& part=group.parts[part_index];
         const bool content_changed=part.id!=object.id || part.identity!=object.render_identity || part.revision!=object.content_revision || part.mesh!=object.mesh;
@@ -148,6 +149,11 @@ InstanceView Renderer::prepare_impostors(InstanceView source,const Camera& camer
         for(auto& [id,g]:groups) {g.parts_ready=g.ready;g.self_parts=g.self;}
     }
     std::erase_if(groups,[](const auto& item){return item.second.objects.empty();});
+    // RLV's plain textures came, went or changed: the captures of Animesh objects show others now.
+    if(const auto& vision=vision_frame_;vision.blank!=state.blank || vision.blank_texture!=state.blank_texture) {
+        state.blank=vision.blank;state.blank_texture=vision.blank_texture;
+        for(auto& [id,g]:groups)if(g.animesh_object)g.content=state.next_content++;
+    }
     std::vector<Group*> ranked,beside;
     std::uint64_t away=0;
     for(auto& [id,group]:groups) {
@@ -418,7 +424,8 @@ InstanceView Renderer::prepare_impostors(InstanceView source,const Camera& camer
         auto quad=entry.quad;
         if(turned)XMStoreFloat4(&quad.rotation,facing);
         XMStoreFloat3(&quad.position,XMLoadFloat3(&quad.position)+XMLoadFloat3(&g.root)-XMLoadFloat3(&entry.root));
-        if(silhouette(g.root,g.self))quad.color={0,0,0};
+        quad.avatar_own=g.own; // hidden with the rest of the agent's own (RLV's @showself)
+        if(silhouette(g.root,g.own || g.animesh_object))quad.color={0,0,0};
         state.quads.push_back(std::move(quad));for(const auto index:g.objects)state.suppressed[index]=true;
         state.avatars.push_back(g.id);
         ++impostor_counts_.cached;g.shown=true;g.waiting=-1;
@@ -433,7 +440,8 @@ InstanceView Renderer::prepare_impostors(InstanceView source,const Camera& camer
         if(captured) {
             auto quad=found->second.quad;
             XMStoreFloat3(&quad.position,XMLoadFloat3(&quad.position)+XMLoadFloat3(&g.root)-XMLoadFloat3(&found->second.root));
-            if(silhouette(g.root,g.self))quad.color={0,0,0};
+            quad.avatar_own=g.own; // hidden with the rest of the agent's own (RLV's @showself)
+            if(silhouette(g.root,g.own || g.animesh_object))quad.color={0,0,0};
             state.quads.push_back(std::move(quad));++impostor_counts_.held;
         }
         for(const auto index:g.objects)state.suppressed[index]=true;

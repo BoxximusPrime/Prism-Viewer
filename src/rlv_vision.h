@@ -70,6 +70,7 @@ private:
     std::optional<VisionSphere> camdraw() const;
     float sight() const;
     Uuid world_texture() const; // the one @setcam_textures puts everywhere; only while it is held
+    void follow_textures(Clock::time_point now);
     Engine& engine_;
     Access access_;
     std::map<Uuid,Sphere> spheres_;
@@ -78,5 +79,9 @@ private:
     Clock::time_point next_choice_{};
     std::unique_ptr<Textures> textures_;
     std::optional<Places> places_;
+    // The texture the world is drawn with, none when with its own. It follows world_texture(), but each change makes every
+    // face of the world again: a script that blinks it is not to have that done more than about once a second.
+    Uuid drawn_texture_{};
+    Clock::time_point drawn_since_{},wanted_last_{};
 };
 }

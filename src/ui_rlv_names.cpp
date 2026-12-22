@@ -141,10 +141,43 @@ void Ui::close_rlv_windows() {
     }
 }
 
+// The chat, the notifications, the script's dialog and an open profile, as they read now. Hardly any newcomer is named in
+// them: while this stays the same they are left alone, with their links, buttons and place.
+std::size_t Ui::names_said() const {
+    const auto links=link_names();std::size_t all=0;
+    const auto add=[&](std::size_t part) {all=(all^part)*1099511628211u;};
+    const auto say=[&](const std::string& text,bool residents) {
+        auto said=residents ? text : readable(text);
+        if(said.contains("://"))said=strings::linkify_slurls(said,links); // a link to a person shows their name
+        add(std::hash<std::string>{}(said));
+    };
+    const auto notice=[&](const session::Notification& n) {
+        for(const auto* part:{&n.name,&n.subject,&n.message,&n.attachment})say(*part,false);
+        add(person_hidden(n.sender));
+    };
+    for(const auto& line:chat_history_) {
+        const bool person=line.chat.source_type==1 && line.chat.source!=session::Uuid{};
+        say(line.chat.name,person);
+        for(const auto* part:{&line.chat.message,&line.original,&line.translation})say(*part,person);
+    }
+    for(const auto& entry:notifications_)notice(entry.notification);
+    if(!script_dialogs_.empty()) {
+        const auto& shown=script_dialogs_.back().notification;
+        notice(shown);for(const auto& button:shown.buttons)say(button,false);
+    }
+    if(profile_visible_) {
+        say(profile_data_.about,true);say(profile_data_.first_life,true);
+        for(const auto& [id,name]:profile_data_.picks)say(name,false);
+        for(const auto* part:{&profile_pick_.name,&profile_pick_.description,&profile_pick_.region})say(*part,false);
+    }
+    return all;
+}
+
 // Everything that shows a name, a place or a text that may hold one, drawn again from what is kept. In a crowd this comes
 // every two seconds: what the person has open, types in or has the focus on must live through it.
 void Ui::redraw_names(bool rules) {
-    render_chat();render_notifications();name_script_dialog();
+    const auto said=names_said();const bool reads_anew=std::exchange(rlv_names_said_,said)!=said || rules;
+    if(reads_anew) {render_chat();render_notifications();name_script_dialog();}
     direct_dirty_=true;
     // Conversations are only added to: the status lines in them ("... is online") are written again here.
     for(auto& [peer,conversation]:direct_messages_)if(conversation.window && !conversation.notices.empty()) {
@@ -160,7 +193,7 @@ void Ui::redraw_names(bool rules) {
         minimap_.shown.clear();minimap_.rendered={};
     }
     if(!share_items_.empty())render_share_picker();
-    if(area_search_.open){set_area_owner(area_search_.owner,area_search_.owner_name);area_search_.owner_shown.clear();}
+    if(area_search_.open){set_area_owner(area_search_.owner,area_search_.owner_name);}
     if(search_.open){render_search_results();render_search_detail();}
     worn_dirty_=true;
     if(worn_avatar_)if(auto names=session_ ? session_->avatar_names() : std::shared_ptr<session::AvatarNames>{})if(const auto known=names->get(*worn_avatar_))
@@ -175,7 +208,7 @@ void Ui::redraw_names(bool rules) {
     show_location_name();
     if(profile_visible_) {
         if(person_hidden(profile_avatar_)){profile_visible_=false;apply_settings();}
-        else render_profile();
+        else if(reads_anew)render_profile();
     }
     // An open avatar menu stays, unless it is about somebody whose name has just been hidden or shown.
     if(auto* menu=kept_element("avatar-menu");menu && !menu->IsClassSet("gone"))

@@ -14,6 +14,7 @@ constexpr Uuid plain_texture{0xd2,0x11,0x44,0x04,0xdd,0x59,0x4a,0x4d,0x8e,0x6c,0
 constexpr double longest_tween=86400,largest=1e6; // what scripts give is finite; this keeps it so as a float and squared
 constexpr unsigned most_spheres=6;                // the engine lets no more be held
 constexpr std::uint8_t opaque_alpha=128;          // from here on an overlay stops a click
+constexpr auto textures_stay=std::chrono::seconds(1); // see Vision::drawn_texture_
 double bounded(double value) {return std::clamp(value,-largest,largest);}
 // Exactly N numbers with `/` between them, each a number and nothing else.
 template<std::size_t N> std::optional<std::array<double,N>> numbers(std::string_view text) {
@@ -180,11 +181,18 @@ void Vision::update(Clock::time_point now) {
     // Prims arrive after they spoke, and a linkset can be linked anew.
     if(!overlays_.empty() && now>=next_choice_) {next_choice_=now+std::chrono::milliseconds(500);choose_overlays();}
 }
-void Vision::reset() {spheres_.clear();overlays_.clear();shown_.clear();}
+void Vision::reset() {spheres_.clear();overlays_.clear();shown_.clear();drawn_texture_={};}
 
 Uuid Vision::world_texture() const {
     for(const auto* entry:engine_.of(B::setcam_textures))if(entry->restricts())return entry->has_option && entry->target!=Uuid{} ? entry->target : plain_texture;
     return {};
+}
+// On at once; off once it has not been held for a while; and another texture when the one before has been there as long.
+void Vision::follow_textures(Clock::time_point now) {
+    const auto wanted=engine_.held(B::setcam_textures) ? world_texture() : Uuid{};
+    if(wanted!=Uuid{})wanted_last_=now;
+    if(wanted==drawn_texture_)return;
+    if(drawn_texture_==Uuid{} || now-(wanted==Uuid{} ? wanted_last_ : drawn_since_)>=textures_stay) {drawn_texture_=wanted;drawn_since_=now;}
 }
 // @camdraw...: from the largest of the minimums to the smallest of the maximums, as one more sphere round the head.
 std::optional<VisionSphere> Vision::camdraw() const {
@@ -229,7 +237,13 @@ bool Vision::beyond_sight(const DirectX::XMFLOAT3& point) const {
 VisionFrame Vision::frame(const DirectX::XMFLOAT3& camera,Renderer& renderer,const streaming::AssetClient& assets) {
     VisionFrame out;
     auto& textures=*textures_;
-    if(engine_.any()) {
+    const bool any=engine_.any(),plain=drawn_texture_!=Uuid{} || (any && engine_.present(B::setcam_textures));
+    if(plain) {
+        follow_textures(now());out.blank=drawn_texture_!=Uuid{};
+        // The one that follows is fetched meanwhile, so that it comes without a white one between.
+        textures.want(drawn_texture_);if(engine_.held(B::setcam_textures))textures.want(world_texture());
+    }
+    if(any) {
         const auto time=now();const auto places=places_.value_or(Places{camera,camera});
         out.self=places.avatar;out.head=places.head;
         if(!spheres_.empty())for(const auto* entry:engine_.of(B::setsphere)) {
@@ -245,11 +259,7 @@ VisionFrame Vision::frame(const DirectX::XMFLOAT3& camera,Renderer& renderer,con
         }
         if(auto dark=camdraw()) {dark->centre=places.head;out.spheres[out.sphere_count++]=*dark;out.sight=sight();}
         for(const auto& id:shown_)if(const auto it=overlays_.find(id);it!=overlays_.end())textures.want(it->second.texture);
-        out.blank=engine_.held(B::setcam_textures);
-        const auto everywhere=out.blank ? world_texture() : Uuid{};
-        textures.want(everywhere);
         textures.update(renderer,assets);
-        if(out.blank)out.blank_texture=textures.handle(everywhere);
         // More prims of one linkset than are drawn: those on top are.
         const auto skip=shown_.size()>VisionFrame::max_overlays ? shown_.size()-VisionFrame::max_overlays : 0;
         for(std::size_t i=skip;i<shown_.size();++i) {
@@ -264,6 +274,7 @@ VisionFrame Vision::frame(const DirectX::XMFLOAT3& camera,Renderer& renderer,con
         if(const auto distance=engine_.highest(B::setcam_avdist))out.avatar_detail=float(std::clamp(*distance,0.,largest));
         out.self_hidden=engine_.held(B::showself) ? 2 : engine_.held(B::showselfhead) ? 1 : 0;
     } else if(!textures.entries.empty() || !textures.retiring.empty())textures.update(renderer,assets);
+    if(out.blank)out.blank_texture=textures.handle(drawn_texture_);
     // A debug setting a script forced (rlv_view.h): kept without a restriction, so asked also when nothing is held. The
     // scene is squares before anything is drawn over it.
     if(const auto squares=engine_.enabled() && access_.squares ? access_.squares() : 1;squares>1) {
@@ -309,7 +320,10 @@ std::string Vision::describe() const {
             " alpha "+text(o.alpha.at(time))+" tint "+text(o.tint.at(time))+
             (place==shown_.end() ? " waiting" : " layer "+std::to_string(place-shown_.begin()+1)+" of "+std::to_string(shown_.size()))+"\n";
     }
-    if(engine_.held(B::setcam_textures))out+="textures "+session::inventory_uuid(world_texture())+"\n";
+    // What is asked for, and what the world is drawn with while that is still another.
+    const auto wanted=engine_.held(B::setcam_textures) ? world_texture() : Uuid{},drawn=drawn_texture_;
+    if(wanted!=Uuid{})out+="textures "+session::inventory_uuid(wanted)+(drawn!=Uuid{} && drawn!=wanted ? " after "+session::inventory_uuid(drawn) : "")+"\n";
+    else if(drawn!=Uuid{})out+="textures "+session::inventory_uuid(drawn)+" ending\n";
     if(const auto distance=engine_.highest(B::setcam_avdist))out+="silhouettes beyond "+text(*distance)+"\n";
     if(engine_.held(B::showself))out+="no self\n";else if(engine_.held(B::showselfhead))out+="no own head\n";
     if(forbids_transparent())out+="no transparent highlight\n";

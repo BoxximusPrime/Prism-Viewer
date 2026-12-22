@@ -20,6 +20,7 @@ struct AvatarDraw {
     DirectX::XMFLOAT3 head{},head_down{0,0,-1};
     bool self=false;
     bool preview=false; // AvatarInput::preview: drawn only into its picture
+    bool own=false,animesh_object=false; // Instance::avatar_own, animesh_object
 };
 struct LookTarget {session::Uuid source{};DirectX::XMFLOAT3 position{};}; // Region-space target received from another viewer.
 struct NameplateAnchor {session::Uuid id{};DirectX::XMFLOAT3 position{};std::string first,last,title;};

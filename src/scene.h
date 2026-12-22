@@ -161,6 +161,9 @@ struct Instance {
     bool click_ignore=false; // CLICK_ACTION_IGNORE: clicks and hovers pass through it as if it were not there
     SceneId avatar=0;
     bool avatar_self=false,impostor=false;
+    // For what RLV hides, blackens and blanks (VisionFrame): the agent's own, which is its avatar and the Animesh it wears;
+    // and an Animesh object that nobody wears, a thing of the world though it is posed and drawn as an avatar is.
+    bool avatar_own=false,animesh_object=false;
     // Part of a hidden copy of the player's avatar that exists only to be pictured (Renderer::capture_avatar_pictures).
     bool avatar_preview=false;
     // A flexible prim (world/flexible.h): its skin bends it along its own length, not an avatar's skeleton, so it

@@ -2,6 +2,7 @@
 #include "ui_elements.h"
 #include "rlv.h"
 #include "session_gate.h"
+#include "spell_check.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <algorithm>
@@ -86,6 +87,10 @@ void Ui::render_script_dialog() {
     keep_script_draft();
     const auto& entry=script_dialogs_.back();const auto& n=entry.notification;
     const auto now=std::chrono::steady_clock::now();
+    // The same one again, since another that waited behind it went: whoever types in it goes on typing.
+    auto* typing=entry.serial==script_dialog_shown_ ? context_->GetFocusElement() : nullptr;
+    int from=0,to=0;
+    if(typing && typing->GetId()=="script-dialog-text")text_field_selection(typing,&from,&to);else typing=nullptr;
     if(entry.serial!=script_dialog_shown_) {
         script_dialog_shown_=entry.serial;
         script_dialog_armed_=script_dialog_follows(n) ? now : now+script_dialog_arming;
@@ -126,6 +131,7 @@ void Ui::render_script_dialog() {
     // As tall as its text and buttons: a height left from resizing or a saved layout would squeeze the text.
     window->RemoveProperty("height");
     if(!window->IsOpen())window->SetOpen(true);
+    if(typing)if(auto* input=actions->GetElementById("script-dialog-text")){input->Focus();text_field_select(input,from,to);}
 }
 void Ui::name_script_dialog() {
     if(!document_ || script_dialogs_.empty() || script_dialogs_.back().serial!=script_dialog_shown_)return;
