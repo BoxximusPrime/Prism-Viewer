@@ -6,7 +6,7 @@ TextureCubeArray<float4> probeIrradiance : register(t34,space1);
 // probe or a manual volume covers the point. The caller adds its own reflection times that share, and
 // need not work it out where the share is zero, which is nearly everywhere while probes are on.
 void probe_lighting(float3 position,float3 n,float3 reflection,float roughness,inout float3 diffuse,out float3 specular,out float surroundings) {
-    float total=0,automaticWeight=0,coverage=0; float3 d=0,s=0,automaticD=0,automaticS=0;
+    float total=0,automaticWeight=0,automaticShare=0,coverage=0; float3 d=0,s=0,automaticD=0,automaticS=0;
     // As Second Life's probes (reflectionProbeF.glsl, tapIrradianceMap and doProbeSample): under a PBR-era sky
     // a probe's irradiance times its ambiance is mixed with the grey amblit below an ambiance of one, not with
     // the caller's `diffuse`, which already holds that mix for where no probe reaches (diffuse_sky) and mixed
@@ -40,11 +40,12 @@ void probe_lighting(float3 position,float3 n,float3 reflection,float roughness,i
         float3 sampled=probeRadiance.SampleLevel(projectorSampler,float4(direction,p.params.x),roughness*7).rgb;
         float3 irradiance=probeIrradiance.SampleLevel(projectorSampler,float4(n,p.params.x),0).rgb;
         float3 ambient=classic ? diffuse : lerp(base,irradiance*p.params.y,saturate(p.params.y));
-        if(p.params.z==0) {automaticD+=ambient*weight;automaticS+=sampled*weight;automaticWeight+=weight;}
+        if(p.params.z==0) {automaticD+=ambient*weight;automaticS+=sampled*weight;automaticWeight+=weight;automaticShare=max(automaticShare,saturate(2*fade));}
         else {d+=ambient*weight;s+=sampled*weight;total+=weight;coverage=max(coverage,fade);}
     }
     specular=0;surroundings=1;
-    if(automaticWeight>0) {diffuse=automaticD/automaticWeight;specular=automaticS/automaticWeight;surroundings=0;}
+    // The automatic probe gives way to the caller's own light over the last quarter of its reach, not at an edge.
+    if(automaticWeight>0) {diffuse=lerp(diffuse,automaticD/automaticWeight,automaticShare);specular=automaticS/automaticWeight*automaticShare;surroundings=1-automaticShare;}
     if(total>0) {diffuse=lerp(diffuse,d/total,coverage);specular=lerp(specular,s/total,coverage);surroundings*=1-coverage;}
 }
 // The same with the caller's reflection already in `specular`.

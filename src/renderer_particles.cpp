@@ -37,7 +37,7 @@ nvrhi::BlendFactor factor(std::uint8_t value) {
 // A binding unused for this many frames is let go, and with it the texture it holds.
 constexpr std::uint64_t binding_frames=120;
 // Mirrors shaders/particles.hlsl's ParticleView.
-struct ParticleView {XMFLOAT4X4 clip;XMFLOAT2 list_scale;std::uint32_t scale_color=0,unused=0;};
+struct ParticleView {XMFLOAT4X4 clip;XMFLOAT2 list_scale;std::uint32_t scale_color=0;float eye_height=0;};
 static_assert(sizeof(ParticleView)==80);
 }
 
@@ -64,7 +64,7 @@ struct Renderer::Particles {
 };
 
 void Renderer::draw_particles(nvrhi::ICommandList* commands,nvrhi::IBindingSet* lighting,const XMMATRIX& clip,nvrhi::IFramebuffer* target,
-                              unsigned width,unsigned height,nvrhi::ITexture* heads,nvrhi::IBuffer* nodes,nvrhi::IFramebuffer* depth_target) {
+                              unsigned width,unsigned height,float eye_height,nvrhi::ITexture* heads,nvrhi::IBuffer* nodes,nvrhi::IFramebuffer* depth_target) {
     if(particles_.vertices.empty() || particles_.runs.empty() || !lighting || !target)return;
     if(!particle_state_) {
         auto state=std::make_shared<Particles>();
@@ -147,7 +147,7 @@ void Renderer::draw_particles(nvrhi::ICommandList* commands,nvrhi::IBindingSet* 
         check(bool(state.vertices),"Particle buffer unavailable");
     }
     commands->writeBuffer(state.vertices,particles_.vertices.data(),bytes);
-    ParticleView view;XMStoreFloat4x4(&view.clip,clip);
+    ParticleView view;XMStoreFloat4x4(&view.clip,clip);view.eye_height=eye_height;
     // The lists are the scene's size, smaller than the resolved image under resolution scaling.
     const auto& lists=heads->getDesc();
     view.list_scale={float(lists.width)/float(width),float(lists.height)/float(height)};

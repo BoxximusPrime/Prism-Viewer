@@ -924,7 +924,7 @@ private:
     // the particles are kept out of. Each is dimmed by the blended faces in front of it in exact transparency's
     // lists (`heads`, `nodes`; none without it).
     void draw_particles(nvrhi::ICommandList*,nvrhi::IBindingSet* lighting,const DirectX::XMMATRIX& clip,nvrhi::IFramebuffer* target,
-                        unsigned width,unsigned height,nvrhi::ITexture* heads,nvrhi::IBuffer* nodes,nvrhi::IFramebuffer* depth_target=nullptr);
+                        unsigned width,unsigned height,float eye_height,nvrhi::ITexture* heads,nvrhi::IBuffer* nodes,nvrhi::IFramebuffer* depth_target=nullptr);
     std::uint32_t read_selection(int x,int y);
     nvrhi::TextureHandle hdr_scene_;
     nvrhi::FramebufferHandle hdr_framebuffer_;

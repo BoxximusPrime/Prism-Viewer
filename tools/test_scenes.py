@@ -56,7 +56,9 @@ class Scene:
         self.height = lambda x, y: 20.0
         self.layers = [LIGHT] * 4            # terrain colours, low to high
         self.start, self.range = 10.0, 60.0  # where the layers begin and how far they reach (terrain_composition)
-        self.water = None                    # water height; none draws no water
+        # Water height. The viewer draws the sky with the water, so a scene without any had a flat blue-grey one at
+        # every hour; by default it lies 20 m under the ground, where only the horizon past the edge shows it.
+        self.water = 0.0
         self.prims, self.views = [], []
         self.day_position, self.sun, self.settings = None, None, {}
 

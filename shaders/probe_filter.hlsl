@@ -37,7 +37,12 @@ float4 ps_sky(float4 position:SV_Position):SV_Target {
         // with no ambient light and its blues grey (ReflectionProbes::sky), as Second Life captures it. The
         // physical tables are fitted to the sky as shown, ambient light and all, so greyed they lit surfaces
         // about as brightly as the sky as shown, many times Second Life's ambient under a sky with much ambient.
-        return float4(values.w!=0 ? atmosphere_sky_second_life(dir) : atmosphere_sky(dir),1);
+        if(values.w==0)return float4(atmosphere_sky(dir),1);
+        // Through twilight it is part lit by the sun just below the horizon, whose colour comes in `horizon`, and part
+        // by the moon (src/sky_lighting.cpp, twilight_sun and twilight_moon), as the physical sky is.
+        float3 sky=atmosphere_sky_second_life(dir)*values.z;
+        if(values.y>0)sky+=atmosphere_sky_second_life_lit(dir,float3(physicalSun.x,max(physicalSun.y,-.1),physicalSun.z),horizon.rgb,1)*values.y;
+        return float4(sky,1);
     }
     return float4(dir.y>=0 ? lerp(horizon.rgb,zenith.rgb,dir.y) : lerp(horizon.rgb,ground.rgb,-dir.y),1);
 }

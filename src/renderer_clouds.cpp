@@ -44,7 +44,7 @@ float wrapped_difference(float a,float b) {return a-b-16*std::round((a-b)/16);}
 struct Renderer::Clouds {
     struct Constants {
         XMFLOAT4X4 inverse_clip,previous_clip;
-        XMFLOAT4 layer,eye,density1,density2,color,march,target,tuning,tuning2,tuning3,temporal;
+        XMFLOAT4 layer,eye,density1,density2,color,march,target,tuning,tuning2,tuning3,temporal,turn[3];
     };
     nvrhi::BindingLayoutHandle layout;
     nvrhi::GraphicsPipelineHandle march,resolve,composite,eye_light;
@@ -164,6 +164,11 @@ CloudMode Renderer::prepare_clouds(const FrameLighting* lighting,const Camera& c
     // The march's noise moves each frame; the resolve averages it away.
     const unsigned sequence=c.sequence++;
     v.eye={eye[0],eye[1],tiles,float(sequence%64)};
+    // The noise's cube lies turned 30 degrees about a level axis 21 degrees off the grid's. Laid level, every tile of the
+    // layer was the same slab of it, in straight rows to the horizon; turned, the layer cuts it aslant and the next tile
+    // is another part of it. The level columns are rounded to whole tiles in sixteen repeats, so the pattern still wraps.
+    constexpr float turn[3][3]{{.9828f,.1792f,.0448f},{-.1792f,.8660f,.4668f},{.0448f,-.4668f,.8832f}};
+    for(unsigned i=0;i<3;++i)v.turn[i]={std::round(16*tiles*turn[i][0])/16,tiles*turn[i][1],std::round(16*tiles*turn[i][2])/16,0};
     v.density1={frame.density1[0],frame.density1[1],frame.density1[2],frame.scale};
     v.density2={frame.density2[0],frame.density2[1],frame.density2[2],frame.variance};
     v.color={frame.color[0],frame.color[1],frame.color[2],frame.cover};
@@ -179,7 +184,9 @@ CloudMode Renderer::prepare_clouds(const FrameLighting* lighting,const Camera& c
     // cloud_pos_density1 times the pattern's size), then through last frame's eye-relative projection.
     auto& p=c.previous;
     const XMFLOAT3 step{camera.position.x-p.eye.x,camera.position.y-p.eye.y,camera.position.z-p.eye.z};
-    const bool carried=p.valid && frame.mode==CloudMode::volumetric && p.quality==frame.quality && p.period==frame.period && p.origin==frame.origin &&
+    // A day cycle between skies of different cloud_scale changes the pattern's size a little every frame, which moves it
+    // by less than a metre a frame; only a quicker change (an environment fading in) starts the clouds afresh.
+    const bool carried=p.valid && frame.mode==CloudMode::volumetric && p.quality==frame.quality && std::abs(p.period-frame.period)<=2e-5f*frame.period && p.origin==frame.origin &&
         step.x*step.x+step.y*step.y+step.z*step.z<cloud_history_jump*cloud_history_jump;
     const float drift_x=wrapped_difference(frame.density1[0],p.density[0])*period,drift_z=wrapped_difference(frame.density1[1],p.density[1])*period;
     XMStoreFloat4x4(&v.previous_clip,XMMatrixTranslation(step.x+drift_x,step.y,step.z+drift_z)*XMLoadFloat4x4(&p.view_projection));

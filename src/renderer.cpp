@@ -2329,7 +2329,6 @@ void Renderer::make_tone_binding() {
     exposure_binding_=device_->createBindingSet(nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::Texture_SRV(0,hdr_scene_))
         .addItem(nvrhi::BindingSetItem::Texture_SRV(1,depth_)).addItem(nvrhi::BindingSetItem::Sampler(0,exposure_sampler_)).addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(0,exposure_luminance_))
         .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(1,exposure_value_)).addItem(nvrhi::BindingSetItem::PushConstants(0,16)),exposure_layout_);
-    exposure_initialized_=false;
     check(tone_binding_ && exposure_binding_,"tone resolve binding creation failed");
 }
 
@@ -7233,7 +7232,13 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         constants.eye={camera.position.x-shadow_constants.camera.x,camera.position.y-shadow_constants.camera.y,
                        camera.position.z-shadow_constants.camera.z,VolumetricFog::reach};
         // Noise that changes each frame is averaged by temporal antialiasing; without it the noise stays put.
-        constants.mist={fog_settings.density*volumetric_fog_mist,float(taa ? fog->sequence++%64 : 0),fog_settings.start,fog_settings.ambient};
+        // The mist belongs to the region's air: where the sky's own scatters next to nothing (a space sky, its densities, its
+        // horizon colours or max_y 0) there is none. What that air scatters straight up is .0044 for the thinnest of Second
+        // Life's own skies and .1 for the default midday; from .002 the mist is whole.
+        const auto& air=lighting->environment.atmosphere;
+        const float scatters=std::max(0.f,(.2126f*air.blue_density.x*air.blue_horizon.x+.7152f*air.blue_density.y*air.blue_horizon.y+
+            .0722f*air.blue_density.z*air.blue_horizon.z+air.haze_density*air.haze_horizon)*air.density_multiplier*air.max_y);
+        constants.mist={fog_settings.density*volumetric_fog_mist*std::min(scatters*500,1.f),float(taa ? fog->sequence++%64 : 0),fog_settings.start,fog_settings.ambient};
         constants.size={fog->columns,fog->rows,VolumetricFog::slices,VolumetricFog::samples};
         constants.sun_direction=light_constants.sun_direction;constants.atmosphere_flags=light_constants.atmosphere_flags;
         constants.atmosphere_light=light_constants.atmosphere_light;constants.atmosphere_sunlit=light_constants.atmosphere_sunlit;
@@ -7885,7 +7890,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     const bool canvas=particle_canvas || blurred;
     if(particles && (!taa || lens_particles)) {
         const auto particles_start=stamp();begin_stage(prism::particle_draw);
-        draw_particles(commands,frame.lighting_binding,relative_view_projection,hdr_framebuffer_,scene_width_,scene_height_,
+        draw_particles(commands,frame.lighting_binding,relative_view_projection,hdr_framebuffer_,scene_width_,scene_height_,camera.position.y,
             oit ? oit->heads.Get() : nullptr,oit ? oit->nodes.Get() : nullptr,lens_particles ? oit->depth_framebuffer.Get() : nullptr);
         end_stage(prism::particle_draw,particles_start);
     }
@@ -8037,7 +8042,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 commands->setPushConstants(&fill,sizeof(fill));
                 commands->draw(nvrhi::DrawArguments().setVertexCount(3));
             }
-            draw_particles(commands,frame.lighting_binding,relative_view_projection,taa->canvas_framebuffer,width_,height_,
+            draw_particles(commands,frame.lighting_binding,relative_view_projection,taa->canvas_framebuffer,width_,height_,camera.position.y,
                 oit ? oit->heads.Get() : nullptr,oit ? oit->nodes.Get() : nullptr);
             end_stage(prism::particle_draw,particles_start);
         }

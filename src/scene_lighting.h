@@ -101,6 +101,10 @@ struct Environment {
     // Sunlight on surfaces in the probes' irradiance pass (atmosphere sunlit and the linear sun colour): Second
     // Life's attenuation with blue_density grey, as it greys its blues for every shader in that pass.
     DirectX::XMFLOAT3 irradiance_sunlit{},irradiance_sun_color{};
+    // Under the physical sky with the sun down: how much of the irradiance pass's sky is lit by the sun just below the
+    // horizon and how much by the moon, and the sun's colour as stored (ReflectionProbes::sky).
+    float twilight_sun=0,twilight_moon=1;
+    DirectX::XMFLOAT3 twilight_light{};
     Atmosphere atmosphere{};
 };
 // Unit directions toward the sun and moon in render space (Y up).

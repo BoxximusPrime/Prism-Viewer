@@ -7,7 +7,8 @@
 float3 atmosphere_light_norm() {return float3(sunDirection.x,max(sunDirection.y,-.1),sunDirection.z);}
 #include "physical_sky.hlsli"
 // Section 16.3, shared with reflection probe captures (probe_filter.hlsl): the sky seen in a direction, linear (skyF.glsl, then softenLightF.glsl's conversion).
-float3 atmosphere_sky_second_life(float3 view)
+// `norm` is where its light comes from (atmosphere_light_norm), `sunlight` that light's colour and `factor` its glow's.
+float3 atmosphere_sky_second_life_lit(float3 view,float3 norm,float3 sunlight,float factor)
 {
     // The ray meets the dome (radius 15000 m, centred 14400 m below the eye) from 50 m below the eye;
     // its length is then limited to max_y above the horizon and 32000 m below it.
@@ -16,16 +17,15 @@ float3 atmosphere_sky_second_life(float3 view)
     float maxY=atmosphereBlueDensity.w;
     if(rel.y>0)rel*=maxY/rel.y; else if(rel.y<0)rel*=-32000/rel.y;
     float distance=length(rel);
-    float3 dir=distance>0 ? rel/distance : float3(0,1,0),norm=atmosphere_light_norm();
+    float3 dir=distance>0 ? rel/distance : float3(0,1,0);
     float3 blueDensity=atmosphereBlueDensity.rgb;float hazeDensity=atmosphereBlueHorizon.w;
-    float3 sunlight=atmosphereLight.rgb*(atmosphereSunlit.w!=0 ? 1 : .7);
     float3 lightAtten=(blueDensity+hazeDensity*.25)*(atmosphereHaze.y*maxY);
     float3 combined=max(abs(blueDensity)+abs(hazeDensity),1e-6);
     float3 blue=atmosphereBlueHorizon.rgb*(blueDensity/combined),haze=atmosphereHaze.x*(hazeDensity/combined);
     sunlight*=exp(-lightAtten/max(1e-6,max(0,dir.y)+norm.y));
     combined=exp(-combined*distance*atmosphereHaze.y);
     float glow=pow(max(1-dot(dir,norm),.001)*atmosphereGlow.x,atmosphereGlow.y);
-    glow=atmosphereLight.w<1 ? 0 : atmosphereLight.w*(glow+.25);
+    glow=factor<1 ? 0 : factor*(glow+.25);
     float3 ambient=atmosphereAmbient.rgb;
     float3 color=(blue*(sunlight+ambient)+haze*(sunlight*glow+ambient))*(1-combined);
     float3 cloudyAmbient=ambient+max(0,1-ambient)*atmosphereHaze.w*.5,shaded=sunlight*max(0,1-atmosphereHaze.w);
@@ -33,6 +33,10 @@ float3 atmosphere_sky_second_life(float3 view)
     color+=(below-color)*(1-sqrt(sqrt(combined)));
     // A classic sky's pixels are brightened 1.1 times (softenLightF.glsl, final_scale).
     return from_srgb(clamp(color*2,0,5))*atmosphereFlags.z*(atmosphereFlags.y!=0 ? 1.1 : 1);
+}
+float3 atmosphere_sky_second_life(float3 view)
+{
+    return atmosphere_sky_second_life_lit(view,atmosphere_light_norm(),atmosphereLight.rgb*(atmosphereSunlit.w!=0 ? 1 : .7),atmosphereLight.w);
 }
 // The sky seen in a direction: Second Life's, or with the physical sky on (atmosphereGlow.z), the physical
 // tables at the gains the summary pass found, blended toward Second Life's where there is too little

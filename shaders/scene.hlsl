@@ -695,8 +695,9 @@ float3 physical_haze_light(float3 dir,float distance,float3 through,float shadow
     }
     return haze;
 }
-// The physical sky's haze (physical_sky.hlsli): over distance_multiplier times the distance, the air at
-// the camera's height and above or below it, thickened to the region's own fog (physicalMoonSource.w), dims
+// The physical sky's haze (physical_sky.hlsli): the air between the eye and the surface, distance_multiplier times
+// over (not the air over that many times the distance, which looking down is far below the ground, where it grows
+// without end: a multiplier of 20 hid a whole island from 100 m up), thickened to the region's own fog (physicalMoonSource.w), dims
 // the surface, and adds the sky in proportion to how much of the sky's whole ray, thickened alike, it makes
 // up. Low above the eye's level the sky it adds is the one level with the eye in that compass direction, with the
 // glow's and the moon's lobes still toward `dir` (physical_sky_parts_from): the air near the eye is lit alike
@@ -711,7 +712,7 @@ float3 physical_haze_light(float3 dir,float distance,float3 through,float shadow
 // wall's shadow. Light scattered more than once stays.
 float3 physical_haze(float3 color,float3 relative,float distance,float3 dir)
 {
-    float3 through=exp(-physical_haze_depth(dir,distance*atmosphereHaze.z)*physicalMoonSource.w);
+    float3 through=exp(-physical_haze_depth(dir,distance)*(atmosphereHaze.z*physicalMoonSource.w));
     float2 volume;float3 mist;float shadowed=0;
     if(fog_sample(relative,distance,volume,mist)) {
         // Past the volume's reach nothing more is in shadow, so the shadowed share shrinks as the haze grows.
@@ -1830,9 +1831,11 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
         if (lightFlags.x==0) return float4(albedo*(.38+.62*saturate(dot(n,normalize(float3(-.5,1,-.35))))),1);
         float visibility=sun_light(shadowPosition,n,faceNormal,input.position.xy,relative,softShadows);
         float3 lit=albedo*(occluded_sky(diffuse_sky(n),skyVisibility,albedo)+sunColor.rgb*saturate(dot(n,sunDirection.xyz))*visibility*caustic);
-        // Under a classic sky, terrain is lit as legacy materials are (the legacy branch of the lit path below).
+        // Under a classic sky, terrain is lit as legacy materials are (the legacy branch of the lit path below), but for its
+        // shadow, which takes a share of the light. Second Life's is the lesser of the two, which on level ground under
+        // a low sun leaves out every shadow lighter than the sun's height: thin and far ones broke up or went missing.
         if(classic_sky())lit=albedo*classic_mix(atmosphere_amblit(n),skyVisibility,albedo,
-            to_srgb((min(pow(saturate(dot(n,sunDirection.xyz)),1.2),visibility)*caustic).xxx)*atmosphereSunlit.rgb*1.35*.7);
+            to_srgb((pow(saturate(dot(n,sunDirection.xyz)),1.2)*visibility*caustic).xxx)*atmosphereSunlit.rgb*1.35*.7);
         lit+=albedo*bounce;
         uint4 lightMask=local_light_mask(input.world);
         for (uint i=next_local_light(lightMask);i<128;i=next_local_light(lightMask)) {
@@ -2095,7 +2098,7 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
                 sun_visibility(shadowPosition-smoothNormal*(input.thickness+.01),-smoothNormal);
             // SL's legacy gloss reflection uses its own Fresnel curve and energy attenuation.
             float gloss_fresnel=max(facing,.3);
-            color+=min(reflected,10)*specular_color*(.25*gloss*gloss_fresnel*gloss_fresnel)*(1-color);
+            color+=min(reflected,10)*specular_color*(.25*gloss*gloss_fresnel*gloss_fresnel)*max(1-color,0);
             uint4 lightMask=local_light_mask(input.world,true);
             for (uint i=next_local_light(lightMask);i<128;i=next_local_light(lightMask)) {
                 float3 l,radiance; float ambiance,shadow;

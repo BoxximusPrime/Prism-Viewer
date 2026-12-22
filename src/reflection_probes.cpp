@@ -229,6 +229,8 @@ void ReflectionProbes::sky(nvrhi::ICommandList* commands,const Capture& capture,
             constants.physical_sun=physical[0];constants.physical_moon=physical[1];
             constants.physical_sun_source=physical[2];constants.physical_moon_source=physical[3];constants.physical_rayleigh=physical[4];
             constants.values.w=capture.radiance ? 0.f : 1.f;
+            constants.values.y=env.twilight_sun;constants.values.z=env.twilight_moon;
+            constants.horizon={env.twilight_light.x,env.twilight_light.y,env.twilight_light.z,0};
         }
     }
     commands->writeBuffer(constants_,&constants,sizeof(constants));
