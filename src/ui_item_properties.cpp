@@ -79,7 +79,7 @@ void Ui::open_item_properties(const std::string& id) {
         item_properties_names_=true;
     }
     // Open first: the names are only looked up while the window is open, and then every frame until they arrive.
-    if(!window->IsOpen())window->SetOpen(true);
+    window->SetOpen(true);
     update_item_properties();
     window->Focus();
 }

@@ -58,7 +58,7 @@ bool Ui::test_scenes_event(Rml::Event& event) {
     if(id=="menu-dev-test-scenes") {
         kept_element("menu-dev-popup")->SetClass("gone",true);sync_top_menus();
         auto* window=static_cast<UiWindow*>(kept_element("test-scenes"));
-        test_scenes_.window_open=!window->IsOpen();window->SetOpen(test_scenes_.window_open);
+        test_scenes_.window_open=!window->IsShown();window->SetOpen(test_scenes_.window_open);
         if(test_scenes_.window_open) {render_test_scenes();window->Activate();}
         return true;
     }

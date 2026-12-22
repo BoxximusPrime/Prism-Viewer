@@ -99,6 +99,9 @@ UiWindow::UiWindow(const Rml::String& tag) : Element(tag)
     action_ = child(bar,"button","flat window-extra");
     action_->SetAttribute("title","Pop out");
     action_icon_ = child(action_,"img","window-extra-icon");
+    minimize_ = child(bar,"button","flat window-minimize");
+    minimize_->SetAttribute("title","Minimize");
+    child(minimize_,"div","window-minimize-bar");
     close_ = child(bar,"button","close flat window-close");
     text_child(close_,"\xc3\x97");
     content_ = child(this,"div","window-content");
@@ -107,6 +110,7 @@ UiWindow::UiWindow(const Rml::String& tag) : Element(tag)
     child(this,"div","window-veil");
     child(this,"div","window-focus-edge");
     close_->AddEventListener("click",this);
+    minimize_->AddEventListener("click",this);
     action_->AddEventListener("click",this);
     AddEventListener("mousedown",this,true);
     AddEventListener("focus",this,true);
@@ -119,6 +123,7 @@ UiWindow::UiWindow(const Rml::String& tag) : Element(tag)
 UiWindow::~UiWindow()
 {
     close_->RemoveEventListener("click",this);
+    minimize_->RemoveEventListener("click",this);
     action_->RemoveEventListener("click",this);
     RemoveEventListener("mousedown",this,true);
     RemoveEventListener("focus",this,true);
@@ -133,9 +138,11 @@ void UiWindow::OnAttributeChange(const Rml::ElementAttributes& attributes)
         resize_->SetAttribute("size_target",GetId());
         move_->SetId(GetId()+"-move");
         close_->SetId(GetId()+"-close");
+        minimize_->SetId(GetId()+"-minimize");
         content_->SetId(GetId()+"-content");
         resize_->SetId(GetId()+"-resize");
     }
+    if ((attributes.contains("title") || attributes.contains("icon")) && IsMinimized()) ++minimize_serial_;
     if (attributes.contains("title") && title_) title_->SetText(GetAttribute<Rml::String>("title",""));
     if (attributes.contains("icon") && title_icon_) {
         const auto icon=GetAttribute<Rml::String>("icon","");
@@ -153,22 +160,32 @@ void UiWindow::OnAttributeChange(const Rml::ElementAttributes& attributes)
 void UiWindow::SetInnerRML(const Rml::String& rml) { content_->SetInnerRML(rml); }
 void UiWindow::GetInnerRML(Rml::String& rml) const { content_->GetInnerRML(rml); }
 
-void UiWindow::SetOpen(bool open, bool animate)
+void UiWindow::Minimize(bool animate)
 {
-    const bool was_open = IsOpen();
-    if (animate && was_open != open && sound_callback_) sound_callback_(open);
-    if (was_open && !open) pending_scroll_=content_->GetScrollTop();
-    if (!open || !animate || (GetOwnerDocument() && GetOwnerDocument()->IsClassSet("reduced-motion"))) {
+    if (IsShown() && !IsClassSet("no-minimize")) Show(true,true,animate);
+}
+
+void UiWindow::Show(bool open, bool minimized, bool animate)
+{
+    const bool was_shown = IsShown(), shown = open && !minimized;
+    if (animate && was_shown != shown && sound_callback_) sound_callback_(shown);
+    if (was_shown && !shown) pending_scroll_=content_->GetScrollTop();
+    if (minimized != IsMinimized()) {
+        ++minimize_serial_;
+        if (minimized) minimize_order_ = minimize_serial_;
+    }
+    if (!shown || !animate || (GetOwnerDocument() && GetOwnerDocument()->IsClassSet("reduced-motion"))) {
         SetClass("opening",false); SetClass("revealing",false);
-    } else if (!was_open && IsClassSet("window-animated")) {
+    } else if (!was_shown && IsClassSet("window-animated")) {
         entrance_started_=std::chrono::steady_clock::now();
         SetClass("revealing",false);
         SetClass("opening",true);
     }
     SetClass("hidden",!open);
-    if (!open) SetClass("window-focused",false);
-    if (open && !was_open) BringToFront();
-    if (!open && GetContext()) {
+    SetClass("minimized",open && minimized);
+    if (!shown) SetClass("window-focused",false);
+    if (shown && !was_shown) BringToFront();
+    if (!shown && GetContext()) {
         for (auto* element = GetContext()->GetFocusElement(); element; element = element->GetParentNode()) {
             if (element == this) { GetOwnerDocument()->Focus(); break; }
         }
@@ -206,12 +223,14 @@ void UiWindow::ProcessEvent(Rml::Event& event)
     if (event == Rml::EventId::Click && event.GetCurrentElement() == close_) {
         SetOpen(false);
         DispatchEvent("windowclose",{});
+    } else if (event == Rml::EventId::Click && event.GetCurrentElement() == minimize_) {
+        Minimize();
     } else if (event == Rml::EventId::Click && event.GetCurrentElement() == action_) {
         DispatchEvent("windowaction",{});
     } else if (event == Rml::EventId::Handledrag) {
         placed_ = true;
     } else if (IsOpen() && (event == Rml::EventId::Mousedown || event == Rml::EventId::Focus)) {
-        BringToFront();
+        Activate();
     }
 }
 
@@ -229,7 +248,7 @@ void UiWindow::OnLayout()
 {
     Element::OnLayout();
     ++layout_serial_;
-    if (!IsOpen()) return;
+    if (!IsShown()) return;
     if (pending_scroll_ >= 0.f) {
         content_->SetScrollTop(pending_scroll_);
         pending_scroll_ = -1.f;
@@ -280,6 +299,7 @@ UiWindow::State UiWindow::SaveState()
 {
     State state;
     state.open = IsOpen();
+    state.minimized = IsMinimized();
     state.focused = IsClassSet("window-focused");
     state.scroll = pending_scroll_>=0.f ? pending_scroll_ : content_->GetScrollTop();
     if (const auto* order = GetLocalProperty("z-index")) state.stack_order = order->Get<int>();
@@ -292,7 +312,7 @@ void UiWindow::RestoreState(const State& state)
 {
     for (const auto& [name,value] : state.placement) SetProperty(name,value.Get<Rml::String>());
     placed_ = !state.placement.empty();
-    SetOpen(state.open,false);
+    Show(state.open,state.minimized,false);
     SetProperty(Rml::PropertyId::ZIndex,Rml::Property(float(state.stack_order),Rml::Unit::NUMBER));
     // Scroll limits are only correct after the restored dimensions have been laid out.
     pending_scroll_ = state.scroll;

@@ -2147,6 +2147,12 @@ private:
     void update_inventory_undo();
     // The window list for Ctrl+W: open, closable windows, most recently opened or used last.
     std::vector<UiWindow*> open_windows() const;
+    // Minimized windows' buttons under the top bar (ui_window_tray.cpp).
+    std::optional<unsigned> window_tray_serial_;
+    void update_window_tray();
+    bool window_tray_event(Rml::Event&);
+    // Brings a window back if it is minimized, and says whether it did: a button that toggles the window stops there.
+    bool restore_window(const std::string& id);
     void close_windows(bool all);
     void inventory_type_select(wchar_t character);
     std::set<std::string> inventory_star_selection(const std::string& folder) const;

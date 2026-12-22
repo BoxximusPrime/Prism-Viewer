@@ -83,7 +83,7 @@ bool Ui::delivery_toast_event(Rml::Event& event) {
     const auto found=std::ranges::find_if(delivery_toasts_,[&](const DeliveryToast& t){return std::to_string(t.number)==number;});
     if(button->IsClassSet("delivery-toast-show") && found!=delivery_toasts_.end()) {
         if(rlv_held(rlv::Behaviour::showinv)){refuse_rlv("Inventory");return true;}
-        inventory_visible_=true;apply_settings();
+        restore_window("inventory");inventory_visible_=true;apply_settings();
         if(!found->id.empty()){inventory_context_folder_=found->folder;show_inventory_original(found->id);}
     }
     if(found!=delivery_toasts_.end())delivery_toasts_.erase(found);

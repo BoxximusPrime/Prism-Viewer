@@ -15,7 +15,7 @@
 </head>
 <body>
     <div id="graphics-notice-backdrop">
-        <prism-window id="graphics-notice-dialog" title="Graphics settings">
+        <prism-window id="graphics-notice-dialog" class="no-minimize" title="Graphics settings">
             <div id="graphics-notice-message"></div>
             <div id="graphics-notice-question">Reset graphics prefs?</div>
             <div id="graphics-notice-actions"><button id="graphics-notice-no">No</button><button id="graphics-notice-yes" class="primary">Yes</button></div>

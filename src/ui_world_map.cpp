@@ -64,7 +64,7 @@ void Ui::open_world_map() {
 // A region by name: shown and chosen once the simulator names it (Teleport History's "Show on map" gives a spot in it).
 void Ui::find_on_world_map(const std::string& region,std::optional<std::array<float,3>> spot) {
     auto& m=world_map_;
-    if(!m.open)open_world_map();
+    if(!m.open)open_world_map();else restore_window("world-map");
     if(!m.open || region.empty() || !session_)return;
     m.search=region;m.search_spot=spot;m.search_deadline=Clock::now()+std::chrono::seconds(8);
     if(!session_->request_map_name(region)){m.search.clear();m.status="Not connected.";}
@@ -77,7 +77,7 @@ void Ui::find_on_world_map(const std::string& region,std::optional<std::array<fl
 // minute while the map is open. Their spot is the destination, so Teleport goes to them, until another is chosen.
 void Ui::show_friend_on_map(const session::Uuid& peer,const std::string& name) {
     auto& m=world_map_;
-    if(!m.open)open_world_map();
+    if(!m.open)open_world_map();else restore_window("world-map");
     if(!m.open)return;
     const auto shown=name.empty() ? std::string("your friend") : name;
     m.search.clear();m.tracked_at.reset();m.dirty=true;

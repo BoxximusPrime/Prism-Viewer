@@ -244,7 +244,7 @@ bool Ui::radar_event(Rml::Event& event) {
     const auto& id=element->GetId();
     const auto type=event.GetType();
     const auto refresh=[&]{radar_shown_.clear();radar_mini_shown_.clear();radar_refresh_={};};
-    if(id=="dock-radar" && type=="click"){radar_visible_=!radar_visible_;refresh();apply_settings();return true;}
+    if(id=="dock-radar" && type=="click"){if(restore_window("radar"))return true;radar_visible_=!radar_visible_;refresh();apply_settings();return true;}
     if(id=="radar" && type=="windowclose"){radar_visible_=false;apply_settings();return true;}
     if(id=="radar-mini-grip") {
         const float ratio=context_->GetDensityIndependentPixelRatio();

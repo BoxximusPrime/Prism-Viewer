@@ -54,6 +54,8 @@
 body.interface-hidden * { visibility: hidden; pointer-events: none; }
 /* Photo mode (photo-mode.rml) stands in for all of it, hover texts and name tags included. */
 body.photo-mode * { visibility: hidden; pointer-events: none; }
+/* The minimized windows' buttons are out of reach there, so nothing is minimized. */
+body.photo-mode .window-minimize { display: none; }
 /* The Environment window opened from it (ui_photo.cpp), with the editor, pickers and question it can open, shows over the picture. */
 body.photo-environment #hud-page { visibility: visible; }
 body.photo-environment .over-photo, body.photo-environment .over-photo * { visibility: visible; pointer-events: auto; }
@@ -80,6 +82,11 @@ body.interface-hidden .window-animated.opening.revealing .window-content, body.i
 .favorite-location:active { decorator: vertical-gradient(#171717 #1e1e1e) padding-box; border-top-color: #141414; border-bottom-color: #2b2b2b; }
 .favorite-location:focus { border-color: var(--accent); }
 .favorite-location:disabled { color: #7a7a7a; decorator: none; background-color: transparent; border-color: #1f1f1f; }
+/* Minimized windows (src/ui_window_tray.cpp): over the windows, under the top bar's menus. */
+#window-tray { position: absolute; z-index: 90; left: 72dp; right: 12dp; top: 50dp; display: flex; flex-wrap: wrap; gap: 4dp; pointer-events: none; }
+.window-tray-button { display: flex; align-items: center; flex-shrink: 0; box-sizing: border-box; max-width: 170dp; height: 22dp; padding: 0 9dp; font-size: 12dp; line-height: 20dp; background-color: #161616f0; border: 1dp #3a3a3a; border-radius: 5dp; pointer-events: auto; }
+.window-tray-button img { flex-shrink: 0; width: 14dp; height: 14dp; margin-right: 6dp; pointer-events: none; }
+.window-tray-button span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .landmark-window { left: auto; right: 22dp; top: 72dp; width: 360dp; }
 .landmark-window label { margin-top: 8dp; }
 .landmark-location { padding: 6dp 0; color: #cccccc; word-break: break-word; }

@@ -49,18 +49,29 @@ public:
     struct State {
         Rml::Dictionary placement;
         bool open = true;
+        bool minimized = false;
         bool focused = false;
         float scroll = 0.f;
         int stack_order = 0;
     };
     Rml::Element* Content() const { return content_; }
     using Rml::Element::GetInnerRML;
+    // Open, and so still owned and kept up to date by its feature, though perhaps minimized; IsShown is on screen.
     bool IsOpen() const { return !IsClassSet("hidden"); }
-    void SetOpen(bool open, bool animate = true);
+    bool IsMinimized() const { return IsOpen() && IsClassSet("minimized"); }
+    bool IsShown() const { return IsOpen() && !IsMinimized(); }
+    // Opening a minimized window brings it back, as focusing or activating it does; closing one forgets it was minimized.
+    void SetOpen(bool open, bool animate = true) { Show(open,false,animate); }
+    // Off the screen with a button for it along the top (ui_window_tray.cpp). Windows with the class no-minimize have no
+    // button for this and ignore it.
+    void Minimize(bool animate = true);
+    // Goes up when any window is minimized or brought back, or a minimized one's title or icon changes.
+    static unsigned MinimizeSerial() { return minimize_serial_; }
+    unsigned MinimizeOrder() const { return minimize_order_; }
     void SetSoundCallback(std::function<void(bool)> callback) { sound_callback_ = std::move(callback); }
     static void ClearFocus(Rml::ElementDocument* document);
     // Raises the window to the top and marks it focused, as a click on it does.
-    void Activate() { if (IsOpen()) BringToFront(); }
+    void Activate() { if (IsMinimized()) SetOpen(true); else if (IsOpen()) BringToFront(); }
     State SaveState();
     void RestoreState(const State& state);
     // Left, top, width and height in density-independent pixels.
@@ -79,10 +90,13 @@ protected:
     void OnLayout() override;
     void OnUpdate() override;
 private:
+    void Show(bool open, bool minimized, bool animate);
     void BringToFront();
+    static inline unsigned minimize_serial_ = 0;
+    unsigned minimize_order_ = 0;
     unsigned layout_serial_ = 0;
     std::function<void(bool)> sound_callback_;
-    Rml::Element *content_ = nullptr, *move_ = nullptr, *close_ = nullptr, *resize_ = nullptr, *entrance_ = nullptr, *title_icon_ = nullptr, *action_ = nullptr, *action_icon_ = nullptr;
+    Rml::Element *content_ = nullptr, *move_ = nullptr, *close_ = nullptr, *minimize_ = nullptr, *resize_ = nullptr, *entrance_ = nullptr, *title_icon_ = nullptr, *action_ = nullptr, *action_icon_ = nullptr;
     Rml::ElementText* title_ = nullptr;
     bool placed_ = false;
     float pending_scroll_ = -1.f;

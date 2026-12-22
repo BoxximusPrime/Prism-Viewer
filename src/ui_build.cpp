@@ -56,6 +56,7 @@ void Ui::bind_build(Rml::ElementDocument* document) {
 void Ui::set_build_mode(bool on,const char* tool) {
     if(!document_ || (on && !hud_visible()))return;
     if(on && !build_visible_ && rlv_world() && !rlv_world()->may_build()) {refuse_rlv("Build");return;}
+    if(on)restore_window("build");
     if(on && !build_visible_)choose(kept_element("build"),"tool",tool);
     if(build_visible_==on)return;
     // Leaving build mode cancels a texture being chosen: what it previewed is put back.
@@ -67,7 +68,7 @@ bool Ui::build_event(Rml::Event& event) {
     auto* element=event.GetCurrentElement();const auto id=element->GetId();const auto type=event.GetType();
     if(id=="build" && type=="windowclose"){set_build_mode(false);return true;}
     if(id=="object-menu-edit" && type=="click"){hide_object_menu();set_build_mode(true);return true;}
-    if(id=="dock-build" && type=="click"){set_build_mode(!build_visible_,"create");return true;}
+    if(id=="dock-build" && type=="click"){if(!restore_window("build"))set_build_mode(!build_visible_,"create");return true;}
     if(id=="build-snap" && type=="change"){UserPrefs::Save("build.snap",element->HasAttribute("checked"));return true;}
     if((id=="build-link" || id=="build-unlink") && type=="click"){if(build_link_)build_link_(id=="build-unlink");return true;}
     if((id=="build-part-previous" || id=="build-part-next") && type=="click"){if(!element->HasAttribute("disabled") && build_part_)build_part_(id=="build-part-next");return true;}

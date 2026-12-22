@@ -50,7 +50,7 @@
 #build input.build-num { flex: 0 0 auto; width: 70dp; text-align: right; }
 #build input.build-num-s { flex: 0 0 auto; width: 52dp; text-align: right; }
 #build button { padding: 4dp 10dp; }
-#build .window-close { padding: 0; }
+#build .window-close, #build .window-minimize { padding: 0; }
 #build .build-tools button { padding: 7dp 4dp; }
 #build .build-seg button, #build .build-shapes button { padding: 5dp 2dp; }
 #build button.build-action { padding: 2dp 7dp; font-size: 12dp; color: var(--muted); }

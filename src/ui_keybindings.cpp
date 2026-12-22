@@ -44,12 +44,14 @@ void Ui::bind_keys(Keymap& keymap) {
     add("movement.sit","Sit or stand","Movement",{'S',alt|shift},Scope::world,{},[this]{toggle_sit_anywhere();});
 
     add("window.inventory","Inventory","Windows",{'I'},Scope::world,ready,[this]{
+        if(restore_window("inventory"))return;
         inventory_visible_=!inventory_visible_;apply_settings();
         if(!inventory_visible_)
             for(const char* id:{"inventory-upload-menu","inventory-create-menu","inventory-item-menu","inventory-display-menu","inventory-filter-menu"})kept_element(id)->SetClass("gone",true);
     });
-    add("window.outfits","Outfits","Windows",{'O'},Scope::world,ready,[this]{outfits_visible_=!outfits_visible_;outfits_refresh_={};apply_settings();});
+    add("window.outfits","Outfits","Windows",{'O'},Scope::world,ready,[this]{if(restore_window("outfits"))return;outfits_visible_=!outfits_visible_;outfits_refresh_={};apply_settings();});
     add("window.world_map","World map","Windows",{'M',ctrl},Scope::global,no_error,[this]{
+        if(restore_window("world-map"))return;
         if(world_map_.open) {close_world_map();static_cast<UiWindow*>(kept_element("world-map"))->SetOpen(false);}
         else open_world_map();
     });
@@ -102,8 +104,8 @@ void Ui::bind_keys(Keymap& keymap) {
 
     add("debug.frame_rate","Frame-rate graph","Developer",{VK_F3},Scope::global,developer,[this]{show_frame_rate(!fps_visible_);});
     add("debug.capture","Performance capture","Developer",{VK_F4},Scope::global,developer,[this]{toggle_performance_capture();});
-    add("debug.streaming","Asset streaming","Developer",{VK_F5},Scope::global,developer,[this]{streaming_visible_=!streaming_visible_;next_streaming_refresh_={};apply_settings();});
-    add("debug.resource_monitor","Resource monitor","Developer",{VK_F6},Scope::global,developer,[this]{set_resource_monitor_open(!monitor_visible_);});
+    add("debug.streaming","Asset streaming","Developer",{VK_F5},Scope::global,developer,[this]{if(restore_window("streaming"))return;streaming_visible_=!streaming_visible_;next_streaming_refresh_={};apply_settings();});
+    add("debug.resource_monitor","Resource monitor","Developer",{VK_F6},Scope::global,developer,[this]{if(restore_window("resource-monitor"))return;set_resource_monitor_open(!monitor_visible_);});
     add("debug.element_picker","Element picker","Developer",{VK_F10},Scope::global,developer,[this]{toggle_element_picker();});
 }
 

@@ -13,7 +13,7 @@
         <div id="grid-line"><div id="grid-dot"></div><span id="grid-summary"></span><span id="grid-online"></span></div>
         <div id="grid-items"></div>
     </div>
-    <prism-window id="login" title="Log in" class="panel">
+    <prism-window id="login" title="Log in" class="no-minimize panel">
         <div id="login-spectrum"></div>
         <div id="login-entry">
             <div id="login-accounts"></div>

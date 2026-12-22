@@ -15,7 +15,7 @@
 </head>
 <body>
     <div id="friend-request-backdrop">
-        <prism-window id="friend-request-dialog" title="Add Friend">
+        <prism-window id="friend-request-dialog" class="no-minimize" title="Add Friend">
             <div id="friend-request-question"></div>
             <input id="friend-request-message" type="text" maxlength="1023" aria-label="Friend request message" />
             <div id="friend-request-status"></div>

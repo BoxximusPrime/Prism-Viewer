@@ -183,7 +183,7 @@ bool Ui::pose_studio_event(Rml::Event& event) {
     const auto& id=element->GetId();const auto& type=event.GetType();
     if(id=="menu-pose-studio" || id=="photo-pose") {
         kept_element("menu-me-popup")->SetClass("gone",true);
-        open_pose_studio(!pose_visible_);
+        if(!restore_window("pose-studio"))open_pose_studio(!pose_visible_);
         if(id=="photo-pose")show_photo_values();
         return true;
     }

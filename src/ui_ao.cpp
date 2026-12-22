@@ -258,12 +258,12 @@ bool Ui::ao_event(Rml::Event& event) {
         }
     }
     if(ao_rendering_)return true;
-    if(id=="dock-ao"){ao_visible_=!ao_visible_;if(ao_visible_)ao_initializing_=false;ao_dirty_=true;ao_refresh_={};apply_settings();refresh_ao();return true;}
+    if(id=="dock-ao"){if(restore_window("ao"))return true;ao_visible_=!ao_visible_;if(ao_visible_)ao_initializing_=false;ao_dirty_=true;ao_refresh_={};apply_settings();refresh_ao();return true;}
     if(id=="ao-more"){auto* menu=kept_element("ao-menu");menu->SetClass("gone",!menu->IsClassSet("gone"));return true;}
     if(current->GetParentNode()==kept_element("ao-menu"))kept_element("ao-menu")->SetClass("gone",true);
     if(id=="ao" && event.GetType()=="windowclose"){ao_visible_=false;kept_element("ao-menu")->SetClass("gone",true);apply_settings(false);return true;}
     if(id=="ao-firestorm" && event.GetType()=="windowclose"){ao_firestorm_visible_=false;apply_settings(false);return true;}
-    if(id=="ao-import" || id=="ao-empty-import"){ao_firestorm_visible_=true;ao_message_.clear();ao_firestorm_shown_.clear();apply_settings();render_ao_firestorm();return true;}
+    if(id=="ao-import" || id=="ao-empty-import"){restore_window("ao-firestorm");ao_firestorm_visible_=true;ao_message_.clear();ao_firestorm_shown_.clear();apply_settings();render_ao_firestorm();return true;}
     if(current->IsClassSet("ao-row") && current->GetParentNode()==kept_element("ao-firestorm-list")) {
         if(current->HasAttribute("disabled"))return true;
         ao::Edit edit;edit.kind=ao::Edit::import_folder;edit.item=current->GetAttribute<Rml::String>("data-folder","");
@@ -329,7 +329,7 @@ bool Ui::ao_event(Rml::Event& event) {
         }
         else if(inventory_selection_.size()==1 && inventory_selection_.begin()->starts_with("f:")){kind="folder";edit.item=inventory_selection_.begin()->substr(2);}
         else for(const auto& key:inventory_selection_)if(key.starts_with("i:"))edit.items.push_back(key.substr(2));
-        if(edit.item.empty() && edit.items.empty()){ao_message_="Select an animation in Inventory";inventory_visible_=true;apply_settings();ao_dirty_=true;return true;}
+        if(edit.item.empty() && edit.items.empty()){ao_message_="Select an animation in Inventory";restore_window("inventory");inventory_visible_=true;apply_settings();ao_dirty_=true;return true;}
         edit.kind=kind=="folder"?ao::Edit::import_folder:((type=="notecard" || type=="7")?ao::Edit::import_notecard:ao::Edit::add_animation);
     }
     else return true;

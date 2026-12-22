@@ -1,5 +1,5 @@
 <template name="texture-picker"><head></head><body>
-<prism-window id="texture-picker" class="over-photo hidden window-animated" title="Choose texture">
+<prism-window id="texture-picker" class="no-minimize over-photo hidden window-animated" title="Choose texture">
 <div class="picker-layout">
     <div class="picker-heading"><div id="picker-target" class="picker-target"></div></div>
     <div class="picker-main">

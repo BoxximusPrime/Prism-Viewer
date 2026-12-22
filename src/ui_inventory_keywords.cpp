@@ -96,7 +96,7 @@ bool Ui::inventory_keywords_event(Rml::Event& event) {
     if(id=="inventory-more") {
         sync_inventory_keywords();show_inventory_keywords();
         auto* window=static_cast<UiWindow*>(kept_element("inventory-keywords"));
-        if(!window->IsOpen())window->SetOpen(true);
+        window->SetOpen(true);
         window->Focus();
         return true;
     }

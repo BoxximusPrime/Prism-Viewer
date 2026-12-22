@@ -67,7 +67,7 @@ void Ui::open_texture_upload(std::string target) {
     text("texture-upload-status","");
     render_texture_upload();
     auto* window=static_cast<UiWindow*>(kept_element("texture-upload"));
-    if(!window->IsOpen())window->SetOpen(true);
+    window->SetOpen(true);
     window->Focus();
     // The price: the region says it when asked; nothing is charged until an image is sent.
     const auto folder=inventory_model_->folder_for_asset(0).value_or(session::Uuid{});

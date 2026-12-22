@@ -264,7 +264,7 @@ bool Ui::resource_monitor_event(Rml::Event& event) {
     const auto type=event.GetType();
     if(id=="resource-monitor" && type=="windowclose") {set_resource_monitor_open(false);return true;}
     if(type!="click")return false;
-    if(id=="monitor-open") {set_resource_monitor_open(!monitor_visible_);return true;}
+    if(id=="monitor-open") {if(restore_window("resource-monitor"))return true;set_resource_monitor_open(!monitor_visible_);return true;}
     if(id=="top-fps") {set_resource_monitor_open(true);static_cast<UiWindow*>(kept_element("resource-monitor"))->Activate();return true;}
     if(id=="monitor-pause") {
         monitor_paused_=!monitor_paused_;

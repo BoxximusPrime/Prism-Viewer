@@ -29,6 +29,7 @@ void Ui::end_camera_pivot() {
     if(auto* button=kept_element("camera-pivot"))button->SetClass("selected",false);
 }
 void Ui::toggle_camera_controls() {
+    if(restore_window("camera-controls"))return;
     camera_controls_visible_=!camera_controls_visible_;
     if(!camera_controls_visible_) {release_camera_pad();end_camera_pivot();}
     apply_settings();

@@ -61,7 +61,7 @@ void Ui::open_compare_items() {
     const auto fail=[&](const std::string& message){
         text("compare-status",message);kept_element("compare-status")->SetClass("bad",true);
         kept_element("compare-list")->SetInnerRML("");text("compare-position","");
-        if(!window->IsOpen())window->SetOpen(true);
+        window->SetOpen(true);
     };
     if(entries.empty()){state=CompareState{};fail(why);return;}
     const unsigned type=compare::wearable_type(kind);
@@ -100,7 +100,7 @@ void Ui::open_compare_items() {
     if(!compare::single(kind) && std::none_of(state.entries.begin()+1,state.entries.end(),[](const CompareEntry& e){return e.worn;}))state.committed=0;
     state.selected_at=Clock::now();
     kept_element("compare-status")->SetClass("bad",false);
-    if(!window->IsOpen())window->SetOpen(true);
+    window->SetOpen(true);
     window->Focus();
     render_compare_items();
 }

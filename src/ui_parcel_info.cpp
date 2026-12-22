@@ -543,7 +543,7 @@ bool Ui::parcel_info_event(Rml::Event& event) {
     if(id=="location-info") {
         if(type=="click") {
             auto* window=static_cast<UiWindow*>(kept_element("parcel-info"));
-            if(window->IsOpen()){window->SetOpen(false);parcel_info_.open=false;land_menu_closed();if(session_)session_->clear_parcel_highlight();}else open_parcel_info();
+            if(window->IsShown()){window->SetOpen(false);parcel_info_.open=false;land_menu_closed();if(session_)session_->clear_parcel_highlight();}else open_parcel_info();
         }
         return true;
     }

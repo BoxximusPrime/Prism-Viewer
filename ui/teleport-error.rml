@@ -6,7 +6,7 @@
 </head>
 <body>
     <div id="teleport-error-backdrop">
-        <prism-window id="teleport-error-dialog" title="Could not teleport">
+        <prism-window id="teleport-error-dialog" class="no-minimize" title="Could not teleport">
             <div id="teleport-error-reason"></div>
             <div id="teleport-error-actions"><button id="teleport-error-open" class="gone">Open folder</button><button id="teleport-error-ok" class="primary">OK</button></div>
         </prism-window>

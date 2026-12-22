@@ -177,7 +177,7 @@ bool Ui::hover_height_event(Rml::Event& event) {
         auto* menu=kept_element("avatar-menu");menu->SetClass("gone",true);
         const auto state=session_?session_->hover_height():session::Session::HoverHeight{};
         if(state.avatar==session::Uuid{} || menu->GetAttribute<Rml::String>("data-avatar","")!=session::inventory_uuid(state.avatar))return true;
-        hover_visible_=true;sync_hover_height(state.height.value_or(0));
+        restore_window("hover-height");hover_visible_=true;sync_hover_height(state.height.value_or(0));
         // A fresh status, and a list rebuilt from the next listing even when nothing was worn before.
         shoe_status("");shoe_choices_.assign(1,{});update_hover_height();apply_settings();return true;
     }

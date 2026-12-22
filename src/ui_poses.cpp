@@ -29,6 +29,7 @@ bool Ui::poses_event(Rml::Event& event) {
     const auto id=event.GetCurrentElement()->GetId();
     if(id!="dock-poses" && id!="poses" && !id.starts_with("poses-"))return false;
     if(id=="dock-poses"){
+        if(restore_window("poses"))return true;
         poses_visible_=!poses_visible_;
         if(poses_visible_)start_pose();else stop_pose();
         apply_settings();return true;

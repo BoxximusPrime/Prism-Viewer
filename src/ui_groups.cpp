@@ -474,6 +474,7 @@ bool Ui::groups_event(Rml::Event& event) {
     auto* current=event.GetCurrentElement();if(!current)return false;
     const auto& id=current->GetId();const auto type=event.GetType();
     if(id=="dock-groups" && type=="click") {
+        if(restore_window("groups"))return true;
         groups_visible_=!groups_visible_;groups_page_={};groups_page_data_.reset();groups_key_.clear();
         apply_settings();update_groups();return true;
     }

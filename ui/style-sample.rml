@@ -1,6 +1,6 @@
 <!-- Fragment loaded by --ui-style-sample; uses the production theme unchanged. -->
 <div id="style-sample" style="position: absolute; left: 24dp; top: 90dp; width: 340dp; pointer-events: none;">
-    <prism-window id="sample-glass" title="Prism" style="position: relative; top: 0; left: 0; width: 340dp;">
+    <prism-window id="sample-glass" class="no-minimize" title="Prism" style="position: relative; top: 0; left: 0; width: 340dp;">
         <label for="sample-input">Name</label>
         <input id="sample-input" type="text" value="Cedar Cove" />
         <div class="option"><label for="sample-check">Voice</label><input id="sample-check" type="checkbox" checked="checked" /></div>
@@ -26,7 +26,7 @@
     <button class="dm-chiclet" data-person="jonah" title="Jonah"><span class="dm-chiclet-portrait"><img src="dm/avatar-fallback.png" /></span><span class="dm-unread">2</span></button>
     <button class="dm-chiclet" data-person="iris" title="Iris"><span class="dm-chiclet-portrait"><img src="dm/avatar-fallback.png" /></span><span class="dm-unread">1</span></button>
 </div>
-<prism-window id="dm-preview" class="dm-window" title="Maya" icon="dm/avatar-fallback.png" action-icon="dm/minimize.png" action-title="Minimize" data-person="maya">
+<prism-window id="dm-preview" class="no-minimize dm-window" title="Maya" icon="dm/avatar-fallback.png" action-icon="dm/minimize.png" action-title="Minimize" data-person="maya">
     <div class="dm-actions">
         <button class="flat dm-action" title="Profile" disabled="disabled"><img src="dm/person.png" /></button>
         <button class="flat dm-action" title="Add friend" disabled="disabled"><img src="dm/add-person.png" /></button>

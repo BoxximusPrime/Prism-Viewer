@@ -2,7 +2,7 @@
 <head>
 </head>
 <body>
-<prism-window id="dm-live" class="dm-window hidden window-animated" title="" icon="dm/avatar-fallback.png" action-icon="dm/minimize.png" action-title="Minimize">
+<prism-window id="dm-live" class="no-minimize dm-window hidden window-animated" title="" icon="dm/avatar-fallback.png" action-icon="dm/minimize.png" action-title="Minimize">
         <div class="dm-actions">
             <button id="dm-view-profile" class="dm-action" title="View profile" aria-label="View profile"><img src="dm/person.png" /></button>
             <button id="dm-add-friend" class="dm-action" title="Add Friend" aria-label="Add Friend"><img src="dm/add-person.png" /></button>

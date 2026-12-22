@@ -472,6 +472,7 @@ bool Ui::search_event(Rml::Event& event) {
     if(id=="menu-search" || id=="dock-search") {
         if(type=="click") {
             kept_element("menu-world-popup")->SetClass("gone",true);
+            if(id=="dock-search" && restore_window("search"))return true;
             if(id=="dock-search" && search_.open){close_search();static_cast<UiWindow*>(kept_element("search"))->SetOpen(false);}
             else open_search();
         }

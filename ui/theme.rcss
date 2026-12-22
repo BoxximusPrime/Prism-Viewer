@@ -230,6 +230,10 @@ button.glass:focus { decorator: prism-glass(var(--glass-tint) #3fd17a var(--glas
     line-height: 22dp;
     font-effect: shadow(1dp 1dp #000000); /* Optical centering for the theme's multiplication-sign glyph. */
 }
+/* Minimize, left of close: the bar sits level with the close button's cross. */
+.window-minimize { display: block; position: relative; box-sizing: border-box; flex-shrink: 0; width: 32dp; height: 30dp; margin-top: 6dp; padding: 0; }
+.window-minimize-bar { position: absolute; left: 9dp; top: 13dp; width: 12dp; height: 2dp; background-color: var(--text); pointer-events: none; }
+.no-minimize .window-minimize { display: none; }
 /* Window close: the one place red appears on hover. */
 button.close.flat:hover { background-color: #C42B3B; border-color: #C42B3B; color: #FFFFFF; }
 button.close.flat:active { background-color: #9E2231; border-color: #9E2231; color: #FFFFFF; }
@@ -295,7 +299,7 @@ input[type=checkbox]:checked:disabled:hover { border-color: #e0627f; }
 }
 .accent { color: var(--accent); }
 .hidden { opacity: 0; }
-prism-window.hidden { display: none; }
+prism-window.hidden, prism-window.minimized { display: none; }
 .hidden, .hidden * { pointer-events: none; focus: none; }
 .gone { display: none; }
 .gone, .gone * { pointer-events: none; focus: none; }

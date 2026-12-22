@@ -158,7 +158,7 @@ bool Ui::translate_event(Rml::Event& event) {
     auto* element=event.GetCurrentElement();
     const auto& id=element->GetId();
     const auto type=event.GetType();
-    if(id=="dock-translate" && type=="click"){translate_visible_=!translate_visible_;translate_shown_.clear();apply_settings();return true;}
+    if(id=="dock-translate" && type=="click"){if(restore_window("translate"))return true;translate_visible_=!translate_visible_;translate_shown_.clear();apply_settings();return true;}
     if(id=="translate" && type=="windowclose"){translate_visible_=false;apply_settings();return true;}
     if(id=="translate-enabled" && type=="change"){set_translate_enabled(element->HasAttribute("checked"));return true;}
     const bool chat=id=="chat-translate",direct=id.starts_with("dm-translate-");

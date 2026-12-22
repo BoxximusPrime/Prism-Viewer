@@ -979,7 +979,7 @@ std::optional<session::Uuid> Ui::nameplate_at(int x,int y) const
 void Ui::toggle_chat_history()
 {
     auto* window=static_cast<UiWindow*>(kept_element("chat-history-window"));
-    window->SetOpen(!window->IsOpen());
+    window->SetOpen(!window->IsShown());
     if (window->IsOpen()) {
         if (chat_transcript_stale_) render_chat();
         window->Activate();context_->Update();
@@ -1834,6 +1834,7 @@ void Ui::update(unsigned width, unsigned height,bool diagnostics,bool profile,bo
     }
     finish_phase(update_timings_.watch);
     update_photo_mode();
+    update_window_tray();
     update_texture_viewer();
     update_texture_picker();
     update_build_color();
@@ -2433,7 +2434,7 @@ bool Ui::reload()
     commerce_dialog_.reset();commerce_target_.reset();commerce_target_live_={};
     commerce_properties_.reset();commerce_prices_.reset();
     object_menu_drag_press_.reset();
-    document_ = candidate;kept_elements_.clear();kept_named_.clear();keybindings_revision_=~0ull;
+    document_ = candidate;window_tray_serial_.reset();kept_elements_.clear();kept_named_.clear();keybindings_revision_=~0ull;
     color_picker_->bind(document_);
     script_editor_->bind(document_);
     notecard_editor_->bind(document_);
@@ -4617,7 +4618,7 @@ void Ui::apply_settings(bool animate)
             inventory_refresh_={};
             if (animate) document_->Focus();
         }
-        panel->SetOpen(visible,animate);
+        if (!(visible && panel->IsMinimized())) panel->SetOpen(visible,animate); // a minimized window stays so
         panel->SetClass("reduced-motion",reduced_motion);
         panel->SetClass("opaque",opaque);
     }
@@ -5766,7 +5767,7 @@ void Ui::open_landmark()
     auto* name=static_cast<Rml::ElementFormControlInput*>(kept_element("landmark-name")); name->SetValue(region_name_);
     static_cast<Rml::ElementFormControlInput*>(kept_element("landmark-description"))->SetValue("");
     landmark_display_location_=landmark_location();text("landmark-location",landmark_display_location_);text("landmark-status","");
-    landmark_visible_=true;landmark_focus_pending_=true;apply_settings();
+    restore_window("landmark-create");landmark_visible_=true;landmark_focus_pending_=true;apply_settings();
 }
 void Ui::save_landmark()
 {
@@ -6908,6 +6909,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         if (event.GetType()=="blur" && target==kept_element("inventory-edit-name")) inventory_edit_blurred_=true;
         return;
     }
+    if (window_tray_event(event)) return;
     if (camera_controls_event(event)) return;
     if (inventory_drag_event(event)) return;
     if (worn_drag_event(event)) return;
@@ -7040,9 +7042,9 @@ void Ui::ProcessEvent(Rml::Event& event)
             else if(app->kind==Kind::window) {
                 // A landmark in the user's inventory opens the landmark window (place details and Teleport), not the inventory.
                 if(app->action=="inventory" && app->id!=session::Uuid{} && landmark_names() && landmark_names()(app->id)){inventory_action(session::inventory_uuid(app->id));return;}
-                if(app->action=="inventory")inventory_visible_=true;
-                else if(app->action=="outfits"){outfits_visible_=true;outfits_refresh_={};}
-                else if(app->action=="people"){friends_visible_=true;friends_refresh_={};friends_dirty_=true;}
+                if(app->action=="inventory"){restore_window("inventory");inventory_visible_=true;}
+                else if(app->action=="outfits"){restore_window("outfits");outfits_visible_=true;outfits_refresh_={};}
+                else if(app->action=="people"){restore_window("friends");friends_visible_=true;friends_refresh_={};friends_dirty_=true;}
                 if(app->action=="settings")open_settings();else apply_settings();
             }
         }
@@ -7191,7 +7193,7 @@ void Ui::ProcessEvent(Rml::Event& event)
             else if (response.accept && (entry.notification.kind==session::Notification::Kind::group_notice || (entry.notification.kind==session::Notification::Kind::inventory_offer && entry.notification.dialog==9)) && inventory) response.folder=inventory->folder_for_asset(entry.notification.asset_type).value_or(session::Uuid{});
             if (entry.notification.kind==session::Notification::Kind::inventory_offer && entry.notification.dialog==4 && response.accept) {
                 if (rlv_parts_) rlv_parts_->wardrobe.offer_answered(entry.notification,true);
-                notifications_.erase(notifications_.begin()+index);inventory_visible_=true;apply_settings();save_notifications();render_notifications();return;
+                notifications_.erase(notifications_.begin()+index);restore_window("inventory");inventory_visible_=true;apply_settings();save_notifications();render_notifications();return;
             }
             respond_to_notification(entry,std::move(response));
         }
@@ -7239,9 +7241,10 @@ void Ui::ProcessEvent(Rml::Event& event)
         if (index>=0 && std::size_t(index)<notifications_.size()) { if (current->IsClassSet("notification-row-close")) { if (!notifications_[index].pending) notifications_.erase(notifications_.begin()+index); } else notifications_[index].expanded=!notifications_[index].expanded; save_notifications(); render_notifications(); }
         return;
     }
-    if (current->GetId()=="dock-outfits") {outfits_visible_=!outfits_visible_;outfits_refresh_={};apply_settings();return;}
+    if (current->GetId()=="dock-outfits") {if (restore_window("outfits")) return;outfits_visible_=!outfits_visible_;outfits_refresh_={};apply_settings();return;}
     if (current->GetId()=="dock-logo" && event.GetType()=="click") {fold_dock(!dock_folded_);return;}
     if (current->GetId()=="dock-map" && event.GetType()=="click") {
+        if (restore_window("world-map")) return;
         if (world_map_.open) {close_world_map();static_cast<UiWindow*>(kept_element("world-map"))->SetOpen(false);} else open_world_map();
         return;
     }
@@ -7321,7 +7324,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         const auto item=inventory_model_->resolve_item(current->GetAttribute<Rml::String>("data-id",""));
         if(!item || item->parent.empty()) return;
         open_inventory_folder(item->parent);
-        inventory_visible_=true;
+        restore_window("inventory");inventory_visible_=true;
         apply_settings();
         kept_element("inventory")->Focus();
         return;
@@ -7371,7 +7374,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if(current->GetId()=="collections-new-set" || current->GetId()=="collections-edit-set") {
         if(!inventory_model_ || !outfits_wear_folder_.empty() || wearing_.busy())return;
         if(current->GetId()=="collections-edit-set" && !inventory_model_->collections(collection_category_,collection_set_).selected_ready){outfits_message_="Set is still loading";outfits_revision_=UINT64_MAX;outfits_refresh_={};return;}
-        const bool existing=current->GetId()=="collections-edit-set";outfit_editing_=false;kept_element("collections-set-name")->SetClass("gone",false);collection_editing_=true;collection_draft_.clear();collection_checked_.clear();
+        const bool existing=current->GetId()=="collections-edit-set";restore_window("collections-editor");outfit_editing_=false;kept_element("collections-set-name")->SetClass("gone",false);collection_editing_=true;collection_draft_.clear();collection_checked_.clear();
         auto view=inventory_model_->collections(collection_category_,collection_set_);auto* name=static_cast<Rml::ElementFormControlInput*>(kept_element("collections-set-name"));name->SetValue("");
         if(existing){for(const auto& set:view.sets)if(set.id==collection_set_)name->SetValue(set.name);for(const auto& item:view.items){auto id=item.linked.empty()?item.asset:item.linked;if(!id.empty() && collection_checked_.insert(id).second)collection_draft_.emplace_back(id,item.name);}}
         else collection_set_.clear();
@@ -7383,7 +7386,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if(current->GetId()=="collections-add-item") {
         auto key=inventory_selection_.size()==1?*inventory_selection_.begin():std::string{};auto id=key.starts_with("i:")?key.substr(2):std::string{};
         auto item=inventory_model_?inventory_model_->clothing(id):std::optional<session::InventoryItem>{};if(!item && inventory_model_)item=inventory_model_->attachment(id);
-        if(!item){outfits_message_="Select clothing or an attachment in Inventory";inventory_visible_=true;apply_settings();}
+        if(!item){outfits_message_="Select clothing or an attachment in Inventory";restore_window("inventory");inventory_visible_=true;apply_settings();}
         else {if(std::none_of(collection_draft_.begin(),collection_draft_.end(),[&](const auto& entry){return entry.first==item->id;}))collection_draft_.emplace_back(item->id,item->name);collection_checked_.insert(item->id);}
         outfits_revision_=UINT64_MAX;outfits_refresh_={};return;
     }
@@ -7399,13 +7402,13 @@ void Ui::ProcessEvent(Rml::Event& event)
         outfits_revision_=UINT64_MAX;outfits_refresh_={};return;
     }
     if(current->GetId()=="collections-photo") {
-        auto key=inventory_selection_.size()==1?*inventory_selection_.begin():std::string{};if(!key.starts_with("i:")){outfits_message_="Select a texture in Inventory";inventory_visible_=true;apply_settings();}
+        auto key=inventory_selection_.size()==1?*inventory_selection_.begin():std::string{};if(!key.starts_with("i:")){outfits_message_="Select a texture in Inventory";restore_window("inventory");inventory_visible_=true;apply_settings();}
         else if(inventory_model_) {ao::Edit edit;edit.kind=ao::Edit::outfit_photo;edit.set=collection_set_;edit.item=key.substr(2);const auto queued=inventory_model_->edit_outfit(std::move(edit));outfits_message_=queued?std::string{}:queued.refusal;}
         outfits_revision_=UINT64_MAX;outfits_refresh_={};return;
     }
     if(current->GetId()=="collections-wear" || current->GetId()=="collections-remove") {wear_outfit(true,current->GetId()=="collections-remove");return;}
     if (outfit_action=="outfits-edit") {
-        if(!inventory_model_)return;outfit_editing_=true;collection_editing_=true;collection_draft_.clear();collection_checked_.clear();
+        if(!inventory_model_)return;restore_window("collections-editor");outfit_editing_=true;collection_editing_=true;collection_draft_.clear();collection_checked_.clear();
         auto view=inventory_model_->outfits(outfits_selected_,false);
         if(outfits_tab_==2){auto snapshot=inventory_model_->outfit_wear_snapshot(inventory_model_->current_outfit().value_or(""));view.selected_ready=bool(snapshot);if(snapshot){view.items=snapshot->current;for(auto& item:view.items)item.description=item.sort_key;}}
         if(!view.selected_ready){outfit_editing_=false;collection_editing_=false;outfits_message_="Outfit is still loading";outfits_revision_=UINT64_MAX;outfits_refresh_={};return;}
@@ -7442,7 +7445,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         else {
             edit.kind=ao::Edit::outfit_photo;edit.set=outfits_selected_;
             if (inventory_selection_.size()==1 && inventory_selection_.begin()->starts_with("i:")) edit.item=inventory_selection_.begin()->substr(2);
-            if (edit.item.empty()) {outfits_message_="Select a texture in Inventory";inventory_visible_=true;apply_settings();outfits_revision_=UINT64_MAX;outfits_refresh_={};return;}
+            if (edit.item.empty()) {outfits_message_="Select a texture in Inventory";restore_window("inventory");inventory_visible_=true;apply_settings();outfits_revision_=UINT64_MAX;outfits_refresh_={};return;}
         }
         const auto kind=edit.kind;
         const auto queued=inventory_model_->edit_outfit(std::move(edit));
@@ -7463,10 +7466,10 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (outfit_action=="outfits-inventory") {
         if (inventory_model_ && !outfits_selected_.empty() && outfits_tab_!=2) {inventory_tab_=InventoryTab::all;inventory_model_->enter(outfits_selected_);}
         else if (outfits_tab_==2) inventory_tab_=InventoryTab::worn;
-        inventory_visible_=true;inventory_revision_=UINT64_MAX;inventory_refresh_={};apply_settings();return;
+        restore_window("inventory");inventory_visible_=true;inventory_revision_=UINT64_MAX;inventory_refresh_={};apply_settings();return;
     }
-    if (current->GetId()=="dock-friends") { friends_visible_=!friends_visible_; friends_refresh_={}; friends_dirty_=true; apply_settings(); return; }
-    if (current->GetId()=="dock-inventory") { inventory_visible_=!inventory_visible_; apply_settings(); return; }
+    if (current->GetId()=="dock-friends") { if (restore_window("friends")) return; friends_visible_=!friends_visible_; friends_refresh_={}; friends_dirty_=true; apply_settings(); return; }
+    if (current->GetId()=="dock-inventory") { if (restore_window("inventory")) return; inventory_visible_=!inventory_visible_; apply_settings(); return; }
     if (current->GetId()=="friends" && event.GetType()=="windowclose") { friends_visible_=false; apply_settings(); return; }
     if (current->IsClassSet("dm-chiclet") && current->HasAttribute("data-id")) {
         if (const auto peer=session::parse_uuid(current->GetAttribute<Rml::String>("data-id","")))
@@ -7660,7 +7663,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         const auto item=object_menu_detach_item_();
         hide_object_menu();
         if(!item || item->id==session::Uuid{})return;
-        inventory_visible_=true;apply_settings();
+        restore_window("inventory");inventory_visible_=true;apply_settings();
         inventory_context_folder_=false;show_inventory_original(session::inventory_uuid(item->id));
         kept_element("inventory")->Focus();
         return;

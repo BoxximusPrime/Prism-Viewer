@@ -95,13 +95,13 @@
                 <button id="land-menu-terrain" class="flat" disabled="disabled">Edit Terrain</button>
                 <button id="land-menu-particles" class="flat" disabled="disabled">Block Particle Owner</button>
             </div>
-            <prism-window id="region-restart" title="Region restarting" class="hidden fixed-size">
+            <prism-window id="region-restart" title="Region restarting" class="no-minimize hidden fixed-size">
                 <div id="region-restart-glow"></div>
                 <div id="region-restart-message"></div>
                 <div id="region-restart-label">Time until restart</div>
                 <div id="region-restart-time"></div>
             </prism-window>
-            <prism-window id="script-dialog" title="Object" class="hidden">
+            <prism-window id="script-dialog" title="Object" class="no-minimize hidden">
                 <div id="script-dialog-from"></div>
                 <div id="script-dialog-body"></div>
                 <div id="script-dialog-actions"></div>
@@ -110,14 +110,14 @@
                         id="script-dialog-block">Block</button><button id="script-dialog-ignore"
                         title="Close without answering">Ignore</button></div>
             </prism-window>
-            <prism-window id="object-delete" title="Delete object" class="over-photo hidden fixed-size">
+            <prism-window id="object-delete" title="Delete object" class="no-minimize over-photo hidden fixed-size">
                 <div id="object-delete-message"></div>
                 <div class="object-delete-buttons">
                     <button id="object-delete-cancel">Cancel</button>
                     <button id="object-delete-confirm" class="primary">Delete</button>
                 </div>
             </prism-window>
-            <prism-window id="object-commerce" title="Pay" class="hidden fixed-size">
+            <prism-window id="object-commerce" title="Pay" class="no-minimize hidden fixed-size">
                 <div id="object-commerce-owner"></div>
                 <div id="object-commerce-name"></div>
                 <div id="object-commerce-sale" class="gone"></div>
@@ -318,6 +318,7 @@
                 <div id="top-fps" aria-label="Frames per second">—</div>
                 <div class="glass-bottom-rule"></div>
             </div>
+            <div id="window-tray"></div>
             <div id="location-status" class="glass gone"></div>
             <div id="teleport-status-bar">
                 <div id="teleport-status" class="glass"><span class="teleport-pulse"></span><span
@@ -479,7 +480,7 @@
             <prism-window id="chat-history-window" title="Chat History" class="hidden"></prism-window>
             <button id="notifications-toggle" title="Notifications"><img src="chat-bubble.png" /><span
                     id="notifications-count" class="dm-unread gone">0</span></button>
-            <prism-window id="notifications" title="Notifications" class="notifications-window hidden window-animated">
+            <prism-window id="notifications" title="Notifications" class="no-minimize notifications-window hidden window-animated">
                 <div class="notification-tabs"><button id="notification-tab-0">System (0)</button><button
                         id="notification-tab-1">Transactions (0)</button><button id="notification-tab-2">Invitations
                         (0)</button><button id="notification-tab-3">Group (0)</button></div>

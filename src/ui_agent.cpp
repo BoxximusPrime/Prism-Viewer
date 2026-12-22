@@ -99,7 +99,7 @@ nlohmann::json Ui::agent_windows() const {
             if(const auto title=window->GetAttribute<Rml::String>("title","");!title.empty())entry["title"]=title;
             windows.push_back(std::move(entry));
         }
-        for(const char* area:{"top-bar","viewer-dock","location-bar","menu-self-popup","menu-me-popup","menu-world-popup","menu-build-popup","menu-dev-popup","menu-help-popup"})
+        for(const char* area:{"top-bar","window-tray","viewer-dock","location-bar","menu-self-popup","menu-me-popup","menu-world-popup","menu-build-popup","menu-dev-popup","menu-help-popup"})
             if(auto* element=document->GetElementById(area);element && element->IsVisible(true) && !element->IsClassSet("gone"))
                 windows.push_back({{"id",area},{"rect",rect(element)}});
     }

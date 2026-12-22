@@ -1,5 +1,5 @@
 <template name="color-picker"><head></head><body>
-<prism-window id="color-picker" title="Color" class="color-picker-window over-photo hidden window-animated">
+<prism-window id="color-picker" title="Color" class="no-minimize color-picker-window over-photo hidden window-animated">
 <div class="color-layout">
     <div class="color-modes">
         <button class="color-mode selected" data-mode="spectrum" title="Hue across, saturation down; lightness at the side">Spectrum</button>

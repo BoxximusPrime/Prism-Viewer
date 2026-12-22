@@ -32,7 +32,7 @@ void Ui::open_worn_attachments(const session::Uuid& avatar,const std::string& na
     worn_avatar_=avatar;worn_rows_.clear();worn_dirty_=true;
     auto* window=static_cast<UiWindow*>(kept_element("worn-attachments"));
     window->SetAttribute("title","Worn attachments: "+person_name(avatar,name));
-    if(!window->IsOpen())window->SetOpen(true);
+    window->SetOpen(true);
     render_worn_attachments();
 }
 
