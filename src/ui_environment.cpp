@@ -125,6 +125,7 @@ struct EnvironmentWindow::View {
     };
     std::vector<Row> rows;
     std::shared_ptr<const env::Sky> adjust_sky;std::shared_ptr<const env::Water> adjust_water;
+    mutable env::Control::Picture beneath; // what adjust_source gives in place of a script's sky
     // A colour being tried in the picker: the value it goes back to, and the layer as its last change left it. alone: that
     // layer was made by this colour and nothing else has changed it.
     struct Trial {std::size_t row=0;bool touched=false,alone=false;fld::Values before{};std::shared_ptr<const env::Sky> sky;std::shared_ptr<const env::Water> water;};
@@ -416,11 +417,13 @@ struct EnvironmentWindow::View {
     }
     // Known by its sky and water: its revision also changes when the editor closes over it.
     bool mine(const env::Control* c) const {return c && c->local() && adjust_sky && c->local()->sky==adjust_sky && c->local()->water==adjust_water;}
-    // The sky and water the Adjust rows show: the window's own layer while it is the local one, else what is drawn.
+    // The sky and water the Adjust rows show: the window's own layer while it is the local one, else what is drawn (without a
+    // script's sky, as personal() begins from).
     std::pair<const env::Sky*,const env::Water*> adjust_source(const env::Control* c) const {
         static const env::Sky default_sky=env::default_sky();static const env::Water default_water=env::default_water();
         const env::Sky* sky=nullptr;const env::Water* water=nullptr;
         if(mine(c)){sky=c->local()->sky.get();water=c->local()->water.get();}
+        else if(c && c->shown().scripted){beneath=c->own_picture();if(beneath.sky)sky=&*beneath.sky;if(beneath.water)water=&*beneath.water;}
         else if(c){const auto& shown=c->shown();if(shown.sky)sky=&*shown.sky;if(shown.water)water=&*shown.water;}
         return {sky ? sky : &default_sky,water ? water : &default_water};
     }
@@ -472,11 +475,12 @@ struct EnvironmentWindow::View {
         const auto& shown=c.shown();
         if(local && local->fixed() && local->sky && local->water){layer.sky=local->sky;layer.water=local->water;}
         else {
-            layer.sky=std::make_shared<const env::Sky>(settled(shown.sky ? *shown.sky : env::default_sky()));
-            layer.water=std::make_shared<const env::Water>(settled(shown.water ? *shown.water : env::default_water()));
+            const auto drawn=c.own_picture();
+            layer.sky=std::make_shared<const env::Sky>(settled(drawn.sky ? *drawn.sky : env::default_sky()));
+            layer.water=std::make_shared<const env::Water>(settled(drawn.water ? *drawn.water : env::default_water()));
         }
         if(local){layer.day_length=local->day_length;layer.day_offset=local->day_offset;}
-        else if(shown.day_length>0){layer.day_length=shown.day_length;layer.day_offset=shown.day_offset;}
+        else if(shown.day_length>0 && !shown.scripted){layer.day_length=shown.day_length;layer.day_offset=shown.day_offset;}
         return layer;
     }
     void adjust(EnvironmentWindow& w,const Row& row,const std::function<bool(env::Sky&,env::Water&)>& edit) {

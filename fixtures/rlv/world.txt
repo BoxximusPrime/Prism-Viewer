@@ -56,6 +56,22 @@ cuffs @getsitid=5
 cuffs @unsit=force
 me 2688 2688 25
 
+print -- standing up before the sit is through
+cuffs @sit:{chair}=force
+cuffs @unsit=force
+wait 0.1
+me 2688 2688 25 on chair
+wait 0.1
+me 2688 2688 25
+wait 0.1
+# The last command counts: a new sit is not stood up from.
+cuffs @sit:{chair}=force,unsit=force,sit:{lamp}=force
+me 2688 2688 25 on lamp
+wait 0.1
+me 2688 2688 25
+wait 9
+cuffs @unsit=force
+
 print -- how near
 cuffs @sittp:2=n
 try sit chair
@@ -149,6 +165,43 @@ wait 0.1
 cuffs @clear
 me 2688 2688 25
 
+# A seat gone for a moment, or whose object is not there yet, is a border being crossed. A teleport that does not arrive
+# leaves the way back; one that does is where it is now. A seat it leaves without being asked to counts after 1.5 s.
+print -- a border, and teleports from the seat
+cuffs @standtp=n,notify:5;sat=add
+wait 10
+me 2690 2688 25 on chair
+wait 0.1
+me 2950 2688 25
+wait 1
+me 2950 2688 25 on unknown
+wait 3
+me 2950 2688 25 on chair
+wait 1
+try teleport 9000 9000 30
+wait 0.1
+try stand
+me 2951 2688 25
+wait 0.1
+me 2688 2688 25
+wait 0.1
+me 2690 2688 25 on chair
+wait 0.1
+wait 6
+me 2691 2688 25
+wait 1
+wait 1
+me 2688 2688 25
+wait 0.1
+me 2690 2688 25 on chair
+wait 0.1
+try teleport 9000 9000 30
+arrived
+me 9000 9000 30
+wait 2
+cuffs @clear
+me 2688 2688 25
+
 print -- moving
 cuffs @fly=force
 cuffs @fly:false=force
@@ -181,15 +234,23 @@ cuffs @adjustheight:0=force
 cuffs @getheightoffset=5
 # It takes no option: an empty reply (doc/rlva-reference.md, on reply commands that fail on their option).
 cuffs @getheightoffset:x=5
+# The half hour begins with the restriction at the earliest, whatever was not done before it.
 cuffs @allowidle=n
+idle 2400
+wait 1799
 idle 1799
-wait 0.1
+wait 2
 idle 1800
 wait 0.1
 cuffs @allowidle=y
 wait 0.1
 idle 0
 wait 0.1
+idle 2400
+cuffs @allowidle=n
+wait 1
+cuffs @clear
+idle 0
 
 print -- touching
 cuffs @touchworld=n

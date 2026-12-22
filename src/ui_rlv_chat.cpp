@@ -17,12 +17,13 @@ void Ui::start_rlv_chat() {
         const auto b=change.entry.behaviour;
         if(change.added && change.entry.restricts() && session_ && ((b>=Behaviour::sendchat && b<=Behaviour::share) || b==Behaviour::tprequest))session_->recheck_talk();
         if(change.added && (b==Behaviour::acceptpermission || b==Behaviour::denypermission || b==Behaviour::tploc))rlv_questions_=true;
-        if(!rlv_->any())sync_direct_locks(); // the last of it is gone, or RLV was switched off: no frame comes back to this
+        if(!rlv_->any()) {sync_direct_locks();update_rlv_unseen();} // the last of it is gone, or RLV was switched off: no frame comes back to this
     });
 }
 // Once a frame while RLV is on, after commands have run.
 void Ui::update_rlv_chat() {
     sync_direct_locks();
+    if(!rlv_unseen_.empty() && (rlv_questions_ || std::chrono::steady_clock::now()-rlv_unseen_checked_>=std::chrono::milliseconds(250)))update_rlv_unseen();
     if(!std::exchange(rlv_questions_,false) || script_dialogs_.empty())return;
     // Permission requests that wait are asked about again.
     keep_script_draft();
@@ -83,7 +84,11 @@ bool Ui::rlv_receives(Message& message) {
             return false;
         case rlv::Answer::accept:
             // Through the same gates as a click; what they refuse, or can't be done now, is left to the person.
-            if(asks) {if(!rlv_reply_due(peer,accepted,offer_each) || send_teleport_invitation(peer,false))return false;}
+            // The limit is for offers that went out: a request whose offer did not is shown, and so is the next.
+            if(asks) {
+                if(!rlv_reply_due(peer,accepted,offer_each) || send_teleport_invitation(peer,false))return false;
+                rlv_replied_.erase({peer,accepted});
+            }
             else if(session_->teleport_lure(peer,message.invitation).empty()) {add_direct_notice(peer,"Teleport offer accepted.");return false;}
             break;
         case rlv::Answer::ask: break;
@@ -93,7 +98,12 @@ bool Ui::rlv_receives(Message& message) {
 }
 bool Ui::rlv_notifies(Notice& notice) {
     if(!rlv_->any())return true;
-    if(notice.kind==Notice::Kind::script_question)return !rlv_answers(notice);
+    if(notice.kind==Notice::Kind::script_question) {
+        if(rlv_answers(notice))return false;
+        if(rlv_unseen_.size()>=16 || !rlv_unseen(notice))return true;
+        rlv_unseen_.push_back({std::move(notice),std::chrono::steady_clock::now()+std::chrono::seconds(10)});
+        return false;
+    }
     if(notice.kind==Notice::Kind::friendship && !notice.offline && !rlv::may_receive_im(*rlv_,notice.sender))notice.message.clear();
     return true;
 }
@@ -105,10 +115,24 @@ bool Ui::rlv_answers(Notice& request) {
         response.notification=request;return session_->respond_notification(std::move(response));
     }
     const bool attach=(request.questions&rlv::permission_attach)!=0;
-    const auto answer=rlv::permission_answer(*rlv_,request,attach && rlv_access_.own_unworn && rlv_access_.own_unworn(request.sender));
+    const auto answer=rlv::permission_answer(*rlv_,request,attach && rlv_access_.own_unworn && rlv_access_.own_unworn(request.sender).value_or(false));
     if(answer==rlv::Answer::ask)return false;
     response.notification=request;response.accept=answer==rlv::Answer::accept;
     return session_->respond_notification(std::move(response));
+}
+bool Ui::rlv_unseen(const Notice& request) const {
+    return (request.questions&rlv::permission_attach) && rlv::permission_answer(*rlv_,request,true)==rlv::Answer::accept &&
+        rlv_access_.own_unworn && !rlv_access_.own_unworn(request.sender).has_value();
+}
+// Asks again about the requests of objects that were not in the scene: answered, still waiting, or the person's to answer.
+void Ui::update_rlv_unseen() {
+    const auto now=rlv_unseen_checked_=std::chrono::steady_clock::now();
+    for(auto& request:std::exchange(rlv_unseen_,{})) {
+        auto& notice=request.notification;
+        if(!session_ || session_->blocked_notification(notice) || rlv_answers(notice))continue;
+        if(now<request.until && rlv_unseen(notice))rlv_unseen_.push_back(std::move(request));
+        else queue_script_dialog(notice);
+    }
 }
 
 // ---- What the person does
@@ -121,9 +145,9 @@ bool Ui::rlv_silences(const std::string& line) const {
 bool Ui::rlv_may_open(const session::Uuid& peer) const {
     return !rlv_ || direct_messages_.contains(peer) || rlv::may_start_im(*rlv_,peer);
 }
-std::string Ui::invitation_error(const session::Uuid& peer,bool request) const {
+std::string Ui::invitation_error(const session::Uuid& peer,bool request,const char* unsent) const {
     if(rlv_ && !(request ? rlv_->allowed(Behaviour::tprequest,peer) : rlv::may_offer_place(*rlv_,peer)))return std::string(session::gate_refusal);
-    return "Teleport invitation could not be sent";
+    return unsent;
 }
 // The composer and the teleport buttons of each conversation, greyed for what an object forbids. Costs a few counter tests
 // while nothing of the kind is held.

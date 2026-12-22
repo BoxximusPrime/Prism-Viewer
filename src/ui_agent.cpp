@@ -23,8 +23,8 @@ constexpr std::string_view refused_windows[]{
 constexpr std::string_view refused_words[]{
     "pay","buy","purchase","delete","trash","remove","send","submit","accept","decline","give","offer","upload","wear","detach",
     "attach","take","rez","create","save","apply","friend","group","logout","mfa","terms","touch","sit","stand","empty","rename",
-    "paste","cut","mute","block","unblock","report","eject","ban","return","deed","sell","invite","request","grant","replace",
-    "rlv"}; // whether scripts may restrict them is the person's to say (doc/rlv.md)
+    "paste","cut","mute","block","unblock","report","eject","ban","return","deed","sell","invite","request","grant","replace"};
+constexpr std::string_view rlv_refusal="refused: whether scripts may restrict them is the person's to say";
 // One of those windows, or one of its numbered copies (dm-live-<id>).
 bool refused_window(std::string_view id) {
     return std::ranges::any_of(refused_windows,[&](std::string_view window){return id.starts_with(window) && (id.size()==window.size() || id[window.size()]=='-');});
@@ -42,6 +42,8 @@ bool has_word(const std::string& text,std::string_view word) {
     }
     return false;
 }
+// The setting that lets scripts restrict the person (rlv-enabled): theirs to say (doc/rlv.md). By id alone: a folder may read "#RLV".
+bool rlv_control(const Rml::Element* target) {return has_word(lower(target->GetId()),"rlv");}
 std::string element_text(const Rml::Element* element,std::size_t limit=80) {
     std::string out;
     const auto walk=[&](const auto& self,const Rml::Element* e) -> void {
@@ -74,6 +76,7 @@ std::string refusal(const Rml::Element* target) {
     for(const auto word:refused_words)
         if(has_word(id,word) || has_word(text,word))
             return "refused: \""+std::string(word)+"\" acts on the grid as the person; the person can do it";
+    if(rlv_control(target))return std::string(rlv_refusal);
     return {};
 }
 }
@@ -172,10 +175,10 @@ std::string Ui::agent_type(const std::string& id,const std::string& text,bool su
     auto* form=rmlui_dynamic_cast<Rml::ElementFormControl*>(target);
     if(!form)return id+" is not a field";
     if(target->GetAttribute<Rml::String>("type","")=="password")return "refused: passwords are the person's to type";
-    if(auto why=refusal(target);!why.empty())return why;
-    // Only what takes text, and lists. Enter on a checkbox or a button is a click, and those are agent_click's.
-    const auto& tag=target->GetTagName();const auto type=target->GetAttribute<Rml::String>("type","text");
-    if(tag!="textarea" && tag!="select" && (tag!="input" || type!="text"))return id+" is not a text field or a list; ui_click clicks it";
+    for(const auto* e=target;e;e=e->GetParentNode())
+        if(refused_window(e->GetId()))
+            return "refused: fields in "+e->GetId()+" act on the grid or on what the person owns";
+    if(rlv_control(target))return std::string(rlv_refusal);
     // What is typed into chat or a direct message goes out when submitted.
     if(submit && (id=="chat-input" || id.starts_with("dm-")))return "refused: submitting "+id+" sends it as the person";
     form->SetValue(text);

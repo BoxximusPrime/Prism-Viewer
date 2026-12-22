@@ -278,6 +278,7 @@ public:
     // come in but from another such folder. `fence`: nothing crosses the edge of #RLV either.
     void set_held(std::map<std::string,bool,std::less<>> folders,bool fence);
     bool item_held(std::string_view id) const; // it is in a folder held with what is in it
+    bool folder_loaded(std::string_view id) const; // what is in it is known; cheaper than folder_record
     // The folder of that name directly in `parent`, but none of `except`; empty for none.
     std::string child_folder(std::string_view parent,std::string_view name,const std::set<std::string>& except={}) const;
     bool edit_pending(std::string_view id) const; // the server has not answered yet for an edit made to it here
@@ -489,6 +490,7 @@ private:
     std::set<std::string,std::less<>> shared_asked_; // folders shared_folder() put first in the queue, each once
     bool held_inside_locked(std::string_view folder) const {const auto it=held_folders_.find(folder);return it!=held_folders_.end() && it->second;}
     bool free_locked(std::string_view id) const; // no object holds it: it may be renamed or changed
+    bool changes_free_locked(const Op&) const; // none of its steps changes what an object holds
     bool shared_locked(std::string_view folder) const; // it is #RLV or in it
     std::optional<ao::Edit> ao_edit_;
     std::optional<ao::EditResult> ao_result_;

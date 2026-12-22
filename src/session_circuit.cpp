@@ -900,6 +900,7 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             if(finish_animation)input->controls|=control_finish_animation;
             if(stand)input->controls|=control_stand_up;
             if(sit_ground)input->controls|=control_sit_on_ground;
+            if(callbacks.away && callbacks.away())input->controls|=control_away;
             input->hide_title=callbacks.hide_group_title && callbacks.hide_group_title();
             // As the previous viewer does: an AgentUpdate goes out when something in it changes, and once a second
             // otherwise. A change of controls is sent twice, as the simulator can miss a motion's end without it.

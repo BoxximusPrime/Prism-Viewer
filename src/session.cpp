@@ -99,6 +99,7 @@ Session::Session(const std::filesystem::path& evidence, HttpTransport transport,
 }
 Session::~Session()
 {
+    save_hover_height();
     {
         std::unique_lock lock(mutex_);
         if (circuit_active_) {
@@ -115,6 +116,7 @@ Session::~Session()
 }
 void Session::logout_now(std::chrono::milliseconds wait)
 {
+    save_hover_height();
     std::unique_lock lock(mutex_);
     if (!circuit_active_) return;
     logout_ = true;
@@ -122,22 +124,36 @@ void Session::logout_now(std::chrono::milliseconds wait)
     changed_.wait_for(lock,wait,[&] { return !circuit_active_; });
 }
 void Session::load_hover_height() {
-    hover_.reset();
+    hover_.reset();hover_saved_.reset();
     const auto account=inventory_uuid(session_agent_);
     const auto height=UserPrefs::GetForAccount(account,"hover-height",std::numeric_limits<float>::quiet_NaN());
-    if(std::isfinite(height) && height>=-3.f && height<=3.f){hover_=Vec3{0,0,height};++hover_revision_;}
+    if(std::isfinite(height) && height>=-3.f && height<=3.f){hover_=Vec3{0,0,height};hover_saved_=height;++hover_revision_;}
 }
 Session::HoverHeight Session::hover_height() {
     std::lock_guard lock(mutex_);
     return {session_agent_,hover_?std::optional<float>((*hover_)[2]):std::nullopt,chat_ready_ && !logout_ && hover_capable_,hover_save_error_.empty()?hover_error_:hover_save_error_};
 }
-bool Session::set_hover_height(float height) {
+bool Session::set_hover_height(float height,bool later) {
     if(!std::isfinite(height) || height < -3.f || height > 3.f)return false;
     std::lock_guard lock(mutex_);
     if(!chat_ready_ || logout_ || !hover_capable_ || session_agent_==Uuid{})return false;
-    hover_save_error_=UserPrefs::SaveForAccount(inventory_uuid(session_agent_),"hover-height",height)?"":"Hover height could not be saved locally";
+    if(later) {
+        if(hover_saved_==height)hover_save_.reset(); // back to what is saved
+        else if(!hover_save_ || hover_save_->height!=height)hover_save_=HoverSave{inventory_uuid(session_agent_),height,std::chrono::steady_clock::now()+std::chrono::seconds(3)};
+    } else {
+        const bool saved=UserPrefs::SaveForAccount(inventory_uuid(session_agent_),"hover-height",height);
+        hover_save_error_=saved?"":"Hover height could not be saved locally";if(saved)hover_saved_=height;
+        hover_save_.reset();
+    }
     if(hover_ && (*hover_)[2]==height && hover_error_.empty())return true;
     hover_=Vec3{0,0,height};hover_error_.clear();++hover_revision_;hover_changed_=std::chrono::steady_clock::now();changed_.notify_all();return true;
+}
+void Session::save_hover_height() {
+    if(!hover_save_)return;
+    const auto save=*std::exchange(hover_save_,std::nullopt);
+    const bool saved=UserPrefs::SaveForAccount(save.account,"hover-height",save.height);
+    std::lock_guard lock(mutex_);
+    hover_save_error_=saved?"":"Hover height could not be saved locally";if(saved)hover_saved_=save.height;
 }
 void Session::set_object_cache(std::shared_ptr<world::ObjectCache> cache)
 {
@@ -147,11 +163,12 @@ bool Session::start(LoginInput input)
 {
     cancel();
     if (worker_.joinable()) worker_.join();
+    save_hover_height();away_=false;
     std::uint64_t generation;
     {
         std::lock_guard lock(mutex_);
         generation = ++generation_; ++login_serial_; dropped_ = 0; events_.clear(); world_events_.clear(); awaiting_ = answered_ = false;
-        typing_in_.clear(); typing_out_.clear();hover_.reset();hover_capable_=false;hover_revision_=0;hover_changed_={};hover_error_.clear();hover_save_error_.clear();
+        typing_in_.clear(); typing_out_.clear();hover_.reset();hover_capable_=false;hover_revision_=0;hover_changed_={};hover_error_.clear();hover_save_error_.clear();hover_saved_.reset();
         friend_presence_out_.clear();friend_rights_out_.clear();unfriend_out_.clear();avatar_search_out_.reset();avatar_search_={};reset_directory();
         {const auto revision=blocks_.revision+1;blocks_={};blocks_.revision=revision;} block_out_.assign(1,BlockEdit{}); block_early_.clear(); block_requests_=1;
         parcel_music_.reset(); parcel_requests_out_.clear(); parcel_actions_out_.clear(); parcel_highlight_wanted_=false; parcel_highlight_.objects.clear(); ++parcel_highlight_.revision; selection_.reset(); selection_wanted_=false; parcel_overlays_.clear(); ban_lines_.reset(); {const auto revision=about_land_.revision+1;about_land_={};about_land_.revision=revision;} about_land_parcel_=0;
@@ -187,7 +204,7 @@ void Session::answer(bool accept, std::string token)
     if (!awaiting_ || answered_ || token.size() > 128) { wipe(token); return; }
     accepted_ = accept; wipe(answer_token_); answer_token_ = std::move(token); answered_ = true; changed_.notify_all();
 }
-void Session::logout() { logout_ = true; std::lock_guard lock(mutex_); reset_directory(); landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); typing_in_.clear(); typing_out_.clear(); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); changed_.notify_all(); }
+void Session::logout() { save_hover_height(); logout_ = true; std::lock_guard lock(mutex_); reset_directory(); landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); typing_in_.clear(); typing_out_.clear(); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); changed_.notify_all(); }
 std::string Session::ask_teleport(const TeleportDestination& destination,TeleportLimits& limits)
 {
     return gate_ && !gate_->teleport(destination,limits) ? std::string(gate_refusal) : std::string{};
@@ -335,7 +352,7 @@ bool Session::send_script_reply(std::int32_t channel,std::string text)
     std::lock_guard lock(mutex_);
     // Kept while the circuit is being made or a teleport is under way; there is nothing to answer once logged out.
     if (logout_ || session_agent_==Uuid{} || script_replies_out_.size()>=4096) return false;
-    script_replies_out_.push_back({channel,std::move(text),ChatVolume::shout}); return true;
+    script_replies_out_.push_back({channel,std::move(text),ChatVolume::shout}); script_replies_waiting_=true; return true;
 }
 std::deque<LocalChat> Session::poll_script_commands()
 {
@@ -1994,6 +2011,7 @@ std::chrono::steady_clock::time_point Session::last_packet() const
 }
 std::vector<Event> Session::poll(std::size_t world_limit)
 {
+    if (hover_save_ && std::chrono::steady_clock::now()>=hover_save_->due) save_hover_height();
     std::lock_guard lock(mutex_);
     std::vector<Event> output;
     output.reserve(events_.size()+std::min(world_limit,world_events_.size()));
@@ -3017,6 +3035,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         std::lock_guard lock(mutex_); return teleport_limits_.allows(handle,position) ? std::string{} : std::string(gate_refusal);
     };
     callbacks.keep_seat = [&] {return keep_seat_.load();};
+    callbacks.away = [&] {return away_.load();};
     callbacks.teleport_finish = [&] {
         std::lock_guard lock(teleport_mutex); auto result=std::move(pending_finish); pending_finish.reset(); return result;
     };
@@ -3220,8 +3239,9 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         auto text=std::move(chat_out_.front()); chat_out_.pop_front(); return text;
     };
     callbacks.outgoing_script_reply = [&]() -> std::optional<OutgoingChat> {
+        if (!script_replies_waiting_) return {};
         std::lock_guard lock(mutex_);
-        if (script_replies_out_.empty()) return {};
+        if (script_replies_out_.empty()) {script_replies_waiting_=false; return {};}
         auto text=std::move(script_replies_out_.front()); script_replies_out_.pop_front(); return text;
     };
     callbacks.incoming_chat = [&](LocalChat chat) {

@@ -12,6 +12,9 @@ namespace {
 using B=Behaviour;
 constexpr double nowhere=std::numeric_limits<double>::infinity();
 constexpr auto ground_patience=std::chrono::seconds(5);  // for standing up, before a script's sit on the ground
+constexpr auto stand_patience=std::chrono::seconds(5);   // a seat left this soon after a stand went out was left by it
+constexpr auto sit_patience=std::chrono::seconds(8);     // a sit takes up to 5 s to go out and 3 s to be answered (Session)
+constexpr auto seat_gap=std::chrono::milliseconds(1500); // a crossing loses the seat for a moment: no standing up (ui_hover_height.cpp)
 constexpr auto group_patience=std::chrono::seconds(5);   // between tries to get the held group back
 constexpr auto group_pause=std::chrono::seconds(60);     // between groups scripts may set (RLVa's limit)
 constexpr auto title_patience=std::chrono::seconds(30);
@@ -199,11 +202,21 @@ bool WorldActions::teleport(const session::TeleportDestination& destination,sess
     // The home place, a landmark's and an offer's region are not known here. A name is looked up by the circuit, which asks
     // again with what it found.
     if(!out.allows(destination.handle.value_or(0),destination.position))return false;
-    trip_=trip;return_to_.reset();
+    // The session may still say no: the one under way stays the one, and @standtp's place stands until an arrival (watch_seat).
+    if(auto* session=online();!session || !session->teleporting())trip_=trip;
     return true;
 }
 bool WorldActions::seat(session::SeatCommand& command) {
-    if(!engine_.any() || command.forced)return true; // a script's was judged by its own rules
+    if(engine_.any() && !command.forced && !may_seat(command))return false; // a script's was judged by its own rules
+    asked_seat(command);
+    return true;
+}
+void WorldActions::asked_seat(const session::SeatCommand& command) {
+    if(command.stand) {stand_asked_=now_;return;}
+    stand_asked_.reset();stand_.reset();
+    if(!command.ground)sit_asked_=now_;
+}
+bool WorldActions::may_seat(session::SeatCommand& command) const {
     if(command.stand)return may_stand();
     if(!may_sit())return false;
     if(!command.ground && !may_sit_on(command.target.id))return false;
@@ -250,6 +263,7 @@ bool WorldActions::parcel(const session::ParcelAction& action) {return action.ki
 bool WorldActions::send(const session::SeatCommand& command) {
     if(auto* session=online())return session->request_seat(command);
     if(!offline_)return false;
+    asked_seat(command);
     say(command.stand ? "sends stand" : command.ground ? "sends sit on the ground" : "sends sit on "+session::inventory_uuid(command.target.id));
     return true;
 }
@@ -288,10 +302,10 @@ Result WorldActions::force_ground(const Call& call) {
     if(!me)return Result::failed;
     if(me->seated) {
         if(engine_.held(B::unsit) || (call.name=="sit" && engine_.held_by(B::unsit,call.object)))return Result::refused;
-        if(me->seat==Uuid{})return Result::ok; // on the ground already
+        if(me->seat==Uuid{} && !me->unknown_seat)return Result::ok; // on the ground already
         session::SeatCommand stand;stand.stand=stand.forced=true;stand.target=me->self;
         if(!send(stand))return Result::failed;
-        ground_=Ground{call.object,now_+ground_patience};
+        ground_=Pending{call.object,now_+ground_patience};
         return Result::ok;
     }
     session::SeatCommand command;command.ground=command.forced=true;
@@ -301,8 +315,16 @@ Result WorldActions::force_stand(const Call& call) {
     if(engine_.held(B::unsit))return Result::refused; // another's: its own does not stop it
     const auto me=place();if(!me)return Result::failed;
     ground_.reset();
-    if(!me->seated)return Result::ok;
-    session::SeatCommand command;command.stand=command.forced=true;command.ground=me->seat==Uuid{};command.target=me->self;
+    session::SeatCommand command;command.stand=command.forced=true;command.target=me->self;
+    // A sit still on its way: standing up from the ground takes its place in the session and has the circuit drop its answer.
+    // One that comes through all the same is stood up from (watch_seat).
+    if(!me->seated) {
+        if(!sit_asked_ || now_-*sit_asked_>=sit_patience)return Result::ok;
+        command.ground=true;if(!send(command))return Result::failed;
+        stand_=Pending{call.object,*sit_asked_+sit_patience};sit_asked_.reset();
+        return Result::ok;
+    }
+    command.ground=me->seat==Uuid{};
     return send(command) ? Result::ok : Result::failed;
 }
 Result WorldActions::force_teleport(const Call& call) {
@@ -365,7 +387,7 @@ Result WorldActions::force_hover(const Call& call) {
     const float hover=std::clamp(float(height),-hover_reach,hover_reach);
     if(offline_) {char text[48];std::snprintf(text,sizeof text,"hovers at %.3f",hover);say(text);offline_->hover=hover;return Result::ok;}
     auto* session=online();
-    return session && session->set_hover_height(hover) ? Result::ok : Result::failed;
+    return session && session->set_hover_height(hover,true) ? Result::ok : Result::failed;
 }
 std::optional<std::string> WorldActions::hover_text(const Call& call) const {
     if(!call.option.empty())return {};
@@ -486,12 +508,34 @@ void WorldActions::apply() {
 void WorldActions::sit_on_ground() {
     session::SeatCommand command;command.ground=command.forced=true;send(command);
 }
+std::uint64_t WorldActions::arrivals() const {
+    if(offline_)return offline_->arrivals;
+    auto* session=online();return session ? session->teleport_arrivals() : 0;
+}
 void WorldActions::watch_seat(Clock::time_point now) {
     const bool back=engine_.held(B::standtp),told=engine_.present(B::notify);
-    if(!back) {stood_.reset();return_to_.reset();}
-    if(!back && !told && !ground_) {was_seated_.reset();return;}
-    const auto me=place();if(!me)return; // between regions, or not in the scene yet
+    if(!back) {stood_.reset();return_to_.reset();going_back_=false;}
+    if(!back && !told && !ground_ && !stand_) {was_seated_.reset();unseated_.reset();return;}
+    // A teleport under way: whether it arrives decides what a lost seat was.
+    if(auto* session=online();session && session->teleporting()) {unseated_.reset();return;}
+    if(return_to_ && arrivals()!=return_arrivals_) {return_to_.reset();going_back_=false;} // it is elsewhere now
+    const auto me=place();if(!me || me->unknown_seat) {unseated_.reset();return;} // between regions, or not in the scene yet
     const bool sat=was_seated_.value_or(me->seated);
+    if(sat && !me->seated && was_on_!=Uuid{} && !(stand_asked_ && now-*stand_asked_<stand_patience)) {
+        if(!unseated_)unseated_=now;
+        if(now-*unseated_<seat_gap)return;
+    }
+    unseated_.reset();
+    if(stand_) {
+        if(now>=stand_->until)stand_.reset();
+        else if(me->seated) {
+            const auto actor=std::exchange(stand_,std::nullopt)->actor;
+            Engine::Acting acting(engine_,actor);
+            if(!engine_.held(B::unsit)) {
+                session::SeatCommand command;command.stand=command.forced=true;command.ground=me->seat==Uuid{};command.target=me->self;send(command);
+            }
+        }
+    }
     if(ground_) {
         if(now>=ground_->until)ground_.reset();
         else if(!me->seated) {
@@ -509,14 +553,14 @@ void WorldActions::watch_seat(Clock::time_point now) {
     }
     if(back) {
         if(!me->seated && !sat)stood_=me;
-        else if(me->seated && !sat) {if(stood_)return_to_=stood_;}
-        else if(!me->seated && sat) {
-            stood_=me;
-            if(const auto to=std::exchange(return_to_,std::nullopt)) {
-                // Back to where it sat down, whatever else is held.
-                session::TeleportDestination there;there.handle=to->region;there.position=to->local;
-                returning_=true;bool refused=false;send(std::move(there),refused);returning_=false;
-            }
+        else if(me->seated && !sat) {if(stood_ && !return_to_) {return_to_=stood_;return_arrivals_=arrivals();}}
+        else if(!me->seated && sat) {stood_=me;going_back_=return_to_.has_value();}
+        if(going_back_ && me->seated)going_back_=false;
+        if(going_back_) {
+            // Back to where it sat down, whatever else is held. Asked again while the session can't: a landmark is being saved.
+            session::TeleportDestination there;there.handle=return_to_->region;there.position=return_to_->local;
+            returning_=true;bool refused=false;const bool sent=send(std::move(there),refused);returning_=false;
+            if(sent) {return_to_.reset();going_back_=false;}
         }
     }
     was_seated_=me->seated;was_on_=me->seat;
@@ -527,15 +571,18 @@ void WorldActions::update(Clock::time_point now) {
     if(trip_)if(auto* session=online();!session || !session->teleport_status())trip_.reset();
     if(title_ && now>=title_->until)title_.reset();
     if(!engine_.any()) {
-        // Nothing held: a script's sit on the ground may still be waiting for it to stand up.
-        if(ground_)watch_seat(now);
-        if(was_seated_ || return_to_ || kept_group_) {was_seated_.reset();stood_.reset();return_to_.reset();kept_group_.reset();}
+        // Nothing held: a script's sit on the ground may still be waiting for it to stand up, or its standing up for the sit.
+        if(ground_ || stand_)watch_seat(now);
+        if(was_seated_ || return_to_ || kept_group_) {was_seated_.reset();unseated_.reset();stood_.reset();return_to_.reset();going_back_=false;kept_group_.reset();}
     } else {watch_seat(now);keep_group(now);}
     // @allowidle: away after half an hour, whatever else is set. Until the person does something, not until it is lifted.
+    // What was done before it was held is not known (main.cpp): the half hour begins with it at the earliest.
     const bool idle=engine_.held(B::allowidle);
+    if(!idle)idle_since_.reset();
+    else if(!idle_since_)idle_since_=now;
     if(idle || away_) {
         const double quiet=offline_ ? offline_->idle : access_.idle ? access_.idle() : 0;
-        const bool away=away_ ? quiet>=1 : idle && quiet>=away_after;
+        const bool away=away_ ? quiet>=1 : idle && std::min(quiet,std::chrono::duration<double>(now-*idle_since_).count())>=away_after;
         if(away!=away_) {
             away_=away;
             if(offline_)say(away ? "is away" : "is back");
@@ -545,14 +592,14 @@ void WorldActions::update(Clock::time_point now) {
 }
 void WorldActions::reset() {
     changed_=land_=leave_build_=false;
-    if(auto* session=online())session->set_keep_seat(false);
+    if(auto* session=online()) {session->set_keep_seat(false);session->set_teleport_limits({});} // one waiting for its region goes on
     if(std::exchange(away_,false) && access_.away && !offline_)access_.away(false);
-    trip_.reset();was_seated_.reset();stood_.reset();return_to_.reset();ground_.reset();kept_group_.reset();group_forced_.reset();group_extra_=false;title_.reset();click_.reset();
+    trip_.reset();was_seated_.reset();unseated_.reset();stood_.reset();return_to_.reset();going_back_=false;ground_.reset();stand_.reset();stand_asked_.reset();sit_asked_.reset();idle_since_.reset();kept_group_.reset();group_forced_.reset();group_extra_=false;title_.reset();click_.reset();
 }
 
 // ---- Without a login
 std::optional<std::string> WorldActions::offline(std::string_view first,std::string_view rest,const std::function<Uuid(std::string_view)>& object) {
-    if(first!="me" && first!="thing" && first!="groups" && first!="idle" && first!="try")return {};
+    if(first!="me" && first!="arrived" && first!="thing" && first!="groups" && first!="idle" && first!="try")return {};
     if(!offline_) {offline_.emplace();offline_->self=object("me");}
     const auto self=offline_->self;std::string out;
     const auto say=[&](std::string text) {out+=text+"\n";};
@@ -568,11 +615,12 @@ std::optional<std::string> WorldActions::offline(std::string_view first,std::str
     const auto handle=[](const Vec3& at) {return std::uint64_t(at[0]/256)*256<<32|std::uint64_t(at[1]/256)*256;};
     const auto local=[](const Vec3& at) {return Vec3{std::fmod(at[0],256.f),std::fmod(at[1],256.f),at[2]};};
     if(first=="me") {
-        const auto at=point(0);if(!at) {say("me <x> <y> <z> [on <object>|ground]");return out;}
+        const auto at=point(0);if(!at) {say("me <x> <y> <z> [on <object>|ground|unknown]");return out;}
         Place me;me.region=handle(*at);me.local=local(*at);me.at=*at;me.self={me.region,1,self};
-        if(words.size()>=5 && words[3]=="on") {me.seated=true;if(words[4]!="ground")me.seat=object(words[4]);}
+        if(words.size()>=5 && words[3]=="on") {me.seated=true;me.unknown_seat=words[4]=="unknown";if(words[4]!="ground" && !me.unknown_seat)me.seat=object(words[4]);}
         offline_->place=me;
-    } else if(first=="thing") {
+    } else if(first=="arrived")++offline_->arrivals;
+    else if(first=="thing") {
         const auto at=point(1);if(!at) {say("thing <object> <x> <y> <z> [on <avatar>|mine|hud]");return out;}
         Thing it;const auto id=object(words[0]);it.root=engine_.host().root ? engine_.host().root(id) : id;it.position=*at;it.part={handle(*at),2,id};
         if(words.size()>=6 && words[4]=="on") {it.hud=words[5]=="hud";it.wearer=it.hud || words[5]=="mine" ? self : object(words[5]);}
@@ -621,7 +669,7 @@ std::optional<std::string> WorldActions::offline(std::string_view first,std::str
             if(action=="teleport") {const auto at=point(1);if(!at) {say("try teleport <x> <y> <z>");return out;}to.handle=handle(*at);to.position=local(*at);}
             else if(action=="offer")to.lure=object("offer");
             else to.landmark=action=="home" ? Uuid{} : object("landmark");
-            session::TeleportLimits held;const auto before=return_to_;const bool may=teleport(to,held);return_to_=before;trip_.reset();answer(may);
+            session::TeleportLimits held;const bool may=teleport(to,held);trip_.reset();answer(may);
         } else if(action=="move") {
             const auto held=moves();
             say(std::string(held.no_fly ? "no flying" : "flying")+", "+(held.no_jump ? "no jumping" : "jumping")+", "+(held.no_temporary_run ? "no running by tapping" : "running by tapping")+", "+

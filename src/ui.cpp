@@ -1596,7 +1596,9 @@ void Ui::set_nameplates(std::span<const avatar::NameplateAnchor> anchors,const C
         }
         // My own hidden nameplate still shows my voice indicator, on its own.
         const bool voice_only=anchor.id==self && !show_self;
-        if (anchor.id!=self && !show_others && !(friends_only && is_friend(anchor.id))) continue;
+        // A friend behind a stand-in is anybody: neither the colour nor the friends-only setting may tell.
+        const bool stranger=names_hidden && person_hidden(anchor.id,false),friendly=is_friend(anchor.id) && !stranger;
+        if (anchor.id!=self && !show_others && !(friends_only && friendly)) continue;
         XMFLOAT4 clip; const auto& p=anchor.position;
         const float dx=p.x-camera.position.x,dy=p.z-camera.position.y,dz=-p.y-camera.position.z;
         const float distance=std::sqrt(dx*dx+dy*dy+dz*dz);
@@ -1610,7 +1612,7 @@ void Ui::set_nameplates(std::span<const avatar::NameplateAnchor> anchors,const C
         ++considered;
         const auto resolved=names?names->get(anchor.id):std::optional<session::AvatarName>{};
         auto text_value=nameplate_text(anchor,resolved);
-        if (names_hidden && person_hidden(anchor.id,false)) {text_value.display=person_name(anchor.id,{}); text_value.username.clear();}
+        if (stranger) {text_value.display=person_name(anchor.id,{}); text_value.username.clear();}
         if (anchor.id!=self && !show_groups) text_value.group.clear();
         if (voice_only) text_value={};
         else if (text_value.display.empty() && text_value.group.empty()) continue;
@@ -1633,7 +1635,7 @@ void Ui::set_nameplates(std::span<const avatar::NameplateAnchor> anchors,const C
             char buffer[32];const auto result=std::to_chars(std::begin(buffer),std::end(buffer),depth);
             panel->SetAttribute("data-depth",depth);panel->SetProperty("--world-depth",std::string(buffer,result.ptr)+"px");
         }
-        panel->SetClass("friend",is_friend(anchor.id));panel->SetClass("voice-only",voice_only);
+        panel->SetClass("friend",friendly);panel->SetClass("voice-only",voice_only);
         const std::string values[]{text_value.group,text_value.display,text_value.username};
         for (int i=0;i<3;++i) {
             auto* line=panel->GetChild(i);auto* text=static_cast<Rml::ElementText*>(line->GetFirstChild());
@@ -1672,6 +1674,8 @@ void Ui::set_hover_texts(std::span<const world::HoverTextPlacement> texts,const 
     struct Candidate {const world::HoverTextPlacement* placement=nullptr;float distance=0,alpha=1,x=0,bottom=0,depth=0;};
     std::vector<Candidate> candidates;
     const bool some_hidden=hides_hover_texts();const int reading=hover_text_reading();
+    // What stays from the last call was written as they were read then.
+    const bool read_anew=std::exchange(hover_reading_,reading)!=reading;
     if (shown) for (const auto& placement:texts) {
         if (!placement.text || placement.text->color[3]<3) continue;
         if (some_hidden && !hover_text_shown(placement.text->prim,placement.hud)) continue;
@@ -1712,8 +1716,8 @@ void Ui::set_hover_texts(std::span<const world::HoverTextPlacement> texts,const 
             auto element=document_->CreateElement("div");element->SetClass("hover-text",true);element->SetAttribute("data-id",id);
             panel=layer->AppendChild(std::move(element));
         }
-        if (panel->GetAttribute<Rml::String>("data-text","")!=text.text || panel->GetAttribute<int>("data-reading",0)!=reading) {
-            panel->SetAttribute("data-text",text.text);panel->SetAttribute("data-reading",reading);
+        if (read_anew || panel->GetAttribute<Rml::String>("data-text","")!=text.text) {
+            panel->SetAttribute("data-text",text.text);
             while (panel->GetNumChildren()) panel->RemoveChild(panel->GetChild(0));
             for (const auto& line:world::hover_text_lines(reading ? readable_hover_text(text.text) : text.text)) {
                 auto span=document_->CreateElement("span");span->AppendChild(document_->CreateTextNode(line));panel->AppendChild(std::move(span));
@@ -5603,7 +5607,7 @@ bool Ui::direct_message_event(Rml::Event& event)
         if (id.starts_with("dm-invitation-decline-")) {
             if (!session_->decline_teleport(*peer,invitation.invitation)) error="Decline could not be sent";
         } else if (invitation.kind==session::DirectMessage::Kind::teleport_request) {
-            if (!send_teleport_invitation(*peer,false)) error=invitation_error(*peer,false);
+            if (!send_teleport_invitation(*peer,false)) error=invitation_error(*peer,false,"Teleport offer could not be sent");
         } else error=session_->teleport_lure(*peer,invitation.invitation);
         if (error.empty()) conversation.invitation.reset();
         text(status,error);
@@ -6247,7 +6251,7 @@ void Ui::open_avatar_menu(const std::string& avatar,const std::string& real,floa
     const auto whose=session::parse_uuid(avatar);
     const bool hidden=whose && person_hidden(*whose,false);
     const auto name=hidden ? person_name(*whose,real) : real;
-    menu->SetAttribute("data-avatar",avatar);
+    menu->SetAttribute("data-avatar",avatar);menu->SetAttribute("data-stranger",hidden);
     menu->SetAttribute("data-name",name.empty()?avatar:name);
     text("avatar-menu-name",name.empty()?avatar:name);
     const auto self=session_?session_->hover_height().avatar:session::Uuid{};

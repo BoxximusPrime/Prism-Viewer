@@ -249,6 +249,13 @@
 > collar @getcam_avdist=20
   20 <- "11.180"
   collar getcam_avdist=20 -> ok
+> collar @setcam_focus:7000/7000/30;;1/0/0=force,setcam_focus:7000/7000/30;10;1/0/0=force
+  collar setcam_focus:7000/7000/30;;1/0/0=force -> failed
+  collar setcam_focus:7000/7000/30;10;1/0/0=force -> failed
+> frames 2
+> collar @getcam_avdist=20
+  20 <- "11.180"
+  collar getcam_avdist=20 -> ok
 > collar @setcam_focus:{nobody}=force
   collar setcam_focus:nobody=force -> failed
 > collar @setcam_focus=force,setcam_focus:1/2=force,setcam_focus:128/128/30;-1=force,setcam_focus:128/128/30;5;north=force
@@ -483,3 +490,46 @@
   cuffs setdebug=y -> ok
   20 <- "0"
   cuffs getdebug_avatarsex=20 -> ok
+> collar @setdebug_renderresolutiondivisor:4=force
+  collar setdebug_renderresolutiondivisor:4=force -> ok
+> wait 1
+> absent collar
+> wait 8
+> cuffs @getdebug_renderresolutiondivisor=20
+  20 <- "4"
+  cuffs getdebug_renderresolutiondivisor=20 -> ok
+> wait 4
+  collar is gone
+> state
+  nothing held
+> cuffs @getdebug_renderresolutiondivisor=20
+  20 <- "1"
+  cuffs getdebug_renderresolutiondivisor=20 -> ok
+> present collar
+> collar @setdebug_renderresolutiondivisor:8=force
+  collar setdebug_renderresolutiondivisor:8=force -> ok
+> block collar
+  collar is blocked
+> cuffs @getdebug_renderresolutiondivisor=20
+  20 <- "1"
+  cuffs getdebug_renderresolutiondivisor=20 -> ok
+> collar @setdebug_renderresolutiondivisor:8=force
+  collar setdebug_renderresolutiondivisor:8=force -> ok
+> cuffs @setdebug_renderresolutiondivisor:2=force
+  cuffs setdebug_renderresolutiondivisor:2=force -> ok
+> absent collar
+> wait 30
+> cuffs @getdebug_renderresolutiondivisor=20
+  20 <- "2"
+  cuffs getdebug_renderresolutiondivisor=20 -> ok
+> cuffs @setdebug_renderresolutiondivisor:1=force
+  cuffs setdebug_renderresolutiondivisor:1=force -> ok
+> absent cuffs
+> wait 30
+> cuffs @setdebug_renderresolutiondivisor:16=force
+  cuffs setdebug_renderresolutiondivisor:16=force -> ok
+> enabled off
+> enabled on
+> cuffs @getdebug_renderresolutiondivisor=20
+  20 <- "1"
+  cuffs getdebug_renderresolutiondivisor=20 -> ok

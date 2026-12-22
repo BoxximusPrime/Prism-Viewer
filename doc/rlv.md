@@ -51,7 +51,7 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `@setrot`, `@adjustheight` by a script | Turns the avatar at once, not while seated. The height is kept as the person's own, 3 m at most either way |
 | Walking to a double-clicked place | Not restricted: it is walking |
 | Logging in while `tploc` or `unsit` is held | The start location is still the person's choice |
-| `((...))` under `sendchat`, `recvchat`, `redirchat` | Always passes, both pairs needed: it is how people safeword |
+| `((...))` under `sendchat`, `recvchat`, `redirchat` | Always passes, both pairs needed, blanks before and after it aside: it is how people safeword |
 | `camdraw...` (RLV only) | Drawn as one more sphere round the head |
 | Group forms by name, `allgroups` | Prism has no group chat: accepted, nothing to act on |
 | A blocked object's commands | Ignored, and what it held is let go: blocking it is the person's choice |
@@ -59,7 +59,7 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | Chat that is dropped (`sendchat`, `recvchat`) | Leaves no `...`, neither for others nor in the history |
 | What counts in the cuts under `sendchat` | Characters, `/me ` and the `/` included. The full stop goes too, and an emote with nothing left is dropped |
 | A redirected line | Goes to at most 16 channels, each once, and does not show in the agent's own chat. A channel `sendchannel` closes stays closed |
-| Typing in local chat | Shows to others only while what is typed would be heard as local chat, or on an open channel |
+| Typing in local chat | Shows to others only while what is typed would be heard as local chat, or on an open channel. Under `sendchat` and `redirchat` an emptied bar shows nothing |
 | Dialog answers | Not held back by `sendchannel`. One on channel 0 is local chat and must pass `sendchat` and `redirchat` whole |
 | `sendgesture` and trigger words | The word is then plain text. A gesture that plays ends |
 | Objects' chat under `recvchat`, `recvemote` | Hidden, but not what the agent wears. An exception for the prim or for its owner lets it through; `recvchatfrom` and `recvemotefrom` look at the prim alone |
@@ -72,6 +72,8 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | Free text with a friend request | Left out when `sendim`, `startim` or `recvim` covers that person |
 | Offers while the agent was offline | Never accepted by `accepttp` or `accepttprequest` |
 | Teleport offers under `showloc` | To exceptions of `tplure`, and friends online who let the agent see them on the map (RLVa) |
+| `acceptpermission`, and an object the scene does not have yet | Its request to attach waits for it up to 10 s, then is shown: one just rezzed often asks first |
+| `accepttprequest` | One offer to a person in 10 s; more requests in that time are dropped. A request that no offer could be sent for is shown |
 | `denypermission` | Refuses a request that has controls or attaching in it, whole; any other is asked |
 | Too many listeners | `@notify` is held 16 times by an object and 64 in all, and one message causes at most 1024 lines |
 | #RLV: order of folders | By name, case ignored; "the first" is in that order, a folder before what is in it |
@@ -117,9 +119,11 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `setcam_focus`, `setcam_mode` of others under `setcam` | Work (NS) |
 | What a script forced on the camera | Ends with `@setcam`, with the person's Reset in Camera Controls unless `setcam` is held, at a logout and with RLV |
 | The person's zoom and script offsets | Offsets count from the usual distance; the zoom from before is back when they end |
+| A free camera at a distance limit | A move that takes it no further out passes, since the head sways as the avatar stands. Any other that would leave the limits is not made |
 | Photo mode and the pipe's `camera.set` | Closed and refused while anything of the camera's (its textures and silhouettes too), `setenv`, `showself`, `showselfhead`, `setoverlay` or `setsphere` is held |
 | `getcam_zoom`, `getcam_zoommin`, `getcam_zoommax` (RLV only) | 60 degrees by the angle: `zoommax` goes with `fovmin`, as `camzoommax` does |
 | A sky set without `setenv` | Lies over the person's own and is not saved. It ends when they choose an environment, with `daytime:-1`, at a teleport that goes back to the shared environment, at a logout and with RLV |
+| What the person picks or changes over a script's sky | Takes the half it lacks (the sky of a water item), and Personal Lighting both, from what would be drawn without the script. Only New Sky and New Water in the editor begin from what is seen |
 | `setenv` | What is set while it is held is dropped at its end, and what lay there before is back. The person's own environment is never touched. Time and sun pinned in the graphics settings do not turn a script's sky |
 | Many `setenv_...` commands | In order, at most one change of the sky a frame, no blending |
 | `setenv_daytime:0..1` | That moment of the parcel's or region's day, else of the default day, held still |
@@ -127,6 +131,7 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `setenv_preset`, `setenv_daycycle` by name | Settings items of the inventory, by name in any case |
 | `setenv` values out of range | Brought to the nearest a settings item may have |
 | `getenv_` with an unknown name | An empty reply |
+| `setdebug_renderresolutiondivisor` | Lasts as long as the object that forced it last is about, by the rule for restrictions. Also ends when that object is blocked, with the person's Reset in Camera Controls unless `setdebug` is held, at a logout and with RLV |
 | `getdebug_restrainedloveforbidgivetorlv`, `...nosetenv` | Always 0: Prism has neither setting |
 | Stand-in names | One of Prism's own 32 phrases, by a hash of the person's id: the same after a relog, and two people may share one. Display name, username and "First Last" are looked for, whole and in any case; one letter alone is no name |
 | Lists of people from anywhere (friends, conversations, groups, owners, blocked) | Hide only those who have been around, or spoken, since the restriction came. Tags, the radar and the speaker of a chat line always |
@@ -159,6 +164,7 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | `showself`, `showselfhead` | Not drawn, nor mirrored; the shadow stays |
 | `viewwireframe` | Accepted: Prism has no wireframe |
 | A texture for the overlay that is not there | Nothing is shown and nothing is stopped until it arrives |
+| The agent pipe (`ui_click`, `ui_type`) | Refuses the RLV setting and the Restrictions window, always: whether scripts may restrict them is the person's to say. All else is as before RLV |
 
 ## Shape
 

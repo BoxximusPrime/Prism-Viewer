@@ -94,6 +94,10 @@ print -- focus and mode
 collar @setcam_focus:128/128/30;10;1/0/0=force
 frames 400
 collar @getcam_avdist=20
+# Further than 512 m from the camera there is nothing to look at.
+collar @setcam_focus:7000/7000/30;;1/0/0=force,setcam_focus:7000/7000/30;10;1/0/0=force
+frames 2
+collar @getcam_avdist=20
 collar @setcam_focus:{nobody}=force
 collar @setcam_focus=force,setcam_focus:1/2=force,setcam_focus:128/128/30;-1=force,setcam_focus:128/128/30;5;north=force
 # Out of reach is refused outright.
@@ -158,3 +162,28 @@ collar @setdebug_renderresolutiondivisor:0=force,setdebug_renderresolutiondiviso
 cuffs @setdebug=n
 collar @setdebug=n,setdebug_avatarsex:0=force,getdebug_avatarsex=20
 cuffs @setdebug_avatarsex:0=force,setdebug=y,getdebug_avatarsex=20
+# A forced divisor is no restriction, so it goes with the object that forced it last: 10 s out of sight, or blocked.
+collar @setdebug_renderresolutiondivisor:4=force
+wait 1
+absent collar
+wait 8
+cuffs @getdebug_renderresolutiondivisor=20
+wait 4
+state
+cuffs @getdebug_renderresolutiondivisor=20
+present collar
+collar @setdebug_renderresolutiondivisor:8=force
+block collar
+cuffs @getdebug_renderresolutiondivisor=20
+collar @setdebug_renderresolutiondivisor:8=force
+cuffs @setdebug_renderresolutiondivisor:2=force
+absent collar
+wait 30
+cuffs @getdebug_renderresolutiondivisor=20
+cuffs @setdebug_renderresolutiondivisor:1=force
+absent cuffs
+wait 30
+cuffs @setdebug_renderresolutiondivisor:16=force
+enabled off
+enabled on
+cuffs @getdebug_renderresolutiondivisor=20

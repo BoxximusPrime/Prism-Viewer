@@ -117,6 +117,7 @@ public:
     // The folder a path names, "" being #RLV: each part is a name as it stands, else the first folder with the part in its
     // name. "//" counts as "/". None when a part is not found, without trying another folder further up.
     std::optional<std::string> folder(std::string_view path) const;
+    bool has_folder(std::string_view id) const {return std::ranges::any_of(nodes_,[&](const Node& n) {return n.id==id;});}
     // The item is in #RLV, by itself or by a link: @sharedwear and its kin.
     bool shared(std::string_view item) const {return places_.contains(item);}
     // It or a folder it is in here is nostrip. For one that is worn, Worn::nostrip counts too.

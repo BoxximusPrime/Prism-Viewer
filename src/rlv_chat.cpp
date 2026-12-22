@@ -45,7 +45,11 @@ bool reachable(const Engine& engine,Behaviour general,Behaviour listed,const Uui
 }
 void register_chat(Engine&) {} // every command here is a restriction the engine knows; none has a query or a forced action
 
-bool out_of_character(std::string_view text) {return text.size()>=4 && text.starts_with("((") && text.ends_with("))");}
+bool out_of_character(std::string_view text) {
+    constexpr std::string_view blanks=" \t\r\n"; // a blank typed after the brackets must not hold a safeword back
+    if(const auto first=text.find_first_not_of(blanks);first!=text.npos)text=text.substr(first,text.find_last_not_of(blanks)-first+1);
+    return text.size()>=4 && text.starts_with("((") && text.ends_with("))");
+}
 bool channel_open(const Engine& engine,std::int32_t channel) {
     if(!engine.present(B::sendchannel) && !engine.present(B::sendchannel_except))return true;
     const auto number=std::to_string(channel);
@@ -78,7 +82,8 @@ std::vector<session::OutgoingChat> said(const Engine& engine,std::int32_t channe
     return redirected ? redirect(B::redirchat) : out;
 }
 bool shows_typing(const Engine& engine,std::string_view typed) {
-    if(!engine.any() || typed.empty())return true;
+    if(!engine.any())return true;
+    if(typed.empty())return !engine.held(B::sendchat) && !engine.held(B::redirchat); // emptied by hand: nobody hears what was there
     const auto [channel,text]=session::chat_channel(typed);
     const auto lines=said(engine,channel,text,ChatVolume::say);
     return !lines.empty() && lines.front().channel==channel;

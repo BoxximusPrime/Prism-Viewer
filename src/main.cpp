@@ -168,7 +168,6 @@ struct Window {
     std::function<bool(int x,int y,bool face,bool add)> select_hud;
     // A right-click on a HUD prim selects it, as a right-click selects a world object, so the menu's Edit edits it.
     std::function<void(SceneId)> select_hud_part;
-    bool away=false; // shown as away (RLV's @allowidle): the simulator is told with the movement keys
     // RLV's hold on what is done in the world (rlv_world.h), once it is made; where a click landed on a prim is told to it.
     rlv::WorldActions* rlv_world=nullptr;
     std::function<void(SceneId part,int x,int y)> note_click;
@@ -554,12 +553,14 @@ void center_camera_mouse(Window& window)
     }
 }
 // Moves the free camera, unless that would take it out of the distances RLV holds it to: it stays where it was then,
-// instead of pulling against the limit (rlv_view.h).
+// instead of pulling against the limit (rlv_view.h). The avatar moves too, if only its head as it stands, so the camera may
+// be a little outside already: what brings it no further out is let through, or it could not even be brought back.
 template<class Move> bool move_free_camera(Window& window,Move&& move)
 {
     if(!window.rlv || !window.rlv->distance_limited()) {move(window.free_camera);return true;}
     auto moved=window.free_camera;move(moved);
-    if(moved.active() && !window.rlv->within(moved.eye()))return false;
+    if(moved.active() && !window.rlv->within(moved.eye()) &&
+        !(window.free_camera.active() && window.rlv->excess(moved.eye())<=window.rlv->excess(window.free_camera.eye())+1e-4f))return false;
     window.free_camera=moved;return true;
 }
 // The camera's zoom, by whatever moves it now.
@@ -3291,7 +3292,6 @@ int main(int argc, char** argv)
                     window.character.set_limits({held.no_fly,held.no_jump,held.no_temporary_run,held.no_always_run});
                 }
                 auto state=window.character.update(physical,input,seated,movement_delta);
-                if(window.away)state.controls|=session::control_away;
                 const float facing=2.f*std::atan2(state.body_rotation[2],state.body_rotation[3]);
                 world_worker.set_self_facing(self->root->description.parent_id ? std::nullopt : std::optional<float>(facing));
                 if(rlv_engine.enabled()) {
@@ -3952,6 +3952,7 @@ int main(int argc, char** argv)
             rlv_host.presence=[&](std::span<const session::Uuid> ids) {
                 std::vector<rlv::Presence> out(ids.size(),rlv::Presence::unknown);
                 const auto* self=rlv_self();if(!self)return out;
+                world_scene.index_prims();
                 for(std::size_t i=0;i<ids.size();++i)out[i]=world_scene.has_prim(ids[i]) ? rlv::Presence::present : rlv::Presence::absent;
                 // One pass over what is worn, however many are asked about.
                 for(const auto& object:self->attachments)
@@ -4039,7 +4040,7 @@ int main(int argc, char** argv)
                     const auto offset=session::region_offset(root.region,scene_origin);
                     for(unsigned i=0;i<3;++i)place.local[i]=place.at[i]-offset[i];
                     place.self={root.region,root.local_id,root.global_id};
-                    if(root.parent_id) {place.seated=true;place.seat=world_scene.prim_object(self->root->parent).id;}
+                    if(root.parent_id) {place.seated=true;place.seat=world_scene.prim_object(self->root->parent).id;place.unknown_seat=place.seat==session::Uuid{};}
                     else place.seated=online->ground_sitting();
                     return place;
                 };
@@ -4053,9 +4054,8 @@ int main(int argc, char** argv)
                     return std::chrono::duration<double>(Clock::now()-moved).count();
                 };
                 access.world.away=[&](bool on) {
-                    window.away=on;
                     static const auto pose=*session::parse_uuid("fd037134-85d4-f241-72c6-4f42164fedee"); // the stock "away" animation
-                    if(online) {if(on)online->start_animation(pose);else online->finish_animation(pose);}
+                    if(online) {online->set_away(on);if(on)online->start_animation(pose);else online->finish_animation(pose);}
                 };
                 access.world.stop_building=[&] {if(ui)ui->set_build_mode(false);};
                 // rlv_names.h
@@ -4123,10 +4123,12 @@ int main(int argc, char** argv)
                 window.limit_object_menu=[&](SceneId part) {if(ui)ui->allow_object_edit(rlv_parts->world.may_build() && rlv_parts->world.may_edit(window.prim_id(part)));};
                 window.rlv_world=&rlv_parts->world;
             }
-            if(ui)ui->set_rlv(&rlv_engine,rlv_parts.get(),{[&] {return rlv_self() && !crossing_controller;},rlv_now,[&](const session::Uuid& id) {
+            if(ui)ui->set_rlv(&rlv_engine,rlv_parts.get(),{[&] {return rlv_self() && !crossing_controller;},rlv_now,[&](const session::Uuid& id) -> std::optional<bool> {
                 if(rlv_worn(id))return false;
-                const auto key=world_scene.object_selection(id);const auto target=key ? world_scene.edit_target(*key) : std::nullopt;
-                return target && !target->attachment && (target->flags&world::object_you_owner_flag);
+                if(!world_scene.has_prim(id))return std::nullopt;
+                const auto key=world_scene.object_selection(id);if(!key)return false; // on another avatar
+                const auto target=world_scene.edit_target(*key);if(!target)return std::nullopt; // its root is still to come
+                return !target->attachment && (target->flags&world::object_you_owner_flag);
             }});
             // Commands without a login (--rlv-script, the pipe's rlv.command). Never made while there is a session: nothing can
             // pass for an object of a person who is logged in.
@@ -4840,7 +4842,7 @@ int main(int argc, char** argv)
             // The person's own layers (environment_control.h) draw over all of that. layer_key is the revision of the layer
             // drawn last (0 for none): a change blends from what is on screen over the new layer's transition, or over the
             // release transition when the layers go. blend_seconds is how long the blend under way takes.
-            std::uint64_t layer_key=0;float blend_seconds=5;
+            std::uint64_t layer_key=0;float blend_seconds=5;bool blend_scripted=false; // it began from a script's sky (RLV)
             // What frame_environment drew, for the Environment window (kept, so reporting it each frame reuses its storage).
             environment::Shown shown_report;
             // The sun, moon and star textures the sky drawn this frame names (frame_environment sets them).
@@ -4866,6 +4868,39 @@ int main(int argc, char** argv)
             const auto default_day=lighting::load_default_day(PRISM_DEFAULT_DAY);
             if (!default_day) std::cout << "Default day did not load; time of day presets move only the light\n";
             rlv_default_day=default_day;
+            const auto shared_environment=[&] {
+                return environment_reply ? session::Session::RegionEnvironment{1,environment_reply,"captured reply"} :
+                    online ? online->region_environment() : session::Session::RegionEnvironment{};
+            };
+            // The World menu's time slider with no region sky: Second Life's default day. A test scene's own sky is a moment of
+            // it with the sun turned where the scene wants it, and a pinned sun with no sky at all turns that day's midday.
+            const auto default_sky_position=[&]() -> std::optional<float> {
+                const bool scene=test_scene && (test_scene->day_position || test_scene->sun),pinned=graphics.sun_heading && graphics.sun_elevation;
+                if(!default_day || !(graphics.day_position || scene || pinned))return std::nullopt;
+                return graphics.day_position ? *graphics.day_position : scene ? test_scene->day_position.value_or(.5f) : .5f;
+            };
+            const auto default_day_sky=[&](float position) {
+                auto sky=environment::sample_sky(*default_day,position,1);
+                if(sky && !graphics.day_position && test_scene && test_scene->sun)sky->sun_rotation=compass_sun((*test_scene->sun)[0],(*test_scene->sun)[1]);
+                return sky;
+            };
+            // What frame_environment would draw had no script set a sky (RLV): the person's `own` layer, or what is below it.
+            if(ui)ui->environment().set_beneath([&](const environment::Layer* own) {
+                environment::Control::Picture out;
+                if(own && own->fixed()) {if(own->sky)out.sky=*own->sky;if(own->water)out.water=*own->water;return out;}
+                if(const auto preset=graphics.time_of_day;preset && !own) {
+                    if(default_day)out.sky=environment::sample_sky(*default_day,graphics.day_position.value_or(lighting::default_day_position(*preset)),1);
+                    return out;
+                }
+                const auto shared=own ? session::Session::RegionEnvironment{} : shared_environment();
+                if(!own && !shared.value) {if(const auto at=default_sky_position())out.sky=default_day_sky(*at);return out;}
+                const auto& day=own ? *own->day : shared.value->day;
+                const double now=world_frozen ? frozen_day : std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+                const float at=own && own->position ? *own->position : graphics.day_position ? *graphics.day_position : day_position_override ? *day_position_override :
+                    environment::day_position(now,own ? own->day_length : shared.value->day_length,own ? own->day_offset : shared.value->day_offset);
+                out.sky=environment::sample_sky(day,at,1);out.water=environment::sample_water(day,at);
+                return out;
+            });
             const auto frame_environment=[&](std::optional<lighting::Preset> preset) {
                 sky_images={};cloud_sky.reset();region_water.reset();
                 bool scripted=false; // the sky is a script's (RLV): the person's own time and sun do not turn it
@@ -4896,6 +4931,7 @@ int main(int argc, char** argv)
                     if (!control) return;
                     shown_report.source=source;shown_report.name.assign(name);shown_report.sky=shown_sky;shown_report.water=shown_water;
                     shown_report.day_position=position;shown_report.day_length=length;shown_report.day_offset=offset;shown_report.layer=layer_key;
+                    shown_report.scripted=scripted || (blend_scripted && (blend_from_sky || blend_from_water));
                     control->set_shown(shown_report);
                 };
                 // The edit layer, else the local one (with no interface, --environment-local's).
@@ -4907,7 +4943,7 @@ int main(int argc, char** argv)
                 if (const std::uint64_t key=layer ? layer->revision : 0;key!=layer_key) {
                     layer_key=key;released=!layer;
                     const float seconds=layer ? layer->transition : control ? control->release_transition() : 0.f;
-                    if (seconds>0 && shown_sky) {blend_from_sky=shown_sky;blend_from_water=shown_water;blend_start=Clock::now();blend_seconds=seconds;}
+                    if (seconds>0 && shown_sky) {blend_from_sky=shown_sky;blend_from_water=shown_water;blend_start=Clock::now();blend_seconds=seconds;blend_scripted=shown_report.scripted;}
                     else {blend_from_sky.reset();blend_from_water.reset();}
                 }
                 if (layer) {
@@ -4941,17 +4977,11 @@ int main(int argc, char** argv)
                     report(Source::preset,preset_names[std::size_t(*preset)%preset_names.size()],at,0,0);
                     return sky ? drawn(*sky) : lighting::preset_environment(*preset);
                 }
-                const auto region=environment_reply ? session::Session::RegionEnvironment{1,environment_reply,"captured reply"} :
-                    online ? online->region_environment() : session::Session::RegionEnvironment{};
-                // The World menu's time slider with no region sky: Second Life's default day. A test scene's own sky is a moment of
-                // it with the sun turned where the scene wants it, and a pinned sun with no sky at all turns that day's midday.
-                const auto scene_day=test_scene && (test_scene->day_position || test_scene->sun) ? std::optional(test_scene->day_position.value_or(.5f)) : std::nullopt;
-                const bool pinned=graphics.sun_heading && graphics.sun_elevation;
-                if (!region.value && (graphics.day_position || scene_day || pinned) && default_day)
-                    if (auto sky=environment::sample_sky(*default_day,graphics.day_position ? *graphics.day_position : scene_day.value_or(.5f),1)) {
-                        if(!graphics.day_position && test_scene && test_scene->sun)sky->sun_rotation=compass_sun((*test_scene->sun)[0],(*test_scene->sun)[1]);
+                const auto region=shared_environment();
+                if (const auto at=region.value ? std::nullopt : default_sky_position())
+                    if (const auto sky=default_day_sky(*at)) {
                         shown_sky=sky;shown_water.reset();blend_from_sky.reset();blend_from_water.reset();
-                        report(Source::default_day,default_day->name,graphics.day_position ? *graphics.day_position : scene_day.value_or(.5f),
+                        report(Source::default_day,default_day->name,*at,
                             environment::default_day_length,environment::default_day_offset);
                         return drawn(*sky);
                     }
@@ -4975,7 +5005,7 @@ int main(int argc, char** argv)
                               << " s, offset " << value.day_offset << " s, position " << position << '\n';
                     if (water) std::cout << "Region water: fog colour " << water->fog_color[0] << ' ' << water->fog_color[1] << ' ' << water->fog_color[2]
                                          << ", density " << water->fog_density << '\n';
-                    if (!released) {blend_from_sky=shown_sky;blend_from_water=shown_water;blend_start=now_steady;blend_seconds=5;}
+                    if (!released) {blend_from_sky=shown_sky;blend_from_water=shown_water;blend_start=now_steady;blend_seconds=5;blend_scripted=shown_report.scripted;}
                 }
                 settle(sky,water);
                 report(region.source=="parcel" ? Source::parcel : region.source=="default day" ? Source::default_day : Source::region,value.day.name,position,

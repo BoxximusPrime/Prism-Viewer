@@ -37,7 +37,8 @@ public:
     // empty. The agent may be told of too: a name shared with someone else is then left alone.
     void meet(const Uuid& person,const std::string& display,const std::string& username);
     enum class Place { region, parcel };
-    void visit(Place kind,const std::string& name);
+    // `been`: the agent is there now. Otherwise the map has read it, and it only takes room no place they were in needs.
+    void visit(Place kind,const std::string& name,bool been=true);
 
     // ---- People
     // Their name is not to be shown (@shownames): never the agent's own, nor an exception's. For somebody seen in the
@@ -76,7 +77,8 @@ public:
     // Commands without a login (rlv_script.h says what each does); none for a directive of someone else's.
     std::optional<std::string> offline(std::string_view directive,std::string_view rest,const std::function<Uuid(std::string_view)>& object);
 private:
-    struct Person { std::string display,username; bool operator==(const Person&) const=default; };
+    struct Person { std::string display,username; std::uint64_t seen=0; };
+    struct Known { Place kind{}; bool been=false; std::uint64_t seen=0; };
     // What is looked for in a text: folded, with what goes in its stead.
     struct Term { std::string text; std::string with; bool place=false; };
     struct Terms {
@@ -90,11 +92,14 @@ private:
     const Terms& terms(bool hover) const;
     std::string without_links(std::string text) const; // links to hidden places, coordinates and all
     void changed(bool rules);
+    void forget_places();
     Engine& engine_;
     Access access_;
     std::optional<Uuid> offline_agent_;
     std::map<Uuid,Person> people_;
-    std::map<std::string,Place> places_; // by folded name
+    std::map<std::string,Known> places_; // by folded name
+    std::size_t mapped_=0;               // how many of them the agent has not been in
+    std::uint64_t seen_=0;               // grows with everybody met and every place they are in: who and where was last
     std::uint64_t revision_=1,rules_=1;
     mutable std::unique_ptr<Terms> terms_[2]; // for filter() and filter_hover(), made when first needed
 };

@@ -9,8 +9,10 @@ using namespace std::chrono_literals;
 // A locked attachment is put back once it has been off this long: sooner, and its scripts may not have been saved yet.
 constexpr auto put_back_after=5s,put_back_again=20s;
 constexpr unsigned put_back_tries=3,evict_tries=3;
+constexpr auto put_back_stays=60s;    // on again for this long, and the tries count from none
 constexpr auto arrive_wait=30s;       // after a teleport or a login: how long what was worn before may take to show
 constexpr auto asked_wait=90s;        // what was asked for and never came is no longer counted on
+constexpr auto over_wait=2s;          // nor, after this, what InventoryManager is done with and does not show
 constexpr auto login_wait=20s;        // the longest commands wait for the folders
 constexpr auto gift_wait=60s;
 constexpr auto look_every=250ms,look_for_command=50ms;
@@ -104,6 +106,14 @@ void Wardrobe::adopt(std::shared_ptr<const SharedTree> tree) {tree_=tree ? std::
 // Takes the copies again where what they were made of has changed. For a command they are at most a twentieth of a second
 // old, for a frame a quarter; a large #RLV, whose copy takes longer, is taken less often.
 void Wardrobe::look(bool command) {
+    // An object in a child prim says its first words when its root may be here and it is not: nothing the copies are made
+    // of changes when it arrives, but what its item is does, and so its locks and what it asked for.
+    const auto arrived=[&] {
+        const auto known=[&](const Uuid& object) {return !item_of(object).empty();};
+        bool any=std::ranges::any_of(unknown_,known);
+        for(auto& l:later_)if(!l.known && known(l.call.object))any=l.known=true;
+        if(any) {unknown_.clear();++looks_;}
+    };
     auto* session=access_.session ? access_.session() : nullptr;
     const auto inventory=session ? session->inventory() : nullptr;
     if(!inventory) {
@@ -122,7 +132,7 @@ void Wardrobe::look(bool command) {
         }
         outfit_=*stand_in->outfit;
         outfit_.item_of=[this](const Uuid& object) {return item_of(object);};
-        return;
+        arrived();return;
     }
     const auto before=Clock::now();
     if(command ? before-looked_<std::max<Clock::duration>(look_for_command,look_cost_*10) : before<next_look_)return;
@@ -156,6 +166,7 @@ void Wardrobe::look(bool command) {
         for(const auto& w:clothes_)outfit.add(w);
         outfit_=std::move(outfit);outfit_.item_of=[this](const Uuid& object) {return item_of(object);};
     }
+    arrived();
     looked_=Clock::now();look_cost_=looked_-before;next_look_=looked_+std::max<Clock::duration>(look_every,look_cost_*50);
 }
 std::string Wardrobe::item_of(const Uuid& object) const {
@@ -170,12 +181,13 @@ std::string Wardrobe::item_of(const Uuid& object) const {
 const WearLocks& Wardrobe::locks() {
     if(locks_revision_==engine_.revision() && locks_looks_==looks_)return locks_;
     locks_revision_=engine_.revision();locks_looks_=looks_;
+    unknown_.clear();
     if(!holds()) {locks_={};objects_.clear();return locks_;}
     // Remembered for when it comes off: which item each object is.
     std::map<Uuid,std::string> objects;
     for(const auto& object:engine_.objects()) {
         auto item=item_of(object);
-        if(item.empty())if(const auto it=objects_.find(object);it!=objects_.end())item=it->second;
+        if(item.empty()) {unknown_.push_back(object);if(const auto it=objects_.find(object);it!=objects_.end())item=it->second;}
         if(!item.empty())objects.emplace(object,std::move(item));
     }
     objects_=std::move(objects);
@@ -304,7 +316,7 @@ Outfit Wardrobe::planned() const {
     const auto off=[&](const std::string& item) {return going_off_.contains(item) || std::ranges::find(message_.take_off,item)!=message_.take_off.end();};
     Outfit out;out.item_of=outfit_.item_of;
     for(const auto& w:outfit_.all())if(!off(w.item))out.add(w);
-    for(const auto& [item,entry]:going_on_)if(!off(item))out.add(entry.first);
+    for(const auto& [item,going]:going_on_)if(!off(item))out.add(going.worn);
     for(const auto& w:message_.wear)out.add({w.item,w.kind,w.place,false});
     return out;
 }
@@ -391,14 +403,14 @@ void Wardrobe::flush() {
     out_.before=std::min(out_.before,message_before_);
     const auto off=[&](const std::string& item) {
         out_.wear.erase(item);going_on_.erase(item);
-        if(outfit_.find(item) || out_.take_off.size()<max_change) {out_.take_off.insert(item);going_off_[item]=now_;}
+        if(outfit_.find(item) || out_.take_off.size()<max_change) {out_.take_off.insert(item);going_off_[item]={{},now_};}
     };
     for(const auto& item:picked.take_off)off(item);
     for(const auto& item:room)off(item);
     for(const auto& w:picked.wear) {
         out_.take_off.erase(w.item);going_off_.erase(w.item);
         if(w.kind==ItemKind::body_part)std::erase_if(going_on_,[&](const auto& entry) {
-            const auto& other=entry.second.first;if(other.kind!=w.kind || other.place!=w.place || other.item==w.item)return false;
+            const auto& other=entry.second.worn;if(other.kind!=w.kind || other.place!=w.place || other.item==w.item)return false;
             out_.wear.erase(entry.first);return true;
         });
         if(on.find(w.item) || out_.wear.size()>=max_change)continue; // on, or asked for already
@@ -464,7 +476,7 @@ void Wardrobe::observe(Clock::time_point now) {
         bool kept=false;
         if(was.locked && !asked_off) {
             // Whether the lock is there still: "@clear" may have been its last word.
-            missing_[item]={was.point,travelled ? now : now+put_back_after,0};++looks_;
+            missing_[item]={was.point,travelled ? now : now+put_back_after};++looks_;
             kept=!locks().may_take_off(item,ItemKind::object,was.point);
             if(!kept) {missing_.erase(item);++looks_;unlink(item);}
         }
@@ -474,7 +486,8 @@ void Wardrobe::observe(Clock::time_point now) {
     }
     for(const auto& a:attached_)if(!a.item.empty()) {
         const auto known=seen_.find(a.item);const bool fresh=known==seen_.end();
-        const bool back=fresh && missing_.erase(a.item);if(back)++looks_;
+        const bool back=fresh && missing_.erase(a.item);
+        if(back) {++looks_;if(const auto p=put_back_.find(a.item);p!=put_back_.end()) {p->second.came=true;p->second.on=now;}}
         const auto& now_held=locks();
         if(fresh && seen_any_ && !evicted_.contains(a.item)) {
             bool legal=true;
@@ -509,8 +522,15 @@ void Wardrobe::bring_back(Clock::time_point now) {
     if(!paused_)for(auto it=missing_.begin();it!=missing_.end();) {
         auto& [item,m]=*it;
         if(locks().may_take_off(item,ItemKind::object,m.point)) {unlink(item);it=missing_.erase(it);++looks_;continue;}
-        if(now<m.due) {++it;continue;}
-        if(m.tries>=put_back_tries) {
+        if(m.over || now<m.due) {++it;continue;}
+        auto& back=put_back_[item];
+        if(back.tries>=put_back_tries) {
+            if(back.came) {
+                // It came on each time and went again by its own doing: it stays off, at the next login too, and what holds
+                // it and what it holds stay until the lock is lifted or the person puts it on.
+                if(engine_.host().log)engine_.host().log("a locked attachment keeps coming off and stays off: "+item);
+                m.over=true;unlink(item);++it;continue;
+            }
             // It does not come: its link stays, so it is worn again at the next login.
             if(engine_.host().log)engine_.host().log("a locked attachment did not come back: "+item);
             it=missing_.erase(it);++looks_;continue;
@@ -518,13 +538,17 @@ void Wardrobe::bring_back(Clock::time_point now) {
         const Asker asker{.returning=true};
         if(!session) {
             const auto stand_in=access_.stand_in ? access_.stand_in() : std::nullopt;
-            if(stand_in) {++m.tries;m.due=now+put_back_again;const auto id=item;const auto point=m.point;++it;stand_in->change(id,true,point);continue;}
+            if(stand_in) {++back.tries;m.due=now+put_back_again;const auto id=item;const auto point=m.point;++it;stand_in->change(id,true,point);continue;}
         } else if(auto* manager=access_.manager ? access_.manager() : nullptr;manager && !manager->busy() && !manager->pending(item)) {
             InventoryManager::Change change;change.wear={item};if(m.point)change.points[item]=m.point;change.asker=asker;
-            if(manager->apply(std::move(change))) {++m.tries;m.due=now+put_back_again;sent(item,true,m.point,asker);}
+            if(manager->apply(std::move(change))) {++back.tries;m.due=now+put_back_again;sent(item,true,m.point,asker);}
         }
         ++it;
     }
+    std::erase_if(put_back_,[&](const auto& p) {
+        if(missing_.contains(p.first))return false;
+        const auto on=seen_.find(p.first);return on==seen_.end() || !on->second.locked || now-p.second.on>=put_back_stays;
+    });
     const bool hold=session && (locks().keeps() || !missing_.empty());
     if(hold!=holding_) {holding_=hold;if(session)session->hold_detached(hold);}
     if(!unlink_.empty()) {
@@ -543,6 +567,21 @@ void Wardrobe::hold_folders() {
     inventory->set_held(held,now.fence());held_folders_=std::move(held);fenced_=now.fence();
 }
 
+// What InventoryManager dropped (the outfit could not be changed, the region did not answer) is no longer counted on, or the
+// script's next try would be taken for done. It is over when the manager has nothing of it left; a copy taken after that
+// would show it.
+void Wardrobe::settle(Clock::time_point now) {
+    if(going_on_.empty() && going_off_.empty())return;
+    auto* manager=access_.manager ? access_.manager() : nullptr;const bool idle=manager && !manager->busy();
+    const auto over=[&](const std::string& item,Going& g,bool waits) {
+        if(waits)return false;
+        if(now-g.at>asked_wait)return true;
+        if(g.over==Clock::time_point{}) {if(idle && !manager->pending(item))g.over=now;return false;}
+        return now-g.over>=over_wait && looked_>g.over;
+    };
+    std::erase_if(going_on_,[&](auto& g) {return outfit_.find(g.first) || over(g.first,g.second,out_.wear.contains(g.first));});
+    std::erase_if(going_off_,[&](auto& g) {return !outfit_.find(g.first) || over(g.first,g.second,out_.take_off.contains(g.first));});
+}
 void Wardrobe::update(Clock::time_point now) {
     now_=now;
     const bool watching=holds() || engine_.present(B::notify);
@@ -564,8 +603,7 @@ void Wardrobe::update(Clock::time_point now) {
     else {seen_.clear();clothes_seen_.clear();seen_any_=false;paused_=true;evicted_.clear();}
     bring_back(now);
     hold_folders();
-    std::erase_if(going_on_,[&](const auto& g) {return outfit_.find(g.first) || (now-g.second.second>asked_wait && !out_.wear.contains(g.first));});
-    std::erase_if(going_off_,[&](const auto& g) {return !outfit_.find(g.first) || (now-g.second>asked_wait && !out_.take_off.contains(g.first));});
+    settle(now);
     std::erase_if(sent_,[&](const auto& s) {return now-s.second.at>asked_wait;});
     hand_over();
     gifts(now);
@@ -583,8 +621,8 @@ void Wardrobe::reset() {
     if(const auto inventory=inventory_.lock();inventory && (!held_folders_.empty() || fenced_))inventory->set_held({},false);
     holding_=false;off_.clear();unlink_.clear();held_folders_.clear();fenced_=false;folders_revision_=0;
     picking_=false;message_={};message_gestures_.clear();message_locks_.reset();out_={};going_on_.clear();going_off_.clear();later_.clear();
-    seen_.clear();clothes_seen_.clear();seen_any_=false;paused_=true;judging_=false;missing_.clear();sent_.clear();evicted_.clear();
-    objects_.clear();asked_ready_.reset();made_folder_=false;gifts_.clear();changed_=false;
+    seen_.clear();clothes_seen_.clear();seen_any_=false;paused_=true;judging_=false;missing_.clear();put_back_.clear();sent_.clear();evicted_.clear();
+    objects_.clear();unknown_.clear();asked_ready_.reset();made_folder_=false;ready_looks_=0;gifts_.clear();changed_=false;
     inventory_.reset();inventory_revision_=0;next_look_=looked_={};locks_revision_=0;asked_locks_.reset();++looks_;
 }
 
@@ -595,8 +633,11 @@ bool Wardrobe::folders_ready(Clock::time_point now) {
     if(!inventory)return false;
     if(!asked_ready_)asked_ready_=now;
     look(false);
-    if(!made_folder_ && !tree_->exists() && inventory->child_folder(inventory->root_id(),"#RLV").empty())
-        if(const auto root=inventory->folder_record(inventory->root_id());root && root->state==session::InventoryLoad::complete) {made_folder_=true;inventory->create_named_folder(root->id,"#RLV");}
+    // Only with a new copy: this is asked every frame, while the inventory is at its busiest.
+    if(!made_folder_ && ready_looks_!=looks_) {
+        ready_looks_=looks_;
+        if(!tree_->exists() && inventory->folder_loaded(inventory->root_id()) && inventory->child_folder(inventory->root_id(),"#RLV").empty()) {made_folder_=true;inventory->create_named_folder(inventory->root_id(),"#RLV");}
+    }
     return (tree_known_ && !links_.empty()) || now-*asked_ready_>=login_wait;
 }
 namespace {
@@ -625,8 +666,8 @@ void Wardrobe::offer_answered(const session::Notification& offer,bool accepted) 
     gifts_.push_back(std::move(gift));changed_=true;
 }
 // One at a time: the folder arrives in the inventory under the name offered, then is renamed and moved into #RLV, with the
-// folders on the way made or used again. Scripts are told once the server has it so, because what they do next is
-// "@attach:~name=force".
+// folders on the way made or used again. Scripts are told once the server has it so and what is in it is known, because what
+// they do next is "@attach:~name=force".
 void Wardrobe::gifts(Clock::time_point now) {
     if(gifts_.empty())return;
     auto* session=access_.session ? access_.session() : nullptr;const auto inventory=session ? session->inventory() : nullptr;
@@ -635,7 +676,7 @@ void Wardrobe::gifts(Clock::time_point now) {
         engine_.announce(shared ? "/accepted_in_rlv inv_offer "+g.name.substr(shared_prefix.size()-1) : "/accepted_in_inv inv_offer "+g.name);
         gifts_.erase(gifts_.begin());
     };
-    if(!inventory || now>=g.until) {done(false);return;}
+    if(!inventory || now>=g.until) {done(inventory && g.step==3);return;}
     if(now<g.next)return;
     g.next=now+250ms;
     if(g.step==0) {
@@ -659,9 +700,16 @@ void Wardrobe::gifts(Clock::time_point now) {
         if(!inventory->can_move({g.id},g.parent) || !inventory->rename(g.id,g.path.back()) || !inventory->move({g.id},g.parent)) {done(false);return;}
         g.step=2;return;
     }
-    if(inventory->edit_pending(g.id))return;
-    const auto record=inventory->folder_record(g.id);
-    done(record && record->name==g.path.back() && record->parent==g.parent);
+    if(g.step==2) {
+        if(inventory->edit_pending(g.id))return;
+        const auto record=inventory->folder_record(g.id);
+        if(!record || record->name!=g.path.back() || record->parent!=g.parent) {done(false);return;}
+        g.step=3;
+    }
+    // It is fetched again after the move. The copy commands work on is only taken with all of #RLV known, so one that has
+    // the folder has what is in it.
+    look(true);
+    if(tree_known_ && tree_->has_folder(g.id))done(true);
 }
 
 // ---- Without a login

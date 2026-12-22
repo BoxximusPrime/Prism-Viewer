@@ -245,6 +245,93 @@
   collar clear -> ok
 > read Alice Smith is at Ahern
   "Alice Smith is at Ahern"
+-- letters
+> collar @shownames=n
+  collar + shownames
+  collar shownames=n -> ok
+> near emile Émilie|emilie.duval
+  nothing
+> near sofia Σοφιας|sofia.k
+  nothing
+> near viet ếch ộp|ech.op
+  nothing
+> near heart ♥|heart.one
+  nothing
+> near moon 月|moon.two
+  nothing
+> near dots ...|dots.three
+  nothing
+> near ya Я|ya.four
+  nothing
+> read ÉMILIE, émilie and Émilie; not Émilien
+  "An unknown person, An unknown person and An unknown person; not Émilien"
+> read ΣΟΦΙΑΣ and Σοφιας
+  "Somebody and Somebody"
+> read ẾCH ỘP and Ếch ộp
+  "A mysterious person and A mysterious person"
+> read ♥ Welcome ♥ 来月の月曜日 Я... please wait...
+  "♥ Welcome ♥ 来月の月曜日 Я... please wait..."
+> read heart.one, Moon Two and dots.three
+  "A neighbour, An unknown person and An unfamiliar face"
+-- addresses
+> near luna Luna|luna.resident
+  nothing
+> near shop Shop|shop.resident
+  nothing
+> read Visit https://example.com/luna/help, Luna
+  "Visit https://example.com/luna/help, A stranger"
+> read [https://shop.example.com/buy Shop page] of Luna
+  "[https://shop.example.com/buy A stranger page] of A stranger"
+> read HTTP://EXAMPLE.COM/a?who[]=Luna&b=Luna 'Luna'
+  "HTTP://EXAMPLE.COM/a?who[]=Luna&b=Luna 'A stranger'"
+> read secondlife://Luna/1/2/3 is where Luna is
+  "secondlife://Luna/1/2/3 is where A stranger is"
+> collar @clear,shownearby=n
+  collar - shownames
+  collar clear -> ok
+  collar + shownearby
+  collar shownearby=n -> ok
+> near luna Luna|luna.resident
+  nothing
+> hover sign https://example.com/luna Luna
+  "https://example.com/luna "
+> collar @clear
+  collar - shownearby
+  collar clear -> ok
+-- links to places
+> collar @showloc=n
+  collar + showloc
+  collar showloc=n -> ok
+> region Ahern
+  nothing
+> region Da Boom
+  nothing
+> read See http://maps.secondlife.com/secondlife/Da Boom/1/2/3 now
+  "See (Hidden region) now"
+> read See [secondlife://Da Boom/1/2/3 here]
+  "See [(Hidden region) here]"
+> read See https://maps.secondlife.com/secondlife/Ahern/128/128 now
+  "See (Hidden region) now"
+> read See http://maps.secondlife.com/secondlife/Da Boomerang/1/2/3 now
+  "See http://maps.secondlife.com/secondlife/Da Boomerang/1/2/3 now"
+> read See https://example.com/ahern/map of Ahern
+  "See https://example.com/ahern/map of (Hidden region)"
+-- many places
+> mapped 1100 Mainland
+  nothing
+> region Hidden Hollow
+  nothing
+> parcel Secret Den
+  nothing
+> read Hidden Hollow, Secret Den, Ahern, Mainland 1 and Mainland 1100
+  "(Hidden region), (Hidden parcel), (Hidden region), (Hidden region) and Mainland 1100"
+> region Mainland 1100
+  nothing
+> read Mainland 1100
+  "(Hidden region)"
+> collar @clear
+  collar - showloc
+  collar clear -> ok
 -- questions
 > collar @getcommand:showl=5
   5 <- "showloc"

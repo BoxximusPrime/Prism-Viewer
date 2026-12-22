@@ -64,19 +64,29 @@ std::vector<session::Uuid> WorldScene::linkset_prims(SceneId prim) const {
 }
 bool WorldScene::has_prim(const session::Uuid& id) const {
     if(!active_ || id==session::Uuid{})return false;
-    const auto found=prim_ids_.lower_bound({id,0});
-    return found!=prim_ids_.end() && found->first==id;
+    if(prim_ids_) {const auto found=prim_ids_->lower_bound({id,0});return found!=prim_ids_->end() && found->first==id;}
+    for(const auto& [scene,entry]:objects_)if(entry.commerce.part.id==id)return true;
+    return false;
+}
+void WorldScene::index_prims() const {
+    if(prim_ids_)return;
+    std::vector<std::pair<session::Uuid,SceneId>> ids;ids.reserve(objects_.size());
+    for(const auto& [scene,entry]:objects_)if(entry.commerce.part.id!=session::Uuid{})ids.emplace_back(entry.commerce.part.id,scene);
+    std::ranges::sort(ids); // a set is made from sorted ones without a search for each
+    prim_ids_.emplace(ids.begin(),ids.end());
 }
 session::Uuid WorldScene::linkset_root(const session::Uuid& id) const {
     if(!active_ || id==session::Uuid{})return {};
-    for(auto it=prim_ids_.lower_bound({id,0});it!=prim_ids_.end() && it->first==id;++it)
+    index_prims();
+    for(auto it=prim_ids_->lower_bound({id,0});it!=prim_ids_->end() && it->first==id;++it)
         if(const auto entry=objects_.find(it->second);entry!=objects_.end() && !entry->second.instance.avatar && !entry->second.instance.hud && entry->second.instance.selection.root)
             return entry->second.commerce.root.id;
     return {};
 }
 std::optional<WorldScene::ObjectFrame> WorldScene::prim_frame(const session::Uuid& id) const {
     if(!active_ || id==session::Uuid{})return {};
-    for(auto it=prim_ids_.lower_bound({id,0});it!=prim_ids_.end() && it->first==id;++it) {
+    index_prims();
+    for(auto it=prim_ids_->lower_bound({id,0});it!=prim_ids_->end() && it->first==id;++it) {
         const auto entry=objects_.find(it->second);
         if(entry==objects_.end() || entry->second.instance.avatar || entry->second.instance.hud)continue;
         const auto& p=entry->second.instance.position;const auto& s=entry->second.instance.scale;
@@ -87,7 +97,8 @@ std::optional<WorldScene::ObjectFrame> WorldScene::prim_frame(const session::Uui
 }
 std::optional<WorldScene::PrimPlace> WorldScene::prim_place(const session::Uuid& id) const {
     if(!active_ || id==session::Uuid{})return {};
-    for(auto it=prim_ids_.lower_bound({id,0});it!=prim_ids_.end() && it->first==id;++it) {
+    index_prims();
+    for(auto it=prim_ids_->lower_bound({id,0});it!=prim_ids_->end() && it->first==id;++it) {
         const auto found=objects_.find(it->second);if(found==objects_.end())continue;
         const auto& entry=found->second;const auto& instance=entry.instance;
         if(instance.avatar_preview || instance.shadow_only)continue;
@@ -128,13 +139,11 @@ std::optional<Vec3> WorldScene::prim_hit(SceneId scene,const DirectX::XMFLOAT3& 
     const float x=origin.x+direction.x*enter,y=origin.y+direction.y*enter,z=origin.z+direction.z*enter;
     return Vec3{x,-z,y};
 }
-// Changes what an entry of objects_ is on the grid, and prim_ids_ with it.
-void WorldScene::name_prim(SceneId scene,session::CommerceTarget& held,const session::CommerceTarget& now) {
-    if(held.part.id!=now.part.id) {
-        if(held.part.id!=session::Uuid{})prim_ids_.erase({held.part.id,scene});
-        if(now.part.id!=session::Uuid{})prim_ids_.emplace(now.part.id,scene);
-    }
-    held=now;
+// An entry of objects_ gets, changes or loses its id on the grid (null for none): the index, when there is one, follows.
+void WorldScene::name_prim(SceneId scene,const session::Uuid& was,const session::Uuid& now) {
+    if(!prim_ids_ || was==now)return;
+    if(was!=session::Uuid{})prim_ids_->erase({was,scene});
+    if(now!=session::Uuid{})prim_ids_->emplace(now,scene);
 }
 
 std::optional<WorldScene::ObjectFrame> WorldScene::object_frame(const SelectionKey& key) const {

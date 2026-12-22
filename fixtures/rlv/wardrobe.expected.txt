@@ -362,6 +362,108 @@
 > offered yes letter
   7 <- "/accepted_in_inv inv_offer letter"
   nothing
+-- one that takes itself off each time it is on
+> wear box (chest) = chest
+> wait 1
+  5 <- "/attached legally chest"
+> collar @remattach:chest=n
+  collar + remattach:chest
+  collar remattach:chest=n -> ok
+> wait 1
+> remove box (chest)
+> wait 6
+  5 <- "/detached illegally chest"
+  wears box (chest), chest
+  5 <- "/reattached legally chest"
+> remove box (chest)
+> wait 6
+  5 <- "/detached illegally chest"
+  wears box (chest), chest
+  5 <- "/reattached legally chest"
+> remove box (chest)
+> wait 6
+  5 <- "/detached illegally chest"
+  wears box (chest), chest
+  5 <- "/reattached legally chest"
+> remove box (chest)
+> wait 100
+  5 <- "/detached illegally chest"
+> ask count remattach
+  1
+> may wear object box (chest) = chest
+  yes
+> wear box (chest) = chest
+> wait 1
+  5 <- "/reattached legally chest"
+> remove box (chest)
+> wait 100
+  5 <- "/detached illegally chest"
+-- the count ends with the lock
+> collar @remattach:chest=y
+  collar - remattach:chest
+  collar remattach:chest=y -> ok
+> wait 1
+> collar @remattach:chest=n
+  collar + remattach:chest
+  collar remattach:chest=n -> ok
+> wait 10
+> wear box (chest) = chest
+> wait 1
+  5 <- "/attached legally chest"
+> remove box (chest)
+> wait 6
+  5 <- "/detached illegally chest"
+  wears box (chest), chest
+  5 <- "/reattached legally chest"
+-- and after a minute on
+> wait 61
+> remove box (chest)
+> wait 6
+  5 <- "/detached illegally chest"
+  wears box (chest), chest
+  5 <- "/reattached legally chest"
+> remove box (chest)
+> wait 6
+  5 <- "/detached illegally chest"
+  wears box (chest), chest
+  5 <- "/reattached legally chest"
+> remove box (chest)
+> wait 6
+  5 <- "/detached illegally chest"
+  wears box (chest), chest
+  5 <- "/reattached legally chest"
+> remove box (chest)
+> wait 100
+  5 <- "/detached illegally chest"
+> collar @clear
+  collar - remattach:chest
+  collar clear -> ok
+-- a prim that arrives after its root
+> wear cuff left (l forearm) = l forearm
+> wait 1
+> leash @detach=n
+  leash + detach
+  leash detach=n -> ok
+> may remove cuff left (l forearm)
+  yes
+> wait 1
+> root leash collar
+> may remove cuff left (l forearm)
+  no
+> leash @clear
+  leash - detach
+  leash clear -> ok
+> absent bell
+> bell @detachthis=force
+  bell detachthis=force -> ok
+> wait 1
+> root bell collar
+> wait 1
+  takes off cuff left (l forearm)
+  5 <- "/detached legally l forearm"
+> wear cuff left (l forearm) = l forearm
+> wait 1
+  5 <- "/attached legally l forearm"
 -- switched off
 > collar @detach=n
   collar + detach

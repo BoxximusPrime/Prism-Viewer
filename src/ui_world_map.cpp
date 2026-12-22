@@ -165,11 +165,11 @@ void Ui::render_map_place() {
     if(const auto items=m.people_items.find(handle);items!=m.people_items.end()){people=0;for(const auto& item:items->second)people+=std::max(1,item.extra);}
     if(people>0)line+=" \xC2\xB7 "+std::to_string(people)+(people==1 ? " person" : " people");
     text("map-place-region",line);
-    std::string owner=p.owner;
+    std::string owner=listed_name(p.parcel.owner,p.owner);
     if(p.ready && p.parcel.area>0)owner+=(owner.empty() ? "" : " \xC2\xB7 ")+std::to_string(p.parcel.area)+" m\xC2\xB2";
     text("map-place-owner",owner);kept_element("map-place-owner")->SetClass("gone",owner.empty());
-    text("map-place-name",p.ready && !p.parcel.name.empty() ? p.parcel.name : p.failed ? region : "Loading\xE2\x80\xA6");
-    text("map-place-description",p.ready ? p.parcel.description : "");
+    text("map-place-name",p.ready && !p.parcel.name.empty() ? readable(p.parcel.name) : p.failed ? region : "Loading\xE2\x80\xA6");
+    text("map-place-description",p.ready ? readable(p.parcel.description) : "");
     auto* image=kept_element("map-place-image");
     if(p.image_set)image->SetAttribute("src",p.image);
     image->SetClass("gone",!p.image_set);

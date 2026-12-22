@@ -161,6 +161,11 @@ public:
     void on_change(ChangeHandler);
     // Called at the end of each message, once its commands have run: forced wearing and sky changes are applied together.
     void on_message_end(std::function<void()>);
+    // For what an object forced and is to end with it, though it holds nothing: while kept, it is looked for as those that
+    // hold something are. on_gone is told of each object that is gone or that the person blocked, which ends the keeping;
+    // not at a reset or when switched off.
+    void keep(const Uuid& object,bool kept);
+    void on_gone(std::function<void(const Uuid&)>);
 
     // ---- On and off. Off drops everything held (telling on_change) and ignores commands. Off is how it starts.
     void set_enabled(bool);
@@ -265,7 +270,7 @@ private:
     void changed(const Entry&,bool added);
     void announce(std::string_view text,std::string_view matched);
     void index();
-    void forget_silent(); // those of spoke_ that hold nothing
+    void forget_silent(); // those of spoke_ that hold nothing and are not kept
     void leave(const std::vector<Uuid>& objects,std::string_view why);
     std::optional<std::string> own_query(const Call&,bool& known) const;
     std::string commands(std::string_view option,bool& read) const; // @getcommand
@@ -286,7 +291,9 @@ private:
     std::vector<std::function<void()>> message_ends_;
     std::vector<Entry> entries_;                                                        // in the order given
     std::array<std::vector<std::uint32_t>,std::size_t(Behaviour::count)> index_{};      // each behaviour's places in it
-    std::map<Uuid,Speaker> speakers_;                                                   // who holds something
+    std::map<Uuid,Speaker> speakers_;                                                   // who holds something, or is kept
+    std::vector<Uuid> kept_;
+    std::vector<std::function<void(const Uuid&)>> gone_;
     std::vector<Uuid> spoke_;                                                           // since the outermost message began
     std::vector<Waiting> waiting_;
     std::optional<Uuid> acting_;

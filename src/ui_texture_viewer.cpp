@@ -95,7 +95,7 @@ void Ui::inventory_action(const std::string& id) {
     if (item->type!="texture" && item->type!="0") return;
     if (rlv_held(rlv::Behaviour::viewtexture)) { refuse_rlv("Texture"); return; }
     if (const auto asset=session::parse_uuid(item->asset))
-        open_texture_viewer(*asset,item->name,item->created_at);
+        open_texture_viewer(*asset,item->name,item->created_at,true);
 }
 
 void Ui::stop_animation_preview() {
@@ -163,11 +163,11 @@ bool Ui::animation_scrub_event(Rml::Event& event) {
     return false;
 }
 
-void Ui::open_texture_viewer(const session::Uuid& asset,std::string name,std::int64_t created_at) {
+void Ui::open_texture_viewer(const session::Uuid& asset,std::string name,std::int64_t created_at,bool inventory) {
     if (asset==session::Uuid{}) return;
     clear_texture_viewer();
     texture_viewer_.name=name.empty() ? "Texture" : std::move(name);
-    texture_viewer_.date=creation_date(created_at);
+    texture_viewer_.date=creation_date(created_at);texture_viewer_.inventory=inventory;
     texture_viewer_.asset=assets_.request_texture(asset,{100,2048});
     auto* ratio=static_cast<Rml::ElementFormControlSelect*>(kept_element("texture-viewer-ratio"));
     ratio->SetValue("0");

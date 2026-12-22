@@ -64,7 +64,9 @@ public:
     // Puts the eye back within the distances and the view angle within its own; the camera keeps looking the way it did.
     // `asked` for the camera as it was asked for, before it is eased: what zoom_allowed goes by.
     void hold(Camera&,bool asked);
-    bool within(const Point& eye,float slack=0) const;
+    bool within(const Point& eye,float slack=0) const {return excess(eye)<=slack+.001f;}
+    // Metres the eye is outside the distances; 0 within them.
+    float excess(const Point& eye) const;
     // The wheel: not further past a limit the camera is held at. take_rest_zoom is what the following camera's distance has to
     // be multiplied by first, so that a zoom back begins from where the camera is and not from where it was asked to be.
     bool zoom_allowed(float notches) const;
@@ -74,10 +76,11 @@ public:
     std::optional<Mode> take_mode();
     std::optional<Look> take_look();
     bool take_return();          // the camera goes back to the avatar: @setcam_unlock has just begun
-    // The person's own Reset, in Camera Controls: ends what scripts forced without holding it.
+    // The person's own Reset, in Camera Controls: ends what scripts forced without holding it, the divisor below too.
     void release_camera();
 
-    // @setdebug_renderresolutiondivisor: above 1 the scene is to be shown in squares of this many pixels.
+    // @setdebug_renderresolutiondivisor: above 1 the scene is to be shown in squares of this many pixels. It ends with the
+    // object that forced it last.
     unsigned resolution_divisor() const {return divisor_;}
 private:
     static constexpr float unlimited=std::numeric_limits<float>::infinity();
@@ -92,6 +95,7 @@ private:
     void add_camera();
     void add_sky();
     void add_debug();
+    void set_divisor(unsigned by,const Uuid& object);
     void changed(const Change&);
     void refresh();
     void place_rig();
@@ -138,5 +142,6 @@ private:
     // Debug settings
     std::string avatar_sex_;
     unsigned divisor_=1;
+    Uuid divisor_from_{};                                // who forced it, while it is above 1
 };
 }

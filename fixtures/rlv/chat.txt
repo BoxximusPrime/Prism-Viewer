@@ -6,17 +6,21 @@ say hello
 shout /5 hello
 say /me waves (happily).
 typing hello
+typing
 hear person alice hello
 im alice
 offer alice
 permission controls own
 
 # ---- Chat is dropped; emotes are cut to 20 characters, "/me " counted, or the first full stop, and dropped with one of the
-# signs people talk with; short "/" lines pass, and so does what is said out of character.
+# signs people talk with; short "/" lines pass, and so does what is said out of character, also with blanks round it. A bar
+# emptied by hand is not typing.
 print -- sendchat
 gag @sendchat=n
 say hello
 say ((red, please stop))
+say ((red)) 
+say /0  ((red))
 say ((red
 say (red)
 say /me waves at everybody around
@@ -32,6 +36,7 @@ say /ao offf
 say /5 a whole sentence. And "more"
 say /2147483647 hello
 typing hello
+typing
 typing /me nods
 typing ((brb))
 typing /5 hello
@@ -45,11 +50,13 @@ print -- redirection
 gag @redirchat:5=add
 say hello
 say ((red))
+say ((red)) 
 say /me waves at everybody around
 say /ao off
 say /ao offf
 say /7 hello
 typing hello
+typing
 typing /me nods
 collar @redirchat:5=add,redirchat:6=add
 say hello
@@ -76,6 +83,7 @@ print -- volume
 gag @chatshout=n
 shout hello
 whisper hello
+typing
 gag @chatwhisper=n
 whisper hello
 say hello
@@ -112,6 +120,7 @@ hear person me hello
 hear person alice /me waves
 hear person alice test /me tests
 hear person alice ((red))
+hear person alice ((red)) 
 hear object radio hello
 worn talker
 hear object,me talker hello

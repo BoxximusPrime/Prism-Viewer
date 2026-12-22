@@ -95,9 +95,13 @@ public:
     // For fixtures/rlv/: "may wear <item> [= <point>]", "may remove <item>" as the person, "offered <name> yes|no".
     std::optional<std::string> offline(std::string_view directive,std::string_view rest,const std::function<Uuid(std::string_view)>& object);
 private:
-    struct Later { Call call; const WearCommand* command=nullptr; Clock::time_point until{}; };
+    struct Later { Call call; const WearCommand* command=nullptr; Clock::time_point until{}; bool known=false; }; // known: which item asks
     struct Seen { std::uint8_t point=0; bool locked=false; Clock::time_point at{}; };
-    struct Missing { std::uint8_t point=0; Clock::time_point due{}; unsigned tries=0; };
+    struct Missing { std::uint8_t point=0; Clock::time_point due{}; bool over=false; }; // over: it stays off, locked as it is
+    // How often it was put back, kept while it is on again: one that takes itself off each time, such as a box that unpacks
+    // when worn, is not put on for ever.
+    struct PutBack { unsigned tries=0; bool came=false; Clock::time_point on{}; };
+    struct Going { Worn worn; Clock::time_point at{},over{}; }; // over: since when nothing is under way for it any more
     struct Sent { bool on=false; std::uint8_t point=0; Asker asker{}; Clock::time_point at{}; };
     struct Evicted { unsigned tries=0; Clock::time_point next{}; };
     struct Gift {
@@ -129,6 +133,7 @@ private:
     void evict(const std::string& item,Clock::time_point now);
     void unlink(std::string item);
     void hold_folders();
+    void settle(Clock::time_point now);           // what was asked for and is done, or came to nothing
     void gifts(Clock::time_point now);
     void tell(std::string_view what,std::string_view place) {if(!place.empty() && engine_.present(Behaviour::notify))engine_.announce("/"+std::string(what)+" "+std::string(place));}
     std::uint64_t next_serial() const {return engine_.entries().empty() ? 1 : engine_.entries().back().serial+1;}
@@ -149,6 +154,7 @@ private:
     Clock::time_point looked_{},next_look_{};
     Clock::duration look_cost_{};
     std::map<Uuid,std::string> objects_;          // which item an object that holds something was last worn from
+    std::vector<Uuid> unknown_;                   // those of no known item when locks_ was made: rezzed, or not all here yet
     // Locks for that state.
     WearLocks locks_;
     std::shared_ptr<const WearLocks> asked_locks_;
@@ -161,8 +167,7 @@ private:
     std::uint64_t message_before_=0;
     struct Out { std::map<std::string,std::uint8_t> wear; std::set<std::string> take_off; std::uint64_t before=0; bool empty() const {return wear.empty() && take_off.empty();} } out_;
     Clock::time_point out_since_{};
-    std::map<std::string,std::pair<Worn,Clock::time_point>> going_on_; // asked for and not on yet
-    std::map<std::string,Clock::time_point> going_off_;
+    std::map<std::string,Going> going_on_,going_off_; // asked for and not on, or off, yet
     std::vector<Later> later_;
     std::uint64_t later_looks_=0;
     // What is worn, as last seen settled, and what is not as it should be.
@@ -172,6 +177,7 @@ private:
     std::uint64_t seen_looks_=0,seen_revision_=0;
     Clock::time_point arrived_{};
     std::map<std::string,Missing> missing_;
+    std::map<std::string,PutBack> put_back_;
     std::map<std::string,Sent> sent_;
     std::map<std::string,Evicted> evicted_;
     std::map<std::string,Clock::time_point> off_; // the circuit saw it come off; whether its outfit link goes is not settled
@@ -184,6 +190,7 @@ private:
     // The login.
     std::optional<Clock::time_point> asked_ready_;
     bool made_folder_=false;
+    std::uint64_t ready_looks_=0;
     std::vector<Gift> gifts_;
 };
 }

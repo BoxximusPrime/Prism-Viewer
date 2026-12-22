@@ -125,6 +125,56 @@ read Alice Smith is at Ahern
 collar @clear
 read Alice Smith is at Ahern
 
+# ---- In any case, accented letters too. A lone character, and one without a letter, is no name, however it is written.
+print -- letters
+collar @shownames=n
+near emile Émilie|emilie.duval
+near sofia Σοφιας|sofia.k
+near viet ếch ộp|ech.op
+near heart ♥|heart.one
+near moon 月|moon.two
+near dots ...|dots.three
+near ya Я|ya.four
+read ÉMILIE, émilie and Émilie; not Émilien
+read ΣΟΦΙΑΣ and Σοφιας
+read ẾCH ỘP and Ếch ộp
+read ♥ Welcome ♥ 来月の月曜日 Я... please wait...
+read heart.one, Moon Two and dots.three
+
+# ---- Addresses go on opening what they opened; the label of a link and the words round it are read.
+print -- addresses
+near luna Luna|luna.resident
+near shop Shop|shop.resident
+read Visit https://example.com/luna/help, Luna
+read [https://shop.example.com/buy Shop page] of Luna
+read HTTP://EXAMPLE.COM/a?who[]=Luna&b=Luna 'Luna'
+read secondlife://Luna/1/2/3 is where Luna is
+collar @clear,shownearby=n
+near luna Luna|luna.resident
+hover sign https://example.com/luna Luna
+collar @clear
+
+# ---- Links to a hidden place whose blanks or position are not as they should be, and an address that only holds its name.
+print -- links to places
+collar @showloc=n
+region Ahern
+region Da Boom
+read See http://maps.secondlife.com/secondlife/Da Boom/1/2/3 now
+read See [secondlife://Da Boom/1/2/3 here]
+read See https://maps.secondlife.com/secondlife/Ahern/128/128 now
+read See http://maps.secondlife.com/secondlife/Da Boomerang/1/2/3 now
+read See https://example.com/ahern/map of Ahern
+
+# ---- However many regions the map has read, where the agent goes is hidden.
+print -- many places
+mapped 1100 Mainland
+region Hidden Hollow
+parcel Secret Den
+read Hidden Hollow, Secret Den, Ahern, Mainland 1 and Mainland 1100
+region Mainland 1100
+read Mainland 1100
+collar @clear
+
 # ---- What a script may ask.
 print -- questions
 collar @getcommand:showl=5

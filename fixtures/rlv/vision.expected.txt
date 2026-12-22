@@ -385,3 +385,64 @@
   lamp clear -> ok
 > vision
   nothing
+-- blinking
+> lamp @setcam_textures=n
+  lamp + setcam_textures
+  lamp setcam_textures=n -> ok
+> frames 1
+> lamp @setcam_textures=y
+  lamp - setcam_textures
+  lamp setcam_textures=y -> ok
+> frames 1
+> vision
+  textures d2114404-dd59-4a4d-8e6c-49359e91bbf0 ending
+> lamp @setcam_textures=n
+  lamp + setcam_textures
+  lamp setcam_textures=n -> ok
+> frames 1
+> vision
+  textures d2114404-dd59-4a4d-8e6c-49359e91bbf0
+> lamp @setcam_textures=y
+  lamp - setcam_textures
+  lamp setcam_textures=y -> ok
+> other @setcam_textures:89556747-24cb-43ed-920b-47caed15465f=n
+  other + setcam_textures:89556747-24cb-43ed-920b-47caed15465f
+  other setcam_textures:89556747-24cb-43ed-920b-47caed15465f=n -> ok
+> frames 1
+> vision
+  textures 89556747-24cb-43ed-920b-47caed15465f after d2114404-dd59-4a4d-8e6c-49359e91bbf0
+> wait 2
+> frames 1
+> vision
+  textures 89556747-24cb-43ed-920b-47caed15465f
+> other @clear
+  other - setcam_textures:89556747-24cb-43ed-920b-47caed15465f
+  other clear -> ok
+> frames 1
+> vision
+  textures 89556747-24cb-43ed-920b-47caed15465f ending
+> wait 2
+> frames 1
+> vision
+  nothing
+> lamp @setcam_textures=n
+  lamp + setcam_textures
+  lamp setcam_textures=n -> ok
+> frames 1
+> reset
+  lamp - setcam_textures
+> vision
+  nothing
+> ready on
+> lamp @setcam_textures=n
+  lamp + setcam_textures
+  lamp setcam_textures=n -> ok
+> frames 1
+> enabled off
+  lamp - setcam_textures
+> vision
+  nothing
+> enabled on
+> frames 1
+> vision
+  nothing

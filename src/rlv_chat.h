@@ -14,7 +14,7 @@ std::vector<session::OutgoingChat> said(const Engine&,std::int32_t channel,std::
 // Whether others may see that `typed` (as it stands in the chat bar) is being typed: only what they would then hear.
 bool shows_typing(const Engine&,std::string_view typed);
 bool channel_open(const Engine&,std::int32_t channel); // @sendchannel, @sendchannel_except
-bool out_of_character(std::string_view text);          // "((...))": how people safeword, so it always passes
+bool out_of_character(std::string_view text);          // "((...))", blanks around it aside: how people safeword, so it always passes
 
 // ---- Heard. Whether a line of local chat reaches the person. `self` is the agent.
 bool hears(const Engine&,const session::LocalChat&,const Uuid& self);

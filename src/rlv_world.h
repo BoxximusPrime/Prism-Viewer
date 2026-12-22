@@ -26,6 +26,7 @@ public:
         Vec3 local{},at{};            // in its region, and in the scene's coordinates
         bool seated=false;            // on an object or the ground
         Uuid seat{};                  // the object it sits on; null for the ground
+        bool unknown_seat=false;      // on an object the scene has not got yet, as in a vehicle that just crossed a border
         session::CommerceObject self; // what standing up is asked with
     };
     // What it needs of the viewer; main.cpp fills it in. Any may be unset or give nothing (offline).
@@ -85,7 +86,8 @@ public:
     bool group() override {return !engine_.held(Behaviour::setgroup);}
 
     // ---- Without a login (rlv_script.h): a made-up avatar and objects, and what would have been sent, as text.
-    //   me <x> <y> <z> [on <object>|ground]   where the avatar is, in global metres, and what it sits on
+    //   me <x> <y> <z> [on <object>|ground|unknown]   where the avatar is, in global metres, and what it sits on
+    //   arrived                               a teleport of the person's got there
     //   thing <object> <x> <y> <z> [on <avatar>|mine|hud]
     //   groups <name>; <name>...              the first is active; "none" may be
     //   idle <seconds>
@@ -102,6 +104,7 @@ private:
         double idle=0;
         float hover=0;
         bool flying=false;
+        std::uint64_t arrivals=0;
         Uuid self{};
     };
     Result force_sit(const Call&);
@@ -122,9 +125,12 @@ private:
     bool excepted(Behaviour,const Uuid& root,const Uuid& wearer) const;
     void limits(session::TeleportLimits&,const Place*) const;
     void apply();                                   // what is held changed
+    bool may_seat(session::SeatCommand&) const;     // the person's: seat()'s rules
+    void asked_seat(const session::SeatCommand&);   // one that goes out, whoever asked
     bool send(const session::SeatCommand&);
     bool send(session::TeleportDestination,bool& refused);
-    void watch_seat(Clock::time_point now);         // @standtp, @notify's sitting, the ground a script waits for
+    void watch_seat(Clock::time_point now);         // @standtp, @notify's sitting, the ground or the standing a script waits for
+    std::uint64_t arrivals() const;                 // teleports that got there
     void keep_group(Clock::time_point now);
     void sit_on_ground();
     Uuid active_group() const;
@@ -143,9 +149,15 @@ private:
     std::optional<bool> was_seated_;
     Uuid was_on_{};
     std::optional<Place> stood_,return_to_;         // @standtp: where it last stood, and where it goes back to
-    struct Ground { Uuid actor{}; Clock::time_point until{}; };
-    std::optional<Ground> ground_;                  // @sitground while it still stands up from an object
+    std::uint64_t return_arrivals_=0;               // arrivals() when return_to_ was set: later ones make it void
+    bool going_back_=false;                         // it stood up, and the way back is not sent yet
+    std::optional<Clock::time_point> stand_asked_,sit_asked_; // when a stand, and a sit on an object, last went out
+    std::optional<Clock::time_point> unseated_;     // since when a seat is gone that nobody asked to leave
+    struct Pending { Uuid actor{}; Clock::time_point until{}; };
+    std::optional<Pending> ground_;                 // @sitground while it still stands up from an object
+    std::optional<Pending> stand_;                  // @unsit given while a sit was still on its way
     bool away_=false;
+    std::optional<Clock::time_point> idle_since_;   // @allowidle: since when it is held
     std::optional<Uuid> kept_group_;                // @setgroup=n: the one that stays
     Clock::time_point group_tried_{};
     std::optional<Clock::time_point> group_forced_;

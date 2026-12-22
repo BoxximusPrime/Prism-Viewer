@@ -324,6 +324,12 @@ void Engine::on_query_family(std::string_view prefix,QueryHandler handler) {quer
 void Engine::on_add(Behaviour behaviour,AddCheck check) {checks_.emplace(behaviour,std::move(check));}
 void Engine::on_change(ChangeHandler handler) {listeners_.push_back(std::move(handler));}
 void Engine::on_message_end(std::function<void()> handler) {message_ends_.push_back(std::move(handler));}
+void Engine::on_gone(std::function<void(const Uuid&)> handler) {gone_.push_back(std::move(handler));}
+void Engine::keep(const Uuid& object,bool kept) {
+    std::erase(kept_,object);
+    if(kept)kept_.push_back(object);
+    else {spoke_.push_back(object);forget_silent();}
+}
 
 void Engine::set_enabled(bool enabled) {
     if(enabled==enabled_)return;
@@ -331,12 +337,12 @@ void Engine::set_enabled(bool enabled) {
     if(enabled)return;
     ++epoch_;waiting_.clear();
     drop([](const Entry&) {return true;},false);
-    speakers_.clear();
+    speakers_.clear();kept_.clear();
 }
 void Engine::reset() {
     ++epoch_;waiting_.clear();ready_=false;presence_paused_=true;
     drop([](const Entry&) {return true;},false);
-    speakers_.clear();
+    speakers_.clear();kept_.clear();
 }
 void Engine::set_ready(bool ready) {
     ready_=ready;
@@ -519,7 +525,7 @@ void Engine::index() {
 void Engine::forget_silent() {
     if(depth_)return;
     for(const auto& object:std::exchange(spoke_,{}))
-        if(std::ranges::none_of(entries_,[&](const Entry& e) {return e.object==object;}))speakers_.erase(object);
+        if(std::ranges::find(kept_,object)==kept_.end() && std::ranges::none_of(entries_,[&](const Entry& e) {return e.object==object;}))speakers_.erase(object);
 }
 // Their scripts are not told, but those that listen hear each entry lifted, as if it had been.
 void Engine::leave(const std::vector<Uuid>& objects,std::string_view why) {
@@ -528,7 +534,8 @@ void Engine::leave(const std::vector<Uuid>& objects,std::string_view why) {
         if(epoch!=epoch_)return;
         log(id_text(id)+" "+std::string(why));
         drop([&](const Entry& e) {return e.object==id;},true);
-        spoke_.push_back(id);forget_silent();
+        for(std::size_t i=0;i<gone_.size();++i)gone_[i](id);
+        keep(id,false);
     }
 }
 void Engine::forget(const std::function<bool(const Uuid&,const std::string&)>& which) {

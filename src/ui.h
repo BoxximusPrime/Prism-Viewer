@@ -175,7 +175,8 @@ public:
     struct RlvAccess {
         std::function<bool()> arrived;
         std::function<std::chrono::steady_clock::time_point()> now;
-        std::function<bool(const session::Uuid& object)> own_unworn; // the agent's own, in the world and not worn
+        // The agent's own, in the world and not worn. None while the scene doesn't have it yet: one just rezzed can speak first.
+        std::function<std::optional<bool>(const session::Uuid& object)> own_unworn;
     };
     void set_rlv(rlv::Engine*,rlv::Parts*,RlvAccess);
     void hold_rlv(bool on); // on or off for this run whatever the setting says, which stays as it is (--rlv-script)
@@ -906,6 +907,7 @@ private:
     bool queue_script_dialog(session::Notification&);
     void keep_script_draft();
     void render_script_dialog();
+    void name_script_dialog(); // the texts of the one shown, in place: what is being typed in it goes on
     void dismiss_script_dialog();
     void clear_script_dialogs();
     bool script_dialog_event(Rml::Event&);
@@ -1129,10 +1131,17 @@ private:
     bool rlv_receives(session::DirectMessage&);
     bool rlv_notifies(session::Notification&);
     bool rlv_answers(session::Notification&); // a permission request, for the person
+    // Requests to attach that @acceptpermission would grant if the object, which the scene doesn't have yet, is the agent's.
+    // They are shown when it turns out not to be, or takes too long.
+    struct UnseenRequest { session::Notification notification; std::chrono::steady_clock::time_point until; };
+    std::vector<UnseenRequest> rlv_unseen_;
+    std::chrono::steady_clock::time_point rlv_unseen_checked_{};
+    bool rlv_unseen(const session::Notification&) const;
+    void update_rlv_unseen();
     bool rlv_silences(const std::string& line) const; // nothing of a typed line of chat may be said
     bool rlv_may_open(const session::Uuid& peer) const; // a conversation with them
     bool rlv_reply_due(const session::Uuid& peer,std::uint8_t what,std::chrono::seconds each);
-    std::string invitation_error(const session::Uuid& peer,bool request) const; // why a teleport offer or request was not sent
+    std::string invitation_error(const session::Uuid& peer,bool request,const char* unsent="Teleport invitation could not be sent") const; // why a teleport offer or request was not sent
     void sync_direct_locks();
     std::map<std::pair<session::Uuid,std::uint8_t>,std::chrono::steady_clock::time_point> rlv_replied_; // automatic replies, by kind
     bool rlv_direct_locked_=false,rlv_questions_=false; // a control in a DM window is greyed; waiting permission requests are to be asked about again
@@ -1151,6 +1160,7 @@ private:
     bool hides_hover_texts() const;
     bool hover_text_shown(const session::Uuid& prim,bool hud) const;
     int hover_text_reading() const;
+    int hover_reading_=0; // how set_hover_texts read them last
     std::string readable_hover_text(const std::string& text) const;
     void meet_avatars(std::span<const avatar::NameplateAnchor>,const session::Uuid& self);
     void meet_person(const session::Uuid&,const std::string& name);
@@ -1165,7 +1175,7 @@ private:
     void update_rlv_view();
     unsigned rlv_view_shown_=7;
     Rml::ElementDocument* rlv_view_document_=nullptr;
-    void redraw_names();
+    void redraw_names(bool rules); // false: only somebody or somewhere new is known
     std::uint64_t rlv_names_held_=1,rlv_names_rules_=1,rlv_names_shown_=1; // what was last acted on: held at all, and in names
     std::chrono::steady_clock::time_point rlv_names_next_{},rlv_people_next_{},rlv_places_next_{};
     // Test scenes (ui_test_scenes.cpp): the login screen's strip, and the Dev menu's window of scenes and their views.
@@ -2011,10 +2021,11 @@ private:
     void release_texture_picker_images(bool all);
     struct TextureViewer {
         std::string name,date;
-        texture::Assets::Handle asset;
+        bool inventory=false; // of an inventory item, not a profile's or an upload's: what @viewtexture closes
+        texture::Assets::Handle asset; // until the picture is there
         Rml::Vector2f image_size{};
     } texture_viewer_;
-    void open_texture_viewer(const session::Uuid&,std::string name,std::int64_t created_at=0);
+    void open_texture_viewer(const session::Uuid&,std::string name,std::int64_t created_at=0,bool inventory=false);
     void clear_texture_viewer();
     void render_texture_viewer();
     void update_texture_viewer();

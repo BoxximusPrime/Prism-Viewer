@@ -285,7 +285,9 @@ void ScriptRunner::show_locks() {
     if(!locks.any())print("  no folder locks");
 }
 void ScriptRunner::line(std::string_view text) {
-    if(!word(text).second.starts_with('@'))while(text.ends_with(' '))text.remove_suffix(1);
+    const auto told=word(text);
+    const bool spoken=told.first=="say" || told.first=="shout" || told.first=="whisper" || told.first=="hear";
+    if(!spoken && !told.second.starts_with('@'))while(text.ends_with(' '))text.remove_suffix(1);
     const auto [first,rest]=word(text);
     if(first.empty() || first.front()=='#')return;
     if(first=="print") {print(std::string(rest));return;}

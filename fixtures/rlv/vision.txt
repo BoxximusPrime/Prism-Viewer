@@ -170,3 +170,41 @@ lamp @viewtransparent=n,viewwireframe=n
 vision
 lamp @clear
 vision
+
+# ---- What the renderer follows (doc/rlv.md, setcam_textures): on with the frame after the command, off a second after the
+# restriction has gone, and one texture for another a second after the last change at the earliest. A logout and switching
+# RLV off end it at once.
+print -- blinking
+lamp @setcam_textures=n
+frames 1
+lamp @setcam_textures=y
+frames 1
+vision
+lamp @setcam_textures=n
+frames 1
+vision
+lamp @setcam_textures=y
+other @setcam_textures:89556747-24cb-43ed-920b-47caed15465f=n
+frames 1
+vision
+wait 2
+frames 1
+vision
+other @clear
+frames 1
+vision
+wait 2
+frames 1
+vision
+lamp @setcam_textures=n
+frames 1
+reset
+vision
+ready on
+lamp @setcam_textures=n
+frames 1
+enabled off
+vision
+enabled on
+frames 1
+vision

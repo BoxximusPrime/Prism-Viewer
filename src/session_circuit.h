@@ -163,6 +163,7 @@ struct CircuitCallbacks {
     std::function<std::optional<TeleportDestination>()> outgoing_teleport;
     // Why the teleport under way may not go to a region (0: not known yet, or a landmark's or an offer's); empty when it may.
     std::function<std::string(std::uint64_t handle,const Vec3& position)> teleport_refused;
+    std::function<bool()> away; // the agent is shown as away
     std::function<bool()> keep_seat; // Stop Animations does not stand the avatar up
     std::function<std::optional<TeleportFinish>()> teleport_finish;
     // A TeleportFailed reason that arrived on the event queue.

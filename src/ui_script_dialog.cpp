@@ -95,9 +95,6 @@ void Ui::render_script_dialog() {
         if(script_dialog_arming_)kept_element(id)->SetAttribute("disabled","");else kept_element(id)->RemoveAttribute("disabled");
     }
     const bool question=n.kind==Kind::script_question;
-    window->SetAttribute("title",question ? std::string("Permission request") : n.name.empty() ? std::string("Object") : readable(n.name));
-    text("script-dialog-from",readable(question ? "'"+n.name+"', an object owned by "+n.subject : n.subject.empty() ? std::string() : "Owned by "+n.subject));
-    linked_text(kept_element("script-dialog-body"),question ? permission_text(n) : readable(n.message));
     auto* actions=kept_element("script-dialog-actions");actions->SetInnerRML("");
     const auto add=[&](const std::string& label,auto&& attributes) {
         auto button=document_->CreateElement("button");button->SetClass("script-dialog-response",true);
@@ -119,15 +116,27 @@ void Ui::render_script_dialog() {
                 input->SetAttribute("maxlength","254");input->SetAttribute("value",entry.draft);input->SetClass("script-dialog-text",true);
                 actions->AppendChild(std::move(input));
                 add("Send",[index](Rml::Element* b){b->SetAttribute("data-choice",index);b->SetClass("notification-primary",true);});
-            } else add(readable(buttons[choice]),[index](Rml::Element* b){b->SetAttribute("data-choice",index);b->SetClass("script-dialog-choice",true);});
+            } else add({},[index](Rml::Element* b){b->SetAttribute("data-choice",index);b->SetClass("script-dialog-choice",true);});
         }
     }
+    name_script_dialog();
     text("script-dialog-status",entry.status);
     const auto waiting=script_dialogs_.size()-1;
     text("script-dialog-queue",waiting ? std::to_string(waiting)+" more waiting" : std::string());
     // As tall as its text and buttons: a height left from resizing or a saved layout would squeeze the text.
     window->RemoveProperty("height");
     if(!window->IsOpen())window->SetOpen(true);
+}
+void Ui::name_script_dialog() {
+    if(!document_ || script_dialogs_.empty() || script_dialogs_.back().serial!=script_dialog_shown_)return;
+    const auto& n=script_dialogs_.back().notification;
+    const bool question=n.kind==Kind::script_question;
+    kept_element("script-dialog")->SetAttribute("title",question ? std::string("Permission request") : n.name.empty() ? std::string("Object") : readable(n.name));
+    text("script-dialog-from",readable(question ? "'"+n.name+"', an object owned by "+n.subject : n.subject.empty() ? std::string() : "Owned by "+n.subject));
+    linked_text(kept_element("script-dialog-body"),question ? permission_text(n) : readable(n.message));
+    auto* actions=kept_element("script-dialog-actions");
+    for(int i=0;i<actions->GetNumChildren();++i)if(auto* button=actions->GetChild(i);button->IsClassSet("script-dialog-choice"))
+        if(const auto choice=std::size_t(button->GetAttribute<int>("data-choice",-1));choice<n.buttons.size())text(button,readable(n.buttons[choice]));
 }
 // Removes the dialog shown and shows the one that has waited longest.
 void Ui::dismiss_script_dialog() {

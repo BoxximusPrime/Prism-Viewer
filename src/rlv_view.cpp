@@ -125,6 +125,7 @@ std::pair<float,float> polar(const environment::Quat& rotation) {
 View::View(Engine& engine,Access access):engine_(engine),access_(std::move(access)) {
     add_camera();add_sky();add_debug();
     engine_.on_change([this](const Change& change) {changed(change);});
+    engine_.on_gone([this](const Uuid& object) {if(divisor_>1 && object==divisor_from_)set_divisor(1,object);});
 }
 void View::update(Clock::time_point) {
     if(sky_queue_.empty() && !draft_new_)return;
@@ -135,7 +136,7 @@ void View::reset() {
     mode_.reset();look_.reset();return_=false;held_ratio_=1;
     sky_queue_.clear();draft_.reset();draft_new_=false;sun_set_.reset();
     if(auto* control=sky()) {control->lock(false);control->clear_scripted();}
-    avatar_sex_.clear();divisor_=1;
+    avatar_sex_.clear();set_divisor(1,{});
     refresh();
 }
 void View::changed(const Change& change) {
@@ -169,6 +170,7 @@ void View::refresh() {
     far_=(from_origin_ ? origin_far : head_far_).value_or(unlimited);
     if(dark)far_=std::min(far_,*dark*.75f);
     near_=std::min((from_origin_ ? origin_near : head_near_).value_or(0),far_); // crossed, the greatest distance wins
+    if(!distance_limited())held_ratio_=1; // hold(), which measures it, may not run again: the next zoom is an ordinary one
     angle_least_=value(engine_.highest(B::setcam_fovmin),narrowest_angle,widest_angle);
     angle_most_=value(engine_.lowest(B::setcam_fovmax),narrowest_angle,widest_angle);
     if(const bool limited=angle_least_ || angle_most_;limited!=angle_limited_) {
@@ -279,6 +281,7 @@ Result View::force_focus(const Call& call) {
     const auto camera=access_.camera();
     const auto& p=target->point;
     const float now=length(camera.position,p);
+    if(!(now<=farthest_look))return Result::failed;
     // With no distance the camera stays as far as it is, and without a direction either it only turns.
     const float away=bounded(distance.value_or(0),0,farthest_look)>0 ? bounded(*distance,.05f,farthest_look) : now;
     Point to;
@@ -318,10 +321,10 @@ float View::view_angle(float asked,bool forced) {
     const auto kept=std::exchange(forced_angle_,std::nullopt);const float result=angle();
     forced_angle_=kept;return result;
 }
-bool View::within(const Point& eye,float slack) const {
-    if(!body_ || !distance_limited())return true;
+float View::excess(const Point& eye) const {
+    if(!body_ || !distance_limited())return 0;
     const float distance=length(eye,from_origin_ ? body_->origin : body_->head);
-    return distance>=near_-slack-.001f && distance<=far_+slack+.001f;
+    return std::isfinite(distance) ? std::max({near_-distance,distance-far_,0.f}) : unlimited;
 }
 void View::hold(Camera& camera,bool asked) {
     if(asked)held_ratio_=1;
@@ -349,6 +352,7 @@ std::optional<View::Mode> View::take_mode() {const auto mode=std::exchange(mode_
 std::optional<View::Look> View::take_look() {const auto look=std::exchange(look_,std::nullopt);if(look)acts();return look;}
 bool View::take_return() {const bool back=std::exchange(return_,false);if(back)acts();return back;}
 void View::release_camera() {
+    if(!engine_.held(B::setdebug))set_divisor(1,{});
     if(camera_held_)return;
     forced_eye_.reset();forced_focus_.reset();forced_scale_.reset();forced_angle_.reset();angle_before_.reset();
     place_rig();
@@ -550,6 +554,12 @@ std::optional<std::string> View::sky_query(const Call& call) {
 
 // ---- Debug settings: the few there are, whatever the case of the name
 
+void View::set_divisor(unsigned by,const Uuid& object) {
+    const auto before=divisor_>1 ? std::optional(divisor_from_) : std::nullopt;
+    divisor_=by;divisor_from_=by>1 ? object : Uuid{};
+    if(before && *before!=divisor_from_)engine_.keep(*before,false);
+    if(by>1)engine_.keep(object,true);
+}
 void View::add_debug() {
     engine_.on_force_family("setdebug_",[this](const Call& call) {
         const auto name=std::string_view(call.name).substr(9);
@@ -558,7 +568,7 @@ void View::add_debug() {
         if(name=="avatarsex") {if(call.option.empty())return Result::option;avatar_sex_=std::string(cut_utf8(call.option,64));return Result::ok;}
         const auto by=whole_number(call.option);
         if(!by || *by<1 || *by!=std::floor(*by))return Result::option;
-        divisor_=unsigned(std::min(*by,256.));return Result::ok;
+        set_divisor(unsigned(std::min(*by,256.)),call.object);return Result::ok;
     });
     engine_.on_query_family("getdebug_",[this](const Call& call) -> std::optional<std::string> {
         const auto name=std::string_view(call.name).substr(9);

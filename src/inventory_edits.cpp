@@ -826,6 +826,26 @@ bool Inventory::free_locked(std::string_view id) const {
     if (const auto item=items_.find(id);item!=items_.end()) return !held_inside_locked(item->second.parent);
     const auto folder=folders_.find(id);return folder==folders_.end() || !held_inside_locked(folder->second.parent);
 }
+bool Inventory::changes_free_locked(const Op& op) const {
+    if (held_folders_.empty()) return true;
+    return std::none_of(op.changes.begin(),op.changes.end(),[&](const Change& c) {
+        switch (c.kind) {
+        case Change::parent: { // as plan_move_locked
+            const bool into=held_inside_locked(c.after);
+            return held_inside_locked(c.before)!=into || (c.folder && !into && held_folders_.contains(c.id));
+        }
+        case Change::name: case Change::description: return !free_locked(c.id);
+        case Change::add_item: case Change::remove_item: return held_inside_locked(c.item.parent);
+        case Change::add_folder: return held_inside_locked(c.record.parent);
+        case Change::remove_folder: return !free_locked(c.id);
+        default: return false; // a photo or a star
+        }
+    });
+}
+bool Inventory::folder_loaded(std::string_view id) const {
+    std::lock_guard lock(mutex_);
+    const auto folder=folders_.find(id);return folder!=folders_.end() && folder->second.state==InventoryLoad::complete;
+}
 bool Inventory::shared_locked(std::string_view folder) const {
     const auto shared=child_named_locked(root_,"#RLV");
     for (unsigned depth=0;depth<=128 && !shared.empty();++depth) {

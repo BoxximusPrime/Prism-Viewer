@@ -2,6 +2,7 @@
 #define NOMINMAX
 #endif
 #include "inventory.h"
+#include "session_gate.h"
 #include "inventory_keywords.h"
 #include <nlohmann/json.hpp>
 #include <windows.h>
@@ -1311,6 +1312,7 @@ Inventory::Queued Inventory::edit_outfit(ao::Edit edit) {
     Op op; op.kind=Op::Kind::edit; op.outfit=true;
     Queued queued;
     queued.refusal=plan_outfit_locked(op,edit);
+    if (queued.refusal.empty() && !changes_free_locked(op)) queued.refusal=gate_refusal;
     if (!queued.refusal.empty()) return queued;
     op.edit=std::move(edit); queued.created=op.created;
     queued.ticket=queue_op_locked(std::move(op));

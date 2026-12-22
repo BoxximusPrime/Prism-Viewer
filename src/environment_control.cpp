@@ -383,6 +383,12 @@ Layer Control::drawn() const {
     return layer;
 }
 
+Control::Picture Control::own_picture() const {
+    if (!shown_.scripted) return {shown_.sky,shown_.water};
+    const Layer* own=edit_ && !locked_ ? &*edit_ : local_ && !local_suppressed_ ? &*local_ : nullptr;
+    return beneath_ ? beneath_(own) : Picture{};
+}
+
 void Control::set_local(Layer layer,bool notify) {
     auto& p=*pending_;
     if (notify && !locked_) scripted_.reset();
@@ -444,11 +450,13 @@ void Control::apply_waiting() {
         else if (environment && environment->day_length>0) {layer.day_length=environment->day_length;layer.day_offset=environment->day_offset;}
         else if (local_ && local_->day) {layer.day_length=local_->day_length;layer.day_offset=local_->day_offset;}
     } else {
-        // A sky alone keeps the water drawn now, water alone the sky; a fixed personal layer drawn now gives its own.
+        // A sky alone keeps the water drawn now, water alone the sky; a fixed personal layer drawn now, or under a
+        // script's sky, gives its own.
         kind=settings.sky ? Kind::sky : Kind::water;
-        const bool own=local_ && active()==&*local_ && local_->fixed();
-        layer.sky=settings.sky ? settings.sky : apply.sky ? apply.sky : own && local_->sky ? local_->sky : shown_.sky ? still(*shown_.sky) : std::make_shared<const Sky>(default_sky());
-        layer.water=settings.water ? settings.water : apply.water ? apply.water : own && local_->water ? local_->water : shown_.water ? still(*shown_.water) : std::make_shared<const Water>(default_water());
+        const bool own=local_ && !edit_ && !local_suppressed_ && local_->fixed();
+        const auto drawn=own_picture();
+        layer.sky=settings.sky ? settings.sky : apply.sky ? apply.sky : own && local_->sky ? local_->sky : drawn.sky ? still(*drawn.sky) : std::make_shared<const Sky>(default_sky());
+        layer.water=settings.water ? settings.water : apply.water ? apply.water : own && local_->water ? local_->water : drawn.water ? still(*drawn.water) : std::make_shared<const Water>(default_water());
     }
     set_local(std::move(layer));
     p.local_asset=std::pair{session::inventory_uuid(apply.asset),kind};

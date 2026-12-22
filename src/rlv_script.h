@@ -5,7 +5,7 @@
 //
 // A line is "<object> @command,command" as an object would say it, or a directive. An object is a UUID or a short name,
 // which stands for an id made from it; "{name}" inside a command is that id, and ids are printed back as names. "#" begins
-// a comment line. Blanks at the end of a command are said as they stand.
+// a comment line. Blanks at the end of a command, or of what is said or heard, stand.
 //   wait <seconds>             lets time pass for the engine and the parts at once, in steps of a tenth of a second
 //   frames <count>             draws that many frames before the next line (--rlv-script)
 //   absent|present|worn <object>    whether it is about from now on, and as an attachment (present unless said)
@@ -31,10 +31,11 @@
 //   offer|request <person>     what becomes of their teleport offer or request
 //   permission <what>[,<what>...] [own]    of a script's request: debit, controls, animate, attach, teleport; "own" is an
 //                              object of the agent's that is not worn
-// The world, for rlv_world.h, which lists them: me, thing, groups, idle, and try <action>, the person's own.
+// The world, for rlv_world.h, which lists them: me, arrived, thing, groups, idle, and try <action>, the person's own.
 // Names and places, for rlv_names.h. The agent is "me".
 //   near <person> <display name>[|<username>]    they are around, or have spoken
-//   region|parcel <name>       the agent is there, or the map has read it
+//   region|parcel <name>       the agent is there
+//   mapped <count> <name>      the map has read that many regions: "<name> 1", "<name> 2"...
 //   called <person>            the name shown for them where they are around, and in a list of people from anywhere
 //   read <text>                a text of an object or the system, as it is shown
 //   hover [hud] <prim> <text>  a text over a prim, as it is shown

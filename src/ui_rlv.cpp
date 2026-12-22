@@ -52,6 +52,7 @@ void Ui::apply_rlv() {
 // A logout, a lost connection or a new login. Not a teleport: what is held stays held.
 void Ui::reset_rlv() {
     if(!rlv_)return;
+    rlv_unseen_.clear();
     rlv_->reset();
     if(rlv_parts_)rlv_parts_->reset();
 }

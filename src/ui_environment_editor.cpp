@@ -494,11 +494,12 @@ void EnvironmentEditor::replace(const std::string& what,std::function<void()> op
 
 void EnvironmentEditor::begin(env::Kind kind,std::string name) {
     auto& s=state();
-    // What is drawn now goes with a fixed sky or water (the old viewer keeps it too); taken before the editor shows.
+    // What is drawn now goes with a fixed sky or water (the old viewer keeps it too); taken before the editor shows. Never a
+    // script's: only what is edited itself may start from that (open_new).
     if(!s.open || !s.other_sky || !s.other_water) {
-        const env::Shown none;const auto& shown=services_.control ? services_.control->shown() : none;
-        s.other_sky=std::make_shared<const env::Sky>(shown.sky ? settled(*shown.sky) : env::default_sky());
-        s.other_water=std::make_shared<const env::Water>(shown.water ? settled(*shown.water) : env::default_water());
+        const auto drawn=services_.control ? services_.control->own_picture() : env::Control::Picture{};
+        s.other_sky=std::make_shared<const env::Sky>(drawn.sky ? settled(*drawn.sky) : env::default_sky());
+        s.other_water=std::make_shared<const env::Water>(drawn.water ? settled(*drawn.water) : env::default_water());
     }
     ++s.generation;drop_color();close_popup();
     s.open=true;s.loaded=false;s.dirty=false;++s.document;
@@ -1366,8 +1367,8 @@ void EnvironmentEditor::import() {
     if(FAILED(dialog->GetResult(&item)) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH,&wide)))return;
     const std::filesystem::path path(wide);CoTaskMemFree(wide);
     auto& s=state();
-    const env::Shown none;const auto& shown=services_.control ? services_.control->shown() : none;
-    const auto water=s.open && s.other_water ? s.other_water : std::make_shared<const env::Water>(shown.water ? settled(*shown.water) : env::default_water());
+    const auto drawn=services_.control ? services_.control->own_picture() : env::Control::Picture{};
+    const auto water=s.open && s.other_water ? s.other_water : std::make_shared<const env::Water>(drawn.water ? settled(*drawn.water) : env::default_water());
     auto imported=read_windlight(path,water);
     if(!imported.settings){status(imported.error,-1);return;}
     const auto settings=*imported.settings;

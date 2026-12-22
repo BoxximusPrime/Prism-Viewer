@@ -7,6 +7,8 @@
   0 say "/me waves (happily)."
 > typing hello
   yes
+> typing
+  yes
 > hear person alice hello
   yes
 > im alice
@@ -23,6 +25,10 @@
   nothing
 > say ((red, please stop))
   0 say "((red, please stop))"
+> say ((red)) 
+  0 say "((red)) "
+> say /0  ((red))
+  0 say " ((red))"
 > say ((red
   nothing
 > say (red)
@@ -53,6 +59,8 @@
   nothing
 > typing hello
   no
+> typing
+  no
 > typing /me nods
   yes
 > typing ((brb))
@@ -78,6 +86,8 @@
   5 shout "hello"
 > say ((red))
   0 say "((red))"
+> say ((red)) 
+  0 say "((red)) "
 > say /me waves at everybody around
   0 say "/me waves at everybody around"
 > say /ao off
@@ -87,6 +97,8 @@
 > say /7 hello
   7 say "hello"
 > typing hello
+  no
+> typing
   no
 > typing /me nods
   yes
@@ -152,6 +164,8 @@
   0 say "hello"
 > whisper hello
   0 whisper "hello"
+> typing
+  yes
 > gag @chatwhisper=n
   gag + chatwhisper
   gag chatwhisper=n -> ok
@@ -227,6 +241,8 @@
 > hear person alice test /me tests
   no
 > hear person alice ((red))
+  yes
+> hear person alice ((red)) 
   yes
 > hear object radio hello
   no

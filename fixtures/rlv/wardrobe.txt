@@ -183,6 +183,63 @@ hud @notify:7;inv_offer=add
 offered no #RLV/~gift
 offered yes letter
 
+print -- one that takes itself off each time it is on
+wear box (chest) = chest
+wait 1
+collar @remattach:chest=n
+wait 1
+remove box (chest)
+wait 6
+remove box (chest)
+wait 6
+remove box (chest)
+wait 6
+remove box (chest)
+wait 100
+ask count remattach
+may wear object box (chest) = chest
+wear box (chest) = chest
+wait 1
+remove box (chest)
+wait 100
+print -- the count ends with the lock
+collar @remattach:chest=y
+wait 1
+collar @remattach:chest=n
+wait 10
+wear box (chest) = chest
+wait 1
+remove box (chest)
+wait 6
+print -- and after a minute on
+wait 61
+remove box (chest)
+wait 6
+remove box (chest)
+wait 6
+remove box (chest)
+wait 6
+remove box (chest)
+wait 100
+collar @clear
+
+print -- a prim that arrives after its root
+wear cuff left (l forearm) = l forearm
+wait 1
+leash @detach=n
+may remove cuff left (l forearm)
+wait 1
+root leash collar
+may remove cuff left (l forearm)
+leash @clear
+absent bell
+bell @detachthis=force
+wait 1
+root bell collar
+wait 1
+wear cuff left (l forearm) = l forearm
+wait 1
+
 print -- switched off
 collar @detach=n
 enabled off

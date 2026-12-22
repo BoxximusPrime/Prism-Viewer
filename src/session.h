@@ -140,6 +140,7 @@ public:
     void set_gate(ActionGate* gate) {gate_=gate;}
     // A restriction arrived: what waits to be sent is asked about again, and what is refused now is dropped.
     void recheck_actions();
+    void set_away(bool away) {away_=away;} // others and scripts see the agent as away, also while the window is minimised
     void set_keep_seat(bool keep) {keep_seat_=keep;} // Stop Animations then leaves the avatar in its seat
     bool may_change(const Uuid& prim) const {return !gate_ || gate_->change(prim);} // for saves made on another thread
     // The limits of the teleport under way changed. Nothing when there is none.
@@ -154,7 +155,8 @@ public:
     bool set_typing(bool typing);
     struct HoverHeight {Uuid avatar{};std::optional<float> height;bool available=false;std::string error;};
     HoverHeight hover_height();
-    bool set_hover_height(float height);
+    // `later`: a script's (RLV), which may come by the hundred. It counts at once and is saved a few seconds after the last.
+    bool set_hover_height(float height,bool later=false);
     std::deque<LocalChat> poll_typing();
     // Sounds the simulators asked to play since the last call, oldest first.
     std::deque<world::Sound> poll_sounds();
@@ -490,7 +492,7 @@ private:
     std::atomic_bool script_commands_ = false;
     rlv::Engine* rlv_ = nullptr; // main thread
     ActionGate* gate_ = nullptr; // main thread
-    std::atomic_bool keep_seat_ = false;
+    std::atomic_bool keep_seat_ = false, away_ = false;
     TeleportLimits teleport_limits_; // of the teleport under way
     std::string ask_teleport(const TeleportDestination&,TeleportLimits&); // why not, or nothing
     std::atomic_bool ground_sitting_ = false, ground_sit_seen_ = false;
@@ -515,6 +517,7 @@ private:
     std::uint32_t landmark_callback_=0;
     std::deque<OutgoingChat> chat_out_;
     std::deque<OutgoingChat> script_replies_out_; // cleared at login and logout only
+    std::atomic_bool script_replies_waiting_ = false; // may hold any: the circuit takes no lock for them while RLV is off
     std::deque<LocalChat> script_commands_in_;
     std::deque<Uuid> animations_out_, animations_start_out_;
     bool stop_all_out_=false;
@@ -580,6 +583,10 @@ private:
     std::uint64_t hover_revision_=0;
     std::chrono::steady_clock::time_point hover_changed_{};
     std::string hover_error_,hover_save_error_;
+    std::optional<float> hover_saved_; // what the preferences hold
+    struct HoverSave { std::string account; float height=0; std::chrono::steady_clock::time_point due{}; };
+    std::optional<HoverSave> hover_save_; // a script's height, still to be saved; main thread
+    void save_hover_height(); // writes it, without the mutex
     void load_hover_height();
     std::string attachment_notice_;
     std::deque<LocalChat> chat_in_;

@@ -140,7 +140,7 @@ bool Ui::profile_event(Rml::Event& event) {
     if(id=="profile-block"){toggle_block(profile_avatar_,profile_name_,[this](bool){render_profile();});return true;}
     if(id=="profile-add-friend"){if(!element->HasAttribute("disabled"))open_friend_request(profile_avatar_,profile_name_);return true;}
     if(id=="profile-message"){open_direct_message(profile_avatar_,profile_name_,true);return true;}
-    if(id=="profile-offer"){text("profile-status",send_teleport_invitation(profile_avatar_,false)?std::string():invitation_error(profile_avatar_,false));return true;}
+    if(id=="profile-offer"){text("profile-status",send_teleport_invitation(profile_avatar_,false)?std::string():invitation_error(profile_avatar_,false,"Teleport offer could not be sent"));return true;}
     if(id=="profile-retry") {if(profile_tab_=="picks" && profile_pick_id_!=session::Uuid{})select_profile_pick(profile_pick_id_);else open_profile(profile_avatar_,profile_name_);return true;}
     if(id=="profile-tab-main" || id=="profile-tab-picks" || id=="profile-tab-life") {
         profile_tab_=id.substr(12);render_profile();

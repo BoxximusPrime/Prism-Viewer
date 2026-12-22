@@ -50,6 +50,7 @@ struct Shown {
     std::optional<float> day_position;   // none for a fixed sky
     std::int32_t day_length=0,day_offset=0; // of the day drawn, 0 when there is none
     std::uint64_t layer=0;               // the revision of the layer drawn, 0 for none
+    bool scripted=false;                 // a script's sky (RLV), or a blend that began from one: not the person's to keep
 };
 std::string_view source_name(Shown::Source); // "Region", "Parcel", "Personal", "Preset", "Editing", "Default", "Object", ""
 
@@ -119,11 +120,16 @@ public:
     bool shown_current() const {return shown_.source!=Shown::Source::none && shown_.layer==(active() ? active()->revision : 0);}
     // What was drawn last, holding still. No sky while plain midday is drawn, no water while Prism's own is.
     Layer drawn() const;
+    // What was drawn last, for what the person makes of it: while a script's sky is in it, what would be drawn without one.
+    // main.cpp tells that (set_beneath), for the person's own layer when there is one.
+    struct Picture { std::optional<Sky> sky; std::optional<Water> water; };
+    Picture own_picture() const;
+    void set_beneath(std::function<Picture(const Layer* own)> beneath) {beneath_=std::move(beneath);}
     // Clearing a layer blends to the one below: a layer still set below takes a new revision with this transition;
     // with none, main.cpp blends to the shared environment over release_transition().
     float release_transition() const {return release_transition_;}
     // Applies a settings item to me: fetches it, then it becomes the local layer. A sky alone keeps the water drawn
-    // now, water alone the sky; a day keeps the shared day's length and offset. False when it can't be asked for.
+    // now, water alone the sky (own_picture); a day keeps the shared day's length and offset. False when it can't be asked for.
     bool apply_local(const Item&);
     bool apply_local_asset(const std::string& asset,Kind kind,std::string name);
     // The last of those whose asset could not be loaded or read; serial grows with each.
@@ -222,6 +228,7 @@ private:
     ApplyFailure apply_failure_;
     std::function<void()> local_listener_,shared_listener_;
     std::function<bool()> parcel_rights_;
+    std::function<Picture(const Layer*)> beneath_;
     // Implementation state (fetch threads, results, the item list cache) lives in the .cpp.
     std::unique_ptr<Pending> pending_;
 };

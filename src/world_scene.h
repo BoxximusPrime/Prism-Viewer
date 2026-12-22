@@ -138,8 +138,11 @@ public:
     std::vector<SelectionKey> local_selections(std::uint64_t region,std::span<const std::uint32_t> locals) const;
     // The ids of the prims of the world linkset a prim belongs to (a seat's, for the scripted camera).
     std::vector<session::Uuid> linkset_prims(SceneId prim) const;
-    // Whether a prim with this id, worn or in the world, is in the scene. No walk of the scene, nor for linkset_root.
+    // Whether a prim with this id, worn or in the world, is in the scene. Walks the scene, unless index_prims was called.
     bool has_prim(const session::Uuid&) const;
+    // From now until the scene is cleared a prim is found by its id without a walk. linkset_root, prim_place and prim_frame
+    // see to it themselves; they are RLV's, so who has it off never pays for the index.
+    void index_prims() const;
     // The root's id of the world linkset (not worn, not a HUD) this prim is part of; null when it is not in the scene.
     session::Uuid linkset_root(const session::Uuid&) const;
     // A prim by its id, worn and on HUDs too, as RLV asks about it (rlv_world.h): its linkset's root, who wears it (null in
@@ -567,8 +570,9 @@ private:
     std::map<std::uint64_t,TerrainRegion> land_;
     std::uint64_t primary_region_=0;
     std::map<SceneId,Entry> objects_, terrain_;
-    std::set<std::pair<session::Uuid,SceneId>> prim_ids_; // the prims in objects_ by id (Entry::commerce.part), kept with it
-    void name_prim(SceneId,session::CommerceTarget& held,const session::CommerceTarget& now);
+    // The prims in objects_ by id (Entry::commerce.part): made when index_prims first asks, kept with objects_ from then on.
+    mutable std::optional<std::set<std::pair<session::Uuid,SceneId>>> prim_ids_;
+    void name_prim(SceneId,const session::Uuid& was,const session::Uuid& now);
     std::map<SceneId,std::uint64_t> terrain_regions_;
     std::vector<const Instance*> instance_refs_;
     std::uint64_t instance_refs_topology_=0;

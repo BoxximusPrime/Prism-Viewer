@@ -81,7 +81,7 @@ void Ui::visit_places() {
     using Place=rlv::Names::Place;
     names.visit(Place::region,region_name_);names.visit(Place::region,agent_region_.name);
     if(session_)names.visit(Place::parcel,session_->parcel_name());
-    if(world_map_.regions.size()<=most_map_names)for(const auto& [handle,region]:world_map_.regions)names.visit(Place::region,region.name);
+    if(world_map_.regions.size()<=most_map_names)for(const auto& [handle,region]:world_map_.regions)names.visit(Place::region,region.name,false);
 }
 
 // Once a frame while RLV is on, after commands have run, and once when it is switched off.
@@ -94,7 +94,7 @@ void Ui::update_rlv_names(std::chrono::steady_clock::time_point now) {
         // Those who have spoken count as having been around.
         if(names.wants_people())for(const auto& line:chat_history_)if(line.chat.source_type==1)meet_person(line.chat.source,line.chat.name);
         rlv_names_shown_=names.revision();rlv_people_next_={};
-        redraw_names();
+        redraw_names(true);
     }
     if(names.wants_places()) {
         if(now>=rlv_places_next_){rlv_places_next_=now+look_around;visit_places();}
@@ -106,7 +106,7 @@ void Ui::update_rlv_names(std::chrono::steady_clock::time_point now) {
     }
     if(rlv_names_shown_!=names.revision() && now>=rlv_names_next_) {
         rlv_names_next_=now+newly_known;rlv_names_shown_=names.revision();
-        if(names.filters())redraw_names();
+        if(names.filters())redraw_names(false);
     }
 }
 
@@ -133,7 +133,7 @@ void Ui::close_rlv_windows() {
     // An editor with changes nobody has saved stays until it is closed: a script must not cost the person their work.
     if(rlv_held(B::viewnote) && !notecard_editor().modified())notecard_editor().close();
     if(rlv_held(B::viewscript) && !script_editor().modified())script_editor().close();
-    if(rlv_held(B::viewtexture) && texture_viewer_.asset){close("texture-viewer");clear_texture_viewer();}
+    if(rlv_held(B::viewtexture) && texture_viewer_.inventory){close("texture-viewer");clear_texture_viewer();}
     if(grey(B::showloc,{"menu-teleport-history","menu-landmark","location-favorite"})) {
         if(teleport_history_.open){teleport_history_.open=false;close("teleport-history");}
         if(landmark_visible_){landmark_visible_=false;apply_settings();}
@@ -141,10 +141,10 @@ void Ui::close_rlv_windows() {
     }
 }
 
-// Everything that shows a name, a place or a text that may hold one, drawn again from what is kept.
-void Ui::redraw_names() {
-    render_chat();render_notifications();
-    if(!script_dialogs_.empty())render_script_dialog();
+// Everything that shows a name, a place or a text that may hold one, drawn again from what is kept. In a crowd this comes
+// every two seconds: what the person has open, types in or has the focus on must live through it.
+void Ui::redraw_names(bool rules) {
+    render_chat();render_notifications();name_script_dialog();
     direct_dirty_=true;
     // Conversations are only added to: the status lines in them ("... is online") are written again here.
     for(auto& [peer,conversation]:direct_messages_)if(conversation.window && !conversation.notices.empty()) {
@@ -152,10 +152,14 @@ void Ui::redraw_names() {
         for(auto* line:lines)if(const int at=line->GetAttribute<int>("data-msg",-1);at>=0 && std::size_t(at)<conversation.messages.size())
             text(line,readable(conversation.messages[std::size_t(at)].second));
     }
-    friends_list_key_.clear();friends_dirty_=true;friends_refresh_={};
-    radar_shown_.clear();radar_mini_shown_.clear();radar_vip_shown_=false;radar_refresh_={};
-    minimap_.shown.clear();minimap_.rendered={};
-    if(!share_items_.empty()){share_shown_.clear();render_share_picker();}
+    // These are made again when a name or a person in them changes. Who else is around changes nothing in the last two.
+    friends_dirty_=true;friends_refresh_={};
+    if(rules) {
+        friends_list_key_.clear();share_shown_.clear();
+        radar_shown_.clear();radar_mini_shown_.clear();radar_vip_shown_=false;radar_refresh_={};
+        minimap_.shown.clear();minimap_.rendered={};
+    }
+    if(!share_items_.empty())render_share_picker();
     if(area_search_.open){set_area_owner(area_search_.owner,area_search_.owner_name);area_search_.owner_shown.clear();}
     if(search_.open){render_search_results();render_search_detail();}
     worn_dirty_=true;
@@ -173,7 +177,10 @@ void Ui::redraw_names() {
         if(person_hidden(profile_avatar_)){profile_visible_=false;apply_settings();}
         else render_profile();
     }
-    if(auto* menu=kept_element("avatar-menu"))menu->SetClass("gone",true);
+    // An open avatar menu stays, unless it is about somebody whose name has just been hidden or shown.
+    if(auto* menu=kept_element("avatar-menu");menu && !menu->IsClassSet("gone"))
+        if(const auto who=session::parse_uuid(menu->GetAttribute<Rml::String>("data-avatar",""));!who || person_hidden(*who,false)!=menu->GetAttribute<bool>("data-stranger",false))
+            menu->SetClass("gone",true);
 }
 
 // The location bar at rest.
