@@ -186,7 +186,7 @@ void WaterRenderer::reflection_sky(nvrhi::ICommandList* commands,nvrhi::IFramebu
     // The sky pass reads the inverse matrix, the eye and the target's size; reflection_done() writes the frame's own values again.
     const auto& size=target->getDesc().colorAttachments[0].texture->getDesc();
     Frame value{};XMStoreFloat4x4(&value.inverse,XMMatrixInverse(nullptr,vp));XMStoreFloat4x4(&value.view_projection,vp);
-    value.eye={eye.x,eye.y,eye.z,height};value.viewport={float(size.width),float(size.height),0,0};
+    value.eye={eye.x,eye.y,eye.z,height};value.viewport={float(size.width),float(size.height),0,0};value.reflection_state.y=1;
     commands->writeBuffer(constants_,&value,sizeof(value));
     commands->setGraphicsState(nvrhi::GraphicsState().setPipeline(reflection_sky_).setFramebuffer(target)
         .setViewport(nvrhi::ViewportState().addViewport(nvrhi::Viewport(float(size.width),float(size.height))).addScissorRect(area))

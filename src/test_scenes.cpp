@@ -81,11 +81,29 @@ std::optional<std::array<std::uint8_t,3>> colour(const session::Uuid& id) {
     if(id[3]!=0xC0 || std::any_of(id.begin()+4,id.end(),[](auto b){return b!=0;}))return std::nullopt;
     return std::array{id[2],id[1],id[0]};
 }
+// A scene's own picture for a texture (the sky's sun, moon, stars and clouds): textures/<id>.tga beside the scenes,
+// 32 bits a pixel, uncompressed, top row first.
+std::shared_ptr<texture::Image> picture(const session::Uuid& id) {
+    constexpr char digits[]="0123456789abcdef";std::string name;
+    for(std::size_t i=0;i<id.size();++i) {if(i==4 || i==6 || i==8 || i==10)name+='-';name+=digits[id[i]>>4];name+=digits[id[i]&15];}
+    std::ifstream file(folder()/"textures"/(name+".tga"),std::ios::binary);if(!file)return {};
+    std::array<std::uint8_t,18> head{};file.read(reinterpret_cast<char*>(head.data()),head.size());
+    const unsigned width=head[12]|head[13]<<8,height=head[14]|head[15]<<8;
+    if(!file || head[0] || head[1] || head[2]!=2 || head[16]!=32 || !(head[17]&32) || !width || !height || width>1024 || height>1024 ||
+       width%4 || height%4)return {};
+    auto image=std::make_shared<texture::Image>();image->width=width;image->height=height;image->rgba.resize(std::size_t(width)*height*4);
+    file.read(reinterpret_cast<char*>(image->rgba.data()),std::streamsize(image->rgba.size()));if(!file)return {};
+    for(std::size_t i=0;i<image->rgba.size();i+=4) {std::swap(image->rgba[i],image->rgba[i+2]);if(image->rgba[i+3]!=255)image->opaque=false;}
+    return image;
+}
 streaming::Sources sources() {
     streaming::Sources source;
     source.texture_lookup=[](const session::Uuid& id,std::stop_token) {
         const auto rgb=colour(id);
-        if(!rgb)return texture::Asset{texture::State::unavailable};
+        if(!rgb) {
+            if(auto stored=picture(id))return texture::Asset{texture::State::ready,std::move(stored)};
+            return texture::Asset{texture::State::unavailable};
+        }
         auto image=std::make_shared<texture::Image>();
         image->width=image->height=8;image->rgba.resize(8*8*4);
         for(std::size_t i=0;i<image->rgba.size();i+=4) {

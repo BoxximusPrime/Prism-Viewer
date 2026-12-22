@@ -91,6 +91,15 @@ float physical_glow_phase(float c,float g)
     float2 core=physical_look_b().xy;
     return (1-core.x)*physical_mie_phase(c,g)+core.x*physical_mie_phase(c,core.y);
 }
+float physical_halo() {return physical_look_a().w*min(8*atmosphereLight.w,2);}
+// The sun's light and the moon's at the summary pass's gains (physical_sky.hlsl): [5].rgb both gains together, and in
+// the w of [1] to [3] the sun's share of them per channel, all of it while the sun is up.
+float3 physical_sun_share() {return float3(physicalSummary[1].w,physicalSummary[2].w,physicalSummary[3].w);}
+float3 physical_sky_light(float3 sun,float3 moon)
+{
+    float3 share=physical_sun_share();
+    return (sun*share+moon*(1-share))*physicalSummary[5].rgb;
+}
 // The highlight curve: the physical sky near a low sun is many times brighter than far from it, and under a
 // classic sky's fixed exposure all of that would clip to a flat white disc. Luminance, in units of the
 // display's white, passes unchanged up to the start and above it grows only logarithmically,
@@ -113,12 +122,13 @@ float3 physical_highlight(float3 color,float white)
 // The physical sky toward `view` before its gains, each times its source: `sun` the sun's Rayleigh single and
 // multiple scattering, `moon` everything the moon gives, its haze with the glow's lobe toward `view`, `glow` the
 // sun's haze single scattering with the glow's phase, which depends only on the angle to the sun and is sharp
-// near it.
+// near it. The moon's haze takes the Glow setting and the sky's moon_brightness (one half counts in full), as the
+// sun's glow takes its gain: at the sky's gain alone its lobe made the halo brighter than the moon in it.
 void physical_sky_parts_at(float2 uv,float3 view,out float3 sun,out float3 moon,out float3 glow)
 {
     sun=(physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,0),0).rgb+physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,3),0).rgb)*physicalSunSource.rgb;
     moon=(physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,2),0).rgb+physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,5),0).rgb+
-          physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,4),0).rgb*physical_mie_phase(dot(view,physicalMoon.xyz),physicalSun.w))*physicalMoonSource.rgb;
+          physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,4),0).rgb*(physical_mie_phase(dot(view,physicalMoon.xyz),physicalSun.w)*physical_halo()))*physicalMoonSource.rgb;
     glow=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,1),0).rgb*physical_glow_phase(dot(view,physicalSun.xyz),physicalSun.w)*physicalSunSource.rgb;
 }
 void physical_sky_parts(float3 view,out float3 sun,out float3 moon,out float3 glow) {physical_sky_parts_at(physical_view_uv(view,physicalMoon.w),view,sun,moon,glow);}
@@ -128,12 +138,12 @@ void physical_sky_parts_from(float3 table,float3 view,out float3 sun,out float3 
 {
     physical_sky_parts_at(physical_view_uv(table,physicalMoon.w),view,sun,moon,glow);
 }
-// The physical sky at given gains: the sky's per channel, the glow's a single number so it keeps its physical
-// colour; then the highlight curve, against `white`, the level that shows as white.
-float3 physical_sky_at(float3 view,float3 gainSky,float gainGlow,float white)
+// The physical sky at given gains: the sun's and the moon's per channel, the glow's a single number so it keeps its
+// physical colour; then the highlight curve, against `white`, the level that shows as white.
+float3 physical_sky_at(float3 view,float3 gainSun,float3 gainMoon,float gainGlow,float white)
 {
     float3 sun,moon,glow;physical_sky_parts(view,sun,moon,glow);
-    return physical_highlight((sun+moon)*gainSky+glow*gainGlow,white);
+    return physical_highlight(sun*gainSun+moon*gainMoon+glow*gainGlow,white);
 }
 // The level that shows as white, which the summary pass finds from the exposure in force (physical_sky.hlsl).
 #ifndef PHYSICAL_LOOK_CONSTANTS
@@ -152,7 +162,7 @@ float3 physical_glow_core(float3 view) {return physical_glow_core_from(view,view
 float3 physical_sky_surface(float3 table,float3 view)
 {
     float3 sun,moon,glow;physical_sky_parts_from(table,view,sun,moon,glow);
-    return physical_highlight((sun+moon)*physicalSummary[5].rgb+max(glow-physical_glow_core_from(table,view),0)*physicalSummary[0].z,physical_white());
+    return physical_highlight(physical_sky_light(sun,moon)+max(glow-physical_glow_core_from(table,view),0)*physicalSummary[0].z,physical_white());
 }
 // The part of physical_sky_surface(table, view) that the body casting the shadows scattered once: the sun while
 // it is up (physical_sky_sunlit without the core), the moon after it sets (scene_lighting.cpp, light_direction);
@@ -163,21 +173,22 @@ float3 physical_sky_surface_lit(float3 table,float3 view)
     float3 lit;
     [branch] if(physicalSun.y<0 && physicalMoon.y>=0) {
         float3 rayleigh=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,2),0).rgb;
-        float3 haze=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,4),0).rgb*physical_mie_phase(dot(view,physicalMoon.xyz),physicalSun.w);
-        lit=(rayleigh+haze)*physicalSummary[5].rgb*physicalMoonSource.rgb;
+        float3 haze=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,4),0).rgb*(physical_mie_phase(dot(view,physicalMoon.xyz),physicalSun.w)*physical_halo());
+        lit=physical_sky_light(0,(rayleigh+haze)*physicalMoonSource.rgb);
     } else {
         float3 rayleigh=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,0),0).rgb;
         float3 haze=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,1),0).rgb*(1-physical_look_b().x)*physical_mie_phase(dot(view,physicalSun.xyz),physicalSun.w);
-        lit=(rayleigh*physicalSummary[5].rgb+haze*physicalSummary[0].z)*physicalSunSource.rgb;
+        lit=physical_sky_light(rayleigh*physicalSunSource.rgb,0)+haze*physicalSummary[0].z*physicalSunSource.rgb;
     }
     float3 sun,moon,glow;physical_sky_parts_from(table,view,sun,moon,glow);
-    float l=dot((sun+moon)*physicalSummary[5].rgb+max(glow-physical_glow_core_from(table,view),0)*physicalSummary[0].z,float3(.2126,.7152,.0722))/physical_white();
+    float l=dot(physical_sky_light(sun,moon)+max(glow-physical_glow_core_from(table,view),0)*physicalSummary[0].z,float3(.2126,.7152,.0722))/physical_white();
     return l>physical_look_a().x ? lit*physical_highlight_level(l)/l : lit;
 }
-// The physical sky at the summary pass's gains (physicalSummary: [5].rgb the sky's per channel, [0].z the glow's).
+// The physical sky at the summary pass's gains (physical_sky_light, and [0].z the glow's).
 float3 physical_sky(float3 view)
 {
-    return physical_sky_at(view,physicalSummary[5].rgb,physicalSummary[0].z,physical_white());
+    float3 sun,moon,glow;physical_sky_parts(view,sun,moon,glow);
+    return physical_highlight(physical_sky_light(sun,moon)+glow*physicalSummary[0].z,physical_white());
 }
 // The part of physical_sky(view) that is sunlight scattered once on its way to the eye: what air in the
 // sun's shadow does not send. Compressed as physical_sky compresses the whole.
@@ -186,9 +197,9 @@ float3 physical_sky_sunlit(float3 view)
     float2 uv=physical_view_uv(view,physicalMoon.w);
     float3 rayleigh=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,0),0).rgb;
     float3 haze=physicalSkyView.SampleLevel(PHYSICAL_SAMPLER,float3(uv,1),0).rgb*physical_glow_phase(dot(view,physicalSun.xyz),physicalSun.w);
-    float3 sunlit=(rayleigh*physicalSummary[5].rgb+haze*physicalSummary[0].z)*physicalSunSource.rgb;
+    float3 sunlit=physical_sky_light(rayleigh*physicalSunSource.rgb,0)+haze*physicalSummary[0].z*physicalSunSource.rgb;
     float3 sun,moon,glow;physical_sky_parts(view,sun,moon,glow);
-    float l=dot((sun+moon)*physicalSummary[5].rgb+glow*physicalSummary[0].z,float3(.2126,.7152,.0722))/physical_white();
+    float l=dot(physical_sky_light(sun,moon)+glow*physicalSummary[0].z,float3(.2126,.7152,.0722))/physical_white();
     return l>physical_look_a().x ? sunlit*physical_highlight_level(l)/l : sunlit;
 }
 #endif

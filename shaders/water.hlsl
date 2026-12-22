@@ -6,7 +6,7 @@ cbuffer WaterFrame : register(b0,space8) {
     float4 waterOptics; // clarity, roughness, reflections, refraction
     float4 waterEffects; // foam, caustics, nearby reflections, glitter
     row_major float4x4 waterReflectionVP; // world to the planar reflection's clip space
-    float4 waterReflectionState; // x: 1 when there is a planar reflection
+    float4 waterReflectionState; // x: 1 when there is a planar reflection; y: 1 while its own sky is drawn, with the clouds
     float4 waterWake;     // the wakes' square: x and z of its corner, 1 / its side in metres, metres a texel
     float4 waterWakeLook; // their strength, their foam, 1 while there are any
     // A region's own water (src/water_settings.h, WaterLook): Second Life's Fresnel scale and offset, how much more the
@@ -40,6 +40,8 @@ float3 background(float3 ray) {
 float4 sky_ps(float4 p:SV_Position):SV_Target {
     // Alpha in the scene target is glow (scene.hlsl surface_glow); the sky has none.
     float3 ray=normalize(unproject(p.xy/waterViewport.xy,.999)-waterEye.xyz),c=background(ray);
+    // The main view's clouds are laid over it later (clouds.hlsl); the planar reflection has only this.
+    [branch] if(waterReflectionState.y*cloudReflection.y>0)c=reflect_clouds(c,ray,0,cloudReflection.y);
     // The sky already holds Second Life's haze; volumetric fog's extra mist lies in front of it.
     float2 volume;float3 mist;
     if(fog_sample(ray*(2*fogFlags.z),2*fogFlags.z,volume,mist))c=c*volume.y+mist;
@@ -47,7 +49,14 @@ float4 sky_ps(float4 p:SV_Position):SV_Target {
 }
 // The sky seen in `ray` just below the horizon, with the mist sky_ps adds: what far water fades into.
 float3 water_horizon(float3 ray) {
-    float3 sky=sky_radiance(ray);float2 volume;float3 mist;
+    // Second Life's sky turns to 32 km of full haze .65 degrees below level however thin its air (atmosphere.hlsli,
+    // rel.y<0), a bright line on the sea under a sky with almost none: there far water takes the sky at level instead,
+    // the one it meets. Unchanged from a max_y times density_multiplier of .04 up, where the horizon is all haze anyway;
+    // cubed, so that under thin air the sea seen from high up, whose far part lies well below level, keeps clear of it too.
+    float3 view=ray;if(atmosphere_on() && ray.y<0) {float air=saturate(25*atmosphereBlueDensity.w*atmosphereHaze.y);view.y*=air*air*air;view=normalize(view);}
+    float3 sky=sky_radiance(view);float2 volume;float3 mist;
+    // The clouds as far above level as it lies below, which are the sky itself at the horizon.
+    [branch] if(cloudReflection.y>0)sky=reflect_clouds(sky,float3(ray.x,abs(ray.y),ray.z),0,cloudReflection.y);
     if(fog_sample(ray*(2*fogFlags.z),2*fogFlags.z,volume,mist))sky=sky*volume.y+mist;
     return sky;
 }
@@ -104,8 +113,13 @@ float mirror_share() {return 1-smoothstep(.5,.8,waterOptics.y);}
 // The water's absorption and its own light (scene.hlsl water_*), as the surface sees them from above.
 float3 absorption(float distance) {return water_absorption(distance);}
 float3 scatter_light(float3 ray) {return water_inscatter(ray,0);}
-float4 local_reflection(float3 origin,float3 ray) {
-    if(waterEffects.z==0 || waterOptics.z==0 || ray.y<.01)return 0;
+// Where the trace below reads the scene. From under the water it is the middle of a pixel: the scene's copy still holds the
+// bare sky where nothing stands, and what is above the surface without the water before it; blended into a mirrored
+// thing's edge or foot, they drew pale lines.
+float2 traced(float2 uv,float side) {return side>0 ? uv : (floor(uv*waterViewport.xy)+.5)/waterViewport.xy;}
+// `side`: 1 from above the water, -1 from below it, where the ray goes down and meets what stands under the surface.
+float4 local_reflection(float3 origin,float3 ray,float side) {
+    if(waterEffects.z==0 || waterOptics.z==0 || ray.y*side<.01)return 0;
     float previous=0,previousGap=-1;
     [loop]for(uint i=0;i<32;++i) {
         float travel=.08+i*.14+i*i*.035;
@@ -114,17 +128,21 @@ float4 local_reflection(float3 origin,float3 ray) {
         if(clipPos.w<=0)break;
         float2 uv=clipPos.xy/clipPos.w*float2(.5,-.5)+.5;
         if(any(uv<=.001)||any(uv>=.999))break;
+        uv=traced(uv,side);
         float depth=waterDepth.SampleLevel(waterClamp,uv,0);
         float3 scenePoint=unproject(uv,depth);
         float gap=length(q-waterEye.xyz)-length(scenePoint-waterEye.xyz);
-        if(depth<.999999 && scenePoint.y>=waterEye.w-.03 && gap>=0 && previousGap<0 && gap<max(.15,(travel-previous)*2)) {
+        if(depth<.999999 && (side>0 ? scenePoint.y>=waterEye.w-.03 : scenePoint.y<waterEye.w-.005) && gap>=0 && previousGap<0 && gap<max(.15,(travel-previous)*2)) {
             float lo=previous,hi=travel;
             [unroll]for(uint j=0;j<5;++j) {
                 float mid=(lo+hi)*.5;float3 r=origin+ray*mid;
-                float4 c=mul(float4(r,1),waterVP);float2 v=c.xy/c.w*float2(.5,-.5)+.5;
-                if(length(r-waterEye.xyz)>length(receiver(v)-waterEye.xyz))hi=mid;else lo=mid;
+                float4 c=mul(float4(r,1),waterVP);float3 met=receiver(traced(c.xy/c.w*float2(.5,-.5)+.5,side));
+                if(length(r-waterEye.xyz)>length(met-waterEye.xyz) && (side>0 || met.y<waterEye.w-.005))hi=mid;else lo=mid;
             }
-            float4 c=mul(float4(origin+ray*((lo+hi)*.5),1),waterVP);uv=c.xy/c.w*float2(.5,-.5)+.5;
+            float4 c=mul(float4(origin+ray*(side>0 ? (lo+hi)*.5 : hi),1),waterVP);
+            // `hi` lies behind what was met, so from under the water its pixel holds that thing alone, up to the waterline,
+            // where its image joins it.
+            uv=traced(c.xy/c.w*float2(.5,-.5)+.5,side);
             float edge=min(min(uv.x,uv.y),min(1-uv.x,1-uv.y));
             return float4(waterScene.SampleLevel(waterClamp,uv,0).rgb,smoothstep(0,.08,edge)*(1-smoothstep(25,40,travel)));
         }
@@ -135,16 +153,27 @@ float4 local_reflection(float3 origin,float3 ray) {
 // How much of the sun's glint at `p` arrives. A pixel of the glint is many small facets, each reflecting the
 // sun from a slightly different direction within `spread` radians of it, so what hides it is averaged over that
 // cone: four rays around the sun's direction and four taps of the sun's shadow maps around the point, turned
-// per pixel (temporal antialiasing smooths the rest). The shadow maps end at 64 m (shadows.hlsli), so each ray
-// is also tested against the region's terrain heights (softly, any distance within the region) and the
+// per pixel (temporal antialiasing smooths the rest). The shadow maps end at a distance (shadows.hlsli), so each
+// ray is also tested against the region's terrain heights (softly, any distance within the region) and the
 // frame's depth (what the eye sees between the water and the sun, with some thickness behind it).
 float glint_visibility(float3 p,float spread,float2 pixel) {
     float3 s=sunDirection.xyz,r=normalize(cross(s,float3(0,1,0))),u=cross(r,s);
-    float turn=6.2831853*frac(52.9829189*frac(dot(pixel,float2(.06711056,.00583715))));
+    float turn=6.2831853*frac(52.9829189*frac(dot(pixel,float2(.06711056,.00583715)))+.61803399*shadowSoft.z); // moved on each frame, as shadow_noise is
     float rays=0,shadow=0;
+    // Under a low light ahead the maps close around the eye take far water too, which lies inside them as the light sees
+    // it, but they hold casters only some 200 m toward the light (src/shadows.h caster_extension): a hill past that left
+    // the glint in its own shadow. Far water also asks the widest ring in use, which holds them twice as far; a texel and
+    // a half higher, since under a low sun the bed that far below the surface lies in the same texel and shaded the shallows.
+    float3 from=p-shadowCamera.xyz;float beyond=shadowFlags.y!=0 ? saturate(length(from)/32-1) : 0;uint ring=shadowLayers.z<31 ? shadowLayers.z : shadowLayers.y;
+    [loop]for(uint j=0;j<4;++j) {
+        float a=turn+j*2.39996323,radius=.75*sqrt((j+.5)/4);float3 at=from+float3(cos(a),0,sin(a))*radius;
+        float seen=sun_visibility(at,float3(0,1,0));
+        [branch] if(beyond>0 && seen>0)seen=min(seen,lerp(1,cascade_visibility(ring,at+float3(0,1.5*shadowDepthExtent[ring].w,0),float3(0,1,0)),beyond));
+        shadow+=seen;
+    }
+    if(shadow<=0)return 0;
     [loop]for(uint k=0;k<4;++k) {
         float a=turn+k*2.39996323,radius=sqrt((k+.5)/4);float2 cs=float2(cos(a),sin(a))*radius;
-        shadow+=sun_visibility(p-shadowCamera.xyz+float3(cs.x,0,cs.y)*.75,float3(0,1,0));
         float3 d=normalize(s+(r*cs.x+u*cs.y)*spread);float lit=1;
         [loop]for(uint i=1;i<=16 && lit>0;++i) {
             float travel=i*i*2.;float3 q=p+d*travel;
@@ -167,10 +196,20 @@ float glint_visibility(float3 p,float spread,float2 pixel) {
 // much of it there is: none past the picture's edges, where the caller's own reflection stands in.
 float4 planar_reflection(float3 p,float3 ray,float3 n,float t) {
     if(waterReflectionState.x==0)return 0;
-    float3 tilt=reflect(ray,n)-reflect(ray,float3(0,1,0));
-    float4 c=mul(float4(p+tilt*min(8,.5+t*.15),1),waterReflectionVP);
+    float3 q=p+(reflect(ray,n)-reflect(ray,float3(0,1,0)))*min(8,.5+t*.15);
+    // That place can lie past the waterline of something standing in the water, where the picture holds nothing of it
+    // (what is under the surface is cut off, waterClip) and the sky showed between the thing and its image. Where the main
+    // view has something above the water there, farther off than this point, the point's own place stands in.
+    float4 m=mul(float4(q.x,2*waterEye.w-q.y,q.z,1),waterVP);float2 at=saturate(m.xy/max(m.w,.001)*float2(.5,-.5)+.5);
+    float depth=waterDepth.Load(int3(int2(at*waterViewport.xy),0));float3 seen=unproject(at,depth);
+    if(depth<.999999 && seen.y>waterEye.w && dot(seen.xz-p.xz,ray.xz)>0)q=p;
+    float4 c=mul(float4(q,1),waterReflectionVP);
     if(c.w<=0)return 0;
-    float2 uv=c.xy/c.w*float2(.5,-.5)+.5;
+    // The picture is cut at the waterline at the middles of its pixels, so a filtered read there mixes in the sky: it is
+    // read one of its pixels farther into the image, the way what stands there goes up.
+    float2 size;waterReflection.GetDimensions(size.x,size.y);
+    float2 up=(waterReflectionVP[1].xy*c.w-c.xy*waterReflectionVP[1].w)*float2(size.x,-size.y);
+    float2 uv=c.xy/c.w*float2(.5,-.5)+.5+up/max(length(up),1e-6)/size;
     float edge=min(min(uv.x,uv.y),min(1-uv.x,1-uv.y));
     if(edge<=0)return 0;
     float4 picture=waterReflection.SampleLevel(waterClamp,uv,0);
@@ -209,7 +248,12 @@ void water_showing(float4 pixel:SV_Position) {
 struct WaterOutput {float4 color:SV_Target0;float depth:SV_Depth;};
 WaterOutput water_ps(float4 pixel:SV_Position) {
     float2 uv=pixel.xy/waterViewport.xy;
-    float3 ray=normalize(unproject(uv,.999)-waterEye.xyz);
+    // The view ray from the matrix's own columns, which hold no position. Through the inverse it is up to some ten-thousandths
+    // of a radian off, more the further the eye is from the region's corner: centimetres of depth at a few hundred metres.
+    float3 forward=waterVP._m03_m13_m23,across=waterVP._m00_m10_m20,up=waterVP._m01_m11_m21;
+    float2 shift=float2(dot(across,forward),dot(up,forward)),place=uv*float2(2,-2)+float2(-1,1)-shift;
+    across-=shift.x*forward;up-=shift.y*forward;
+    float3 ray=normalize(forward+across*(place.x/dot(across,across))+up*(place.y/dot(up,up)));
     float t=(waterEye.w-waterEye.y)/(abs(ray.y)>1e-6 ? ray.y:1e-6);
     float sceneDepth=waterDepth.Load(int3(int2(pixel.xy),0));
     bool underwater=waterEye.y<waterEye.w;
@@ -223,8 +267,15 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     float3 p=waterEye.xyz+ray*t;
     float4 projected=mul(float4(p,1),waterVP);
     float surfaceDepth=min(projected.z/projected.w,.9999999);
-    if(surfaceDepth>sceneDepth)discard;
+    // The two depths come through different matrices and differ by a few of a float's last steps, centimetres at a few
+    // hundred metres, so ground just under the water, which has no haze of its own (scene.hlsl surface_haze), could stand
+    // in front of it: in fog it drew a dark dotted line around every coast. Within six steps the ground is brought up to
+    // the light of the air before it, the least any hazed surface shows; ground already hazed is left as it is.
+    if(surfaceDepth-(underwater ? 0 : 3.6e-7)>sceneDepth)discard;
     float footprint=max(length(ddx(p.xz)),length(ddy(p.xz))); // before the early exit, while the whole quad runs
+    if(surfaceDepth>sceneDepth) {
+        WaterOutput edge;edge.color=float4(safe_hdr(max(waterScene.SampleLevel(waterClamp,uv,0).rgb,atmosphere_haze(0,ray*t))),1);edge.depth=sceneDepth;return edge;
+    }
     // Past twice the draw distance the water has become the sky (below); nothing else is needed.
     float far=smoothstep(waterViewport.w*.6,waterViewport.w*2,t);
     if(!underwater && far>=1) {WaterOutput sky;sky.color=float4(safe_hdr(water_horizon(ray)),1);sky.depth=surfaceDepth;return sky;}
@@ -242,14 +293,18 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     float3 distorted=p+(ray+bend*(.7*waterOptics.w))*min(thickness,8);
     float4 refractedClip=mul(float4(distorted,1),waterVP);
     float2 refractedUV=refractedClip.xy/max(refractedClip.w,.001)*float2(.5,-.5)+.5;
-    // Retreat the lookup at silhouettes; blending two scene images creates ghosting.
+    // Retreat the lookup at silhouettes; blending two scene images creates ghosting. The nearest of the four texels the
+    // colour is blended from is the one tested: their blended depth lies between a post and the ground behind it, under
+    // the water, and let the post's colour through in specks beside it. Nor is what stands before the surface behind it.
+    bool valid=false;
     [unroll]for(uint j=0;j<5;++j) {
-        float3 candidate=receiver(saturate(refractedUV));
-        bool valid=all(refractedUV>.002)&&all(refractedUV<.998)&&(!underwater ? candidate.y<waterEye.w-.005:true);
+        float4 texels=waterDepth.Gather(waterClamp,refractedUV);
+        float3 candidate=unproject(refractedUV,min(min(texels.x,texels.y),min(texels.z,texels.w)));
+        valid=all(refractedUV>.002)&&all(refractedUV<.998)&&dot(candidate-p,ray)>0&&(underwater || candidate.y<waterEye.w-.005);
         if(valid)break;
         refractedUV=lerp(uv,refractedUV,.5);
     }
-    if(any(refractedUV<0)||any(refractedUV>1)||(!underwater && receiver(saturate(refractedUV)).y>=waterEye.w))refractedUV=uv;
+    if(!valid)refractedUV=uv;
     float3 behind=receiver(refractedUV);
     thickness=sceneDepth>=.999999 ? 80:max(0,length(behind-p));
     // From below, the water between the eye and the surface is water_fog's, over the whole colour (below).
@@ -265,13 +320,15 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     // Where the planar reflection covers the pixel, the probes and the nearby reflections are not needed.
     float4 planar=underwater ? 0 : planar_reflection(p,ray,mirror,t);
     planar.a*=mirror_share();
-    float3 radiance=0;
+    float3 radiance=0;float4 ssr=0;
+    // Inside the window from below the surface mirrors a few hundredths at most: nothing is traced there.
+    [branch] if(planar.a<1 && (!underwater || dot(n,v)<.75))ssr=local_reflection(p+n*.015,reflectedRay,underwater ? -1 : 1);
+    ssr.a*=mirror_share();
     if(!underwater && planar.a<1) {
         float3 ambient=diffuse_sky(n);
-        radiance=filtered_sky(reflectedRay,waterOptics.y);
-        probe_lighting(p,n,reflectedRay,waterOptics.y,ambient,radiance);
-        float4 ssr=local_reflection(p+n*.015,reflectedRay);
-        radiance=lerp(radiance,ssr.rgb,ssr.a*mirror_share());
+        radiance=surroundings(p,n,reflectedRay,waterOptics.y,ambient,cloudReflection.y);
+        // What the trace above found near by covers them.
+        radiance=lerp(radiance,ssr.rgb,ssr.a);
     }
     radiance=lerp(radiance,planar.rgb,planar.a);
     float nv=saturate(dot(n,v));float fresnel=(.02037+.97963*pow(1-nv,5))*waterOptics.z;
@@ -279,10 +336,12 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     if(waterTurn.z==1)fresnel=saturate(fresnel+(sl_fresnel(nv,waterRegion.xy)-sl_fresnel(nv,float2(.3999,.5)))*waterOptics.z);
     if(underwater) {
         // From below the sky shows only through a window overhead: past the critical angle the surface mirrors
-        // the water under it whole. The reflectance is taken on the air's side of the surface.
+        // the water under it whole. The reflectance is taken on the air's side of the surface. Deep water in that mirror
+        // is as dark as it is at the end of the stretch the eye gathers light from (water_fog), so the steeper a wave
+        // sends the look down, the darker: that shows the waves, and sets the window off.
         float3 above=refract(ray,n,1.333);
         fresnel=dot(above,above)<1e-6 ? 1 : .02037+.97963*pow(1-saturate(dot(above,-n)),5);
-        radiance=water_inscatter(reflectedRay,(max(0,waterEye.w-waterEye.y)+2)*water_under());
+        radiance=water_inscatter(reflectedRay,max(0,-reflectedRay.y)/(water_absorption_rate().g*waterLight.z*waterSight));
     }
     float3 h=normalize(v+sunDirection.xyz);
     // Wave slopes the pixel cannot show (waves()) still tilt facets toward the sun. Their variance widens the
@@ -295,7 +354,16 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     float k=rough*rough*.5;
     float geometry=nv/(nv*(1-k)+k)*nl/(nl*(1-k)+k);
     float fh=.02037+.97963*pow(1-saturate(dot(v,h)),5);
-    float3 glint=waterOptics.z*sunColor.rgb*3.14159265*distribution*geometry*fh/max(4*nv,.001);
+    // Unlimited, smooth water's lobe reached hundreds of times the sunlight (1200 under a low sun), and its bloom washed
+    // over whatever stood in front. It eases toward Second Life's own limit, ten times the light (waterF.glsl). The moon
+    // lights surfaces with far more than its disc shows, so its glint takes the share of that light its glow in the
+    // sky's haze does, doubled (atmosphereLight.w: a quarter of moon_brightness; the sun's is whole).
+    float lobe=3.14159265*distribution*geometry*fh/max(4*nv,.001)*(atmosphere_on() ? min(2*atmosphereLight.w,1) : 1);
+    float3 glint=waterOptics.z*sunColor.rgb*(lobe/(1+.1*lobe));
+    // The water becomes the sky at a fixed distance (below), over two or three rows of pixels at the horizon from near
+    // the surface, where a real sea runs on for kilometres into the haze. The glint, far brighter than white, held out
+    // to the end of that and stopped in a cut: it goes sooner, with the distance and over the last degree before the edge.
+    glint*=(1-far)*smoothstep(0,.015,-ray.y-(waterEye.y-waterEye.w)/(waterViewport.w*2));
     [branch] if(dot(glint,1)>1e-3)glint*=glint_visibility(p,clamp(sqrt(a2)*.5,.005,.1),pixel.xy);
     float noise=.5+.25*sin(p.x*3.7+p.z*2.1)+.25*sin(p.z*5.3-p.x*1.3);
     float surge=.5+.5*sin(shore*7-waterViewport.z*1.6+sin(p.x*.4+p.z*.6));
@@ -312,7 +380,8 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     float foam=saturate((max(shoreFoam,contact)+whitecap*.5)*waterEffects.x+wakeFoam);
     float3 color=transmitted*(1-fresnel)+radiance*fresnel+glint;
     color=lerp(color,(diffuse_sky(float3(0,1,0))+sunColor.rgb*sun_visibility(p-shadowCamera.xyz,float3(0,1,0)))*.65,foam*.85);
-    if(underwater)color=water_fog(color,waterEye.xyz,ray*t);
+    // What the underside mirrors of the scene is hazed already, by about as much water as the mirrored way holds.
+    if(underwater)color=lerp(water_fog(color,waterEye.xyz,ray*t),ssr.rgb,ssr.a*fresnel*(1-foam*.85));
     // A Second Life sky's haze toward the eye, as on other surfaces; not from below the surface. Far off,
     // the water becomes the sky, so that the two meet at the horizon without an edge.
     else color=lerp(atmosphere_haze(color,ray*t),water_horizon(ray),far);

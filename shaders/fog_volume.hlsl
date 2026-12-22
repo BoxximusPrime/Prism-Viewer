@@ -88,6 +88,10 @@ void build(uint3 id : SV_DispatchThreadID)
     float2 ndc=(float2(id.xy)+.5)/float2(fogSize.xy)*float2(2,-2)+float2(-1,1);
     float4 h=mul(float4(ndc,.5,1),fogInverseClip);
     float3 dir=normalize(h.xyz/h.w);
+    // One tile across and one down from there: the shadow samples below spread that far around it, as wide as the volume's
+    // own blending between tiles. All on the ray through the middle, they drew the edge of a hill's shadow in the haze in steps a tile high.
+    float4 hx=mul(float4(ndc+float2(2./fogSize.x,0),.5,1),fogInverseClip),hy=mul(float4(ndc-float2(0,2./fogSize.y),.5,1),fogInverseClip);
+    float3 across=normalize(hx.xyz/hx.w)-dir,down=normalize(hy.xyz/hy.w)-dir;
     [branch] if(fogWater.w!=0) {
         water_column(id.xy,dir,frac(52.9829189*frac(dot(float2(id.xy)+5.588238*fogMist.y,float2(.06711056,.00583715)))));
         return;
@@ -114,7 +118,8 @@ void build(uint3 id : SV_DispatchThreadID)
         float farHaze=1-exp(-sigma*(physical ? far : atmosphere_path(dir,far)));
         float lit=0;float3 mist=0;
         for(uint j=0;j<samples;++j) {
-            float visible=sun_visibility(fogEye.xyz+dir*(near+span*(j+noise)/samples),0);
+            float2 spread=frac((k*samples+j)*float2(.7548776662,.5698402910))*2-1; // R2 sequence (Roberts 2018)
+            float visible=sun_visibility(fogEye.xyz+(dir+across*spread.x+down*spread.y)*(near+span*(j+noise)/samples),0);
             lit+=visible;
             // Air in the sun's shadow is usually also out of some of the sky's light (under a roof, among
             // trees); the shadow maps cannot tell how much, so half the ambient goes with the sunlight.

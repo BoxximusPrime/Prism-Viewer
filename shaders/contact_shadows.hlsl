@@ -69,7 +69,12 @@ float march(float3 origin,float3 toward,float metres,float pixelSize,float range
     float3 end=origin+toward*metres;
     float2 across=(end.xy/max(end.z,.01)-origin.xy/origin.z)/viewScale*size;
     uint count=uint(clamp(ceil(max(length(across),1.5*abs(end.z-origin.z)/range)),4.,float(steps)));
-    float shadow=0;
+    // Where the march steps over pixels (close to the eye: 48 samples cross 200 of them from 0.8 m at 640 by 360),
+    // one sample alone behind something is the corner of the thickness it is taken to have, met on some frames' noise
+    // and not on others: a comb of false shadow beside the true one. There a sample counts in full only if the one
+    // before was behind it too, and alone up to half the thickness behind it, less from there on: something thin is met by
+    // one sample as well, and with a smaller share the shadows of rods a few millimetres across broke up into grain.
+    float skips=length(across)/float(steps),shadow=0,before=0;
     for(uint i=0;i<count;++i) {
         // Closer together near the surface, where what casts the finest shadows is.
         float part=(i+noise)/count;
@@ -81,7 +86,10 @@ float march(float3 origin,float3 toward,float metres,float pixelSize,float range
         // Behind what is seen there, but not so far that it may as well pass behind it untouched.
         float hit=saturate(behind/pixelSize)*saturate((range-behind)/(.25*range));
         // Fades out towards the end of the march, so the shadow has no hard far edge.
-        shadow=max(shadow,hit*saturate(4*(1-part)));
+        // By the step at this sample, not the march's average: the first are a third as far apart, and there what stands
+        // close on the surface is met more than once. Nothing changes where the average is a pixel or less.
+        float lone=max(before,saturate(2-2*behind/range)),skipped=saturate(skips*min(1,.3+1.4*part)-1);
+        shadow=max(shadow,min(hit,lerp(1,lone,skipped))*saturate(4*(1-part)));before=hit;
         if(shadow>=1)break;
     }
     return 1-shadow;

@@ -65,6 +65,22 @@ or set leaves the saved collection state (`PrismCollectionsState`) only once the
 (`Ui::outfit_follow_ups_`). Outfits and sets that exist only here can't be worn until the server has them, because the
 outfit link and the collection state need the server's id.
 
+## AO window
+
+`edit_ao` plans the same way (`plan_ao_locked`). Imports, the notecard export and setting up `#AO` are the exception:
+they show nothing until they are done, one at a time (`ao_busy()`). A failure is told in the AO window
+(`poll_ao_result()`), not the Inventory window.
+
+- **AIS does not move folders.** `PATCH /category/<id>` with a `parent_id` answers 400. Whatever goes to Trash (a set,
+  group or track, an outfit, a collection category or set) goes as a circuit move, as in the Inventory window.
+- So an ungroup is two edits: AIS links the animations into the state's list, then the group's folder moves to Trash.
+  The second (`Op::follows`) is dropped without a word of its own when the first fails.
+- A link made here has no server id until its folder is fetched, and AIS does not say which link is which. The edit
+  carries each link's target (`ao::Edit::links`) and the server's link is found by that; `resolve()` then gives the new id.
+- An edit refused half way leaves what the server has: perhaps an animation both in a new group and in the list, never
+  one lost.
+- AO edits do not fetch My Inventory, which took 1.3-2.2 s each time in a large account.
+
 ## Not checked on a live grid yet (2026-11-19)
 
 - That a fetch right after a region acknowledges `MoveInventoryItem` shows the move within four tries.
@@ -73,3 +89,5 @@ outfit link and the collection state need the server's id.
 - Undo after a failure: forcing one (for example, renaming in a region without AIS) should show the old state and a
   notice.
 - The Outfits window emulation of server link rewrites, against outfits that hold original items or folder links.
+- (2026-12-22) AO window edits, and deleting outfits and collection sets by a circuit move: checked against a fake AIS server
+  only.

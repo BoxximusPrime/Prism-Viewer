@@ -52,7 +52,7 @@ Frame frame_parts(const Metrics& m) {
         const auto stage=[&](GpuStage s){return (m.gpu_stages_valid>>s)&1u ? float(m.gpu_stages[s]) : 0.f;};
         auto& g=f.gpu_parts;
         g[gpu_shadows]=stage(shadow_depth)+stage(projector_shadow_depth);
-        g[gpu_sky]=stage(physical_sky)+stage(cloud_march);
+        g[gpu_sky]=stage(physical_sky)+stage(cloud_march)+stage(cloud_reflection);
         g[gpu_water]=stage(water_simulation)+stage(water_surface)+stage(water_reflection);
         g[gpu_objects]=stage(opaque)+stage(visibility)+stage(skin_palette_expand)+stage(light_culling)+stage(impostor_capture)+stage(skin_diffusion);
         g[gpu_probes]=stage(graphics_uploads)+stage(probe_capture)+stage(probe_filter);

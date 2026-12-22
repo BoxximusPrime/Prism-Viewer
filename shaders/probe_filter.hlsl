@@ -29,6 +29,8 @@ float3 cube_direction(uint face,float2 uv) {
 float4 vs_sky(uint id:SV_VertexID):SV_Position {
     float2 uv=float2((id<<1)&2,id&2); return float4(uv*float2(2,-2)+float2(-1,1),0,1);
 }
+// Alpha, here and in the probes, is how much of a direction something in the scene covers: none of it yet, and what is
+// drawn over the sky adds its own. Clouds show in the rest of a reflection (scene.hlsl, reflect_clouds).
 float4 ps_sky(float4 position:SV_Position):SV_Target {
     float3 dir=normalize(cube_direction(info.x,position.xy/info.y*2-1));
     // Under a region's sky, the sky itself, as the main view shows it; otherwise the gradient.
@@ -37,9 +39,14 @@ float4 ps_sky(float4 position:SV_Position):SV_Target {
         // with no ambient light and its blues grey (ReflectionProbes::sky), as Second Life captures it. The
         // physical tables are fitted to the sky as shown, ambient light and all, so greyed they lit surfaces
         // about as brightly as the sky as shown, many times Second Life's ambient under a sky with much ambient.
-        return float4(values.w!=0 ? atmosphere_sky_second_life(dir) : atmosphere_sky(dir),1);
+        if(values.w==0)return float4(atmosphere_sky(dir),0);
+        // Through twilight it is part lit by the sun just below the horizon, whose colour comes in `horizon`, and part
+        // by the moon (src/sky_lighting.cpp, twilight_sun and twilight_moon), as the physical sky is.
+        float3 sky=atmosphere_sky_second_life(dir)*values.z;
+        if(values.y>0)sky+=atmosphere_sky_second_life_lit(dir,float3(physicalSun.x,max(physicalSun.y,-.1),physicalSun.z),horizon.rgb,1)*values.y;
+        return float4(sky,0);
     }
-    return float4(dir.y>=0 ? lerp(horizon.rgb,zenith.rgb,dir.y) : lerp(horizon.rgb,ground.rgb,-dir.y),1);
+    return float4(dir.y>=0 ? lerp(horizon.rgb,zenith.rgb,dir.y) : lerp(horizon.rgb,ground.rgb,-dir.y),0);
 }
 [numthreads(8,8,1)]
 void cs_filter(uint3 pixel:SV_DispatchThreadID) {
@@ -49,8 +56,8 @@ void cs_filter(uint3 pixel:SV_DispatchThreadID) {
         destination[pixel]=source.SampleLevel(filterSampler,n,0);
         return;
     }
-    float3 color=0; float total=0;
-    if(info.w==0 && values.x==0) {color=source.SampleLevel(filterSampler,n,0).rgb;total=1;}
+    float4 color=0; float total=0;
+    if(info.w==0 && values.x==0) {color=source.SampleLevel(filterSampler,n,0);total=1;}
     else {
         float3 up=abs(n.z)<.999 ? float3(0,0,1) : float3(1,0,0);
         float3 t=normalize(cross(up,n)),b=cross(n,t);
@@ -71,8 +78,8 @@ void cs_filter(uint3 pixel:SV_DispatchThreadID) {
             float texel_solid_angle=4*major*major*major/(width*height);
             // Filter each sample's solid angle so small bright emitters cannot alias into bands.
             float lod=max(0,.5*log2(1/(samples*max(pdf,1e-6)*texel_solid_angle)));
-            color+=source.SampleLevel(filterSampler,l,lod).rgb*weight; total+=weight;
+            color+=source.SampleLevel(filterSampler,l,lod)*weight; total+=weight;
         }
     }
-    destination[uint3(pixel.xy,info.z*6+pixel.z)]=float4(clamp(color/max(total,1e-6),0,60000),1);
+    destination[uint3(pixel.xy,info.z*6+pixel.z)]=float4(clamp(color.rgb/max(total,1e-6),0,60000),saturate(color.a/max(total,1e-6)));
 }

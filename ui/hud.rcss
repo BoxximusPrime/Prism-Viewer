@@ -117,6 +117,7 @@ body.crosshair #crosshair { display: block; }
 body.test-preview #hud-page #login-toggle { display: block; }
 #local-chat { position: absolute; left: 22dp; bottom: 16dp; max-width: 90vw; pointer-events: none; }
 #chat-history { font-size: 16dp; line-height: 1.4; margin: 0 8dp 6dp; max-height: 65vh; overflow: hidden; clip: always; margin-bottom:60dp; margin-left:60dp; background-color:rgba(0,0,0,160); border-radius:4dp; padding: 10dp; width: 600dp;}
+/* Avatars' names and words take their colours from Settings > General > Chat (src/ui_chat_colors.cpp). */
 .chat-name { color: var(--accent); }
 /* Avatars' names take the pointer, though the chat lines over the world otherwise let it through. */
 .chat-name-link { pointer-events: auto; cursor: pointer; }

@@ -64,9 +64,17 @@ float3 graded_color(float3 color)
     float3 aged=saturate(float3(dot(shown,float3(.393,.769,.189)),dot(shown,float3(.349,.686,.168)),dot(shown,float3(.272,.534,.131))));
     return pow(lerp(shown,aged,sepia),2.2);
 }
+// The picture is kept in 8 bits: half a step of still noise either way, so a smooth sky does not show the steps. In linear
+// light, a step of the target's (sRGB) values is as long as its curve is steep there.
+float3 dithered(float3 color,int2 pixel)
+{
+    float noise=frac(52.9829189*frac(dot(float2(pixel),float2(.06711056,.00583715))))-.5;
+    return color+noise/255*max(1/12.92,2.275*pow(saturate(color),.5833));
+}
 float4 ps_main(float4 position : SV_Position) : SV_Target
 {
-    return float4(graded_color(tone(int2(position.xy))),hdrPeak>0 ? 0 : 1);
+    int2 pixel=int2(position.xy);
+    return float4(dithered(graded_color(tone(pixel)),pixel),hdrPeak>0 ? 0 : 1);
 }
 // HDR output: how far past white the picture goes, in paper whites, where the standard picture stops at 1. Each channel
 // is kept as it is up to white and eases toward the display's peak above it.
@@ -119,7 +127,7 @@ float4 ps_sharp(float4 position : SV_Position) : SV_Target
     float speed=length(motion.Load(int3(moving,0)).xy*float2(width,height));
     float gain=saturate(sharpness)*lerp(stillSharpen,movingSharpen,saturate(2*speed));
     float3 sharp=graded_color(clamp(e+gain*(e-.25*(b+d+f+h)),lowest,highest));
-    if(checker==0)return float4(sharp,hdrPeak>0 ? 0 : 1);
+    if(checker==0)return float4(dithered(sharp,pixel),hdrPeak>0 ? 0 : 1);
     // The grid: #666666 and #999999, as the target takes them (linear).
     int2 square=pixel/int(abs(checker));
     float3 grid=((square.x+square.y)&1) ? .1329 : .3185;

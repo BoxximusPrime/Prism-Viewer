@@ -186,6 +186,8 @@ struct LightingConstants {
     // from the light takes, the power of the hair's colour it takes, and the surroundings' light through hair less 1:
     // the shader had that light before this code set it, and zero from a build that does not is its default.
     XMFLOAT4 hair_style,hair_rim;
+    // The clouds in reflections (prepare_cloud_panorama), after those for the same reason.
+    XMFLOAT4 cloud_reflection,cloud_drift;
 };
 struct LightGridConstants {
     XMFLOAT4 origin,spheres[lighting::max_lights];
@@ -1266,7 +1268,7 @@ Renderer::Renderer(HWND window, unsigned width, unsigned height, const Scene& sc
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(41)).addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(42))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(43)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(44))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(45)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(46)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(47))
-        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(48)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(49)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(50))
+        .addItem(nvrhi::BindingLayoutItem::Texture_SRV(48)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(49)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(50)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(51)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(52))
         .addItem(nvrhi::BindingLayoutItem::Sampler(0)).addItem(nvrhi::BindingLayoutItem::Sampler(1)).addItem(nvrhi::BindingLayoutItem::Sampler(2)));
     fog_fallback_=device_->createTexture(nvrhi::TextureDesc().setDimension(nvrhi::TextureDimension::Texture3D).setWidth(1).setHeight(1).setDepth(1)
         .setFormat(nvrhi::Format::RG16_FLOAT).setDebugName("no fog volume").enableAutomaticStateTracking(nvrhi::ResourceStates::ShaderResource));
@@ -2329,7 +2331,6 @@ void Renderer::make_tone_binding() {
     exposure_binding_=device_->createBindingSet(nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::Texture_SRV(0,hdr_scene_))
         .addItem(nvrhi::BindingSetItem::Texture_SRV(1,depth_)).addItem(nvrhi::BindingSetItem::Sampler(0,exposure_sampler_)).addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(0,exposure_luminance_))
         .addItem(nvrhi::BindingSetItem::StructuredBuffer_UAV(1,exposure_value_)).addItem(nvrhi::BindingSetItem::PushConstants(0,16)),exposure_layout_);
-    exposure_initialized_=false;
     check(tone_binding_ && exposure_binding_,"tone resolve binding creation failed");
 }
 
@@ -4391,6 +4392,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     light_constants.water_caustic={1/WaterRenderer::caustic_tile(water_tuning),water_tuning.god_rays,bounded_draw_distance(camera.draw_distance),water_look_now.underwater/water_tuning.underwater_clarity};
     light_constants.water_tint={water_look_now.colour[0],water_look_now.colour[1],water_look_now.colour[2],1};
     light_constants.water_absorb={water_look_now.absorption[0],water_look_now.absorption[1],water_look_now.absorption[2],0};
+    const bool cloud_panorama=prepare_cloud_panorama(lighting,camera,render_water && water_tuning.cloud_reflections && water_tuning.reflections>0,light_constants.cloud_reflection,light_constants.cloud_drift);
     write(lighting_buffer_,&light_constants,sizeof(light_constants));
     auto light_binding=nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::ConstantBuffer(0,lighting_buffer_))
         .addItem(nvrhi::BindingSetItem::Sampler(0,projector_sampler_))
@@ -4420,6 +4422,10 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
             nvrhi::BindingSetItem::Texture_SRV(47,white_texture_,sampled_format(white_texture_,false)))
         .addItem(skin ? nvrhi::BindingSetItem::Texture_SRV(48,skin->change) :
             nvrhi::BindingSetItem::Texture_SRV(48,white_texture_,sampled_format(white_texture_,false)))
+        .addItem(cloud_panorama ? nvrhi::BindingSetItem::Texture_SRV(51,cloud_panorama_[0]) :
+            nvrhi::BindingSetItem::Texture_SRV(51,white_texture_,sampled_format(white_texture_,false)))
+        .addItem(cloud_panorama ? nvrhi::BindingSetItem::Texture_SRV(52,cloud_panorama_[1]) :
+            nvrhi::BindingSetItem::Texture_SRV(52,white_texture_,sampled_format(white_texture_,false)))
         .addItem(nvrhi::BindingSetItem::Sampler(2,wrap_sampler_));
     for (unsigned i=0;i<lighting::max_projector_maps;++i) {
         auto* texture=i<selected.maps.size() ? textures_[std::uint32_t(selected.maps[i])].texture->texture.Get() : white_texture_.Get();
@@ -7265,7 +7271,13 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         constants.eye={camera.position.x-shadow_constants.camera.x,camera.position.y-shadow_constants.camera.y,
                        camera.position.z-shadow_constants.camera.z,VolumetricFog::reach};
         // Noise that changes each frame is averaged by temporal antialiasing; without it the noise stays put.
-        constants.mist={fog_settings.density*volumetric_fog_mist,float(taa ? fog->sequence++%64 : 0),fog_settings.start,fog_settings.ambient};
+        // The mist belongs to the region's air: where the sky's own scatters next to nothing (a space sky, its densities, its
+        // horizon colours or max_y 0) there is none. What that air scatters straight up is .0044 for the thinnest of Second
+        // Life's own skies and .1 for the default midday; from .002 the mist is whole.
+        const auto& air=lighting->environment.atmosphere;
+        const float scatters=std::max(0.f,(.2126f*air.blue_density.x*air.blue_horizon.x+.7152f*air.blue_density.y*air.blue_horizon.y+
+            .0722f*air.blue_density.z*air.blue_horizon.z+air.haze_density*air.haze_horizon)*air.density_multiplier*air.max_y);
+        constants.mist={fog_settings.density*volumetric_fog_mist*std::min(scatters*500,1.f),float(taa ? fog->sequence++%64 : 0),fog_settings.start,fog_settings.ambient};
         constants.size={fog->columns,fog->rows,VolumetricFog::slices,VolumetricFog::samples};
         constants.sun_direction=light_constants.sun_direction;constants.atmosphere_flags=light_constants.atmosphere_flags;
         constants.atmosphere_light=light_constants.atmosphere_light;constants.atmosphere_sunlit=light_constants.atmosphere_sunlit;
@@ -7464,6 +7476,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         // is lit as the main view is, by the probes including this one's new irradiance.
         auto capture_lights=light_constants;
         capture_lights.fog_flags={}; // the fog volume is the main camera's
+        capture_lights.cloud_reflection={}; // a capture is kept while the clouds move on
         if (!probe_capture->radiance) {
             capture_lights.flags.z=0;
             capture_lights.horizon={}; capture_lights.zenith={}; capture_lights.ground={};
@@ -7791,6 +7804,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     // The clouds (renderer_clouds.cpp): the volumetric march reads the depth of the opaque faces alone.
     const auto cloud_mode=prepare_clouds(lighting,camera,relative_view_projection,projection,bool(taa));
     if(cloud_mode!=CloudMode::off) {pass_start=stamp();begin_stage(cloud_march);march_clouds(commands,frame.lighting_binding);end_stage(cloud_march,pass_start);}
+    if(cloud_panorama_waiting()) {pass_start=stamp();begin_stage(prism::cloud_reflection);draw_cloud_panorama(commands,frame.lighting_binding);finish_cloud_panorama(commands);end_stage(prism::cloud_reflection,pass_start);}
     pass_start=stamp();begin_stage(prism::transparent);
     // Blended faces shaded as skin take the change skin diffusion made to the skin under them (scene.hlsl, skinChange).
     if(skin) {light_constants.skin_amount.w=1;write(lighting_buffer_,&light_constants,sizeof(light_constants));}
@@ -7918,7 +7932,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     const bool canvas=particle_canvas || blurred;
     if(particles && (!taa || lens_particles)) {
         const auto particles_start=stamp();begin_stage(prism::particle_draw);
-        draw_particles(commands,frame.lighting_binding,relative_view_projection,hdr_framebuffer_,scene_width_,scene_height_,
+        draw_particles(commands,frame.lighting_binding,relative_view_projection,hdr_framebuffer_,scene_width_,scene_height_,camera.position.y,
             oit ? oit->heads.Get() : nullptr,oit ? oit->nodes.Get() : nullptr,lens_particles ? oit->depth_framebuffer.Get() : nullptr);
         end_stage(prism::particle_draw,particles_start);
     }
@@ -8070,7 +8084,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 commands->setPushConstants(&fill,sizeof(fill));
                 commands->draw(nvrhi::DrawArguments().setVertexCount(3));
             }
-            draw_particles(commands,frame.lighting_binding,relative_view_projection,taa->canvas_framebuffer,width_,height_,
+            draw_particles(commands,frame.lighting_binding,relative_view_projection,taa->canvas_framebuffer,width_,height_,camera.position.y,
                 oit ? oit->heads.Get() : nullptr,oit ? oit->nodes.Get() : nullptr);
             end_stage(prism::particle_draw,particles_start);
         }

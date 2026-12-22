@@ -18,9 +18,9 @@ const Values ultra{
     {"graphics.shadows.projectors",8},{"graphics.shadows.projector_quality",1},{"graphics.shadows.projector_soft",true},{"graphics.shadows.projector_contact",true},
     {"graphics.reflection_probes",true},{"graphics.probes.distance",64},{"graphics.probes.small_objects",2},{"graphics.probes.dynamic_interval",.5f},
     {"graphics.ssr.enabled",true},{"graphics.ssr.steps",24},{"graphics.ssr.distance",16},
-    {"graphics.water.nearby_reflections",true},{"graphics.water.planar_reflections",true},{"graphics.water.planar_resolution",1},{"graphics.water.planar_minimum",2},
+    {"graphics.water.nearby_reflections",true},{"graphics.water.planar_reflections",true},{"graphics.water.cloud_reflections",true},{"graphics.water.planar_resolution",1},{"graphics.water.planar_minimum",2},
     {"graphics.ambient_occlusion.enabled",true},{"graphics.ssgi.enabled",false},{"graphics.volumetric_fog.enabled",true},
-    {"graphics.clouds.mode","volumetric"},{"graphics.clouds.quality","high"},
+    {"graphics.clouds.mode","volumetric"},{"graphics.clouds.quality","high"},{"graphics.clouds.reflections",1},
     {"graphics.skin.enabled",true},{"graphics.skin.samples",3},{"graphics.skin.range",24},{"graphics.skin.outfit",true},{"graphics.skin.hair_shadows",true},
     {"graphics.hair.enabled",true},{"graphics.hair.range",24},{"graphics.hair.lights",8},
     {"graphics.avatar_physics.enabled",true},{"graphics.avatar_physics.others",true},
@@ -33,7 +33,7 @@ struct Step {const char* name;const char* label;Values changes;};
 // their look and stay as in Ultra.
 const std::vector<Step> steps{
     {"high","High",{{"graphics.draw_distance",128},{"graphics.object_detail",2},{"graphics.avatar_detail",2},{"graphics.max_full_avatars",8},
-        {"graphics.water.planar_resolution",.5f},{"graphics.clouds.quality","medium"},{"graphics.hair.lights",4}}},
+        {"graphics.shadows.projectors",2},{"graphics.water.planar_resolution",.5f},{"graphics.clouds.quality","medium"},{"graphics.hair.lights",4}}},
 };
 std::vector<GraphicsPreset> make() {
     std::vector<GraphicsPreset> out{{"ultra","Ultra",ultra}};

@@ -3,7 +3,7 @@
  "order": 1,
  "events": "shadows.events",
  "size": 512,
- "water": null,
+ "water": 0.0,
  "views": [
   {
    "name": "station",

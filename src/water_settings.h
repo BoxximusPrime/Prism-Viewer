@@ -28,6 +28,7 @@ struct WaterSettings {
     // surface then shows in place of the reflection probes and the nearby reflections. Its picture is this
     // share of the window's size each way.
     bool planar_reflections=true;
+    bool cloud_reflections=true; // the clouds in the sky it reflects (Renderer::draw_cloud_panorama)
     float planar_resolution=1.0f;
     // The picture is drawn only while the water in view covers at least this percentage of it; below, the surface
     // shows the probes, the sky and the nearby reflections.

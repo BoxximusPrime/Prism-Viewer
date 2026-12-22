@@ -26,6 +26,13 @@ any other time of day can be picked from there.
 or neither. Agent and `--set` only, not saved. A scene's `sun` sets them as its own default when the person has picked no
 time of day; Second Life's default day otherwise only moves the sun east to west.
 
+## Sky textures
+
+Offline there is no asset server, so a sun, moon, star or cloud texture a sky names comes from
+`data/scenes/textures/<asset id>.tga` (uncompressed 32-bit; `src/test_scenes.cpp`), and is left out when there is none.
+`tools/sky_textures.py` draws the ones there now, stand-ins under the ids of Second Life's default sky. A sky from a file
+(`--environment-local day.llsd`) opens over any scene; `--set graphics.day_position=0.5` then picks its moment.
+
 ## Scenes
 
 **shadows** (512 m). The station at (150, 20) faces north over eight charts at 2.5, 5, 10, 22, 45, 90, 180 and 320 m,
@@ -36,6 +43,7 @@ foot band is coloured by the map expected to shade it: cyan detail (to 1.5 m), r
 lens from the station. Also: posts every 4 m to 300 m on the same colour bands, a lab of turned walls, ramps, balls,
 thin sheds (5 cm and 1 cm walls), a thin table and a fence for acne and leaks, a bench for the detail map, and rolling
 hills to the east with poles and cubes on the slopes for terrain shadow contact (`hills-grazing` drops the sun to 8°).
+Its water, and the lighting scene's, is at 0 m, out of sight: a scene without a water height drew no sky.
 
 **lighting** (256 m). A Cornell box with a roof hole, gaps from 2 cm to 80 cm, corners and steps, balls on the floor,
 posts at distances from a wall, tables at heights, shapes in front of a wall for haloes, coloured panels and balls on

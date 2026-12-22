@@ -3,7 +3,7 @@
  "order": 2,
  "events": "lighting.events",
  "size": 256,
- "water": null,
+ "water": 0.0,
  "views": [
   {
    "name": "overview",

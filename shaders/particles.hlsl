@@ -10,6 +10,7 @@ cbuffer ParticleView : register(b0,space10) {
     row_major float4x4 particleClip; // eye-relative position to clip
     float2 listScale;                // list pixels per target pixel: the lists are the scene's size
     uint scaleColor;                 // the source factor is not the coverage, so the dimming goes into the colour
+    float eyeHeight;
 };
 Texture2D<float4> particleTexture : register(t0,space10);
 SamplerState particleSampler : register(s0,space10);
@@ -62,8 +63,15 @@ ParticleTargets particles_ps(ParticleOut i)
         if(classic_sky()) light=from_srgb(atmosphere_amblit(n)*.9+to_srgb(sun.xxx)*atmosphereSunlit.rgb*1.35*.7)*1.1;
         color=albedo*light;
     }
+    // Under the water it is seen through water, as the surfaces are (scene.hlsl, surface_haze), and what lights it came
+    // down through it. From above the surface it keeps the air's haze: it is drawn after the water, not seen through it.
+    float3 eye=float3(0,eyeHeight,0);float depth=waterLight.x-eyeHeight-i.relative.y;
+    [branch] if(waterLight.w!=0 && eyeHeight<waterLight.x && depth>0) {
+        if((i.flags & 1u)==0)color*=water_absorption(depth*waterDescent*water_under());
+        color=water_fog(color,eye,i.relative);
+    } else color=atmosphere_haze(color,i.relative);
     ParticleTargets result;
-    result.color=float4(safe_hdr(atmosphere_haze(color,i.relative))*(scaleColor!=0 ? through : 1),saturate(i.glow)*alpha);
+    result.color=float4(safe_hdr(color)*(scaleColor!=0 ? through : 1),saturate(i.glow)*alpha);
     result.coverage=float4(0,0,0,alpha);
     return result;
 }

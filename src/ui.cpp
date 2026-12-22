@@ -203,6 +203,7 @@ constexpr TogglePreference toggle_preferences[] = {
     {"vsync","graphics.vsync",true},
     {"water-nearby-reflections","graphics.water.nearby_reflections",true},
     {"water-planar-reflections","graphics.water.planar_reflections",true},
+    {"water-cloud-reflections","graphics.water.cloud_reflections",true},
     {"parcel-music-autoplay","audio.parcel_autoplay",false},
     {"show-look-targets","debug.show_look_targets",false},
     {"show-dev-menu","interface.show_dev_menu",false},
@@ -712,8 +713,8 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
             if (!hit) spell->SetClass("gone",true);
         }
     }
-    // Display options and Filter close on a press outside them and their button (whose click toggles them).
-    for (const auto& [menu_id,button_id]:{std::pair{"inventory-display-menu","inventory-display"},{"inventory-filter-menu","inventory-filter"}})
+    // Display options, Filter and the AO window's menu close on a press outside them and their button (whose click toggles them).
+    for (const auto& [menu_id,button_id]:{std::pair{"inventory-display-menu","inventory-display"},{"inventory-filter-menu","inventory-filter"},{"ao-menu","ao-more"}})
     if (auto* display=kept_element(menu_id);display && !display->IsClassSet("gone") && (message==WM_LBUTTONDOWN || message==WM_RBUTTONDOWN)) {
         auto* hit=context_->GetElementAtPoint({float(short(LOWORD(lparam))),float(short(HIWORD(lparam)))});
         while (hit && hit!=display && hit->GetId()!=button_id) hit=hit->GetParentNode();
@@ -1190,6 +1191,7 @@ GraphicsSettings Ui::graphics_settings() const {
     result.water=bounded_water_settings(result.water);
     result.water.nearby_reflections=kept_element("water-nearby-reflections")->HasAttribute("checked");
     result.water.planar_reflections=kept_element("water-planar-reflections")->HasAttribute("checked");
+    result.water.cloud_reflections=kept_element("water-cloud-reflections")->HasAttribute("checked");
     for(const auto& control:bloom_controls) {
         const auto text=static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->GetValue();
         float value=control.fallback;const auto parsed=std::from_chars(text.data(),text.data()+text.size(),value);
@@ -1511,7 +1513,7 @@ void Ui::set_graphics_settings(const GraphicsSettings& value) {
         static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->SetValue(formatted);
         text((Rml::String(control.id)+"-value").c_str(),shadow_label(control,shadow_settings.*control.member));
     }
-    for(const auto& [id,enabled]:{std::pair{"water-nearby-reflections",water.nearby_reflections},std::pair{"water-planar-reflections",water.planar_reflections},std::pair{"sun-shadows",value.sun_shadows},std::pair{"contact-shadows",value.shadows.contact},std::pair{"projector-shadow-soft",value.shadows.projector_soft},std::pair{"shadow-cache-middle",value.shadows.cache_middle},std::pair{"projector-shadow-contact",value.shadows.projector_contact},std::pair{"reflection-probes",value.reflection_probes},
+    for(const auto& [id,enabled]:{std::pair{"water-nearby-reflections",water.nearby_reflections},std::pair{"water-planar-reflections",water.planar_reflections},std::pair{"water-cloud-reflections",water.cloud_reflections},std::pair{"sun-shadows",value.sun_shadows},std::pair{"contact-shadows",value.shadows.contact},std::pair{"projector-shadow-soft",value.shadows.projector_soft},std::pair{"shadow-cache-middle",value.shadows.cache_middle},std::pair{"projector-shadow-contact",value.shadows.projector_contact},std::pair{"reflection-probes",value.reflection_probes},
                                   std::pair{"ambient-occlusion",ambient_occlusion.enabled},std::pair{"ssgi",screen_gi.enabled},std::pair{"ssr",screen_reflections.enabled},std::pair{"skin-shading",skin.enabled},std::pair{"skin-outfit",skin.outfit},std::pair{"skin-hair-shadows",skin.hair_shadows},std::pair{"skin-show",skin.show},std::pair{"hair-shading",hair.enabled},std::pair{"hair-styled",hair.styled},std::pair{"hair-show",hair.show},std::pair{"avatar-physics",physics.enabled},std::pair{"avatar-physics-others",physics.others},std::pair{"volumetric-fog",fog.enabled},std::pair{"motion-blur",blur.enabled},std::pair{"motion-blur-camera",blur.camera},std::pair{"motion-blur-objects",blur.objects},std::pair{"physical-sky",value.physical_sky},std::pair{"physical-sky-matched",value.physical_sky_look.matched},std::pair{"automatic-exposure",value.automatic_exposure},std::pair{"resolution-scaling",value.resolution_scaling},std::pair{"aa-resolution-scaling",value.resolution_scaling},std::pair{"frame-generation",value.frame_generation},std::pair{"variable-rate-shading",value.variable_rate_shading},std::pair{"bloom-automatic",bloom.automatic},std::pair{"hdr",hdr.enabled},std::pair{"vsync",value.vsync}}) {
         auto* control=kept_element(id);if(enabled)control->SetAttribute("checked","");else control->RemoveAttribute("checked");
     }
@@ -2011,7 +2013,7 @@ bool Ui::reload()
         for (const auto* id:{"parcel-music-dock","parcel-music-controls","parcel-music-mute"})
             complete=complete && candidate->GetElementById(id);
         complete = complete && dynamic_cast<UiWindow*>(candidate->GetElementById("ao")) && dynamic_cast<UiWindow*>(candidate->GetElementById("ao-firestorm"));
-        for(const char* id:{"dock-ao","dock-ao-enabled","ao-enabled","ao-sets","ao-activate","ao-new","ao-remove-set","ao-create-row","ao-new-name","ao-create","ao-create-cancel","ao-states","ao-animations","ao-play","ao-up","ao-down","ao-remove-animation","ao-previous","ao-next","ao-add","ao-inventory","ao-sits","ao-cycle","ao-seconds","ao-random","ao-entry","ao-import","ao-export-card","ao-status","ao-firestorm-list","ao-firestorm-status"})
+        for(const char* id:{"dock-ao","dock-ao-enabled","ao-enabled","ao-sets","ao-activate","ao-new","ao-remove-set","ao-more","ao-menu","ao-create-row","ao-new-name","ao-create","ao-create-cancel","ao-none","ao-loading","ao-empty-new","ao-empty-import","ao-columns","ao-states","ao-title","ao-animations","ao-empty","ao-empty-add","ao-empty-add-label","ao-actions","ao-play","ao-up","ao-down","ao-group","ao-remove-animation","ao-previous","ao-next","ao-add","ao-add-label","ao-sits","ao-cycle","ao-seconds","ao-random","ao-entry","ao-entry-option","ao-import","ao-export-card","ao-status","ao-firestorm-list","ao-firestorm-status"})
             complete = complete && candidate->GetElementById(id);
         for (const auto* id : {"friends","friends-list","friends-all","friends-online","friends-search","dock-friends","dock-friends-count","dock-inventory"}) complete = complete && candidate->GetElementById(id);
         for (const auto* id : {"dock-outfits","outfits","outfits-gallery","outfits-list-tab","outfits-wearing","outfits-body","outfits-inventory","outfits-save-row","outfits-name","outfits-save-as","outfits-save-confirm","outfits-save-cancel","outfits-status","outfits-edit"}) complete = complete && candidate->GetElementById(id);
@@ -2048,7 +2050,8 @@ bool Ui::reload()
         complete = complete && candidate->GetElementById("shoulder-camera") && candidate->GetElementById("camera-smoothing-value") &&
             candidate->GetElementById("camera-smoothing-reset") && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById("camera-smoothing"));
         complete = complete && candidate->GetElementById("sun-shadows") && candidate->GetElementById("settings-link-detail") && candidate->GetElementById("settings-page-detail");
-        complete=complete && candidate->GetElementById("settings-link-water") && candidate->GetElementById("settings-page-water") && candidate->GetElementById("water-reset") && candidate->GetElementById("water-planar-reflections");
+        for(const auto* id:{"settings-link-chat","settings-page-chat","chat-color-reset"})complete=complete && candidate->GetElementById(id);
+        complete=complete && candidate->GetElementById("settings-link-water") && candidate->GetElementById("settings-page-water") && candidate->GetElementById("water-reset") && candidate->GetElementById("water-planar-reflections") && candidate->GetElementById("water-cloud-reflections");
         complete=complete && candidate->GetElementById("settings-link-antialiasing") && candidate->GetElementById("settings-page-antialiasing") &&
             dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById("taa-sharpen")) && candidate->GetElementById("taa-sharpen-value");
         complete=complete && candidate->GetElementById("settings-link-resolution") && candidate->GetElementById("settings-page-resolution") &&
@@ -2279,6 +2282,7 @@ bool Ui::reload()
         candidate->GetElementById("water-reset")->AddEventListener("focus",this);
         candidate->GetElementById("water-nearby-reflections")->AddEventListener("focus",this);
         candidate->GetElementById("water-planar-reflections")->AddEventListener("focus",this);
+        candidate->GetElementById("water-cloud-reflections")->AddEventListener("focus",this);
         for(const auto& choice:graphics_choices)candidate->GetElementById(choice.control)->AddEventListener("change",this);
         {
             auto* preset=static_cast<Rml::ElementFormControlSelect*>(candidate->GetElementById("graphics-preset"));
@@ -2319,6 +2323,7 @@ bool Ui::reload()
         bind_profile_edit(candidate);
         bind_voice(candidate);
         bind_link_previews(candidate);
+        bind_chat_colors(candidate);
         bind_land_lines(candidate);
         bind_shape_editor(candidate);
         bind_wearable_editor(candidate);
@@ -4531,6 +4536,7 @@ void Ui::restore_preferences()
     for(const auto& control:water_controls)settings.water.*control.member=UserPrefs::Get(control.key,control.fallback);
     settings.water.nearby_reflections=UserPrefs::Get("graphics.water.nearby_reflections",true);
     settings.water.planar_reflections=UserPrefs::Get("graphics.water.planar_reflections",true);
+    settings.water.cloud_reflections=UserPrefs::Get("graphics.water.cloud_reflections",true);
     settings.taa_sharpen=UserPrefs::Get("graphics.taa_sharpen",1.f);
     settings.shading_rate_threshold=UserPrefs::Get("graphics.shading_rate_threshold",.02f);
     for(const auto& control:shadow_controls)settings.shadows.*control.member=UserPrefs::Get(control.key,control.fallback);
@@ -4618,7 +4624,7 @@ void Ui::apply_settings(bool animate)
     kept_element("dock-outfits")->SetClass("selected",outfits_visible_);
     kept_element("dock-build")->SetClass("selected",build_visible_);
     kept_element("dock-translate")->SetClass("selected",translate_visible_);
-    kept_element("dock-ao")->SetClass("selected",ao_visible_);
+    kept_element("dock-ao")->SetClass("selected",ao_visible_);ao_dirty_=true; // its Add button follows the inventory window
     kept_element("dock-poses")->SetClass("selected",poses_visible_);
     kept_element("dock-radar")->SetClass("selected",radar_visible_);
     kept_element("radar-mini")->SetClass("gone",!radar_mini_visible_);
@@ -6583,6 +6589,7 @@ void Ui::render_chat()
                 chat.source_type==2 ? (chat.type==6 ? "error" : chat.type==8 ? "owner" : chat.type==9 ? "direct" : "object") :
                 (self!=session::Uuid{} && chat.source==self) ? "self" : "agent";
             row->SetClass(std::string("chat-")+kind,true);
+            row->SetClass("chat-friend",std::string_view(kind)=="agent" && is_friend(chat.source) && !person_hidden(chat.source,false));
             // "/me waves" is "Name waves", in italics; a whisper or shout says so.
             const bool emote=chat.message.starts_with("/me ") || chat.message.starts_with("/me'");
             row->SetClass("chat-emote",emote);row->SetClass("chat-shout",!emote && chat.type==2);
@@ -6619,6 +6626,7 @@ void Ui::render_chat()
                 translation->AppendChild(document_->CreateTextNode(" ("+shown(chat_history_[i].translation)+")"));
                 row->AppendChild(std::move(translation));
             }
+            color_chat_row(row.get());
             pane->AppendChild(std::move(row));
         }
     };
@@ -6909,6 +6917,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (feature_costs_event(event)) return;
     if (worn_attachments_event(event)) return;
     if (inventory_keywords_event(event)) return;
+    if (chat_colors_event(event)) return;
     if (share_picker_event(event)) return;
     if (inventory_filter_event(event)) return;
     if (compare_items_event(event)) return;
@@ -7659,7 +7668,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if(id=="water-reset" && event.GetType()=="click") {
         auto settings=graphics_settings();settings.water={};set_graphics_settings(settings);
         for(const auto& control:water_controls)UserPrefs::Save(control.key,settings.water.*control.member);
-        UserPrefs::Save("graphics.water.nearby_reflections",true);UserPrefs::Save("graphics.water.planar_reflections",true);return;
+        UserPrefs::Save("graphics.water.nearby_reflections",true);UserPrefs::Save("graphics.water.planar_reflections",true);UserPrefs::Save("graphics.water.cloud_reflections",true);return;
     }
     if(id=="dof-reset" && event.GetType()=="click") {
         auto settings=graphics_settings();settings.depth_of_field={};set_graphics_settings(settings);
@@ -8388,7 +8397,7 @@ std::vector<std::string> Ui::dev_actions() {
     std::vector<std::string> names;
     for(const auto& action:dev_action_items)names.emplace_back(action.name);
     // Not on the Dev menu, which the login screen does not have (ui_login.cpp).
-    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample","layout_reuse","dm_sample","update_sample"})names.emplace_back(name);
+    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample","layout_reuse","dm_sample","update_sample","ao_sample"})names.emplace_back(name);
     return names;
 }
 namespace {bool layout_reuse_on=true;}
@@ -8412,6 +8421,7 @@ bool Ui::run_dev_action(std::string_view name) {
         }
         open_direct_message(peer,conversation.name);render_direct_messages();return true;
     }
+    if(name=="ao_sample") {ao_sample();return true;}
     if(name=="friend_toast_online" || name=="friend_toast_offline") {test_friend_toast(name=="friend_toast_online");return true;}
     if(name=="delivery_toast") {test_delivery_toast();return true;}
     if(name=="link_preview_sample") {test_link_previews();return true;}

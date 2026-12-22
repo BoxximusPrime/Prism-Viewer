@@ -210,6 +210,11 @@ cbuffer Lighting : register(b0,space1)
     // away from the light takes, z the power of the hair's colour it takes, w the surroundings' light through hair
     // (hair_through) less 1, so that older code gives it at 1. Zero (off) from older code.
     float4 hairStyle,hairRim;
+    // The clouds in reflections (reflect_clouds; Renderer::prepare_cloud_panorama): x how much of them shiny surfaces show,
+    // y the water, z how far the older picture of them has faded into the newer. cloudDrift: how far the clouds have moved
+    // since each was drawn (xy the older's, zw the newer's), over their height. Zero (none) from older code, and while
+    // there are none to show.
+    float4 cloudReflection,cloudDrift;
 };
 StructuredBuffer<uint4> lightGrid : register(t36,space1);
 uint4 local_light_mask(float3 world,bool derivatives=false) {
@@ -268,6 +273,10 @@ StructuredBuffer<float4> physicalSummary : register(t42,space1);
 Texture2D<float4> physicalTransmittance : register(t43,space1);
 // The haze table (physical_sky.hlsli): what the haze toward surfaces takes from those tables, by direction.
 Texture2DArray<float4> physicalHaze : register(t50,space1);
+// The clouds over the eye in every direction (clouds.hlsl, cloud_panorama_ps), for reflections: their light, and in alpha
+// how much of the sky behind them comes through. The last two pictures, the older first.
+Texture2D<float4> cloudPanorama : register(t51,space1);
+Texture2D<float4> cloudPanoramaNext : register(t52,space1);
 // Where the waves gather the sun's light under the water (WaterRenderer::caustics), and a sampler that tiles it.
 Texture2D<float4> waterCaustics : register(t44,space1);
 SamplerState causticSampler : register(s2,space1);
@@ -695,8 +704,9 @@ float3 physical_haze_light(float3 dir,float distance,float3 through,float shadow
     }
     return haze;
 }
-// The physical sky's haze (physical_sky.hlsli): over distance_multiplier times the distance, the air at
-// the camera's height and above or below it, thickened to the region's own fog (physicalMoonSource.w), dims
+// The physical sky's haze (physical_sky.hlsli): the air between the eye and the surface, distance_multiplier times
+// over (not the air over that many times the distance, which looking down is far below the ground, where it grows
+// without end: a multiplier of 20 hid a whole island from 100 m up), thickened to the region's own fog (physicalMoonSource.w), dims
 // the surface, and adds the sky in proportion to how much of the sky's whole ray, thickened alike, it makes
 // up. Low above the eye's level the sky it adds is the one level with the eye in that compass direction, with the
 // glow's and the moon's lobes still toward `dir` (physical_sky_parts_from): the air near the eye is lit alike
@@ -711,7 +721,7 @@ float3 physical_haze_light(float3 dir,float distance,float3 through,float shadow
 // wall's shadow. Light scattered more than once stays.
 float3 physical_haze(float3 color,float3 relative,float distance,float3 dir)
 {
-    float3 through=exp(-physical_haze_depth(dir,distance*atmosphereHaze.z)*physicalMoonSource.w);
+    float3 through=exp(-physical_haze_depth(dir,distance)*(atmosphereHaze.z*physicalMoonSource.w));
     float2 volume;float3 mist;float shadowed=0;
     if(fog_sample(relative,distance,volume,mist)) {
         // Past the volume's reach nothing more is in shadow, so the shadowed share shrinks as the haze grows.
@@ -791,7 +801,35 @@ float3 filtered_sky(float3 reflection,float roughness)
     // Rough, the sky as shown blurred, as Second Life's radiance captures hold it; under a classic sky its ambient light.
     return lerp(sky_radiance(reflection),classic_sky() ? diffuse_sky(reflection) : blurred_sky(reflection),roughness*roughness);
 }
+#include "cloud_panorama.hlsli"
+// The clouds over `reflected`, what is reflected from `direction`: `share` is how much of it is the open sky, times the
+// setting. The panorama ends at the horizon, where the clouds have become the sky; a rough surface's cone reaches past
+// it, so there they fade over as much of it.
+float3 reflect_clouds(float3 reflected,float3 direction,float roughness,float share)
+{
+    float cone=roughness*roughness,edge=max(cone,.004);
+    share*=smoothstep(-edge,edge,direction.y);
+    [branch] if(share<=0)return reflected;
+    // Mips as wide as the cone; the last is eight texels a side (cloud_panorama.hlsl). What is there now was, when a
+    // picture was drawn, as far away on the clouds' layer as they have moved since.
+    direction.y=max(direction.y,0);float lod=log2(max(cone*panoramaSize,1));
+    float4 clouds=lerp(cloudPanorama.SampleLevel(projectorSampler,panorama_place(direction+float3(cloudDrift.x,0,cloudDrift.y)*direction.y),lod),
+                       cloudPanoramaNext.SampleLevel(projectorSampler,panorama_place(direction+float3(cloudDrift.z,0,cloudDrift.w)*direction.y),lod),cloudReflection.z);
+    return reflected*(1-share*(1-clouds.a))+clouds.rgb*share;
+}
 #include "reflection_probes.hlsli"
+// What a surface reflects from `reflection`: the probes, the sky where they do not reach (worked out only there), and as
+// much of the clouds as `clouds` over the sky in both. A probe holds the sky without them, and how much of it: captures
+// are kept for minutes, and clouds in them stood still and then jumped.
+float3 surroundings(float3 position,float3 n,float3 reflection,float roughness,inout float3 ambient,float clouds)
+{
+    float3 reflected;float skyShare,open;
+    probe_lighting(position,n,reflection,roughness,ambient,reflected,skyShare,open);
+    [branch] if(skyShare>0)reflected+=filtered_sky(reflection,roughness)*skyShare;
+    // Under a classic sky a rough surface's own share is its ambient light, which holds the clouds' (filtered_sky).
+    [branch] if(clouds>0)reflected=reflect_clouds(reflected,reflection,roughness,(open+skyShare*(classic_sky() ? 1-roughness*roughness : 1))*clouds);
+    return reflected;
+}
 // `diffuseLight` is the light's diffuse share before the surface's own diffuse colour, .96*(1-metallic)*albedo.
 // The direct-light BRDF terms before the cosine, `nl` (pbrPunctual's diffPunc+specPunc).
 float3 pbr_terms(float3 n,float3 v,float3 l,float3 albedo,float metallic,float roughness,out float nl,out float3 diffuseLight)
@@ -1692,9 +1730,7 @@ float3 hair_through(HairSurface h,float3 v)
 {
     float amount=hairThroughGain*(1+hairRim.w)*h.wisp*h.clear*h.fade;
     [branch] if(!(amount>0))return 0;
-    float3 unused=0,behind;float skyShare;
-    probe_lighting(h.world,-v,-v,.5,unused,behind,skyShare);
-    [branch] if(skyShare>0)behind+=filtered_sky(-v,.5)*skyShare;
+    float3 unused=0,behind=surroundings(h.world,-v,-v,.5,unused,cloudReflection.x);
     return amount*min(behind,10)*lerp(h.rimDeep*(.4+.6*h.outline),h.rimTint,max(h.thin,h.outline));
 }
 // The strands' highlights of their surroundings (hairMore.x): what the probes and sky hold along the strand's mirror
@@ -1702,10 +1738,9 @@ float3 hair_through(HairSurface h,float3 v)
 // surroundings' light through the hair (hair_through).
 float3 hair_surroundings(HairSurface h,float3 v,float skyVisibility)
 {
-    float3 l=v-2*dot(h.t,v)*h.t,unused=0,reflected;float skyShare;
+    float3 l=v-2*dot(h.t,v)*h.t,unused=0;
     float roughness=lerp(.45,.8,saturate(hairShading.w));
-    probe_lighting(h.world,h.n,l,roughness,unused,reflected,skyShare);
-    [branch] if(skyShare>0)reflected+=filtered_sky(l,roughness)*skyShare;
+    float3 reflected=surroundings(h.world,h.n,l,roughness,unused,cloudReflection.x);
     return min(reflected,10)*skyVisibility*h.sheen*h.fade*hairMore.x*(.15*h.shine+.08*exp(-h.sigma*3.2))+hair_through(h,v);
 }
 // Where no map says, light from behind a strand that faces away from it has the head to pass.
@@ -1830,9 +1865,11 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
         if (lightFlags.x==0) return float4(albedo*(.38+.62*saturate(dot(n,normalize(float3(-.5,1,-.35))))),1);
         float visibility=sun_light(shadowPosition,n,faceNormal,input.position.xy,relative,softShadows);
         float3 lit=albedo*(occluded_sky(diffuse_sky(n),skyVisibility,albedo)+sunColor.rgb*saturate(dot(n,sunDirection.xyz))*visibility*caustic);
-        // Under a classic sky, terrain is lit as legacy materials are (the legacy branch of the lit path below).
+        // Under a classic sky, terrain is lit as legacy materials are (the legacy branch of the lit path below), but for its
+        // shadow, which takes a share of the light. Second Life's is the lesser of the two, which on level ground under
+        // a low sun leaves out every shadow lighter than the sun's height: thin and far ones broke up or went missing.
         if(classic_sky())lit=albedo*classic_mix(atmosphere_amblit(n),skyVisibility,albedo,
-            to_srgb((min(pow(saturate(dot(n,sunDirection.xyz)),1.2),visibility)*caustic).xxx)*atmosphereSunlit.rgb*1.35*.7);
+            to_srgb((pow(saturate(dot(n,sunDirection.xyz)),1.2)*visibility*caustic).xxx)*atmosphereSunlit.rgb*1.35*.7);
         lit+=albedo*bounce;
         uint4 lightMask=local_light_mask(input.world);
         for (uint i=next_local_light(lightMask);i<128;i=next_local_light(lightMask)) {
@@ -1995,10 +2032,7 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
             float3 f0=lerp(.04.xxx,albedo.rgb,metallic);
             float2 brdf=brdfLut.SampleLevel(projectorSampler,float2(clamp(abs(dot(n,view)),.001,1),roughness),0);
             float3 specular_weight=f0*brdf.x+brdf.y;
-            // The sky's own reflection is worked out only where it shows beside the probes'.
-            float3 reflected,ambient=diffuse_sky(n);float skyShare;
-            probe_lighting(input.world,n,reflect(-view,n),roughness,ambient,reflected,skyShare);
-            [branch] if(skyShare>0)reflected+=filtered_sky(reflect(-view,n),roughness)*skyShare;
+            float3 ambient=diffuse_sky(n),reflected=surroundings(input.world,n,reflect(-view,n),roughness,ambient,cloudReflection.x);
             ambient=occluded_sky(ambient,skyVisibility,albedo.rgb);reflected*=specular_occlusion(nv,skyVisibility,roughness);
             ambient+=bounce;
             [branch] if(reflectsScreen && roughness<screenReflect.y) {float4 seen=screen_reflection(screenUv,roughness);reflected=lerp(reflected,seen.rgb,seen.a);}
@@ -2059,9 +2093,7 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
             // Gloss and the older environment channel are independent. The
             // normal-map alpha controls gloss, while specular-map alpha controls
             // the additional legacy environment intensity.
-            float3 ambient=diffuse_sky(n),reflected;float skyShare;
-            probe_lighting(input.world,n,reflection,legacy_roughness,ambient,reflected,skyShare);
-            [branch] if(skyShare>0)reflected+=filtered_sky(reflection,legacy_roughness)*skyShare;
+            float3 ambient=diffuse_sky(n),reflected=surroundings(input.world,n,reflection,legacy_roughness,ambient,cloudReflection.x);
             ambient=occluded_sky(ambient,skyVisibility,albedo.rgb);reflected*=specular_occlusion(nv,skyVisibility,legacy_roughness);
             ambient+=bounce;
             [branch] if(reflectsScreen && legacy_roughness<screenReflect.y) {float4 seen=screen_reflection(screenUv,legacy_roughness);reflected=lerp(reflected,seen.rgb,seen.a);}
@@ -2095,7 +2127,7 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
                 sun_visibility(shadowPosition-smoothNormal*(input.thickness+.01),-smoothNormal);
             // SL's legacy gloss reflection uses its own Fresnel curve and energy attenuation.
             float gloss_fresnel=max(facing,.3);
-            color+=min(reflected,10)*specular_color*(.25*gloss*gloss_fresnel*gloss_fresnel)*(1-color);
+            color+=min(reflected,10)*specular_color*(.25*gloss*gloss_fresnel*gloss_fresnel)*max(1-color,0);
             uint4 lightMask=local_light_mask(input.world,true);
             for (uint i=next_local_light(lightMask);i<128;i=next_local_light(lightMask)) {
                 float3 l,radiance; float ambiance,shadow;
@@ -2116,9 +2148,7 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
             skin.albedo=albedo.rgb*tint.rgb*((1-environment)*(materialFlags.y==4 ? 1-tex.a : 1));
             skin.amount=(materialFlags.w & 64u)!=0 ? 0 : skinAmount.x*skinFade;
             if(environment>0) {
-                float3 sharp,unused_ambient=ambient;float sharpSky;
-                probe_lighting(input.world,n,reflection,0,unused_ambient,sharp,sharpSky);
-                [branch] if(sharpSky>0)sharp+=sky_radiance(reflection)*sharpSky;
+                float3 unused_ambient=ambient,sharp=surroundings(input.world,n,reflection,0,unused_ambient,cloudReflection.x);
                 [branch] if(reflectsScreen) {float4 seen=screen_reflection(screenUv,0);sharp=lerp(sharp,seen.rgb,seen.a);}
                 float environment_fresnel=min(facing*facing+environment,1);
                 color=lerp(color,sharp*(.5*environment*environment_fresnel),environment);

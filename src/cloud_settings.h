@@ -34,6 +34,8 @@ struct CloudSettings {
     float highlights=1.8f;
     // Moonlight on volumetric clouds, which Second Life's clouds do not get (0 is Second Life's).
     float moonlight=3.7f;
+    // The clouds in what shiny surfaces reflect; the water has its own switch (water_settings.h). 0 leaves them out.
+    float reflections=1.f;
     bool operator==(const CloudSettings&) const = default;
 };
 struct CloudControl {
@@ -56,6 +58,7 @@ inline constexpr CloudControl cloud_controls[]{
     {"cloud-haze","graphics.clouds.haze",&CloudSettings::haze,.5f,0.f,3.f},
     {"cloud-highlights","graphics.clouds.highlights",&CloudSettings::highlights,1.8f,0.f,2.f},
     {"cloud-moonlight","graphics.clouds.moonlight",&CloudSettings::moonlight,3.7f,0.f,10.f},
+    {"cloud-reflections","graphics.clouds.reflections",&CloudSettings::reflections,1.f,0.f,1.f},
 };
 inline CloudSettings bounded_cloud_settings(CloudSettings value) {
     for(const auto& control:cloud_controls) {

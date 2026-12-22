@@ -373,7 +373,7 @@ void mirror(uint3 thread : SV_DispatchThreadID) {
     // Samples no closer together than a pixel and a half.
     uint count=min(reflectSteps,uint(length(span*last*float2(size))/1.5));
     float noise=pixel_noise(thread.xy,reflectNoise).x;
-    float previous=0,previousDepth=origin.z,found=-1;
+    float previous=0,found=-1;
     // Once the ray has gone behind something without meeting it, it meets nothing until it comes out again.
     bool hidden=false;
     for(uint i=0;i<count && found<0;++i) {
@@ -382,8 +382,10 @@ void mirror(uint3 thread : SV_DispatchThreadID) {
         float rayDepth=1/lerp(inverseFrom,inverseTo,t);
         float behind=rayDepth-viewDepth.SampleLevel(pointClamp,from+span*t,0);
         if(behind<=0)hidden=false;
-        else if(!hidden && behind<reflectThickness+abs(rayDepth-previousDepth)) {
-            // Somewhere since the last sample the ray went behind what is seen: halve the stretch to find where.
+        else if(!hidden) {
+            // Somewhere since the last sample the ray went behind what is seen: halve the stretch to find where. However
+            // far behind it is by now: a wall seen at a slant comes toward the eye within a step as the ray goes away from
+            // it, and a limit on the ray's own depth alone lost it on some frames' noise (a speck of sky in the mirror image).
             float front=previous,back=t;
             for(uint j=0;j<5;++j) {
                 float middle=.5*(front+back);
@@ -393,7 +395,7 @@ void mirror(uint3 thread : SV_DispatchThreadID) {
             float met=1/lerp(inverseFrom,inverseTo,back);
             if(met-viewDepth.SampleLevel(pointClamp,from+span*back,0)<reflectThickness+.01*met)found=back;else hidden=true;
         }
-        previous=t;previousDepth=rayDepth;
+        previous=t;
     }
     if(found<0)return;
     float2 at=from+span*found,edge=min(at,1-at);

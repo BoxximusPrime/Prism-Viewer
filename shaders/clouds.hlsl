@@ -15,6 +15,8 @@
 //   ambient light from the summary's gradient, and the physical haze in front.
 // Both are laid over the scene by cloud_composite_ps after the water surface, before the blended faces
 // in front of the water: scene x transmittance + light, with volumetric fog's mist kept in front.
+// Water and shiny surfaces reflect them from small pictures of the whole sky's (cloud_panorama_ps), drawn a tile a frame;
+// scene.hlsl's reflect_clouds lays them over the sky they reflect.
 #include "scene.hlsl"
 cbuffer Clouds : register(b0,space11) {
     row_major float4x4 cloudInverseClip; // clip position (not jittered) to the eye-relative position
@@ -30,6 +32,7 @@ cbuffer Clouds : register(b0,space11) {
     float4 cloudTuning2;  // x: silver lining, y: self-shadow, z: haze, w: radians a pixel of the clouds' target spans
     float4 cloudTuning3;  // x: highlights, y: moonlight, z: billows
     float4 cloudTemporal; // x: pixels a side of the square one of which is marched a frame, y: which one this frame, z: 1 when last frame's clouds can be carried over
+    float4 cloudTurn[3];  // xyz: the noise's three coordinates (tiles) from a place in the pattern (repeats; y up), turned (renderer_clouds.cpp)
 };
 Texture2D<float4> cloudTexture : register(t0,space11);
 Texture2D<float4> cloudNextTexture : register(t1,space11);
@@ -137,17 +140,18 @@ float2 cloud_air_lit(float3 view,float distance)
 }
 // The physical sky toward `view` with the air in front of the layer shaded by it: the sun's haze glow (the
 // halo around it) and the moon's light, as much as `lit` (cloud_air_lit) keeps. Shaded before the highlight
-// curve, which whitens the sky near the sun, so the colour holds.
-float3 cloud_physical_sky(float3 view,float2 lit)
+// curve, which whitens the sky near the sun, so the colour holds. `open`: how much of the glow's core, which a cloud
+// hides, shows after all (where the layer ends in the distance).
+float3 cloud_physical_sky(float3 view,float2 lit,float open)
 {
     float3 sun,moon,glow;physical_sky_parts(view,sun,moon,glow);
-    return physical_highlight((sun+moon*lit.y)*physicalSummary[5].rgb+max(glow-physical_glow_core(view),0)*lit.x*physicalSummary[0].z,physical_white());
+    return physical_highlight(physical_sky_light(sun,moon*lit.y)+max(glow-physical_glow_core(view)*(1-open),0)*lit.x*physicalSummary[0].z,physical_white());
 }
 // The sky toward `view`, with the air in front of the layer shaded by it (atmosphere_sky otherwise).
-float3 cloud_sky(float3 view,float2 lit)
+float3 cloud_sky(float3 view,float2 lit,float open=0)
 {
     [branch] if(cloud_physical()) {
-        float fallback=physicalSummary[0].y;float3 sky=cloud_physical_sky(view,lit);
+        float fallback=physicalSummary[0].y;float3 sky=cloud_physical_sky(view,lit,open);
         [branch] if(fallback>0)sky=lerp(sky,atmosphere_sky_second_life(view),fallback);
         return sky;
     }
@@ -186,8 +190,12 @@ void cloud_light(float3 view,float height,out float3 toward,out float3 sun,out f
     toward=normalize(sunDirection.xyz);
     sun=atmosphereLight.rgb*exp(-lightAtten/max(1e-6,norm.y*2));
     glow=cloud_glow(view,cloudTuning2.x);
-    if(atmosphereLight.w>0 && atmosphereLight.w<1)
+    if(atmosphereLight.w>0 && atmosphereLight.w<1) {
+        // The moon's light divided by its largest channel past 1, as surfaces get it (src/sky_lighting.cpp): a dusk
+        // sky still has the sunset's sunlight_color, up to three times white, and lit clouds brighter than the sunset did.
+        sun/=max(1,max(atmosphereLight.r,max(atmosphereLight.g,atmosphereLight.b)));
         glow=4*atmosphereLight.w*.7*cloudTuning3.y*(min(cloud_glow_shape(view,norm),4)*cloudTuning2.x+.25);
+    }
     ambient=atmosphereAmbient.rgb+(1-atmosphereAmbient.rgb)*cloudColor.w*.5;
     [branch] if(cloud_physical()) {
         float r=physicalMoon.w+height,mu=physicalSun.y;
@@ -197,19 +205,23 @@ void cloud_light(float3 view,float height,out float3 toward,out float3 sun,out f
         if(dot(lit,1)>1e-5) {
             toward=physicalSun.xyz;sun=to_srgb(lit);
             glow=cloud_glow_shape(view,physicalSun.xyz)*cloudTuning2.x+.25;
-        }
-        // The gradient is fitted to the sky as shown, with a classic sky's 1.1, which cloud_linear applies.
-        float3 sky=to_srgb(lerp(physicalSummary[1].rgb,physicalSummary[2].rgb,.5)/(atmosphereFlags.y!=0 ? 1.1 : 1));
+        // The moon takes over from the last of the sun as twilight fades (2.4 to 12 degrees down), not in one frame.
+        } else glow*=smoothstep(.042,.208,-physicalSun.y);
+        // The gradient is fitted to the sky as shown, with the brightness cloud_linear applies: a classic sky's 1.1
+        // or a PBR-era one's sky_hdr_scale.
+        float3 sky=to_srgb(lerp(physicalSummary[1].rgb,physicalSummary[2].rgb,.5)/(atmosphereFlags.y!=0 ? 1.1 : max(atmosphereFlags.z,1e-3)));
         ambient=sky+(1-sky)*cloudColor.w*.5;
     }
     sun*=cloudTuning.z;ambient*=cloudTuning.w;
 }
 // Linear colour from Second Life's units: clamped and doubled as cloudsF.glsl does (the clamp moves up
 // when the settings ask for more light than the sky gives), then made linear at the sky's brightness, which
-// a classic sky raises 1.1 times (softenLightF.glsl, final_scale).
+// a classic sky raises 1.1 times (softenLightF.glsl, final_scale). With the Highlights setting on the clamp is
+// out of the way: channel by channel it turned every cloud within some 15 degrees of the sun the same grey-white,
+// with a hard edge where the first channel reached it, and cloud_highlights holds the brightness instead.
 float3 cloud_linear(float3 color)
 {
-    float ceiling=max(1,max(cloudTuning.z,cloudTuning.w));
+    float ceiling=max(cloudTuning3.x>0 ? 8 : 1,max(cloudTuning.z,cloudTuning.w));
     return from_srgb(clamp(color,0,ceiling)*2)*atmosphereFlags.z*(atmosphereFlags.y!=0 ? 1.1 : 1);
 }
 // The haze in front of a cloud, linear: Second Life's (cloud_air) or the physical sky's (scene.hlsl,
@@ -222,7 +234,7 @@ float3 cloud_hazed(float3 sl,float3 view,float distance,float2 lit)
 {
     [branch] if(cloud_physical()) {
         float3 through=exp(-physical_haze_depth(view,.8*distance*cloudTuning2.z)),whole=physical_whole_ray(view);
-        return cloud_linear(sl)*through+cloud_physical_sky(view,lit)*saturate((1-through)/max(1-whole,1e-4));
+        return cloud_linear(sl)*through+cloud_sky(view,lit)*saturate((1-through)/max(1-whole,1e-4));
     }
     float3 air,below;cloud_air(view,distance,lit.x,air,below);
     return cloud_linear(sl*air+below*(1-air));
@@ -232,16 +244,24 @@ float3 cloud_hazed(float3 sl,float3 view,float distance,float2 lit)
 float cloud_white() {return lerp(1,1.3,saturate(cloudExposure[1]))/max(cloudExposure[0],1e-3);}
 // Bright parts of the clouds shown against the display's white (cloud_white): luminance passes unchanged up to a
 // start and above it grows only logarithmically, start + k ln(1 + (L - start) / k), with no break in slope, so
-// lit tops keep their shape instead of clipping to a flat white. The Highlights setting moves the start down from
+// lit tops keep their shape instead of clipping to a flat white; and as it is compressed the colour goes toward
+// white, as the sky's does (physical_highlight), so a cloud in front of the sun is white and not grey; strongly
+// coloured light (a sunset's, a red sun's) keeps most of its colour. The Highlights setting moves the start down from
 // white (0 leaves them clipped). It was taken against a classic sky's white of 1, which under a PBR-era sky (white
 // about 2.2 at its lowest exposure) greyed every lit cloud: Mindful Cove's salmon deck came out the sky's grey.
+// Nor does it start below 1.2 times the sky's own mean as shown: automatic exposure under a bright PBR-era sky
+// brings the sky itself to .6 of white, where clouds held to .65 all but vanished in it.
 float3 cloud_highlights(float3 color)
 {
     float amount=cloudTuning3.x;
     [branch] if(amount<=0)return color;
-    float start=(1-.3*amount)*cloud_white(),k=.1*start,l=dot(color,float3(.2126,.7152,.0722));
+    float start=1-.3*amount;
+    if(cloud_physical())start=max(start,min(1.2*physical_highlight_level(physicalSummary[4].y/physical_white()),.8));
+    start*=cloud_white();float k=.1*start,l=dot(color,float3(.2126,.7152,.0722));
     if(!(l>start))return color;
-    return color*(start+k*log(1+(l-start)/k))/l;
+    float shown=start+k*log(1+(l-start)/k),compression=shown/l;
+    float neutral=min(color.r,min(color.g,color.b))/max(color.r,max(color.g,color.b));
+    return lerp(color*compression,shown.xxx,saturate(1.4*(1-sqrt(compression)))*lerp(.2,1,smoothstep(.3,.8,neutral)));
 }
 
 // Second Life's flat layer toward `view`: linear colour (not premultiplied) and opacity.
@@ -290,18 +310,20 @@ float cloud_veil(float cover,float h)
     float top=lerp(.4,1,cover);
     return .09*cover*smoothstep(0,.12,h)*(1-smoothstep(top*.55,top,h));
 }
-// The volumetric layer's density at `p` (eye-relative), `h` of the way up the layer, for a footprint of
-// `footprint` metres, under the `cover` cloud_density reads there (it depends only on p.xz and the footprint).
-// `eroded` wears the edges with the finer noise. `veilSlant` scales the veil (cloud_veil): the view ray's slant
-// in the view's march, 1 elsewhere.
-float cloud_shape(float3 p,float h,float footprint,float cover,bool eroded,float veilSlant)
+// Where `p` (eye-relative) falls in the billows' noise, in its tiles.
+float3 cloud_noise_uv(float3 p)
 {
-    [branch] if(h<=0 || h>=1 || cover<=0)return 0;
-    float2 world=cloudEye.xy+p.xz*cloudLayer.z;
-    float3 q=float3((world+cloudDensity1.xy)*cloudEye.z,(p.y-cloudLayer.x)*cloudLayer.z*cloudEye.z).xzy;
-    // The noise's mip for the footprint: a tile is 64 texels of 1/(tiles x repeats per metre) metres.
-    float noiseLod=max(0,log2(footprint*cloudLayer.z*cloudEye.z*64));
-    float4 noise=cloudNoise.SampleLevel(cloudWrap,q,noiseLod);
+    float2 world=cloudEye.xy+p.xz*cloudLayer.z+cloudDensity1.xy;
+    float3 place=float3(world.x,(p.y-cloudLayer.x)*cloudLayer.z,world.y);
+    return float3(dot(cloudTurn[0].xyz,place),dot(cloudTurn[1].xyz,place),dot(cloudTurn[2].xyz,place));
+}
+// The noise's mip for the footprint: a tile is 64 texels of 1/(tiles x repeats per metre) metres.
+float cloud_noise_lod(float footprint) {return max(0,log2(footprint*cloudLayer.z*cloudEye.z*64));}
+// The volumetric layer's density `h` of the way up the layer under the `cover` cloud_density reads there, from the
+// `noise` read at `q` (cloud_noise_uv) with the mip `noiseLod`. `eroded` wears the edges with the finer noise.
+// `veilSlant` scales the veil (cloud_veil): the view ray's slant in the view's march, 1 elsewhere.
+float cloud_shape(float4 noise,float3 q,float noiseLod,float h,float cover,bool eroded,float veilSlant)
+{
     // Thin cover makes low, flat clouds; full cover tall ones. Rounded at the base and toward the top.
     float top=lerp(.4,1,cover);
     float profile=smoothstep(0,.12,h)*(1-smoothstep(top*.55,top,h));
@@ -311,7 +333,9 @@ float cloud_shape(float3 p,float h,float footprint,float cover,bool eroded,float
     // bulges half a billow across and smaller, as much as they pull it in, larger up the cloud.
     float soft=cloudTuning3.z;
     float shape=noise.r+soft*.4*lerp(.5,1,h)*(dot(noise.gba,float3(.6,.3,.1))-.45);
-    float density=saturate((shape-(1-amount))/max(amount,1e-3));
+    // The bulges take the shape past 1, which is full density however small the cloud's share is: shards with cut sides
+    // at the cover's edge, flat cuts at the layer's base and top. The last eighth of the share fades them out.
+    float density=saturate((shape-(1-amount))/max(amount,1e-3))*saturate(amount*8);
     [branch] if(eroded && density>0) {
         float4 fine=cloudNoise.SampleLevel(cloudWrap,q*3.7+.31,noiseLod+1.9);
         float wear=dot(fine.gba,float3(.625,.25,.125));
@@ -322,16 +346,33 @@ float cloud_shape(float3 p,float h,float footprint,float cover,bool eroded,float
     density*=lerp(1,lerp(.75,1,saturate(h*3)),saturate(soft));
     return max(density*lerp(.15,1,cover*cover),cloud_veil(cover,h)*veilSlant);
 }
-// cloud_shape with the cover read at `p`.
-float cloud_density(float3 p,float h,float footprint,float texels,bool eroded,float veilSlant,out float cover)
+// The same at `p` (eye-relative) for a footprint of `footprint` metres, with the noise read there.
+float cloud_shape(float3 p,float h,float footprint,float cover,bool eroded,float veilSlant)
+{
+    [branch] if(h<=0 || h>=1 || cover<=0)return 0;
+    float3 q=cloud_noise_uv(p);float noiseLod=cloud_noise_lod(footprint);
+    return cloud_shape(cloudNoise.SampleLevel(cloudWrap,q,noiseLod),q,noiseLod,h,cover,eroded,veilSlant);
+}
+// cloud_shape with the cover read at `p`, moved by `shift` (repeats). The cover is a flat picture: read straight up
+// through the layer it stood each of its patches up as a column, and with a cloud_pos_density2 z of 1 (Second Life's
+// default; its stock skies have 0.125 or less) the patches are narrower than the layer is tall: cubes and curtains. So the
+// billows' noise, which every step of the view needs anyway, moves the place the cover is read at, up to about 0.7 of
+// a billow each way. The view's steps (`eroded`) find the shift; the steps from one toward the light keep it.
+float cloud_density(float3 p,float h,float footprint,float texels,bool eroded,float veilSlant,inout float2 shift,out float cover)
 {
     cover=0;
     if(h<=0 || h>=1)return 0;
-    // Mip level for the footprint, no finer than about 300 m a texel: finer texture detail drawn straight
-    // up through the layer shows as columns.
+    float3 q=0;float noiseLod=0;float4 noise=0;
+    [branch] if(eroded) {
+        q=cloud_noise_uv(p);noiseLod=cloud_noise_lod(footprint);noise=cloudNoise.SampleLevel(cloudWrap,q,noiseLod);
+        shift=(noise.rg-float2(.49,.48))*float2(.18,.1)/cloudEye.z; // from the noise's means, so far off it is none
+    }
+    // Mip level for the footprint, no finer than about 300 m a texel: the billows are what is finer.
     float lod=log2(max(footprint,300)*cloudLayer.z*texels);
-    float bias;cover=cloud_alpha(cloud_cover_uv(p),lod,bias);
-    return cloud_shape(p,h,footprint,cover,eroded,veilSlant);
+    float bias;cover=cloud_alpha(cloud_cover_uv(p)+shift,lod,bias);
+    [branch] if(!eroded)return cloud_shape(p,h,footprint,cover,false,veilSlant);
+    [branch] if(cover<=0)return 0;
+    return cloud_shape(noise,q,noiseLod,h,cover,true,veilSlant);
 }
 float cloud_noise(float2 pixel,float phase)
 {
@@ -346,21 +387,12 @@ int2 cloud_turn()
 }
 
 struct CloudMarched {float4 light : SV_Target0;float distance : SV_Target1;};
-CloudMarched cloud_march_ps(float4 position : SV_Position)
+// The volumetric layer along `ray` as far as `limit` metres: its light, how much of what is behind comes through, and
+// about how far off it is. `pixel` is for the noise that starts the steps.
+CloudMarched cloud_march(float3 ray,float limit,float2 pixel)
 {
     CloudMarched o;o.light=float4(0,0,0,1);
-    // This frame's pixel of the clouds' target.
-    float2 pixel=floor(position.xy)*cloudTemporal.x+cloud_turn()+.5;
-    float2 uv=pixel/cloudTarget.xy;
-    float3 ray=normalize(cloud_unproject(uv,.5));
-    // The farthest opaque surface under this pixel's block of scene pixels: the composite leaves out
-    // pixels whose surface is nearer than the layer.
-    float2 block=cloudTarget.zw/cloudTarget.xy;
-    int2 first=int2(floor(pixel-.5)*block),last=min(int2(cloudTarget.zw)-1,first+int2(block)-1);
-    float depth=max(max(cloudDepth.Load(int3(first,0)),cloudDepth.Load(int3(last.x,first.y,0))),
-                    max(cloudDepth.Load(int3(first.x,last.y,0)),cloudDepth.Load(int3(last,0))));
-    float far=cloudLayer.w,limit=far;
-    if(depth<cloudSkyDepth)limit=min(limit,length(cloud_unproject(uv,depth)));
+    float far=cloudLayer.w;
     float base=cloudLayer.x,top=cloudLayer.y,t0,t1;
     if(abs(ray.y)<1e-5) {
         o.distance=far;
@@ -389,7 +421,7 @@ CloudMarched cloud_march_ps(float4 position : SV_Position)
         float t=t0+(i+jitter)*dt;
         float3 p=ray*t;
         float h=(p.y-base)/thickness;
-        float cover;float density=cloud_density(p,h,t*cloudTuning2.w,texels,true,slant,cover);
+        float2 shift=0;float cover;float density=cloud_density(p,h,t*cloudTuning2.w,texels,true,slant,shift,cover);
         [branch] if(density<=0)continue;
         // The veil's share (cloud_veil): no powder for it and no darker base, which are the billows'.
         float veil=saturate(cloud_veil(cover,h)*slant/density);
@@ -402,7 +434,7 @@ CloudMarched cloud_march_ps(float4 position : SV_Position)
             float3 q=p+toward*(along+s*.5);
             float hq=(q.y-base)/thickness;
             if(hq>=1)break;
-            depthToLight+=cloud_density(q,hq,max(t*cloudTuning2.w,s),texels,false,1,lightCover)*s;
+            depthToLight+=cloud_density(q,hq,max(t*cloudTuning2.w,s),texels,false,1,shift,lightCover)*s;
             along+=s;s*=1.6;
         }
         // Light toward the sun is counted at a fifth of the view's extinction: Second Life's clouds shade
@@ -444,12 +476,45 @@ CloudMarched cloud_march_ps(float4 position : SV_Position)
     float2 lit=cloud_air_lit(ray,distance);
     float3 color=cloud_highlights(cloud_hazed(light/alpha,ray,cloud_physical() ? distance : atmosphere_path(ray,distance),lit));
     // Far off, the layer takes the colour of the sky behind it before it ends, so it meets the horizon
-    // without an edge.
-    color=lerp(color,cloud_sky(ray,lit),smoothstep(far*.1,far*.6,distance));
+    // without an edge. Its shade on that sky's glow goes as well: kept to the end, a low sun's glow came back
+    // whole in the strip under the last clouds, a hard white bar.
+    float open=smoothstep(far*.2,far*.8,distance);
+    color=lerp(color,cloud_sky(ray,lerp(lit,1,open),open),smoothstep(far*.1,far*.6,distance));
     // Thin cover already makes thin cloud (cloud_density); the march's own opacity stands.
     alpha*=1-smoothstep(far*.8,far,distance);
     o.light=float4(color*alpha,1-alpha);o.distance=distance;
     return o;
+}
+CloudMarched cloud_march_ps(float4 position : SV_Position)
+{
+    // This frame's pixel of the clouds' target.
+    float2 pixel=floor(position.xy)*cloudTemporal.x+cloud_turn()+.5;
+    float2 uv=pixel/cloudTarget.xy;
+    float3 ray=normalize(cloud_unproject(uv,.5));
+    // The farthest opaque surface under this pixel's block of scene pixels: the composite leaves out
+    // pixels whose surface is nearer than the layer.
+    float2 block=cloudTarget.zw/cloudTarget.xy;
+    int2 first=int2(floor(pixel-.5)*block),last=min(int2(cloudTarget.zw)-1,first+int2(block)-1);
+    float depth=max(max(cloudDepth.Load(int3(first,0)),cloudDepth.Load(int3(last.x,first.y,0))),
+                    max(cloudDepth.Load(int3(first.x,last.y,0)),cloudDepth.Load(int3(last,0))));
+    // One marched pixel further round as well: the sky just beside an edge is drawn partly from the pixels behind
+    // the edge, which left empty gave every roof and tree against a cloud a rim of clear sky.
+    int2 beyond=int2(block*cloudTemporal.x),bound=int2(cloudTarget.zw)-1;
+    int2 before=clamp(first-beyond,0,bound),after=clamp(last+beyond,0,bound);
+    depth=max(depth,max(max(cloudDepth.Load(int3(before,0)),cloudDepth.Load(int3(after.x,before.y,0))),
+                        max(cloudDepth.Load(int3(before.x,after.y,0)),cloudDepth.Load(int3(after,0)))));
+    float limit=cloudLayer.w;
+    if(depth<cloudSkyDepth)limit=min(limit,length(cloud_unproject(uv,depth)));
+    return cloud_march(ray,limit,pixel);
+}
+// The clouds in reflections: the sky's upper half (cloud_panorama.hlsli), drawn a tile a frame as the clouds stood when
+// its first was. Nothing is in front of them here but the haze.
+float4 cloud_panorama_ps(float4 position : SV_Position) : SV_Target
+{
+    float3 ray=panorama_direction(position.xy/cloudTarget.xy);float4 cloud;
+    [branch] if(cloudMarch.w<2) {float4 dome=flat_cloud(ray);cloud=float4(dome.rgb*dome.a,1-dome.a);}
+    else cloud=cloud_march(ray,cloudLayer.w,position.xy).light;
+    return float4(safe_hdr(cloud.rgb),saturate(cloud.a));
 }
 
 // Fills the clouds' target: the pixel marched this frame mostly as found, the others from last frame's
@@ -496,8 +561,8 @@ float4 cloud_composite_ps(float4 position : SV_Position) : SV_Target
     if(depth<cloudSkyDepth) {relative=cloud_unproject(uv,depth);distance=length(relative);}
     float4 cloud;
     [branch] if(cloudMarch.w<2) {
-        // Second Life's dome lies behind everything.
-        if(depth<cloudSkyDepth)discard;
+        // Second Life's dome lies behind everything. Far water, at cloudSkyDepth or past it, has its own reflection of it.
+        if(depth<cloudSkyDepth || (depth<1 && cloudReflection.y>0))discard;
         float4 dome=flat_cloud(ray);
         if(dome.a<=0)discard;
         cloud=float4(dome.rgb*dome.a,1-dome.a);

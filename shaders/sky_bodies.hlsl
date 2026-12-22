@@ -2,7 +2,8 @@
 // section 16.4). One draw of camera-facing quads, in order: 1000 stars, the sun, the moon, so that the
 // moon covers the stars behind it. Drawn over the sky before anything else; nothing hazes them, but
 // volumetric fog's mist lies in front of them as it does in front of the sky.
-// Under the physical sky they are dimmed by the air toward them, as against overhead (physical_sky.hlsli).
+// Under the physical sky they are dimmed by the air toward them, as against overhead (physical_sky.hlsli), and the
+// air's own light lies over the sun and the moon as it does over the sky beside them.
 #include "scene.hlsl"
 cbuffer SkyBodies : register(b0,space10) {
     row_major float4x4 bodiesViewProjection; // eye-relative position to clip, jittered as the frame is
@@ -23,6 +24,7 @@ struct BodyOut {
     float3 color : COLOR0;
     float twinkle : TEXCOORD1;
     float3 toward : TEXCOORD2;
+    float height : TEXCOORD3; // the sine of this point's own elevation, about
     nointerpolation uint kind : KIND; // 0 star, 1 sun, 2 moon
 };
 uint body_hash(uint x) {x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return x;}
@@ -68,7 +70,7 @@ BodyOut bodies_vs(uint id : SV_VertexID)
     float3 p=toward+right*corner.x*size.x+up*corner.y*size.y;
     o.position=mul(float4(p*1000,1),bodiesViewProjection);
     o.position.z=o.position.w*.99999; // past everything, never clipped by the far plane
-    o.toward=toward;
+    o.toward=toward;o.height=p.y;
     return o;
 }
 
@@ -80,7 +82,9 @@ float4 bodies_ps(BodyOut i) : SV_Target
         // Without the sky's sprite, a soft dot of about its strength.
         float4 t=bodiesTextures.z ? starTexture.Sample(bodySampler,i.uv) : float4(1,1,1,.08*exp(-6*r*r));
         float a=t.a*smoothstep(0,.9,bodiesStars.x)*32*i.twinkle;
-        color=t.rgb*i.color*a;alpha=0; // added to what is there
+        // Added to what is there, and no brighter than white, as Second Life's 8-bit target keeps them: past it
+        // the thinnest gap in a thick cloud still let a whole star through.
+        color=min(t.rgb*i.color*a,1);alpha=0;
     } else if(i.kind==1) {
         if(!bodiesTextures.x)discard;
         float4 t=sunTexture.Sample(bodySampler,i.uv);
@@ -90,14 +94,24 @@ float4 bodies_ps(BodyOut i) : SV_Target
         float4 t=bodiesTextures.y ? moonTexture.Sample(bodySampler,i.uv) :
             float4(float3(.78,.78,.75)*pow(saturate(1-r*r*.8),.4),smoothstep(.9,.86,r));
         if(t.a<=2./255)discard;
-        // Faded in over the first degrees above the horizon.
-        float a=t.a*saturate(4*i.toward.y*i.toward.y);
+        // Second Life fades it in over the first 30 degrees above the horizon. Under the physical sky the air
+        // does that, and it is only kept from the horizon itself, each part of it by its own height: the far sea there
+        // is the sky's colour, and a bright moon ended in a straight cut at a horizon nothing else showed.
+        bool physical=atmosphere_on() && atmosphereGlow.z!=0;
+        float a=t.a*(physical ? smoothstep(0,.05,i.toward.y)*smoothstep(0,.03,i.height) : saturate(4*i.toward.y*i.toward.y));
         color=t.rgb*bodiesStars.w*a;alpha=a;
     }
-    // A classic sky's pixels, these included, are brightened 1.1 times (softenLightF.glsl, final_scale).
-    if(classic_sky())color*=1.1;
-    // Under the physical sky, each is dimmed and reddened by the air toward it as against overhead.
-    if(atmosphere_on() && atmosphereGlow.z!=0)color*=physical_dimming(i.toward);
+    // These pixels are the sky's too, and get its brightness (softenLightF.glsl): sky_hdr_scale, or 1.1 times under a classic sky.
+    if(atmosphere_on())color*=classic_sky() ? 1.1 : atmosphereFlags.z;
+    [branch] if(atmosphere_on() && atmosphereGlow.z!=0) {
+        // Under the physical sky, each is dimmed and reddened by the air toward it as against overhead.
+        color*=physical_dimming(i.toward);
+        // The disc covers a sky whose glow is far brighter than Second Life's, and drew a dark sun in it: white parts
+        // of the sun are at least as bright as the glow there, dark parts (an eclipse) stay as dark as they are. The
+        // moon has the light of the air in front of it, the thicker the air the nearer all of the sky's.
+        [branch] if(i.kind==1)color=max(color,sunTexture.Sample(bodySampler,i.uv).rgb*alpha*atmosphere_sky(i.toward));
+        else if(i.kind==2)color+=alpha*atmosphere_sky(i.toward)*(1-physical_whole_ray(i.toward));
+    }
     float2 volume;float3 mist;
     if(fog_sample(i.toward*(2*fogFlags.z),2*fogFlags.z,volume,mist))color=color*volume.y+mist*alpha;
     return float4(color,alpha);

@@ -3859,7 +3859,7 @@ int main(int argc, char** argv)
                 metadata["volumetric_fog"]=graphics.volumetric_fog.enabled;metadata["volumetric_fog_shadowing"]=graphics.volumetric_fog.shadowing;metadata["volumetric_fog_density"]=graphics.volumetric_fog.density;metadata["volumetric_fog_start"]=graphics.volumetric_fog.start;metadata["volumetric_fog_ambient"]=graphics.volumetric_fog.ambient;
                 metadata["motion_blur"]=graphics.motion_blur.enabled;metadata["motion_blur_camera"]=graphics.motion_blur.camera;metadata["motion_blur_objects"]=graphics.motion_blur.objects;metadata["motion_blur_camera_strength"]=graphics.motion_blur.camera_strength;metadata["motion_blur_object_strength"]=graphics.motion_blur.object_strength;
                 metadata["physical_sky"]=graphics.physical_sky;
-                metadata["water_planar_reflections"]=graphics.water.planar_reflections;metadata["water_planar_resolution"]=graphics.water.planar_resolution;metadata["water_planar_minimum"]=graphics.water.planar_minimum;
+                metadata["water_planar_reflections"]=graphics.water.planar_reflections;metadata["water_cloud_reflections"]=graphics.water.cloud_reflections;metadata["water_planar_resolution"]=graphics.water.planar_resolution;metadata["water_planar_minimum"]=graphics.water.planar_minimum;
                 metadata["water_wakes"]=graphics.water.wakes;metadata["water_wake_speed"]=graphics.water.wake_speed;metadata["water_wake_life"]=graphics.water.wake_life;metadata["water_wake_foam"]=graphics.water.wake_foam;
                 metadata["water_region"]=graphics.water.region;
                 metadata["cloud_texture"]=renderer.cloud_texture_source();

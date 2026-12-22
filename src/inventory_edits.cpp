@@ -20,9 +20,12 @@
 #endif
 #include "inventory.h"
 #include "rlv_shared.h"
+#include "ao_notecard.h"
 #include <windows.h>
 #include <bcrypt.h>
 #include <algorithm>
+#include <climits>
+#include <cmath>
 #include <random>
 
 namespace prism::session {
@@ -282,6 +285,8 @@ void Inventory::enter_verify_locked(Op& op,std::set<std::string> folders,std::ch
 }
 void Inventory::finish_head_locked() {
     if (ops_.empty()) return;
+    // A move answers here, once the folders show it; the inventory service answers for itself.
+    if (const auto& done=ops_.front();done.outfit && done.kind==Op::Kind::move) outfit_results_.push_back({done.ticket,done.edit.kind,true,{},{}});
     const auto folders=std::move(ops_.front().folders);
     ops_.pop_front();
     release_locked(folders);
@@ -300,6 +305,7 @@ void Inventory::fail_head_locked(std::string reason) {
     const auto note=[&](const Op& op) {
         if (!op.created.empty()) gone.insert(op.created);
         for (const auto& change:op.changes) {
+            if (change.kind==Change::add_item) gone.insert(change.id);
             if (change.kind==Change::parent) {moved.insert(change.id);moved.insert(change.before);}
             else if (change.kind>=Change::remove_item) moved.insert(change.id);
         }
@@ -309,7 +315,7 @@ void Inventory::fail_head_locked(std::string reason) {
         const auto& op=ops_[n];
         const bool depends=std::any_of(op.uses.begin(),op.uses.end(),[&](const std::string& id){return gone.contains(id);});
         const bool unsafe=op.destructive && std::any_of(op.watch.begin(),op.watch.end(),[&](const std::string& id){return moved.contains(id);});
-        if (depends || unsafe) {dropped.push_back(n);note(op);}
+        if (depends || unsafe || (op.follows && dropped.back()==n-1)) {dropped.push_back(n);note(op);}
     }
     // Newest first, so each step finds the entries as it left them.
     std::set<std::string> folders;
@@ -321,13 +327,14 @@ void Inventory::fail_head_locked(std::string reason) {
     // One message says why: the failed edit's own. Outfits window edits dropped with it are answered without one.
     const auto& head=ops_.front();
     std::string message=head.failure;
-    if (head.outfit && !reason.empty()) message=reason; // the outfit service says what went wrong in full
+    if (head.outfit && head.kind==Op::Kind::edit && !reason.empty()) message=reason; // the outfit service says what went wrong in full
     else if (!reason.empty()) message+=": "+reason;
     std::size_t later=0;
-    for (const auto n:dropped) if (n!=0 && !ops_[n].outfit) ++later;
+    for (const auto n:dropped) if (n!=0 && !ops_[n].outfit && !ops_[n].follows) ++later;
     if (later) message+=later==1?" (a later change was undone with it)":" ("+std::to_string(later)+" later changes were undone with it)";
     for (const auto n:dropped) if (ops_[n].outfit) outfit_results_.push_back({ops_[n].ticket,ops_[n].edit.kind,false,n==0?message:std::string{},{}});
-    if (!head.outfit || later) notices_.push_back(std::move(message));
+    if (head.ao) {ao::EditResult result;result.message=std::move(message);ao_result_=std::move(result);}
+    else if (!head.outfit || later) notices_.push_back(std::move(message));
     for (auto n=dropped.rbegin();n!=dropped.rend();++n) ops_.erase(ops_.begin()+std::ptrdiff_t(*n));
     while (notices_.size()>8) notices_.pop_front();
     while (outfit_results_.size()>64) outfit_results_.pop_front();
@@ -372,7 +379,7 @@ void Inventory::rekey_locked(std::string from,std::string to) {
         if (auto miss=op.misses.extract(from)) {miss.key()=to;op.misses.insert(std::move(miss));}
         swap_id(op.destination,from,to); swap_id(op.created,from,to);
         for (auto& id:op.items) swap_id(id,from,to);
-        swap_id(op.edit.set,from,to); swap_id(op.edit.item,from,to);
+        swap_id(op.edit.set,from,to); swap_id(op.edit.item,from,to); swap_id(op.edit.group,from,to);
         for (auto& id:op.edit.items) swap_id(id,from,to);
         for (auto& id:op.edit.folders) swap_id(id,from,to);
         for (auto& favorite:op.favorites) swap_id(favorite.id,from,to);
@@ -575,6 +582,8 @@ std::string Inventory::plan_outfit_locked(Op& op,const ao::Edit& edit) {
     const auto to_trash=[&](const std::string& id) {
         const auto& folder=folders_.at(id);
         Change change; change.kind=Change::parent; change.id=id; change.folder=true; change.before=folder.parent; change.after=trash;
+        // The circuit moves it: the inventory service does not move folders.
+        op.kind=Op::Kind::move; op.destination=trash;
         op.folders.insert({folder.parent,trash,id}); op.uses.insert({id,trash}); op.changes.push_back(std::move(change));
     };
     // The wearables an outfit's folders link to (or hold), as the server collects them for a copy of it.
@@ -864,5 +873,194 @@ std::string Inventory::child_folder(std::string_view parent,std::string_view nam
 bool Inventory::edit_pending(std::string_view id) const {
     std::lock_guard lock(mutex_);
     return std::any_of(ops_.begin(),ops_.end(),[&](const Op& op){return op.uses.contains(std::string(id));});
+}
+
+// --- AO window edits, worked out as ao::edit_inventory will make them ---------------------------------------------------
+
+std::string Inventory::ao_folder_locked() const {
+    auto prism=child_named_locked(root_,"#Prism"); if (prism.empty()) prism=child_named_locked(root_,"#Boxxy");
+    return prism.empty()?std::string{}:child_named_locked(prism,"#AO");
+}
+std::string Inventory::plan_ao_locked(Op& op,Op& trash,ao::Edit& edit) {
+    // Ids shown before the server named what they stand for.
+    const auto real=[&](std::string& id){if (const auto found=resolved_.find(id);found!=resolved_.end()) id=found->second;};
+    for (auto* id:{&edit.set,&edit.group,&edit.item}) real(*id);
+    for (auto& id:edit.items) real(id);
+    const auto parts=[](const std::string& name) {
+        std::vector<std::string> out; std::size_t first=0;
+        for (;;) {const auto end=name.find(':',first);out.push_back(name.substr(first,end-first));if (end==name.npos) return out;first=end+1;}
+    };
+    const auto place=[](const std::string& text){try {std::size_t used=0;const int n=std::stoi(text,&used);return used==text.size() && n>=0?n:INT_MAX;} catch (const std::exception&) {return INT_MAX;}};
+    const auto subfolders=[&](const std::string& id){const auto found=child_folders_.find(id);return found==child_folders_.end()?std::vector<std::string>{}:found->second;};
+    // Only called once nothing can refuse the edit any more: each step is shown as it is worked out.
+    const auto apply=[&](Change change){op.changes.push_back(std::move(change));apply_change_locked(op.changes.back());};
+    const auto rename=[&](const std::string& id,const std::string& name) {
+        const auto& folder=folders_.at(id); if (folder.name==name) return;
+        Change change; change.kind=Change::name; change.id=id; change.folder=true; change.before=folder.name; change.after=name; apply(std::move(change));
+    };
+    const auto create=[&](const std::string& parent,const std::string& name) {
+        InventoryFolder folder; folder.id=make_id(); folder.parent=parent; folder.owner=agent_; folder.name=name; folder.sort_key=inventory_folded(name);
+        folder.preferred_type=-1; folder.state=InventoryLoad::complete; folder.created_at=seconds_now();
+        op.created=folder.id; op.folders.insert(parent); op.uses.insert(parent);
+        Change change; change.kind=Change::add_folder; change.id=folder.id; change.folder=true; change.record=std::move(folder); apply(std::move(change));
+        return op.created;
+    };
+    const auto bin=system_folder_locked(14);
+    const auto discard=[&](const std::string& id) {
+        Change change; change.kind=Change::parent; change.id=id; change.folder=true; change.before=folders_.at(id).parent; change.after=bin;
+        trash.destination=bin; trash.folders.insert({change.before,bin,id}); trash.uses.insert({id,bin}); trash.changes.push_back(std::move(change));
+    };
+    const std::string changed="That has changed since; try again";
+    if (edit.kind==ao::Edit::create_set) {
+        const auto name=collection_name(edit.name); if (!name || name->find(':')!=name->npos) return "Enter a short name without colons or slashes";
+        const auto ao=ao_folder_locked(); if (ao.empty()) return "The AO folder is still being set up";
+        for (const auto& id:subfolders(ao)) if (parts(folders_.at(id).name)[0]==*name) return "A set with this name already exists";
+        edit.name=*name; op.failure="Could not create the set"; create(ao,*name); return {};
+    }
+    const auto set=folders_.find(edit.set); if (set==folders_.end() || set->second.parent!=ao_folder_locked()) return "Select a set";
+    if (edit.kind==ao::Edit::remove_set) {
+        if (bin==root_) return "Trash is unavailable";
+        trash.failure="Could not remove the set"; discard(edit.set); return {};
+    }
+    if (edit.kind==ao::Edit::set_options) {
+        op.failure="Could not change the set"; op.folders.insert(set->second.parent); op.uses.insert(edit.set);
+        rename(edit.set,parts(set->second.name)[0]+(edit.sits?":SO":"")); return {};
+    }
+    const int index=ao::notecard::stateIndex(edit.state); if (index<0) return "Select an animation state";
+    const std::string state_name=ao::notecard::STATE_NAMES[index]; std::string state;
+    for (const auto& id:subfolders(edit.set)) if (parts(folders_.at(id).name)[0]==state_name) {state=id;break;}
+    // The folder the edit is in: the state's own, or a group or track inside it.
+    if (!edit.group.empty()) {const auto group=folders_.find(edit.group);if (state.empty() || group==folders_.end() || group->second.parent!=state) return changed;}
+    auto holder=edit.group.empty()?state:edit.group;
+    const auto is_track=[&](const std::string& id){const auto options=parts(folders_.at(id).name);return std::find(options.begin()+1,options.end(),"TR")!=options.end();};
+    struct Entry { std::string id,target,name; int order=INT_MAX; bool group=false; };
+    const auto entries=[&](const std::string& folder) {
+        std::vector<Entry> out;
+        if (const auto found=child_items_.find(folder);found!=child_items_.end()) for (const auto& id:found->second) {
+            const auto& item=items_.at(id);
+            if (is_link(item)?item.inventory_type=="animation" || item.inventory_type=="19":item.type=="animatn" || item.type=="20")
+                out.push_back({id,is_link(item)?link_target(item):id,item.name,place(item.description),false});
+        }
+        for (const auto& id:subfolders(folder)) if (!is_track(id)) {
+            const auto options=parts(folders_.at(id).name); Entry entry{id,{},options[0],INT_MAX,true};
+            for (std::size_t n=1;n<options.size();++n) if (options[n].starts_with("OR")) entry.order=place(options[n].substr(2));
+            out.push_back(std::move(entry));
+        }
+        std::stable_sort(out.begin(),out.end(),[](const auto& a,const auto& b){return a.order!=b.order?a.order<b.order:a.name<b.name;}); return out;
+    };
+    const auto arrange=[&](const std::vector<Entry>& list,int first) {
+        for (const auto& entry:list) {
+            const int at=first++; if (entry.order==at) continue;
+            if (entry.group) {rename(entry.id,entry.name+":OR"+std::to_string(at));continue;}
+            Change change; change.kind=Change::description; change.id=entry.id; change.before=items_.at(entry.id).description; change.after=std::to_string(at); apply(std::move(change));
+        }
+    };
+    const auto link=[&](const std::string& folder,const std::string& target,const std::string& name,std::size_t at){apply(link_change_locked(folder,{target,"animation",name,std::to_string(at)}));};
+    const auto remove=[&](const std::string& id){Change change;change.kind=Change::remove_item;change.id=id;change.item=items_.at(id);apply(std::move(change));};
+    // Names a link the edit acts on, for the server to find it by where its id was made here.
+    const auto name_link=[&](const Entry& entry){if (!entry.group) {edit.links.push_back({entry.id,entry.target,entry.name});op.uses.insert(entry.id);}};
+    const auto at=[](std::vector<Entry>& list,const std::string& id){return std::find_if(list.begin(),list.end(),[&](const Entry& entry){return entry.id==id;});};
+    op.uses.insert(edit.set); if (!holder.empty()) {op.uses.insert({state,holder});op.folders.insert({state,holder});}
+    switch (edit.kind) {
+    case ao::Edit::state_options: {
+        if (!std::isfinite(edit.seconds) || edit.seconds<1 || edit.seconds>3600) return "Cycle time must be 1-3600 seconds";
+        const bool track=!edit.group.empty() && is_track(holder);
+        if (!edit.group.empty() && !track) return "A group has no cycle of its own";
+        op.failure="Could not change the options";
+        if (holder.empty()) {create(edit.set,ao::options_name(state_name,false,edit));return {};}
+        op.folders.insert(folders_.at(holder).parent);
+        rename(holder,ao::options_name(track?parts(folders_.at(holder).name)[0]:state_name,track,edit)); return {};
+    }
+    case ao::Edit::add_animation: {
+        auto list=holder.empty()?std::vector<Entry>{}:entries(holder); std::set<std::string> held; std::size_t next=0;
+        for (const auto& entry:list) {if (!entry.group) held.insert(entry.target);next=entry.order==INT_MAX?next+1:std::size_t(entry.order)+1;}
+        if (!edit.item.empty()) edit.items.insert(edit.items.begin(),edit.item);
+        edit.item.clear(); edit.links.clear(); bool animations=false;
+        for (const auto& id:edit.items) {
+            const auto found=items_.find(id); const auto* item=found==items_.end()?nullptr:link_end_locked(found->second);
+            if (!item || (item->type!="animatn" && item->type!="20")) continue;
+            animations=true; if (held.insert(item->id).second) edit.links.push_back({{},item->id,item->name});
+        }
+        if (!animations) return "Select animations in Inventory";
+        if (edit.links.empty()) return "Already in this list";
+        op.failure="Could not add the animation";
+        if (holder.empty()) holder=create(edit.set,state_name+":CT30.00");
+        for (const auto& add:edit.links) link(holder,add.target,add.name,next++);
+        return {};
+    }
+    case ao::Edit::remove_animation: {
+        op.failure=trash.failure="Could not remove it";
+        if (const auto folder=folders_.find(edit.item);folder!=folders_.end()) { // a group or track
+            if (folder->second.parent!=state || bin==root_) return changed;
+            discard(edit.item); return {};
+        }
+        if (holder.empty()) return changed;
+        auto list=entries(holder); const auto found=at(list,edit.item);
+        if (found==list.end() || !is_link(items_.at(found->id))) return changed;
+        if (holder!=state && (list.size()==1 || (list.size()==2 && !is_track(holder)))) {
+            // An empty group or track goes; a group of one is that animation, back in the group's place.
+            if (bin==root_) return "Trash is unavailable";
+            const auto group=holder;
+            if (list.size()==2) {
+                const auto left=list[found==list.begin()?1:0]; auto top=entries(state); const auto spot=at(top,group);
+                edit.kind=ao::Edit::ungroup_animations; edit.item=group; edit.group.clear(); edit.items={left.id}; name_link(left);
+                if (spot!=top.end() && std::none_of(top.begin(),top.end(),[&](const Entry& entry){return entry.target==left.target;})) {
+                    const auto n=std::size_t(spot-top.begin()); arrange({top.begin(),spot},0); arrange({spot+1,top.end()},int(n+1)); link(state,left.target,left.name,n);
+                }
+            }
+            discard(group); return {};
+        }
+        name_link(*found); remove(found->id); return {};
+    }
+    case ao::Edit::move_animation: {
+        if (holder.empty()) return changed;
+        auto list=entries(holder); const auto found=at(list,edit.item); if (found==list.end()) return changed;
+        const auto from=found-list.begin(),to=from+(edit.direction<0?-1:1); if (to<0 || to>=std::ptrdiff_t(list.size())) return {};
+        op.failure="Could not move it"; name_link(*found); if (found->group) op.uses.insert(found->id);
+        std::swap(list[std::size_t(from)],list[std::size_t(to)]); arrange(list,0); return {};
+    }
+    case ao::Edit::group_animations: {
+        if (state.empty() || holder!=state) return changed;
+        auto list=entries(state); std::vector<Entry> chosen; std::set<std::string> targets; std::size_t groups=0;
+        for (const auto& entry:list) if (std::find(edit.items.begin(),edit.items.end(),entry.id)!=edit.items.end()) {
+            if (!entry.group && !is_link(items_.at(entry.id))) return "Select AO animation links";
+            if (entry.group) ++groups; else targets.insert(entry.target);
+            chosen.push_back(entry);
+        }
+        if (chosen.size()<2 || targets.size()+groups<2) return "Select two or more animations";
+        if (groups>1 && bin==root_) return "Trash is unavailable";
+        op.failure="Could not group them"; edit.links.clear();
+        const auto existing=std::find_if(chosen.begin(),chosen.end(),[](const Entry& entry){return entry.group;});
+        std::string group; std::set<std::string> held; std::size_t next=0;
+        if (existing!=chosen.end()) {group=existing->id;for (const auto& entry:entries(group)) {held.insert(entry.target);next=entry.order==INT_MAX?next+1:std::size_t(entry.order)+1;}}
+        else {
+            std::set<std::string> names; for (const auto& id:subfolders(state)) names.insert(parts(folders_.at(id).name)[0]);
+            unsigned n=1; while (names.contains("Group "+std::to_string(n))) ++n;
+            const auto spot=at(list,chosen[0].id)-list.begin(); arrange(list,0);
+            group=create(state,"Group "+std::to_string(n)+":OR"+std::to_string(spot));
+        }
+        op.folders.insert(group); if (existing!=chosen.end()) op.uses.insert(group);
+        for (const auto& entry:chosen) {
+            if (entry.id==group) continue;
+            name_link(entry); if (entry.group) op.uses.insert(entry.id);
+            for (const auto& member:entry.group?entries(entry.id):std::vector<Entry>{entry}) if (held.insert(member.target).second) link(group,member.target,member.name,next++);
+            if (entry.group) discard(entry.id); else remove(entry.id);
+        }
+        return {};
+    }
+    case ao::Edit::ungroup_animations: {
+        if (state.empty() || holder!=state) return changed;
+        auto list=entries(state); const auto found=at(list,edit.item); if (found==list.end() || !found->group) return "Select a group";
+        if (bin==root_) return "Trash is unavailable";
+        op.failure="Could not ungroup them"; op.uses.insert(edit.item); edit.items.clear();
+        std::set<std::string> held; for (const auto& entry:list) if (!entry.group) held.insert(entry.target);
+        std::vector<Entry> out; for (const auto& member:entries(edit.item)) if (!member.group && held.insert(member.target).second) out.push_back(member);
+        const auto spot=std::size_t(found-list.begin());
+        arrange({found+1,list.end()},int(spot+out.size())); arrange({list.begin(),found},0);
+        for (std::size_t n=0;n<out.size();++n) link(state,out[n].target,out[n].name,spot+n);
+        discard(edit.item); return {};
+    }
+    default: return "This change is not available here";
+    }
 }
 }

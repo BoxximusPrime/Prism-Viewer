@@ -241,13 +241,68 @@ Environment sky_environment(const environment::Sky& sky,const PhysicalSkyOptions
         }
         return scale(sum,1.f/16);
     };
-    e.horizon=ring(a,.02f); e.zenith=sky_radiance(a,e.sun_direction,{0,1,0}); e.ground=ring(a,-.5f);
+    // Overhead is the average of the cap within 37 degrees of straight up: straight up alone is the glow's peak, many
+    // times brighter than all around it, whenever the sun stands there.
+    XMFLOAT3 overhead{};
+    for (int i=0;i<16;++i) {
+        const float y=1-.2f*(float(i)+.5f)/16,r=std::sqrt(1-y*y),angle=float(i)*2.39996323f;
+        overhead=add(overhead,scale(sky_radiance(a,e.sun_direction,{r*std::cos(angle),y,r*std::sin(angle)}),1.f/16));
+    }
+    e.horizon=ring(a,.02f); e.zenith=overhead; e.ground=ring(a,-.5f);
     // The same as the probes' irradiance pass sees the sky (ReflectionProbes::sky): no ambient light, blue_horizon
     // and blue_density grey (above). Under a PBR-era sky, its irradiance times the probe ambiance is the ambient
     // light where no probe capture reaches.
+    if (a.classic) return e;
     auto bare=a;
     bare.ambient={}; bare.blue_horizon=grey(a.blue_horizon); bare.blue_density=grey(a.blue_density);
-    e.irradiance_sky[0]=ring(bare,.02f); e.irradiance_sky[1]=sky_radiance(bare,e.sun_direction,{0,1,0}); e.irradiance_sky[2]=ring(bare,-.5f);
+    // Its light on surfaces facing up, level and down, added up over the whole sky in rings around the glow's peak that
+    // are narrower toward it, each at its share of the sky: the glow there reaches a hundred times the sky's brightness
+    // over a few degrees. One look straight up stood for a third of the sky before, and with the sun overhead lit
+    // everything past the camera's probe 20 to 80 times too brightly (Midday 3 and Foggy as PBR-era skies: white land).
+    const auto unit=[](XMFLOAT3 v) {return scale(v,1/std::max(std::sqrt(dot(v,v)),1e-6f));};
+    const auto cross=[](XMFLOAT3 p,XMFLOAT3 q) {return XMFLOAT3{p.y*q.z-p.z*q.y,p.z*q.x-p.x*q.z,p.x*q.y-p.y*q.x};};
+    XMFLOAT3 up{},level{},down{};
+    const auto gather=[&](const Atmosphere& s,const XMFLOAT3& from_light,float amount) {
+        const XMFLOAT3 axis=unit(light_norm(from_light)),side=unit(cross(std::fabs(axis.y)<.99f ? XMFLOAT3{0,1,0} : XMFLOAT3{1,0,0},axis)),other=cross(axis,side);
+        constexpr int rings=10,around=8;
+        constexpr float pi=std::numbers::pi_v<float>;
+        for (int k=0;k<rings;++k) {
+            const float from=pi*float(k*k)/float(rings*rings),to=pi*float((k+1)*(k+1))/float(rings*rings),angle=(from+to)/2;
+            const float share=amount*2*pi*(std::cos(from)-std::cos(to))/float(around);
+            for (int i=0;i<around;++i) {
+                const float turn=(float(i)+(k&1 ? .5f : 0.f))*2*pi/float(around);
+                const XMFLOAT3 d=unit(add(scale(axis,std::cos(angle)),scale(add(scale(side,std::cos(turn)),scale(other,std::sin(turn))),std::sin(angle))));
+                const XMFLOAT3 light=scale(sky_radiance(s,from_light,d),share);
+                if (d.y<=0) continue; // the ground, below
+                up=add(up,scale(light,d.y/pi));
+                level=add(level,scale(light,std::sqrt(std::max(0.f,1-d.y*d.y))/(pi*pi)));
+            }
+        }
+    };
+    gather(bare,e.sun_direction,1);
+    // Second Life's one light turns from the sun to the moon at the horizon, and this light on the ground dropped to a
+    // third at once, while the physical sky fades through twilight (physical_sky.hlsl, summary). It fades alike: the sun
+    // just below the horizon gives way over 12 degrees to the moon, held to a few times the moonlit sky in thick haze.
+    if (a.physical && bodies.sun.y<0) {
+        const float s=std::clamp(1+bodies.sun.y/.208f,0.f,1.f),fade=s*s*(3-2*s),dusk=fade*fade;
+        const auto luminance=[](XMFLOAT3 c) {return dot(c,XMFLOAT3{.2126f,.7152f,.0722f});};
+        const XMFLOAT3 moon[2]{up,level};
+        auto lit=bare; lit.sun_up=true; lit.glow_factor=1; lit.light_color=e.twilight_light=vec(sky.sunlight_color);
+        up=level={};
+        if (dusk>0) gather(lit,bodies.sun,1);
+        const float most=(1-.035f/std::min(bodies.sun.y,-1e-5f))*luminance(moon[0]);
+        e.twilight_sun=dusk*(moon_up ? std::min(1.f,most/std::max(luminance(up),1e-30f)) : 1.f); e.twilight_moon=1-dusk;
+        up=add(scale(up,e.twilight_sun),scale(moon[0],e.twilight_moon)); level=add(scale(level,e.twilight_sun),scale(moon[1],e.twilight_moon));
+    }
+    // Below stands ground, three tenths white, in this light and the sun's or the moon's, as the captures have the real one.
+    // Second Life's sky goes on there as full haze: by day brighter than any ground, and under the moon next to nothing,
+    // where walls in the shade turned five times darker past the camera's probe.
+    const XMFLOAT3 below=scale(add(scale(up,a.probe_ambiance),scale(e.irradiance_sun_color,std::max(e.sun_direction.y,0.f))),.3f);
+    down=below; level=add(level,scale(below,.5f));
+    // The gradient whose blur (scene.hlsl, gradient_light) gives just that light up, level and down.
+    const XMFLOAT3 bend=scale(sub(scale(add(up,down),.5f),level),128.f/15),slope=scale(sub(up,down),.75f);
+    const XMFLOAT3 horizon=sub(level,scale(bend,27.f/128)),middle=add(horizon,scale(bend,.5f));
+    e.irradiance_sky[0]=horizon; e.irradiance_sky[1]=add(middle,slope); e.irradiance_sky[2]=sub(middle,slope);
     return e;
 }
 }

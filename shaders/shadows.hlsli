@@ -96,10 +96,11 @@ void shadow_texels(uint index,float2 uv,float depth,float2 slope,float2 at,out f
 // The near filter: how much of the sun the sixteen texels around the receiver hide, under a cubic
 // B-spline, in four gathers. It spreads a little less than four bilinear samples half a texel out,
 // and has no corners. x is what every blocker hides, y what the low ones do: those count less
-// from a third of `top` up and not at all from two thirds.
-float2 shadow_near(uint index,float2 uv,float depth,float2 slope,float bias,float top) {
+// from a third of `top` up and not at all from two thirds. The texels are those around `centre`; what they are
+// compared against is still the receiver at `uv`.
+float2 shadow_near(uint index,float2 uv,float2 centre,float depth,float2 slope,float bias,float top) {
     float resolution=shadowFlags.z;
-    float2 corner=floor(uv*resolution-.5),f=uv*resolution-.5-corner,f2=f*f,f3=f2*f;
+    float2 corner=floor(centre*resolution-.5),f=centre*resolution-.5-corner,f2=f*f,f3=f2*f;
     float4 wu=float4(1-3*f.x+3*f2.x-f3.x,4-6*f2.x+3*f3.x,1+3*f.x+3*f2.x-3*f3.x,f3.x)/6;
     float4 wv=float4(1-3*f.y+3*f2.y-f3.y,4-6*f2.y+3*f3.y,1+3*f.y+3*f2.y-3*f3.y,f3.y)/6;
     float2 hidden=0;
@@ -128,14 +129,25 @@ float cascade_soft(uint index,float3 position,float3 normal,float3 faceNormal,fl
     float3 planeNormal=mul(faceNormal,(float3x3)shadowMatrices[index])*float3(extent*.5,-extent*.5,span);
     float toward=-planeNormal.z;
     float2 slope=planeNormal.xy/(abs(toward)<.02 ? (toward<0 ? -.02 : .02) : toward);
-    slope*=min(1,32/max(length(slope),1e-6));
+    // Where the light grazes a face a texel is long on it (at 3.6 degrees 33 cm for cascade 0, 1.3 m for the 64 m ring),
+    // and min(N.L, shadow), Second Life's sun on legacy materials, makes full light of the 4% a filter still lets
+    // through there: a shadow began a texel behind what casts it, ended a texel short, and a thin post cast none. So
+    // under 14 degrees, and in full under 7, a filter that hides half hides all (`full`), which puts every edge where
+    // its caster's is. The filters also lie up to .4 texels further from the sun along the face than the receiver, which
+    // is still what they compare against (nothing beyond it shadows it): however the texels fall, no lit strip is left
+    // at a caster's foot. Both normals have to be turned that far: hair and leaves, whose normals are bent, are as they were.
+    // And only on a flat face, whose two normals are one (in full within half a degree, not at all past 1.2): a ball's own
+    // shadow half covers it where its light runs out, and doubled cut hard notches into the lit side.
+    float steep=length(slope),full=1+saturate(2-8*max(nl,toward))*saturate(1.2-5000*(1-dot(faceNormal,normal)));
+    float2 centre=uv+slope*(.4/(max(steep,8)*shadowFlags.z));
+    slope*=min(1,32/max(steep,1e-6));
     float bias=.05*texel,level=1.5*texel;
     if(toward<=0) {
         // Normals very far from their faces are bent on purpose (foliage, hair) and say nothing of
         // shape: those faces keep what the map gives them.
         float agreement=dot(faceNormal,normal),apart=agreement>0 ? sqrt(saturate(1-agreement*agreement)) : 1;
         float turned=lerp(1,1-smoothstep(0,.12,-toward),1-smoothstep(.6,.9,apart));
-        return turned<=0 ? 0 : turned*(1-shadow_near(index,uv,depth,0,bias,1e9).x);
+        return turned<=0 ? 0 : turned*(1-shadow_near(index,uv,uv,depth,0,bias,1e9).x);
     }
 
     float radius=shadowSoft.w,found=0,blockers=0,sum=0;
@@ -159,9 +171,9 @@ float cascade_soft(uint index,float3 position,float3 normal,float3 faceNormal,fl
     // sharp shadow under a wide penumbra comes back only once that penumbra is twice this floor.
     float least=index==3 ? shadowSamples.w : 0;
     float penumbra=blockers>0 ? min(sum/blockers*shadowSoft.x,radius) : 0,wide=max(penumbra,least);
-    if(wide<=level)return 1-shadow_near(index,uv,depth,slope,bias,1e9).x;
+    if(wide<=level)return 1-saturate(full*shadow_near(index,uv,centre,depth,slope,bias,1e9).x);
     // The height a blocker casts this penumbra from.
-    float2 near=shadow_near(index,uv,depth,slope,bias,penumbra>0 ? penumbra/shadowSoft.x : 1e-4);
+    float2 near=shadow_near(index,uv,centre,depth,slope,bias,penumbra>0 ? penumbra/shadowSoft.x : 1e-4);
     near.y*=least>0 ? saturate(penumbra/least-1) : 1;
     if(near.y>=1)return 0;
     penumbra=wide;
@@ -169,11 +181,11 @@ float cascade_soft(uint index,float3 position,float3 normal,float3 faceNormal,fl
     float reach=penumbra-.75*texel,high=0;
     uint count=uint(shadowSamples.y),taps=penumbra>4*texel ? count : max(count/2,4u);
     for(uint k=0;k<taps;++k) {
-        shadow_texels(index,uv,depth,slope,uv+direction*(reach*sqrt((k+noise.z)/taps)/extent),above,height,away,share);
+        shadow_texels(index,uv,depth,slope,centre+direction*(reach*sqrt((k+noise.z)/taps)/extent),above,height,away,share);
         direction=float2(direction.x*shadowTurn.x-direction.y*shadowTurn.y,direction.x*shadowTurn.y+direction.y*shadowTurn.x);
         high+=dot(share,saturate(above/bias-1));
     }
-    return 1-max(near.y,lerp(near.x,high/taps,saturate(penumbra/level-1)));
+    return 1-saturate(full*max(near.y,lerp(near.x,high/taps,saturate(penumbra/level-1))));
 }
 // For each pixel a direction and a share of a step: interleaved gradient noise (Jimenez 2014) and
 // a hash, each moved on by its own irrational step per frame, so the frames that temporal
