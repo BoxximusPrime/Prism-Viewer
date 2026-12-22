@@ -40,6 +40,22 @@ struct Libraries {
     bool mp3=mpg123_init()==MPG123_OK;
     ~Libraries() { if (mp3) mpg123_exit(); if (curl) curl_global_cleanup(); }
 };
+
+// A stream's text as UTF-8: most send that, older ones Windows-1252. Control characters and outer spaces go.
+std::string stream_text(std::string_view text)
+{
+    std::string out;
+    if (!text.empty()) {
+        const bool utf8=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,text.data(),int(text.size()),nullptr,0)>0;
+        std::wstring wide(std::size_t(MultiByteToWideChar(utf8?CP_UTF8:1252,0,text.data(),int(text.size()),nullptr,0)),L'\0');
+        MultiByteToWideChar(utf8?CP_UTF8:1252,0,text.data(),int(text.size()),wide.data(),int(wide.size()));
+        std::erase_if(wide,[](wchar_t c){return c<32 || c==127;});
+        out.resize(std::size_t(WideCharToMultiByte(CP_UTF8,0,wide.data(),int(wide.size()),nullptr,0,nullptr,nullptr)));
+        WideCharToMultiByte(CP_UTF8,0,wide.data(),int(wide.size()),out.data(),int(out.size()),nullptr,nullptr);
+    }
+    const auto first=out.find_first_not_of(' ');
+    return first==out.npos?std::string{}:out.substr(first,out.find_last_not_of(' ')-first+1);
+}
 }
 
 struct ParcelMusic::Worker {
@@ -51,7 +67,7 @@ struct ParcelMusic::Worker {
     std::mutex mutex;
     std::condition_variable_any changed;
     std::atomic_uint64_t generation=0;
-    std::string url;
+    std::string url,title,station; // title and station: as the stream gives them (ICY)
     std::deque<Block> blocks;
     bool finished=true,failed=false;
 
@@ -64,6 +80,7 @@ struct ParcelMusic::Worker {
         Clock::time_point last_audio=Clock::now();
         std::size_t interval=0,audio_left=0,metadata_left=0,undecoded_bytes=0;
         bool decoded=false;
+        std::string metadata; // the block being read, StreamTitle='...';
 
         bool current() const { return !stop.stop_requested() && owner.generation==generation; }
 
@@ -107,13 +124,33 @@ struct ParcelMusic::Worker {
             return false;
         }
 
+        void publish(std::string Worker::* field,std::string value)
+        {
+            std::lock_guard lock(owner.mutex);
+            if (current()) owner.*field=std::move(value);
+        }
+
+        void read_metadata()
+        {
+            constexpr std::string_view key="StreamTitle='";
+            if (const auto at=metadata.find(key);at!=metadata.npos) {
+                const auto begin=at+key.size();
+                auto end=metadata.find("';",begin); // a title may have apostrophes of its own
+                if (end==metadata.npos) end=metadata.rfind('\'');
+                if (end!=metadata.npos && end>=begin) publish(&Worker::title,stream_text(std::string_view(metadata).substr(begin,end-begin)));
+            }
+            metadata.clear();
+        }
+
         bool write(std::span<const unsigned char> data)
         {
             while (!data.empty() && current()) {
                 if (metadata_left) {
                     const auto count=std::min(metadata_left,data.size());
+                    metadata.append(reinterpret_cast<const char*>(data.data()),count);
                     metadata_left-=count;
                     data=data.subspan(count);
+                    if (!metadata_left) read_metadata();
                 } else if (interval && !audio_left) {
                     metadata_left=std::size_t(data.front())*16;
                     audio_left=interval;
@@ -131,7 +168,9 @@ struct ParcelMusic::Worker {
         void header(std::string_view line)
         {
             if (line.starts_with("HTTP/") || line.starts_with("ICY ")) {
-                interval=audio_left=metadata_left=0;
+                interval=audio_left=metadata_left=0;metadata.clear();
+            } else if (line.size()>=9 && _strnicmp(line.data(),"icy-name:",9)==0) {
+                publish(&Worker::station,stream_text(line.substr(9)));
             } else if (line.size()>=12 && _strnicmp(line.data(),"icy-metaint:",12)==0) {
                 const auto value=line.substr(12);
                 const auto first=value.find_first_not_of(" \t");
@@ -152,7 +191,7 @@ struct ParcelMusic::Worker {
         std::lock_guard lock(mutex);
         url=std::move(next);
         ++generation;
-        blocks.clear();
+        blocks.clear();title.clear();station.clear();
         finished=url.empty();
         failed=false;
         changed.notify_all();
@@ -174,14 +213,16 @@ struct ParcelMusic::Worker {
         std::unique_ptr<CURLM,decltype(&curl_multi_cleanup)> multi(curl_multi_init(),curl_multi_cleanup);
         std::unique_ptr<curl_slist,decltype(&curl_slist_free_all)> icy(
             curl_slist_append(nullptr,"ICY 200 OK"),curl_slist_free_all);
-        if (!easy || !multi || !icy) return false;
+        std::unique_ptr<curl_slist,decltype(&curl_slist_free_all)> request(
+            curl_slist_append(nullptr,"Icy-MetaData: 1"),curl_slist_free_all); // the songs' titles, among the audio
+        if (!easy || !multi || !icy || !request) return false;
         const auto set=[&](CURLoption option,auto value) {return curl_easy_setopt(easy.get(),option,value)==CURLE_OK;};
         if (!set(CURLOPT_URL,stream.c_str()) || !set(CURLOPT_PROXY,"") ||
             !set(CURLOPT_PROTOCOLS_STR,"http,https") || !set(CURLOPT_REDIR_PROTOCOLS_STR,"http,https") ||
             !set(CURLOPT_DISALLOW_USERNAME_IN_URL,1L) || !set(CURLOPT_OPENSOCKETFUNCTION,open_public_socket) ||
             !set(CURLOPT_FOLLOWLOCATION,1L) || !set(CURLOPT_MAXREDIRS,5L) ||
             !set(CURLOPT_CONNECTTIMEOUT_MS,8000L) || !set(CURLOPT_FAILONERROR,1L) ||
-            !set(CURLOPT_USERAGENT,"Prism") || !set(CURLOPT_HTTP200ALIASES,icy.get()) ||
+            !set(CURLOPT_USERAGENT,"Prism") || !set(CURLOPT_HTTP200ALIASES,icy.get()) || !set(CURLOPT_HTTPHEADER,request.get()) ||
             !set(CURLOPT_WRITEDATA,&download) || !set(CURLOPT_HEADERDATA,&download) ||
             !set(CURLOPT_WRITEFUNCTION,+[](char* data,std::size_t size,std::size_t count,void* context)->std::size_t {
                 try {
@@ -292,6 +333,7 @@ void ParcelMusic::start()
     alSourceRewind(source_);
     if (!worker_) worker_=std::make_unique<Worker>();
     worker_->request(url_);
+    title_.clear();station_.clear();started_.reset();
     active_=true;
 }
 
@@ -337,8 +379,10 @@ void ParcelMusic::update()
         }
         finished=worker_->finished && worker_->blocks.empty();
         failed=worker_->failed;
+        if (title_!=worker_->title) title_=worker_->title;
+        if (station_!=worker_->station) station_=worker_->station;
     }
-    if (state!=AL_PLAYING && queued && (queued>=3 || finished || format_boundary)) alSourcePlay(source_);
+    if (state!=AL_PLAYING && queued && (queued>=3 || finished || format_boundary)) {alSourcePlay(source_);if (!started_) started_=Clock::now();}
     const bool audio_error=alGetError()!=AL_NO_ERROR;
     if (audio_error || (finished && !queued)) {
         stop();

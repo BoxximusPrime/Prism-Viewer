@@ -310,6 +310,7 @@
                             <span class="music-speaker"></span><span class="music-cone"></span><span
                                 class="music-wave"></span><span class="music-slash"></span>
                         </button>
+                        <button id="now-playing-toggle" class="flat" title="Now playing" aria-label="Now playing"><span></span><span></span><span></span></button>
                     </div>
                 </div>
                 <div class="top-bar-divider" aria-hidden="true"></div>
@@ -319,6 +320,15 @@
                 <div class="glass-bottom-rule"></div>
             </div>
             <div id="window-tray"></div>
+            <div id="now-playing" class="glass gone">
+                <button id="now-playing-title" class="flat" title="Copy"></button>
+                <button id="now-playing-station" class="flat" title="Copy"></button>
+                <div class="now-playing-foot">
+                    <div class="now-playing-bars"><span></span><span></span><span></span><span></span><span></span></div>
+                    <input id="now-playing-volume" type="range" min="0" max="1" step="0.01" value="0.50" aria-label="Music volume" />
+                    <span id="now-playing-time"></span>
+                </div>
+            </div>
             <div id="location-status" class="glass gone"></div>
             <div id="teleport-status-bar">
                 <div id="teleport-status" class="glass"><span class="teleport-pulse"></span><span
@@ -481,9 +491,11 @@
             <button id="notifications-toggle" title="Notifications"><img src="chat-bubble.png" /><span
                     id="notifications-count" class="dm-unread gone">0</span></button>
             <prism-window id="notifications" title="Notifications" class="no-minimize notifications-window hidden window-animated">
-                <div class="notification-tabs"><button id="notification-tab-0">System (0)</button><button
-                        id="notification-tab-1">Transactions (0)</button><button id="notification-tab-2">Invitations
-                        (0)</button><button id="notification-tab-3">Group (0)</button></div>
+                <div id="notification-countdown"></div>
+                <div class="notification-tabs"><button id="notification-tab-0">System<span id="notification-count-0" class="notification-count gone"></span></button><button
+                        id="notification-tab-1">Transactions<span id="notification-count-1" class="notification-count gone"></span></button><button
+                        id="notification-tab-2">Invitations<span id="notification-count-2" class="notification-count gone"></span></button><button
+                        id="notification-tab-3">Group<span id="notification-count-3" class="notification-count gone"></span></button></div>
                 <div id="notification-list"></div>
                 <div id="notification-status"></div>
                 <div class="notification-actions"><button id="notification-collapse">Collapse all</button><button

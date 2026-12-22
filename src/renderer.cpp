@@ -3780,7 +3780,7 @@ void Renderer::release_targets()
     wait_for_present();
     device_->runGarbageCollection();
     attachment_hud_={};
-    selection_framebuffer_=nullptr;outline_binding_=nullptr;overlay_binding_=nullptr;
+    selection_framebuffer_=nullptr;outline_binding_=nullptr;hud_outline_binding_=nullptr;overlay_binding_=nullptr;
     selection_mask_=nullptr;selection_depth_=nullptr;selection_pixel_.reset();
     frame_generation_targets_.reset();
     dlss_inputs_.reset();if(dlss_)dlss_->release_feature(); // its sizes are the targets'
@@ -7335,7 +7335,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     const auto draw_face=[&](const Draw& item,bool blended,const ReflectionProbes::Capture* capture=nullptr,std::uint32_t hud_pick=0,unsigned index_count=0,std::uint32_t selection_id=0,unsigned pointer=0,int impostor_capture=-1) {
         const auto& instance=*item.instance; const auto& mesh=*item.mesh; const auto& material=drawn_material(instance,*item.material);
         const auto& object=prepared[item.object];
-        if (impostor_capture<0 && !(hud_pick ? object.hud_visible : capture ? object.probe_visible : object.main_visible)) return;
+        if (impostor_capture<0 && !(hud_pick || (selection_id && instance.hud) ? object.hud_visible : capture ? object.probe_visible : object.main_visible)) return;
         if((capture || hud_pick) && indirect_slot && item.record!=UINT32_MAX) {
             auto& state=*indirect_;auto& slot=*indirect_slot;
             auto graphics=nvrhi::GraphicsState().setPipeline(hud_pick ? (blended ? state.hud_blend_pipeline.Get() : state.hud_pipeline.Get()) :
@@ -8235,7 +8235,22 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         if(x<0 || y<0 || unsigned(x)>=width_ || unsigned(y)>=height_)clear_selection();
     }
     if(!selection_.root)arrival_key_={}; // so selecting the same object again plays its arrival again
-    if(const bool outline_hidden=std::exchange(outline_hidden_,false);selection_pixel_ || ((selection_.root || !more_selected_.empty()) && !outline_hidden)) {
+    // Whether an object is outlined with the selection. The other selected objects (Shift+click) are outlined whole, or the
+    // one prim picked in each (`more`); the selection may be narrowed to the picked faces' prims (`by_face`), or to one prim.
+    struct Outlined {bool drawn=false,more=false,by_face=false;};
+    const auto outlined=[&](const auto& instance) {
+        Outlined result;
+        result.more=instance.selection.root && instance.selection!=selection_ &&
+            std::ranges::any_of(std::ranges::equal_range(more_selected_,instance.selection.root,{},[](const Selected& s){return s.key.root;}),
+                [&](const Selected& s){return s.key==instance.selection && (!s.part || s.part==instance.id);});
+        if(!result.more && (!selection_.root || instance.selection!=selection_))return result;
+        result.by_face=!result.more && !outline_faces_.empty();
+        if(result.by_face && std::none_of(outline_faces_.begin(),outline_faces_.end(),[&](const auto& f){return f.first==instance.id;}))return result;
+        result.drawn=result.more || result.by_face || !outline_part_ || instance.id==outline_part_;
+        return result;
+    };
+    const bool outline_hidden=std::exchange(outline_hidden_,false);
+    if(selection_pixel_ || ((selection_.root || !more_selected_.empty()) && !outline_hidden)) {
         prepare_selection();
         nvrhi::Rect outline_bounds(int(width_),0,int(height_),0);
         if(!selection_pixel_)scratch.batch_projection.clear(view_projection);
@@ -8255,15 +8270,9 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         for(std::size_t i=0;i<instances.size();++i) {
             const auto& instance=instances[i];const auto& object=prepared[i];
             if(!object.valid || !object.main_visible || instance.hud || (!selection_pixel_ && out_of_sight(object.sphere)))continue; // to a click it is still in the way
-            // The other selected objects (Shift+click) are outlined whole, or the one prim picked in each.
-            const bool more=!selection_pixel_ && instance.selection.root && instance.selection!=selection_ &&
-                std::ranges::any_of(std::ranges::equal_range(more_selected_,instance.selection.root,{},[](const Selected& s){return s.key.root;}),
-                    [&](const Selected& s){return s.key==instance.selection && (!s.part || s.part==instance.id);});
-            if(!selection_pixel_ && !more && instance.selection!=selection_)continue;
-            // The outline narrowed to the picked faces' prims, or to one prim.
-            const bool by_face=!more && !selection_pixel_ && !outline_faces_.empty();
-            if(by_face && std::none_of(outline_faces_.begin(),outline_faces_.end(),[&](const auto& f){return f.first==instance.id;}))continue;
-            if(!more && !selection_pixel_ && !by_face && outline_part_ && instance.id!=outline_part_)continue;
+            const auto outline=selection_pixel_ ? Outlined{} : outlined(instance);
+            const bool more=outline.more,by_face=outline.by_face;
+            if(!selection_pixel_ && !outline.drawn)continue;
             if(!more && !selection_pixel_) {
                 const auto& s=object.sphere;
                 arrival_low={std::min(arrival_low.x,s.x-s.w),std::min(arrival_low.y,s.y-s.w),std::min(arrival_low.z,s.z-s.w)};
@@ -8419,6 +8428,56 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         std::stable_sort(hud_transparent.begin(),hud_transparent.end(),[](const auto& a,const auto& b){return a.depth>b.depth;});
         for(const auto& draw:hud_transparent)draw_hud(draw,true);
         attachment_hud.valid=true;
+        // Selected HUD objects are outlined as those in the world are, against the HUD's own depth. (The world's outline is
+        // done with the mask by now.) Not the arrival's light, which works in the world's space.
+        nvrhi::Rect hud_bounds(int(width_),0,int(height_),0);
+        if(!selection_pixel_ && !outline_hidden && (selection_.root || !more_selected_.empty()))for(std::size_t i=0;i<instances.size();++i) {
+            const auto& instance=instances[i];const auto& object=prepared[i];
+            if(!instance.hud || !object.valid || !object.hud_visible)continue;
+            const auto outline=outlined(instance);
+            if(!outline.drawn)continue;
+            if(hud_bounds.minX>=hud_bounds.maxX) {
+                prepare_selection();
+                commands->clearTextureUInt(selection_mask_,nvrhi::AllSubresources,0);
+                commands->clearDepthStencilTexture(selection_depth_,nvrhi::AllSubresources,true,1.f,false,0);
+            }
+            // Orthographic: the sphere's box on the screen, and as far out as the outline reaches.
+            const auto& s=object.sphere;const auto clip=XMLoadFloat4x4(&hud_projection);
+            const auto low=XMVector3TransformCoord(XMVectorSet(s.x,s.y-s.w,s.z-s.w,1),clip),high=XMVector3TransformCoord(XMVectorSet(s.x,s.y+s.w,s.z+s.w,1),clip);
+            const auto across=[&](auto value){return std::clamp((XMVectorGetX(value)*.5f+.5f)*float(width_),-16.f,float(width_)+16.f);};
+            const auto down=[&](auto value){return std::clamp((.5f-XMVectorGetY(value)*.5f)*float(height_),-16.f,float(height_)+16.f);};
+            hud_bounds.minX=std::min(hud_bounds.minX,std::max(0,int(std::min(across(low),across(high)))-7));
+            hud_bounds.maxX=std::max(hud_bounds.maxX,std::min(int(width_),int(std::max(across(low),across(high)))+8));
+            hud_bounds.minY=std::min(hud_bounds.minY,std::max(0,int(std::min(down(low),down(high)))-7));
+            hud_bounds.maxY=std::max(hud_bounds.maxY,std::min(int(height_),int(std::max(down(low),down(high)))+8));
+            const auto& mesh=*meshes_[std::uint32_t(instance.mesh)].mesh;
+            const auto local_id=instance.selection_object ? instance.selection_object : instance.id;
+            const auto token=std::uint32_t(i+1) | (local_id==selection_.root ? 0x80000000u : 0u);
+            for(std::size_t f=0;f<mesh.sections.size();++f) {
+                const auto& section=mesh.sections[f];const auto& material=f<instance.faces.size() ? instance.faces[f] : default_material;
+                if(!section.index_count || material.hidden)continue;
+                if(outline.by_face && std::none_of(outline_faces_.begin(),outline_faces_.end(),[&](const auto& p){return p.first==instance.id && p.second==f;}))continue;
+                draw_face(Draw{&instance,&mesh,&section,&material,0,0,0,std::uint32_t(i)},false,nullptr,0,0,token);
+            }
+        }
+        if(hud_bounds.minX<hud_bounds.maxX && hud_bounds.minY<hud_bounds.maxY) {
+            if(!hud_outline_binding_ || hud_outline_depth_!=attachment_hud.depth.Get()) {
+                hud_outline_depth_=attachment_hud.depth.Get();
+                hud_outline_binding_=device_->createBindingSet(nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::Texture_SRV(0,selection_mask_))
+                    .addItem(nvrhi::BindingSetItem::Texture_SRV(1,selection_depth_)).addItem(nvrhi::BindingSetItem::Texture_SRV(2,attachment_hud.depth))
+                    .addItem(nvrhi::BindingSetItem::PushConstants(0,128)),outline_layout_);
+                check(bool(hud_outline_binding_),"HUD outline binding unavailable");
+            }
+            const auto target=device_->createFramebuffer(nvrhi::FramebufferDesc().addColorAttachment(resolved_framebuffer->getDesc().colorAttachments[0]));
+            check(bool(target),"HUD outline target unavailable");
+            commands->setGraphicsState(nvrhi::GraphicsState().setPipeline(outline_pipeline_).setFramebuffer(target)
+                .setViewport(nvrhi::ViewportState().addViewport(nvrhi::Viewport(float(width_),float(height_))).addScissorRect(hud_bounds))
+                .addBindingSet(hud_outline_binding_));
+            struct {XMFLOAT4X4 unproject;XMFLOAT4 sphere,arrival,origin,sight;} constants{};
+            constants.arrival.x=2; // done
+            commands->setPushConstants(&constants,sizeof(constants));
+            commands->draw(nvrhi::DrawArguments().setVertexCount(3));
+        }
         // A HUD object's build handles, over the HUD and dimmed where a HUD prim is in front of them. Zoomed out, the
         // screen's edges are outlined in front of everything, so a HUD object moved off the screen can be brought back.
         const auto* hud_lines=&hud_overlay_;std::vector<build::OverlayVertex> framed;

@@ -632,7 +632,7 @@ add_dependencies(prism prism_hud_shaders)
 target_sources(prism PRIVATE src/renderer_hud.cpp src/world_hud.cpp src/world_edit.cpp)
 target_sources(prism PRIVATE src/hud_controller.cpp)
 target_sources(prism PRIVATE src/ui_object_commerce.cpp)
-target_sources(prism PRIVATE src/translate.cpp src/ui_translate.cpp src/radar.cpp src/ui_radar.cpp src/ui_minimap.cpp src/ui_window_tray.cpp)
+target_sources(prism PRIVATE src/translate.cpp src/ui_translate.cpp src/radar.cpp src/ui_radar.cpp src/ui_minimap.cpp src/ui_window_tray.cpp src/ui_now_playing.cpp)
 target_sources(prism PRIVATE src/resource_monitor.cpp src/ui_resource_monitor.cpp src/feature_costs.cpp src/ui_feature_costs.cpp)
 # RLV's hold on the viewer (doc/rlv.md): what each part does is in its header.
 target_sources(prism PRIVATE src/rlv_parts.cpp src/rlv_wardrobe.cpp src/rlv_world.cpp src/rlv_names.cpp src/rlv_view.cpp src/rlv_vision.cpp src/renderer_rlv.cpp src/ui_rlv.cpp src/ui_rlv_chat.cpp src/ui_rlv_names.cpp src/ui_rlv_view.cpp)

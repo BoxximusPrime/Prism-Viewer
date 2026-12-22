@@ -139,6 +139,13 @@
                         <h2>Music</h2>
                         <div class="settings-card">
                             <div class="setting"><label for="parcel-music-autoplay">Autoplay parcel music</label><input id="parcel-music-autoplay" type="checkbox" /></div>
+                            <div class="setting" title="A card with the song and station while parcel music plays."><label for="now-playing-show">Now playing</label><input id="now-playing-show" type="checkbox" checked="" /></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Messages</h2>
+                        <div class="settings-card">
+                            <div class="setting" title="A sound when a direct message arrives. Its volume is Interface sounds."><label for="message-sounds">Direct message sound</label><input id="message-sounds" type="checkbox" checked="" /></div>
                         </div>
                     </div>
                 </div>

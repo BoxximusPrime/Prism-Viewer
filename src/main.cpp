@@ -1488,7 +1488,8 @@ int main(int argc, char** argv)
             std::pair{UiSound::dm_new, "56dad84d-f292-4dae-bea5-5295cfea3546.wav"},
             std::pair{UiSound::dm_reply, "c4db972c-3828-4f3d-98ea-26bd5f989e9d.wav"},
             std::pair{UiSound::dm_send, "dae9e30e-8719-4431-bc3c-9cdfcb2bc879.wav"}})
-            if (audio.ready() && !audio.load(sound, sound_dir / filename))
+            // The reply cue was recorded 12 dB below the new conversation's, too quiet to notice.
+            if (audio.ready() && !audio.load(sound, sound_dir / filename, sound == UiSound::dm_reply ? 4.f : 1.f))
                 std::cerr << "Could not load UI sound: " << filename << '\n';
         if (audio.ready() && !audio.load(UiSound::flying, PRISM_FLYING_SOUND))
             std::cerr << "Could not load flying sound.\n";

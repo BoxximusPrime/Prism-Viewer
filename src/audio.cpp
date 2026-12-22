@@ -6,11 +6,13 @@
 #include <mmsystem.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 
 bool Audio::load_click(const std::filesystem::path& path) { return load(UiSound::click, path); }
 bool Audio::play_click() { return play(UiSound::click); }
 
-bool Audio::load(UiSound sound, const std::filesystem::path& path) {
+bool Audio::load(UiSound sound, const std::filesystem::path& path, float gain) {
     const auto index = static_cast<std::size_t>(sound);
     if (!context_ || index >= sources_.size() || sources_[index]) return false;
     auto& click_source_ = sources_[index];
@@ -34,6 +36,10 @@ bool Audio::load(UiSound sound, const std::filesystem::path& path) {
     if (ok) ok = mmioRead(file, samples.data(), static_cast<LONG>(samples.size())) == static_cast<LONG>(samples.size());
     mmioClose(file, 0);
     if (!ok) return false;
+    if (gain != 1.f) for (std::size_t i = 0; i + 1 < samples.size(); i += 2) {
+        std::int16_t value; std::memcpy(&value, &samples[i], 2);
+        value = static_cast<std::int16_t>(std::clamp(std::lround(value * gain), -32768l, 32767l)); std::memcpy(&samples[i], &value, 2);
+    }
     alGetError();
     alGenBuffers(1, &click_buffer_);
     alBufferData(click_buffer_, format.wf.nChannels == 1 ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16,

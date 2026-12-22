@@ -888,6 +888,7 @@ private:
     std::atomic<PhotoGrade> photo_grade_{};
     nvrhi::BufferHandle overlay_buffer_,hud_overlay_buffer_;
     std::size_t overlay_capacity_=0,hud_overlay_capacity_=0;
+    nvrhi::BindingSetHandle hud_outline_binding_;nvrhi::ITexture* hud_outline_depth_=nullptr;
     nvrhi::BindingSetHandle hud_overlay_binding_;nvrhi::ITexture* hud_overlay_depth_=nullptr;
     nvrhi::InputLayoutHandle overlay_input_;
     nvrhi::BindingLayoutHandle overlay_layout_;

@@ -4,10 +4,12 @@
 #include "ui.h"
 #include "ui_elements.h"
 #include "teleport_history.h"
+#include "user_prefs.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <RmlUi/Core/Elements/ElementFormControlSelect.h>
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -111,6 +113,17 @@ std::string field(std::string_view label,std::string_view value) {
 std::string action(std::string_view name,std::string_view label,bool primary=false) {
     return "<button class=\"sr-action"+std::string(primary ? " primary" : "")+"\" data-action=\""+std::string(name)+"\">"+encode(label)+"</button>";
 }
+// Where a tab's ratings are saved: each tab has its own, as in the old viewer.
+std::string ratings_key(Kind kind) {
+    switch(kind) {
+    case Kind::groups: return "search.ratings.groups";
+    case Kind::places: return "search.ratings.places";
+    case Kind::land: return "search.ratings.land";
+    case Kind::events: return "search.ratings.events";
+    case Kind::classifieds: return "search.ratings.classifieds";
+    default: return {};
+    }
+}
 std::string image_file(const session::Uuid& id) {return "search-"+session::inventory_uuid(id)+".png";}
 }
 
@@ -122,6 +135,11 @@ void Ui::bind_search(Rml::ElementDocument* document) {
         document->GetElementById(id)->AddEventListener("change",this);
     Rml::ElementList tabs;document->GetElementById("search")->GetElementsByClassName(tabs,"sr-tab");
     for(auto* tab:tabs)tab->AddEventListener("click",this);
+    for(std::size_t i=0;i<search_.tabs.size();++i)if(const auto key=ratings_key(Kind(i));!key.empty()) {
+        auto& t=search_.tabs[i];
+        const auto saved=UserPrefs::Get(key,std::array<bool,3>{t.pg,t.mature,t.adult});
+        t.pg=saved[0];t.mature=saved[1];t.adult=saved[2];
+    }
 }
 
 void Ui::open_search() {
@@ -493,6 +511,8 @@ bool Ui::search_event(Rml::Event& event) {
        id=="sr-pg" || id=="sr-mature" || id=="sr-adult" || id=="sr-limit-price" || id=="sr-limit-area") {
         if(type=="change" && !search_.syncing) {
             read_search_controls();
+            if(id=="sr-pg" || id=="sr-mature" || id=="sr-adult")
+                if(const auto key=ratings_key(search_.tab);!key.empty())UserPrefs::Save(key,std::array<bool,3>{t.pg,t.mature,t.adult});
             if(id=="sr-event-mode") {sync_search_controls();run_search(0);}
         }
         return true;

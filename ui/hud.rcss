@@ -35,6 +35,31 @@
 .speaker-mute.muted .music-slash { display: block; }
 #parcel-music-mixer { width: 28dp; height: 26dp; padding: 5dp 6dp; }
 #parcel-music-mixer img { width: 16dp; height: 16dp; pointer-events: none; image-color: var(--text); }
+#now-playing-toggle { position: relative; width: 28dp; height: 26dp; padding: 0; }
+#now-playing-toggle span { position: absolute; bottom: 8dp; width: 3dp; background-color: var(--text); pointer-events: none; }
+#now-playing-toggle span:nth-child(1) { left: 7dp; height: 6dp; }
+#now-playing-toggle span:nth-child(2) { left: 12dp; height: 11dp; }
+#now-playing-toggle span:nth-child(3) { left: 17dp; height: 8dp; }
+#now-playing-toggle.selected span { background-color: var(--accent); }
+/* The Now Playing card (ui_now_playing.cpp): left of the notifications button and the delivery cards. */
+#now-playing { position: absolute; right: 336dp; top: 78dp; width: 280dp; box-sizing: border-box; padding: 10dp 12dp; pointer-events: auto; }
+#now-playing.gone, #now-playing .gone { display: none; }
+#now-playing-title, #now-playing-station { display: block; width: 100%; box-sizing: border-box; padding: 0; border-width: 0; background-color: transparent; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#now-playing-title { height: 20dp; line-height: 20dp; font-size: 15dp; font-weight: bold; }
+#now-playing-station { height: 18dp; line-height: 18dp; font-size: 13dp; color: var(--muted); }
+#now-playing-title:hover, #now-playing-station:hover { color: var(--accent); background-color: transparent; }
+.now-playing-foot { display: flex; align-items: center; gap: 10dp; height: 18dp; margin-top: 6dp; }
+.now-playing-bars { position: relative; flex-shrink: 0; width: 28dp; height: 14dp; }
+.now-playing-bars span { position: absolute; bottom: 0; width: 3dp; height: 14dp; background-color: var(--accent); transform: scaleY(0.25); transform-origin: 50% 100%; }
+.now-playing-bars span:nth-child(1) { left: 0; animation: 0.52s sine-in-out infinite alternate now-playing-bar; }
+.now-playing-bars span:nth-child(2) { left: 6dp; animation: 0.71s sine-in-out infinite alternate now-playing-bar; }
+.now-playing-bars span:nth-child(3) { left: 12dp; animation: 0.43s sine-in-out infinite alternate now-playing-bar; }
+.now-playing-bars span:nth-child(4) { left: 18dp; animation: 0.64s sine-in-out infinite alternate now-playing-bar; }
+.now-playing-bars span:nth-child(5) { left: 24dp; animation: 0.57s sine-in-out infinite alternate now-playing-bar; }
+@keyframes now-playing-bar { 0% { transform: scaleY(0.2); } 100% { transform: scaleY(1); } }
+.reduced-motion .now-playing-bars span { animation: none; transform: scaleY(0.6); }
+#now-playing-volume { flex: 1 1 0; min-width: 0; }
+#now-playing-time { flex-shrink: 0; min-width: 36dp; text-align: right; font-size: 12dp; color: var(--muted); }
 #money-balance { flex: 0 0 auto; white-space: nowrap; }
 #top-fps { flex: 0 0 auto; min-width: 52dp; padding-right: 12dp; white-space: nowrap; text-align: right; color: var(--muted); cursor: pointer; }
 #top-fps:hover { color: var(--text); }
@@ -262,6 +287,12 @@ body.test-preview #hud-page #login-toggle { display: block; }
 .notification-tabs { display: flex; flex-shrink: 0; margin-bottom:4dp; }
 .notification-tabs button { flex: 1 1 auto; min-width: 0; padding: 10dp 3dp; font-size: 14dp; background-color: transparent; border-width: 0; border-radius: 0; border-bottom: 3dp transparent; transition: none; }
 .notification-tabs button.selected { border-bottom: 3dp var(--accent); }
+.notification-count { display: inline-block; min-width: 18dp; height: 18dp; box-sizing: border-box; margin-left: 7dp; padding: 0 5dp; border-radius: 9dp; background-color: #3a3a3a; color: #b8b8b8; text-align: center; font-size: 12dp; line-height: 18dp; pointer-events: none; }
+.notification-count.gone { display: none; }
+.notification-count.new { background-color: #35c66a; color: #ffffff; }
+/* The time left before the window puts itself away (Ui::update_notification_popup). */
+#notification-countdown { position: absolute; left: 0; right: 0; top: 0; height: 2dp; background-color: var(--accent); transform-origin: 0% 50%; opacity: 0; pointer-events: none; }
+#notification-countdown.counting { opacity: 1; }
 #notification-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 0 10dp; }
 .notification-row { background-color: rgba(24,24,24,248); border-radius: 6dp; margin-bottom: 6dp; display: flex; flex-shrink: 0; padding: 14dp 4dp; border: 1dp var(--edge); gap: 12dp; }
 .notification-icon { width: 48dp; height: 48dp; flex-shrink: 0; border-radius: 6dp; }

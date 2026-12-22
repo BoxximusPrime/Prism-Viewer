@@ -40,7 +40,7 @@ public:
     bool ready() const { return context_ != nullptr; }
     bool load_click(const std::filesystem::path& path);
     bool play_click();
-    bool load(UiSound sound, const std::filesystem::path& path);
+    bool load(UiSound sound, const std::filesystem::path& path, float gain = 1.f); // gain: over the file's own level
     bool play(UiSound sound);
     void set_volumes(const AudioVolumes& volumes);
     const AudioVolumes& volumes() const { return volumes_; }

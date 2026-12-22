@@ -594,6 +594,11 @@ private:
     std::optional<SelectionKey> object_menu_zoom_;
     bool music_muted_=false;
     void update_parcel_music();
+    // The Now Playing card (ui_now_playing.cpp). The sample is a dev action's: when it began.
+    void update_now_playing();
+    bool now_playing_event(Rml::Event&);
+    std::string now_playing_title_,now_playing_station_,now_playing_time_;
+    std::optional<std::chrono::steady_clock::time_point> now_playing_sample_;
     void sync_music_controls(Rml::Element* edited=nullptr);
     std::chrono::steady_clock::time_point last_typing_{};
     std::future<bool> cache_clear_result_;
@@ -945,11 +950,15 @@ private:
     void update_notification_images();
     std::vector<NotificationEntry> notifications_;
     int notification_tab_=0;
+    std::array<bool,4> notification_new_{}; // the tabs with something that came since they were last looked at
+    void render_notification_tabs();
     // Set while the cursor is outside the notifications window: it closes at this time. notification_popup_ is true when an incoming notification opened it.
     std::chrono::steady_clock::time_point notification_close_at_{};
     bool notification_popup_=false;
     void show_incoming_notification(session::Notification::Category,std::chrono::steady_clock::time_point);
     void update_notification_popup(std::chrono::steady_clock::time_point);
+    // How long it stays with the cursor outside: longer when it opened by itself.
+    std::chrono::milliseconds notification_stay() const {return std::chrono::seconds(notification_popup_ ? 8 : 3);}
     std::uint64_t notification_next_token_=1;
     std::string notifications_account_;
     void render_notifications();

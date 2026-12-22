@@ -205,6 +205,8 @@ constexpr TogglePreference toggle_preferences[] = {
     {"water-planar-reflections","graphics.water.planar_reflections",true},
     {"water-cloud-reflections","graphics.water.cloud_reflections",true},
     {"parcel-music-autoplay","audio.parcel_autoplay",false},
+    {"now-playing-show","audio.now_playing",true},
+    {"message-sounds","audio.message_sounds",true},
     {"show-look-targets","debug.show_look_targets",false},
     {"show-dev-menu","interface.show_dev_menu",false},
     {"rlv-enabled","interface.rlv",false},
@@ -2005,13 +2007,13 @@ bool Ui::reload()
     bool complete = candidate != nullptr;
     if (candidate) {
         for (const auto* id : required) complete = complete && candidate->GetElementById(id);
-        for (const auto* id : {"notifications-toggle","notifications-count","notification-list","notification-status","notification-tab-0","notification-tab-1","notification-tab-2","notification-tab-3","notification-collapse","notification-delete"}) complete = complete && candidate->GetElementById(id);
+        for (const auto* id : {"notifications-toggle","notifications-count","notification-list","notification-status","notification-tab-0","notification-tab-1","notification-tab-2","notification-tab-3","notification-count-0","notification-count-1","notification-count-2","notification-count-3","notification-countdown","notification-collapse","notification-delete"}) complete = complete && candidate->GetElementById(id);
         complete = complete && dynamic_cast<UiWindow*>(candidate->GetElementById("notifications"));
         complete = complete && candidate->GetElementById("chat-history-toggle") && dynamic_cast<UiWindow*>(candidate->GetElementById("chat-history-window"));
         for (const auto* id : {"dm-live","dm-live-windows","dm-live-typing","dm-live-send","dm-live-chiclets","dm-live-history","dm-live-status","dm-live-draft","dm-view-profile","dm-teleport-offer","dm-teleport-request","dm-invitation","dm-invitation-label","dm-invitation-accept","dm-invitation-decline","dm-add-friend","dm-friend-request","dm-friend-accept","dm-friend-decline","friends-status","money-balance","parcel-music-toggle","settings-link-audio","settings-page-audio"}) complete = complete && candidate->GetElementById(id);
-        for (const auto* id:{"parcel-music-volume","parcel-music-quick-volume","audio-master-volume","audio-sfx-volume","audio-gesture-volume","audio-voice-volume","audio-ui-volume"})
+        for (const auto* id:{"parcel-music-volume","parcel-music-quick-volume","now-playing-volume","audio-master-volume","audio-sfx-volume","audio-gesture-volume","audio-voice-volume","audio-ui-volume"})
             complete=complete && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById(id));
-        for (const auto* id:{"parcel-music-dock","parcel-music-controls","parcel-music-mute"})
+        for (const auto* id:{"parcel-music-dock","parcel-music-controls","parcel-music-mute","now-playing","now-playing-title","now-playing-station","now-playing-time","now-playing-toggle"})
             complete=complete && candidate->GetElementById(id);
         complete = complete && dynamic_cast<UiWindow*>(candidate->GetElementById("ao")) && dynamic_cast<UiWindow*>(candidate->GetElementById("ao-firestorm"));
         for(const char* id:{"dock-ao","dock-ao-enabled","ao-enabled","ao-sets","ao-activate","ao-new","ao-remove-set","ao-more","ao-menu","ao-create-row","ao-new-name","ao-create","ao-create-cancel","ao-none","ao-loading","ao-empty-new","ao-empty-import","ao-columns","ao-states","ao-title","ao-animations","ao-empty","ao-empty-add","ao-empty-add-label","ao-actions","ao-play","ao-up","ao-down","ao-group","ao-remove-animation","ao-previous","ao-next","ao-add","ao-add-label","ao-sits","ao-cycle","ao-seconds","ao-random","ao-entry","ao-entry-option","ao-import","ao-export-card","ao-status","ao-firestorm-list","ao-firestorm-status"})
@@ -2449,8 +2451,9 @@ bool Ui::reload()
     if (first_load) restore_preferences();
     else {set_graphics_settings(graphics);set_camera_smoothing(camera_smoothing_);}
     sync_music_controls();
-    for (const auto* id:{"parcel-music-volume","parcel-music-quick-volume","audio-master-volume","audio-sfx-volume","audio-gesture-volume","audio-voice-volume","audio-ui-volume"})
+    for (const auto* id:{"parcel-music-volume","parcel-music-quick-volume","now-playing-volume","audio-master-volume","audio-sfx-volume","audio-gesture-volume","audio-voice-volume","audio-ui-volume"})
         kept_element(id)->AddEventListener("change",this);
+    for (const auto* id:{"now-playing-title","now-playing-station","now-playing-toggle"}) kept_element(id)->AddEventListener("click",this);
     for (const auto* id:{"parcel-music-volume","parcel-music-autoplay","audio-master-volume","audio-sfx-volume","audio-gesture-volume","audio-voice-volume","audio-ui-volume"})
         kept_element(id)->AddEventListener("focus",this);
     for (const auto* id:audio_mute_ids) kept_element(id)->AddEventListener("click",this);
@@ -4868,7 +4871,7 @@ void Ui::sync_notifications_account()
 void Ui::load_notifications(const std::string& account)
 {
     for(const auto& [group,portrait]:notification_groups_)if(portrait.ready)renderer_.remove_avatar_image(portrait.image);
-    notifications_account_=account; notifications_.clear();notification_groups_.clear();clear_script_dialogs();
+    notifications_account_=account; notifications_.clear();notification_new_={};notification_groups_.clear();clear_script_dialogs();
     load_friend_favorites();load_sit_hover();
     const auto data=UserPrefs::GetForAccount(account,"notifications",nlohmann::json::array());
     if (data.is_array()) for (const auto& item:data) {
@@ -4979,20 +4982,26 @@ bool object_message(const session::Notification& n) {
 }
 }
 
+// Each tab's count is a tag beside its name, lit while something in it is new.
+void Ui::render_notification_tabs()
+{
+    for (int i=0;i<4;++i) {
+        const auto count=std::count_if(notifications_.begin(),notifications_.end(),[i](const auto& entry){return int(entry.notification.category)==i;});
+        kept_element("notification-tab-"+std::to_string(i))->SetClass("selected",notification_tab_==i);
+        auto* tag=kept_element("notification-count-"+std::to_string(i));
+        text(tag,count>99?"99+":std::to_string(count));
+        tag->SetClass("gone",count==0);tag->SetClass("new",notification_new_[std::size_t(i)]);
+    }
+}
+
 void Ui::render_notifications()
 {
     if (!document_) return;
     direct_dirty_=true;
-    static const char* names[]={"System", "Transactions", "Invitations", "Group"};
     auto* badge=kept_element("notifications-count");
     text("notifications-count",notifications_.size()>99?"99+":std::to_string(notifications_.size()));
     badge->SetClass("gone",notifications_.empty());
-    for (int i=0;i<4;++i) {
-        const auto count=std::count_if(notifications_.begin(),notifications_.end(),[i](const auto& entry){return int(entry.notification.category)==i;});
-        const auto id="notification-tab-"+std::to_string(i);
-        text(id.c_str(),std::string(names[i])+" ("+std::to_string(count)+")");
-        kept_element(id)->SetClass("selected",notification_tab_==i);
-    }
+    render_notification_tabs();
     auto* list=kept_element("notification-list"); list->SetInnerRML("");
     for (std::size_t i=notifications_.size();i>0;--i) {
         const auto& entry=notifications_[i-1]; if (int(entry.notification.category)!=notification_tab_) continue;
@@ -5638,7 +5647,7 @@ void Ui::receive_direct_message(session::DirectMessage message)
     if (message.kind==session::DirectMessage::Kind::message) conversation.offer_only=false; else if (new_conversation) conversation.offer_only=true;
     // A teleport offer or request sounds as a new message does: it waits on an answer.
     const bool lure=message.kind==session::DirectMessage::Kind::teleport_offer || message.kind==session::DirectMessage::Kind::teleport_request;
-    if ((message.kind==session::DirectMessage::Kind::message || lure) && ui_sound_ && (!message.offline || !offline_dm_notified_)) {
+    if ((message.kind==session::DirectMessage::Kind::message || lure) && ui_sound_ && kept_element("message-sounds")->HasAttribute("checked") && (!message.offline || !offline_dm_notified_)) {
         if (message.offline) offline_dm_notified_=true;
         ui_sound_(message.offline || new_conversation || lure ? UiSound::dm_new : UiSound::dm_reply);
     }
@@ -5869,7 +5878,7 @@ void Ui::sync_music_controls(Rml::Element* edited)
 {
     const bool restoring=std::exchange(restoring_preferences_,true);
     const auto value=slider_value(music_volume_);
-    for (const auto* id:{"parcel-music-volume","parcel-music-quick-volume"}) {
+    for (const auto* id:{"parcel-music-volume","parcel-music-quick-volume","now-playing-volume"}) {
         auto* slider=static_cast<Rml::ElementFormControlInput*>(kept_element(id));
         if (slider!=edited) slider->SetValue(value);
     }
@@ -5898,6 +5907,7 @@ void Ui::update_parcel_music()
         parcel_music_->set_url(session_?session_->parcel_music_url():std::string{},autoplay);
         parcel_music_->update();
     }
+    update_now_playing();
     auto* button=kept_element("parcel-music-toggle");
     const int state=!parcel_music_ || !parcel_music_->available()?0:parcel_music_->active()?2:parcel_music_->failed()?3:1;
     if (button->GetAttribute<int>("data-music-state",-1)==state) return;
@@ -5943,18 +5953,20 @@ void Ui::test_object_notification()
 
 void Ui::show_incoming_notification(session::Notification::Category category,std::chrono::steady_clock::time_point now)
 {
+    notification_new_[std::size_t(category)]=true;
     auto* window=static_cast<UiWindow*>(kept_element("notifications"));
     if (window->IsOpen() && !notification_popup_) return;
     notification_tab_=int(category);
     window->SetOpen(true);
     kept_element("notifications-toggle")->SetClass("active",true);
     notification_popup_=true;
-    notification_close_at_=now+std::chrono::seconds(3);
+    notification_close_at_=now+notification_stay();
 }
 
 void Ui::update_notification_popup(std::chrono::steady_clock::time_point now)
 {
-    // Whether it was opened by an incoming notification or by the toggle, it closes once the cursor has been outside it for three seconds.
+    // Whether it was opened by an incoming notification or by the toggle, it closes once the cursor has been outside it for a while
+    // (notification_stay); the bar along its top runs down with the time left.
     // Coming back, or typing in a field inside it, restarts the count.
     auto* window=static_cast<UiWindow*>(kept_element("notifications"));
     if (!window->IsOpen()) {notification_close_at_={};notification_popup_=false;return;}
@@ -5962,8 +5974,17 @@ void Ui::update_notification_popup(std::chrono::steady_clock::time_point now)
     for (auto* hit=context_->GetHoverElement();hit && !inside;hit=hit->GetParentNode()) inside=hit==window || hit==kept_element("notifications-toggle");
     if (auto* focus=context_->GetFocusElement();!inside && focus && focus_keys()==FocusKeys::typing)
         for (auto* node=focus;node && !inside;node=node->GetParentNode()) inside=node==window;
-    if (inside) {notification_close_at_={};return;}
-    if (notification_close_at_==std::chrono::steady_clock::time_point{}) {notification_close_at_=now+std::chrono::seconds(3);return;}
+    auto* bar=kept_element("notification-countdown");
+    bar->SetClass("counting",!inside);
+    if (inside) {
+        notification_close_at_={};
+        if (std::exchange(notification_new_[std::size_t(notification_tab_)],false)) render_notification_tabs();
+        return;
+    }
+    if (notification_close_at_==std::chrono::steady_clock::time_point{}) notification_close_at_=now+notification_stay();
+    // A transform, so the window is not laid out every frame.
+    const float left=std::clamp(std::chrono::duration<float>(notification_close_at_-now)/std::chrono::duration<float>(notification_stay()),0.f,1.f);
+    bar->SetProperty("transform","scaleX("+std::to_string(left)+")");
     if (now>=notification_close_at_) {
         window->SetOpen(false);
         kept_element("notifications-toggle")->SetClass("active",false);
@@ -6141,7 +6162,7 @@ void Ui::service_session()
             clear_texture_viewer();
             stop_animation_preview();animation_asset_={};static_cast<UiWindow*>(kept_element("animation-viewer"))->SetOpen(false,false);
             profile_visible_=false;profile_avatar_={};profile_data_={};profile_pick_={};profile_images_={};profile_images_set_={};profile_ready_=false;profile_pick_ready_=false;
-            notifications_.clear(); notifications_account_.clear(); notification_tab_=0; notification_close_at_={}; notification_popup_=false; static_cast<UiWindow*>(kept_element("notifications"))->SetOpen(false,false); render_notifications();
+            notifications_.clear(); notifications_account_.clear(); notification_tab_=0; notification_new_={}; notification_close_at_={}; notification_popup_=false; static_cast<UiWindow*>(kept_element("notifications"))->SetOpen(false,false); render_notifications();
             clear_direct_messages(); friend_details_.clear(); self_picture_set_=false; kept_element("self-portrait")->GetFirstChild()->SetAttribute("src","dm/avatar-fallback.png"); friends_snapshot_={}; kept_element("dock-friends-count")->SetClass("gone",true); friends_visible_=false; groups_visible_=false; clear_groups(); friends_selection_.clear(); friends_anchor_={}; friends_list_key_.clear(); friends_order_.clear(); friends_adding_=false; friends_search_query_.reset(); friends_search_shown_.clear(); friends_dirty_=true; landmark_visible_=false;landmark_pending_=false;landmark_focus_pending_=false;favorites_signature_.clear();favorites_refresh_={};kept_element("top-favorites")->SetInnerRML("");kept_element("landmark-save")->RemoveAttribute("disabled");kept_element("location-favorite")->RemoveAttribute("disabled"); notification_groups_.clear();renderer_.clear_avatar_images();
             static_cast<UiWindow*>(kept_element("avatar-profile"))->SetOpen(false,false);
         }
@@ -6203,7 +6224,7 @@ void Ui::observe_location(const session::Event& event)
 bool Ui::open_spell_menu(Rml::Vector2f point)
 {
     auto* hit=context_->GetElementAtPoint(point);
-    while (hit && hit->GetTagName()!="input") hit=hit->GetParentNode();
+    while (hit && !text_field(hit)) hit=hit->GetParentNode();
     auto* check=hit ? dynamic_cast<UiSpellcheck*>(hit->GetNextSibling()) : nullptr;
     const auto word=check ? check->HitTest(point) : std::nullopt;
     if (!word) return false;
@@ -7783,6 +7804,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         restoring_preferences_=false;
         UserPrefs::Save(camera_smoothing_key,default_camera_smoothing);return;
     }
+    if (now_playing_event(event)) return;
     if (id=="parcel-music-toggle") {
         if (parcel_music_ && session_ && !current->HasAttribute("disabled")) {
             const bool stopping=parcel_music_->active();
@@ -7826,7 +7848,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         }
         return;
     }
-    if ((id=="parcel-music-volume" || id=="parcel-music-quick-volume") && event.GetType()=="change") {
+    if ((id=="parcel-music-volume" || id=="parcel-music-quick-volume" || id=="now-playing-volume") && event.GetType()=="change") {
         if (restoring_preferences_) return;
         const auto value=static_cast<Rml::ElementFormControlInput*>(current)->GetValue();
         float volume=0;
@@ -8218,7 +8240,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         return;
     }
     if (event.GetType()=="focus" && (id=="performance-start" || id=="performance-stop" || id=="performance-open" ||
-        id=="parcel-music-volume" || id=="parcel-music-autoplay" || id.find("audio-")==0 ||
+        id=="parcel-music-volume" || id=="parcel-music-autoplay" || id=="now-playing-show" || id=="message-sounds" || id.find("audio-")==0 ||
         id=="camera-smoothing" || id=="camera-smoothing-reset" ||
         id=="draw-distance" || id=="object-detail" || id=="avatar-detail" || id=="max-full-avatars" || id=="scene-batch" || id=="asset-cache" ||id=="sun-shadows" ||
         id=="reflection-probes" || id.find("probe-")==0 || id.find("shadow-")==0 || id.find("contact-shadow")==0 || id.find("projector-shadow")==0 || id.find("ambient-occlusion")==0 || id.find("ssgi")==0 || id.find("ssr")==0 || id.find("skin-")==0 || id.find("hair-")==0 || id.find("avatar-physics")==0 || id.find("volumetric-fog")==0 || id.find("motion-blur")==0 || id.find("physical-sky")==0 || id=="automatic-exposure" || id=="antialiasing" || id.find("aa-resolution-")==0 || id=="taa-sharpen" || id.find("resolution-")==0 || id=="vsync" || id.find("water-")==0 || id.find("bloom-")==0 || id.find("hdr")==0 || id.find("dof-")==0)) {
@@ -8400,7 +8422,7 @@ std::vector<std::string> Ui::dev_actions() {
     std::vector<std::string> names;
     for(const auto& action:dev_action_items)names.emplace_back(action.name);
     // Not on the Dev menu, which the login screen does not have (ui_login.cpp).
-    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample","layout_reuse","dm_sample","update_sample","ao_sample"})names.emplace_back(name);
+    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample","layout_reuse","dm_sample","update_sample","ao_sample","now_playing_sample"})names.emplace_back(name);
     return names;
 }
 namespace {bool layout_reuse_on=true;}
@@ -8425,6 +8447,10 @@ bool Ui::run_dev_action(std::string_view name) {
         open_direct_message(peer,conversation.name);render_direct_messages();return true;
     }
     if(name=="ao_sample") {ao_sample();return true;}
+    if(name=="now_playing_sample") {
+        if(now_playing_sample_)now_playing_sample_.reset();else now_playing_sample_=std::chrono::steady_clock::now();
+        update_now_playing();return true;
+    }
     if(name=="friend_toast_online" || name=="friend_toast_offline") {test_friend_toast(name=="friend_toast_online");return true;}
     if(name=="delivery_toast") {test_delivery_toast();return true;}
     if(name=="link_preview_sample") {test_link_previews();return true;}
