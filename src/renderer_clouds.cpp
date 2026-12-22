@@ -278,7 +278,7 @@ bool Renderer::prepare_cloud_panorama(const FrameLighting* lighting,const Camera
     const CloudFrame frame=lighting && lighting->environment.atmosphere.enabled ? lighting->clouds : CloudFrame{};
     const float shiny=frame.tuning.reflections;
     reflection={};drift={};
-    if(frame.mode==CloudMode::off || (shiny<=0 && !water)) {if(clouds_)clouds_->panorama.fresh=true,clouds_->panorama.shown=clouds_->panorama.waiting=false;return false;}
+    if(frame.mode==CloudMode::off || (shiny<=0 && !water)) {if(clouds_)clouds_->panorama.fresh=true,clouds_->panorama.tile=0,clouds_->panorama.shown=clouds_->panorama.waiting=false;return false;}
     if(!clouds_)make_clouds();
     auto& c=*clouds_;auto& p=c.panorama;
     choose_cloud_textures(frame);
@@ -289,9 +289,11 @@ bool Renderer::prepare_cloud_panorama(const FrameLighting* lighting,const Camera
     const auto& a=lighting->environment.atmosphere;const auto& sun=lighting->environment.sun_direction;
     const std::array<float,14> light{sun.x,sun.y,sun.z,frame.cover,frame.color[0],frame.color[1],frame.color[2],a.light_color.x,a.light_color.y,a.light_color.z,a.ambient.x,a.ambient.y,a.ambient.z,frame.scale};
     float change=0;for(std::size_t i=0;i<light.size();++i)change=std::max(change,std::abs(light[i]-p.light[i]));
+    // The scroll goes back to nought at once when a sky stops it; the drift would carry the pictures past the horizon.
+    const float scrolled=std::max(std::abs(wrapped_difference(frame.density1[0],p.frame.density1[0])),std::abs(wrapped_difference(frame.density1[1],p.frame.density1[1])));
     const float x=eye.x-p.eye.x,y=eye.y-p.eye.y,z=eye.z-p.eye.z;
     if(p.frame.mode!=frame.mode || !(p.frame.tuning==frame.tuning) || p.frame.origin!=frame.origin || p.texture!=c.texture || p.following!=c.next ||
-       change>.03f || x*x+y*y+z*z>cloud_history_jump*cloud_history_jump)p.fresh=true;
+       change>.03f || scrolled>.02f || x*x+y*y+z*z>cloud_history_jump*cloud_history_jump)p.fresh=true;
     p.frame=frame;p.eye=eye;p.light=light;p.texture=c.texture;p.following=c.next;
     p.waiting=true;
     if(p.tile==panorama_tiles) {

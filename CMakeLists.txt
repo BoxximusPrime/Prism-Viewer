@@ -767,7 +767,7 @@ foreach(entry vs sky ps temporal mask showing)
     set(output "${CMAKE_CURRENT_BINARY_DIR}/water_${entry}.dxil")
     add_custom_command(OUTPUT "${output}"
         COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ${profile} -E ${function} -Fo "${output}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/water.hlsl"
-        DEPENDS shaders/water.hlsl shaders/scene.hlsl shaders/atmosphere.hlsli shaders/physical_sky.hlsli shaders/reflection_probes.hlsli shaders/shadows.hlsli shaders/terrain_pbr.hlsli shaders/avatar_skinning.hlsli VERBATIM)
+        DEPENDS shaders/water.hlsl shaders/scene.hlsl ${PRISM_SCENE_DEPENDS} VERBATIM)
     list(APPEND PRISM_WATER_SHADERS "${output}")
 endforeach()
 add_custom_target(prism_water_shaders DEPENDS ${PRISM_WATER_SHADERS})
