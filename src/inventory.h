@@ -83,9 +83,13 @@ struct InventoryView {
     std::vector<std::variant<InventoryFolder,InventoryItem>> contents;
 };
 struct AnimationOverrideView {
-    struct Animation { std::string name, link, item, asset; int order=-1; };
-    struct State { std::string name, folder; bool cycle=false, randomize=false, randomize_on_start=true; float seconds=30; std::vector<Animation> animations; };
-    struct Set { std::string name, folder; bool override_sits=false; std::vector<State> states; };
+    struct Animation { std::string name, link, item, asset; int order=-1; bool operator==(const Animation&) const=default; };
+    // One turn in a state's list: a single animation, or a group (its own `folder`) whose members play together.
+    struct Step { std::string name, folder; int order=-1; std::vector<Animation> members; bool operator==(const Step&) const=default; };
+    // A second list of a state that plays beside its steps, on its own timer.
+    struct Track { std::string name, folder; bool cycle=false, randomize=false; float seconds=30; std::vector<Animation> animations; bool operator==(const Track&) const=default; };
+    struct State { std::string name, folder; bool cycle=false, randomize=false, randomize_on_start=true; float seconds=30; std::vector<Step> steps; std::vector<Track> tracks; bool operator==(const State&) const=default; };
+    struct Set { std::string name, folder; bool override_sits=false; std::vector<State> states; bool operator==(const Set&) const=default; };
     std::uint64_t revision=0; bool ready=false; std::string folder; std::vector<Set> sets;
 };
 struct OutfitWearSnapshot { std::vector<InventoryItem> desired, current; };
@@ -119,7 +123,8 @@ public:
              std::optional<HttpsUrl> personal_v3 = {}, std::optional<HttpsUrl> library_v3 = {},
              const std::function<HttpResult(const HttpsUrl&,std::stop_token,std::chrono::milliseconds)>& get = https_get_inventory,
              std::optional<HttpsUrl> upload = {},std::optional<MeshEndpoint> assets = {},
-             const HttpTransport& patch = https_patch);
+             const HttpTransport& patch = https_patch,
+             const std::function<HttpResult(const HttpsUrl&, std::stop_token, std::chrono::milliseconds)>& remove = https_delete);
     // A line for inventory-errors.log, beside the inventory cache. Any thread.
     void log_error(const std::string& text) const;
     void select(std::string id, InventoryTab tab=InventoryTab::all);
@@ -259,7 +264,10 @@ public:
     std::optional<OutfitResult> poll_outfit_result();
     // An outfit_set_base or collection_initialize has not been answered.
     bool outfit_busy() const;
-    bool edit_ao(ao::Edit);
+    // An AO window edit: shown at once, with a new set in `created`; undone, with the reason in poll_ao_result(), when the
+    // server refuses it. Setting up the folder, imports and exports change nothing shown until they are done: one runs at
+    // a time (ao_busy()) and is answered through poll_ao_result().
+    Queued edit_ao(ao::Edit);
     std::optional<ao::EditResult> poll_ao_result();
     bool ao_busy() const;
     const std::string& account_id() const {return agent_;}
@@ -393,6 +401,8 @@ private:
         enum class Phase : std::uint8_t { queued, sent, verifying } phase=Phase::queued;
         std::uint64_t ticket=0;
         bool outfit=false;       // answered through poll_outfit_result()
+        bool ao=false;           // a failure is told through poll_ao_result()
+        bool follows=false;      // the second half of the edit before it: dropped with it
         bool destructive=false;  // purge or empty trash: dropped when an edit it rests on (`watch`) failed
         std::vector<Change> changes;
         std::set<std::string> folders;  // held while it is pending
@@ -466,6 +476,10 @@ private:
     std::vector<std::string> trash_chain_locked(std::string_view folder) const;
     void plan_rewrite_locked(Op&, const std::vector<std::string>& tree, const std::vector<LinkEntry>& desired, bool outfit) const;
     std::string plan_outfit_locked(Op&, const ao::Edit&);
+    // An AO window edit: the steps of `op`, and those of `trash`, a move to Trash that follows it (the inventory service
+    // does not move folders). Either may be left without steps. `edit` may be changed to what the server is asked for.
+    std::string plan_ao_locked(Op& op, Op& trash, ao::Edit& edit);
+    std::string ao_folder_locked() const;
     std::string child_named_locked(std::string_view parent, std::string_view name) const;
     std::optional<ao::Edit> ao_edit_;
     std::optional<ao::EditResult> ao_result_;

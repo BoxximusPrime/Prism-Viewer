@@ -25,18 +25,37 @@ public:
     void enable(bool value) {if(enabled_!=value){enabled_=value;dirty_=true;}}
     bool enabled() const {return enabled_;}
     void update(const Context&,double now,const Ready&,const Request&);
-    void cycle(int direction);
+    // `state` is a state index; notecard::ALWAYS moves the Always layer, any other the current state.
+    void cycle(int state,int direction);
     // After Stop Animations: forget what this controller started (the viewer stopped it) and re-apply the current state.
     void reset();
-    void play(unsigned index);
+    void play(int state,unsigned index);
     int state() const {return state_;}
-    unsigned selection(unsigned state) const {return state<25?selected_[state]:0;}
     Uuid playing() const {return active_;}
+    // Whether the AO plays this animation now, as the state's own or in any layer.
+    bool plays(const Uuid& id) const {return id!=Uuid{} && (id==active_ || id==typing_ || layers_.contains(id));}
+    // Counts up when a layer starts or stops something.
+    std::uint64_t changes() const {return changes_;}
     bool suppressed() const {return suppressed_;}
     static int state_for(const Uuid&,bool underwater=false);
     static Uuid stock(unsigned);
 private:
-    std::array<session::AnimationOverrideView::State,25> states_;
+    // A list of steps with its own timer: a track, or the Always state. Each step's animations play together.
+    struct Channel { std::string key; bool cycle=false,randomize=false,random_start=false; float seconds=30; std::vector<std::vector<Uuid>> steps; };
+    struct State { bool cycle=false,randomize=false,randomize_on_start=true; float seconds=30; std::vector<std::vector<Uuid>> steps; std::vector<Channel> tracks; };
+    struct Playback { unsigned index=0,next=0; double deadline=0,since=0; bool running=false,seen=false,changing=false; };
+    struct Layer { double requested=0; bool echoed=false; };
+    // The movement states: a step's first animation leads (active_), and decides when the step has started and ended.
+    void update_state(const Context&,double now,const Ready&,const Request&);
+    // Everything beside it: the rest of a group, tracks and Always. Starts what should play and stops what no longer should.
+    void update_layers(const Context&,double now,const Ready&,const Request&);
+    std::array<State,25> states_;
+    std::vector<Channel> always_;
+    std::map<std::string,Playback> playback_;
+    std::map<Uuid,Layer> layers_;
+    std::vector<Uuid> active_group_,retiring_group_;
+    int layered_state_=-1; // the state whose tracks play
+    std::uint64_t changes_=0;
     std::array<unsigned,25> selected_{};
     std::mt19937 random_;
     std::string set_;

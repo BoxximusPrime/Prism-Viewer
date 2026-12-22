@@ -1,5 +1,5 @@
 /* Colour picker window. Every rule is scoped to #color-picker; behaviour is in src/ui_color_picker.cpp. */
-#color-picker { left: 36vw; top: 12vh; width: 392dp; height: 660dp; min-width: 360dp; min-height: 420dp; max-height: 94vh; padding: 14dp; font-size: 13dp; }
+#color-picker { left: 36vw; top: 12vh; width: 392dp; height: 690dp; min-width: 360dp; min-height: 420dp; max-height: 94vh; padding: 14dp; font-size: 13dp; }
 #color-picker .window-content { display: flex; flex-direction: column; }
 #color-picker .gone { display: none; }
 .color-layout { display: flex; flex-direction: column; gap: 10dp; flex-shrink: 0; }

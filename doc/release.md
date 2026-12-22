@@ -14,11 +14,12 @@ Instructions for the session that builds and ships Prism test builds. Read `CLAU
 What the user means by it, every time (2026-12-21):
 
 1. **Look at what is uncommitted** (`git status`, the diff): all of it goes in the release. The repository is public, so stop for private data, half-finished work or another session still editing.
-2. **Set the version** in `CMakeLists.txt` and below, and commit everything as `Version x.y.z: <what is in it>`.
-3. **Build, stage and make the installer** (Steps 2 to 6). If a viewer the user started is running, ask them to close it.
-4. **Run the staged copy's replay** (Smoke checks, the first one) and look at the picture.
-5. **Push `main`,** then `python tools/publish_release.py x.y.z`: it tags the commit, uploads the installer and publishes it as the latest release, with the usual notes. No zip.
-6. **Check** that the download link serves the whole file and that GitHub's latest release is the new one.
+2. **Write the patch notes** in `doc/release-notes/x.y.z.md`, from the diff since the last release: what a person using the viewer will notice, in plain words, grouped under headings, with nothing internal and nothing claimed that the code does not do. They become the release's text.
+3. **Set the version** in `CMakeLists.txt` and below, and commit everything as `Version x.y.z: <what is in it>`.
+4. **Build, stage and make the installer** (Steps 2 to 6). If a viewer the user started is running, ask them to close it.
+5. **Run the staged copy's replay** (Smoke checks, the first one) and look at the picture.
+6. **Push `main`,** then `python tools/publish_release.py x.y.z`: it tags the commit, uploads the installer and publishes it as the latest release, with its patch notes. No zip. To correct the notes of a release already out: edit the file, then `python tools/publish_release.py x.y.z --notes`.
+7. **Check** that the download link serves the whole file and that GitHub's latest release is the new one.
 
 ## Version numbers
 

@@ -33,7 +33,7 @@ struct Step {const char* name;const char* label;Values changes;};
 // their look and stay as in Ultra.
 const std::vector<Step> steps{
     {"high","High",{{"graphics.draw_distance",128},{"graphics.object_detail",2},{"graphics.avatar_detail",2},{"graphics.max_full_avatars",8},
-        {"graphics.water.planar_resolution",.5f},{"graphics.clouds.quality","medium"},{"graphics.hair.lights",4}}},
+        {"graphics.shadows.projectors",2},{"graphics.water.planar_resolution",.5f},{"graphics.clouds.quality","medium"},{"graphics.hair.lights",4}}},
 };
 std::vector<GraphicsPreset> make() {
     std::vector<GraphicsPreset> out{{"ultra","Ultra",ultra}};

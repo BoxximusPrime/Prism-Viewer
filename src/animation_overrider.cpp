@@ -30,18 +30,88 @@ void Controller::configure(const session::AnimationOverrideView::Set* set) {
     const auto id=set?set->folder:std::string{};
     if(id!=set_){set_=id;selected_={};dirty_=true;}
     override_sits_=set && set->override_sits;
-    for(unsigned i=0;i<25;++i){states_[i]={};states_[i].name=notecard::STATE_NAMES[i];}
-    if(set)for(const auto& state:set->states){int i=notecard::stateIndex(state.name);if(i>=0)states_[i]=state;}
+    states_={};always_.clear();
+    const auto assets=[](const std::vector<session::AnimationOverrideView::Animation>& animations){std::vector<Uuid> out;for(const auto& a:animations)if(auto id=session::parse_uuid(a.asset);id && *id!=Uuid{} && std::find(out.begin(),out.end(),*id)==out.end())out.push_back(*id);return out;};
+    if(set)for(const auto& from:set->states) {
+        const int i=notecard::stateIndex(from.name);if(i<0)continue;
+        State state{from.cycle,from.randomize,from.randomize_on_start,from.seconds};
+        for(const auto& step:from.steps)state.steps.push_back(assets(step.members));
+        for(const auto& track:from.tracks) {
+            Channel channel{track.folder,track.cycle,track.randomize,track.randomize,track.seconds};
+            for(const auto& animation:track.animations)if(auto one=assets({animation});!one.empty())channel.steps.push_back(std::move(one));
+            state.tracks.push_back(std::move(channel));
+        }
+        if(i<25){states_[i]=std::move(state);continue;}
+        always_.push_back({"always",state.cycle,state.randomize,state.randomize_on_start,state.seconds,std::move(state.steps)});
+        for(auto& track:state.tracks)always_.push_back(std::move(track));
+    }
 }
-void Controller::cycle(int direction){cycle_request_=direction<0?-1:1;}
-void Controller::reset(){active_=retiring_=typing_={};pending_stops_.clear();stopped_stock_.clear();state_=0;active_state_=-1;echoed_=false;dirty_=true;}
-void Controller::play(unsigned index){if(state_>=0){selected_[state_]=index;play_request_=true;}}
+void Controller::cycle(int state,int direction) {
+    if(state!=int(notecard::ALWAYS)){cycle_request_=direction<0?-1:1;return;}
+    if(always_.empty() || always_[0].steps.empty())return;
+    auto& p=playback_["always"];const auto count=unsigned(always_[0].steps.size());p.next=(p.index+count+(direction<0?-1:1))%count;p.changing=true;p.since=0;
+}
+void Controller::reset(){layers_.clear();active_group_.clear();retiring_group_.clear();playback_.clear();active_=retiring_=typing_={};pending_stops_.clear();stopped_stock_.clear();state_=0;active_state_=-1;echoed_=false;dirty_=true;}
+void Controller::play(int state,unsigned index) {
+    if(state==int(notecard::ALWAYS)){auto& p=playback_["always"];p.next=index;p.changing=true;p.since=0;}
+    else if(state_>=0){selected_[state_]=index;play_request_=true;}
+}
 void Controller::update(const Context& context,double now,const Ready& ready,const Request& request) {
-    const auto stop=[&](Uuid& id){if(id!=Uuid{} && !request(id,false))pending_stops_.insert(id);id={};};
     if(!context.online)return; // Keep ownership through a teleport or a temporarily missing avatar snapshot.
+    update_state(context,now,ready,request);update_layers(context,now,ready,request);
+}
+void Controller::update_layers(const Context& context,double now,const Ready& ready,const Request& request) {
+    std::set<Uuid> wanted,playing;
+    if(context.animations)for(const auto& motion:context.animations->playing)playing.insert(motion.id);
+    for(auto& [key,p]:playback_)p.seen=false;
+    const auto run=[&](const Channel& channel) {
+        if(channel.steps.empty())return;
+        auto& p=playback_[channel.key];const auto count=unsigned(channel.steps.size());p.seen=true;
+        if(!p.running){p.running=true;if(channel.random_start && !p.changing)p.index=unsigned(random_()%count);p.deadline=now+channel.seconds;}
+        p.index%=count;
+        if(!p.changing && channel.cycle && count>1 && now>=p.deadline){p.next=(p.index+1+(channel.randomize?unsigned(random_()%(count-1)):0))%count;p.changing=true;p.since=now;}
+        if(p.changing) {
+            // The old step plays on until the next has downloaded, or has had five seconds to.
+            p.next%=count;bool loaded=true;for(const auto& id:channel.steps[p.next])loaded=ready(id) && loaded;
+            if(loaded || now-p.since>5){p.index=p.next;p.changing=false;p.deadline=now+channel.seconds;++changes_;}
+        }
+        wanted.insert(channel.steps[p.index].begin(),channel.steps[p.index].end());
+    };
+    if(enabled_ && !set_.empty()) {
+        for(const auto& channel:always_)run(channel);
+        if(layered_state_>=0)for(const auto& track:states_[layered_state_].tracks)run(track);
+        if(typing_!=Uuid{}) {
+            const auto& type=states_[20];const auto& step=type.steps[selected_[20]%type.steps.size()];wanted.insert(step.begin(),step.end());
+            for(const auto& track:type.tracks)run(track);
+        }
+        wanted.insert(active_group_.begin(),active_group_.end());wanted.insert(retiring_group_.begin(),retiring_group_.end());
+    }
+    for(auto& [key,p]:playback_)if(!p.seen)p.running=false;
+    // An animation can be a layer and the state's own at once: it is started once, and stopped when neither wants it.
+    const auto own=[&](const Uuid& id){return id==active_ || id==retiring_ || id==typing_;};
+    for(const auto& id:wanted) {
+        auto it=layers_.find(id);
+        if(it==layers_.end()) {
+            if(own(id))layers_.emplace(id,Layer{now,true});
+            else if(ready(id) && request(id,true)){layers_.emplace(id,Layer{now,false});++changes_;}
+        }
+        else if(playing.contains(id))it->second.echoed=true;
+        else if(!it->second.echoed && now-it->second.requested>3 && request(id,true))it->second.requested=now;
+    }
+    std::erase_if(layers_,[&](const auto& layer) {
+        if(wanted.contains(layer.first))return false;
+        if(!own(layer.first) && !request(layer.first,false))pending_stops_.insert(layer.first);
+        ++changes_;return true;
+    });
+}
+void Controller::update_state(const Context& context,double now,const Ready& ready,const Request& request) {
+    const auto stop=[&](Uuid& id){if(id!=Uuid{} && !layers_.contains(id) && !request(id,false))pending_stops_.insert(id);id={};};
+    const auto retire=[&]{stop(retiring_);retiring_group_.clear();};
+    const auto clear=[&]{stop(active_);active_group_.clear();retire();};
+    layered_state_=-1;
     // A stop refused during a teleport or reconnect is retried; a lost stop leaves the override playing on the simulator.
-    std::erase_if(pending_stops_,[&](const Uuid& id){return id==active_ || id==retiring_ || id==typing_ || request(id,false);});
-    if(region_!=context.region){stop(active_);stop(retiring_);stop(typing_);state_=0;observed_.clear();stopped_stock_.clear();active_state_=-1;region_=context.region;dirty_=true;}
+    std::erase_if(pending_stops_,[&](const Uuid& id){return id==active_ || id==retiring_ || id==typing_ || layers_.contains(id) || request(id,false);});
+    if(region_!=context.region){clear();stop(typing_);for(auto& [id,layer]:layers_)layer={now-10,false};state_=0;observed_.clear();stopped_stock_.clear();active_state_=-1;region_=context.region;dirty_=true;}
     std::map<Uuid,std::uint32_t> playing;
     if(context.animations)for(const auto& motion:context.animations->playing)playing[motion.id]=motion.sequence;
     const auto transient=[](int state){return state==7 || state==8 || state==9 || state==16 || state==17;};
@@ -74,35 +144,44 @@ void Controller::update(const Context& context,double now,const Ready& ready,con
         if(found!=stopped_stock_.end() && !playing.contains(id) && request(id,true))stopped_stock_.erase(found);
     };
     if(!enabled_ || set_.empty()){
-        if(active_!=Uuid{} || retiring_!=Uuid{}){stop(active_);stop(retiring_);restore(next);}
+        if(active_!=Uuid{} || retiring_!=Uuid{}){clear();restore(next);}
         stop(typing_);state_=next;active_state_=-1;dirty_=false;return;
     }
     const bool had_override=active_!=Uuid{};
     const bool changed=next!=state_ || dirty_ || (new_state && transient(next));state_=next;dirty_=false;
     suppressed_=state_==3 && context.scripted_sit && !override_sits_;
-    if(changed || suppressed_){stop(active_);stop(retiring_);active_state_=-1;echoed_=false;deadline_=now+states_[state_].seconds;
-        auto& state=states_[state_];if(changed && state.randomize_on_start && !state.animations.empty())selected_[state_]=unsigned(random_()%state.animations.size());}
+    if(changed || suppressed_){clear();active_state_=-1;echoed_=false;deadline_=now+states_[state_].seconds;
+        auto& state=states_[state_];if(changed && state.randomize_on_start && !state.steps.empty())selected_[state_]=unsigned(random_()%state.steps.size());}
     // Typing is a separate layer and never resets the locomotion cycle.
     auto& type=states_[20];
-    if(!typing || type.animations.empty())stop(typing_);
-    else if(typing_==Uuid{}){auto id=session::parse_uuid(type.animations[selected_[20]%type.animations.size()].asset);if(id && ready(*id) && request(*id,true)){typing_=*id;}}
+    if(!typing || type.steps.empty())stop(typing_);
+    else if(typing_==Uuid{}){const auto& step=type.steps[selected_[20]%type.steps.size()];if(!step.empty() && ready(step[0]) && request(step[0],true))typing_=step[0];}
     auto& state=states_[state_];
-    if(suppressed_ || state.animations.empty()){stop(active_);stop(retiring_);if(had_override && !suppressed_)restore(state_);return;}
-    auto& index=selected_[state_];index%=unsigned(state.animations.size());
     const bool airborne_stand=state_==0 && context.airborne;
+    if(!suppressed_ && !airborne_stand)layered_state_=state_;
+    if(suppressed_ || state.steps.empty()){clear();if(had_override && !suppressed_)restore(state_);return;}
+    auto& index=selected_[state_];index%=unsigned(state.steps.size());
     if(airborne_stand){deadline_=now+state.seconds;return;}
     if(active_!=Uuid{} && playing.contains(active_))echoed_=true;
-    if(retiring_!=Uuid{} && playing.contains(active_) && ready(active_))stop(retiring_);
-    const bool ended=active_!=Uuid{} && echoed_ && !playing.contains(active_);
-    const auto chosen=session::parse_uuid(state.animations[index].asset);
-    bool cycle=cycle_request_!=0 || (active_!=Uuid{} && chosen && *chosen==active_ && state.cycle && state.animations.size()>1 && (now>=deadline_ || (ended && state_==0)));
+    if(retiring_!=Uuid{} && playing.contains(active_) && ready(active_))retire();
+    // A group has ended when none of it plays.
+    const bool ended=active_!=Uuid{} && echoed_ && !playing.contains(active_) && std::none_of(active_group_.begin(),active_group_.end(),[&](const Uuid& id){return playing.contains(id);});
+    const auto lead=[&]{const auto& step=state.steps[index];return step.empty()?std::optional<Uuid>{}:std::optional<Uuid>{step[0]};};
+    const auto chosen=lead();
+    bool cycle=cycle_request_!=0 || (active_!=Uuid{} && chosen && *chosen==active_ && state.cycle && state.steps.size()>1 && (now>=deadline_ || (ended && state_==0)));
     if(retiring_!=Uuid{})cycle=false;
-    if(cycle){if(state.randomize && state.animations.size()>1)index=(index+1+unsigned(random_()%(state.animations.size()-1)))%unsigned(state.animations.size());
-        else index=(index+unsigned(state.animations.size())+(cycle_request_<0?-1:1))%unsigned(state.animations.size());}
-    const auto id=session::parse_uuid(state.animations[index].asset);
+    if(cycle){if(state.randomize && state.steps.size()>1)index=(index+1+unsigned(random_()%(state.steps.size()-1)))%unsigned(state.steps.size());
+        else index=(index+unsigned(state.steps.size())+(cycle_request_<0?-1:1))%unsigned(state.steps.size());}
+    const auto id=lead();
     if(id && ready(*id) && (*id!=active_ || play_request_ || (ended && state_==0) || (!echoed_ && now-requested_>3))){
-        if(request(*id,true)){if(active_!=*id){stop(retiring_);retiring_=active_;}active_=*id;active_state_=state_;echoed_=false;requested_=now;deadline_=now+state.seconds;}
+        // One a layer already plays goes on rather than starting over.
+        const bool going=*id!=active_ && !play_request_ && layers_.contains(*id) && playing.contains(*id);
+        if(going || request(*id,true)){
+            if(active_!=*id){retire();retiring_=active_;retiring_group_=std::move(active_group_);active_group_.clear();}
+            else if(ended || play_request_)for(const auto& member:active_group_)if(!playing.contains(member))layers_.erase(member);
+            active_=*id;active_state_=state_;echoed_=false;requested_=now;deadline_=now+state.seconds;}
     }
+    if(id && *id==active_)active_group_.assign(state.steps[index].begin()+1,state.steps[index].end());
     // The stock ground sit stays: its presence in the simulator's list is the only sign that the avatar sits on the ground.
     if(!transient(state_) && state_!=4 && active_!=Uuid{} && playing.contains(active_) && ready(active_))for(const auto& [stock_id,seq]:playing)if(state_for(stock_id,context.below_water)==state_ && (!stopped_stock_.contains(stock_id) || stopped_stock_[stock_id]!=seq))if(request(stock_id,false))stopped_stock_[stock_id]=seq;
     cycle_request_=0;play_request_=false;

@@ -1321,7 +1321,27 @@ bool Inventory::outfit_busy() const {
     std::lock_guard lock(mutex_);
     return std::any_of(ops_.begin(),ops_.end(),[](const Op& op){return op.edit.kind==ao::Edit::outfit_set_base || op.edit.kind==ao::Edit::collection_initialize;});
 }
-bool Inventory::edit_ao(ao::Edit edit) {std::lock_guard lock(mutex_);if(ao_busy_)return false;ao_edit_=std::move(edit);ao_result_.reset();ao_busy_=true;changed_.notify_all();return true;}
+Inventory::Queued Inventory::edit_ao(ao::Edit edit) {
+    std::lock_guard lock(mutex_); Queued queued;
+    if (edit.kind==ao::Edit::initialize || edit.kind==ao::Edit::import_folder || edit.kind==ao::Edit::import_notecard || edit.kind==ao::Edit::export_notecard) {
+        if (ao_busy_) {queued.refusal="Another import or export is still running";return queued;}
+        ao_edit_=std::move(edit); ao_result_.reset(); ao_busy_=true; changed_.notify_all(); return queued;
+    }
+    Op op,trash; op.kind=Op::Kind::edit; trash.kind=Op::Kind::move; op.ao=trash.ao=true;
+    queued.refusal=plan_ao_locked(op,trash,edit);
+    if (!queued.refusal.empty()) return queued;
+    const bool first=!op.changes.empty(),second=!trash.changes.empty();
+    if (first && second && ops_.size()+2>256) {
+        for (auto change=op.changes.rbegin();change!=op.changes.rend();++change) undo_change_locked(*change);
+        rebuild_locked(); queued.refusal="Too many changes are waiting; try again in a moment"; return queued;
+    }
+    if (trash.failure.empty()) trash.failure=op.failure;
+    trash.follows=first; op.edit=std::move(edit); queued.created=op.created;
+    if (first) queued.ticket=queue_op_locked(std::move(op));
+    if (second && (!first || queued.ticket)) queued.ticket=queue_op_locked(std::move(trash));
+    if ((first || second) && !queued.ticket) {queued.created.clear();queued.refusal="Too many changes are waiting; try again in a moment";}
+    return queued;
+}
 std::optional<ao::EditResult> Inventory::poll_ao_result(){std::lock_guard lock(mutex_);auto result=std::move(ao_result_);ao_result_.reset();return result;}
 bool Inventory::ao_busy() const {std::lock_guard lock(mutex_);return ao_busy_;}
 AnimationOverrideView Inventory::animation_overrides() const {
@@ -1336,6 +1356,19 @@ AnimationOverrideView Inventory::animation_overrides() const {
     if(view.folder.empty()){view.ready=true;return view;}
     if(folders_.at(view.folder).state!=InventoryLoad::complete)return view;
     const auto parts=[](const std::string& name){std::vector<std::string> out;std::size_t first=0;do {auto end=name.find(':',first);out.push_back(name.substr(first,end-first));if(end==name.npos)break;first=end+1;} while(first<=name.size());return out;};
+    const auto number=[](const std::string& text){try {std::size_t used=0;const int value=std::stoi(text,&used);if(used==text.size() && value>=0)return value;}catch(...) {}return -1;};
+    const auto seconds=[](const std::string& text,float& out){try {const auto value=std::stof(text);if(value>=1 && value<=3600)out=value;}catch(...) {}};
+    const auto before=[](const auto& a,const auto& b){if((a.order<0)!=(b.order<0))return b.order<0;return a.order!=b.order?a.order<b.order:a.name<b.name;};
+    const auto links=[&](const std::string& folder) {
+        std::vector<AnimationOverrideView::Animation> out;
+        if(auto found=child_items_.find(folder);found!=child_items_.end())for(const auto& key:found->second) {
+            const auto& link=items_.at(key);if((link.type!="link" && link.type!="24") || (link.inventory_type!="animation" && link.inventory_type!="19"))continue;
+            AnimationOverrideView::Animation animation;animation.name=link.name;animation.link=key;animation.item=link.linked.empty()?link.asset:link.linked;animation.order=number(link.description);
+            auto target=items_.find(animation.item);if(target!=items_.end() && (target->second.type=="animatn" || target->second.type=="20"))animation.asset=target->second.asset;
+            out.push_back(std::move(animation));
+        }
+        std::stable_sort(out.begin(),out.end(),before);return out;
+    };
     for(const auto& id:children(view.folder)) {
         const auto& folder=folders_.at(id);if(folder.state!=InventoryLoad::complete)return view;
         auto options=parts(folder.name);if(options.empty() || options[0].empty())continue;
@@ -1343,15 +1376,23 @@ AnimationOverrideView Inventory::animation_overrides() const {
         for(const auto& state_id:children(id)) {
             const auto& f=folders_.at(state_id);if(f.state!=InventoryLoad::complete)return view;
             auto opts=parts(f.name);AnimationOverrideView::State state;state.name=opts[0];state.folder=state_id;
-            for(std::size_t n=1;n<opts.size();++n) {const auto& o=opts[n];if(o=="CY")state.cycle=true;else if(o=="RN")state.randomize=true;else if(o=="NRS")state.randomize_on_start=false;else if(o.starts_with("CT"))try {auto seconds=std::stof(o.substr(2));if(seconds>=1 && seconds<=3600)state.seconds=seconds;}catch(...) {}}
-            if(auto found=child_items_.find(state_id);found!=child_items_.end())for(const auto& key:found->second) {
-                const auto& link=items_.at(key);if((link.type!="link" && link.type!="24") || (link.inventory_type!="animation" && link.inventory_type!="19"))continue;
-                AnimationOverrideView::Animation animation;animation.name=link.name;animation.link=key;animation.item=link.linked.empty()?link.asset:link.linked;
-                auto target=items_.find(animation.item);if(target!=items_.end() && (target->second.type=="animatn" || target->second.type=="20"))animation.asset=target->second.asset;
-                try {std::size_t used=0;int value=std::stoi(link.description,&used);if(used==link.description.size() && value>=0)animation.order=value;}catch(...) {}
-                state.animations.push_back(std::move(animation));
+            for(std::size_t n=1;n<opts.size();++n) {const auto& o=opts[n];if(o=="CY")state.cycle=true;else if(o=="RN")state.randomize=true;else if(o=="NRS")state.randomize_on_start=false;else if(o.starts_with("CT"))seconds(o.substr(2),state.seconds);}
+            for(auto& animation:links(state_id)) {AnimationOverrideView::Step step;step.name=animation.name;step.order=animation.order;step.members.push_back(std::move(animation));state.steps.push_back(std::move(step));}
+            // Subfolders, named as Firestorm names them: a track is "name:TR:CT<seconds>:CY:RN", a group "name:OR<place in the list>".
+            for(const auto& sub:children(state_id)) {
+                const auto& g=folders_.at(sub);if(g.state!=InventoryLoad::complete)return view;
+                const auto o=parts(g.name);auto animations=links(sub);if(animations.empty())continue;
+                if(std::find(o.begin()+1,o.end(),"TR")!=o.end()) {
+                    AnimationOverrideView::Track track;track.name=o[0];track.folder=sub;track.animations=std::move(animations);
+                    for(std::size_t n=1;n<o.size();++n){if(o[n]=="CY")track.cycle=true;else if(o[n]=="RN")track.randomize=true;else if(o[n].starts_with("CT"))seconds(o[n].substr(2),track.seconds);}
+                    state.tracks.push_back(std::move(track));
+                } else {
+                    AnimationOverrideView::Step step;step.name=o[0];step.folder=sub;step.members=std::move(animations);
+                    for(std::size_t n=1;n<o.size();++n)if(o[n].starts_with("OR"))step.order=number(o[n].substr(2));
+                    state.steps.push_back(std::move(step));
+                }
             }
-            std::stable_sort(state.animations.begin(),state.animations.end(),[](const auto& a,const auto& b){if(a.order<0 && b.order<0)return a.name<b.name;if(a.order<0)return false;if(b.order<0)return true;return a.order<b.order;});
+            std::stable_sort(state.steps.begin(),state.steps.end(),before);std::sort(state.tracks.begin(),state.tracks.end(),[](const auto& a,const auto& b){return a.name<b.name;});
             set.states.push_back(std::move(state));
         }
         view.sets.push_back(std::move(set));
@@ -2016,7 +2057,8 @@ bool Inventory::save_cache() const {
 void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> library,std::stop_token stop,const HttpTransport& transport,
                     std::optional<HttpsUrl> personal_v3,std::optional<HttpsUrl> library_v3,
                     const std::function<HttpResult(const HttpsUrl&,std::stop_token,std::chrono::milliseconds)>& get,
-                    std::optional<HttpsUrl> upload,std::optional<MeshEndpoint> assets,const HttpTransport& patch) {
+                    std::optional<HttpsUrl> upload,std::optional<MeshEndpoint> assets,const HttpTransport& patch,
+                    const std::function<HttpResult(const HttpsUrl&,std::stop_token,std::chrono::milliseconds)>& remove) {
     const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     struct Com { HRESULT result; ~Com() { if (SUCCEEDED(result)) CoUninitialize(); } } com_guard{com};
     std::map<std::string,unsigned> attempts;
@@ -2063,7 +2105,7 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                 const auto ticket=head.ticket; const auto kind=head.kind; const auto edit=head.edit; const auto favorites=head.favorites;
                 const auto parent=head.destination, name=head.name;
                 const auto terms=kind==Op::Kind::masks ? head.changes.front() : Change{};
-                const auto clear=head.clear;
+                const auto clear=head.clear; const auto ao_folder=head.ao?ao_folder_locked():std::string{};
                 lock.unlock();
                 ao::EditResult result;
                 if (kind==Op::Kind::favorites) {
@@ -2101,8 +2143,7 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                         if (!result.success) log_failure(cache_,"permissions of "+terms.id+" failed: "+result.message+" ("+std::to_string(reply.status)+")\n    sent: "+body+"\n    got: "+std::string(text.substr(0,2048)));
                     }
                 } else {
-                    // Reads and patches go through the same injected transports as fetches and favorites.
-                    ao::InventoryTransport edits; edits.get=get; edits.patch=patch;
+                    ao::InventoryTransport edits; edits.get=get; edits.post=transport; edits.patch=patch; edits.remove=remove; edits.ao=ao_folder;
                     if (personal_v3) result=ao::edit_inventory(*personal_v3,upload?&*upload:nullptr,assets?&*assets:nullptr,root_,agent_,edit,stop,edits);
                     else result.message="inventory cannot be changed in this region";
                     if (!result.success) {
@@ -2129,12 +2170,25 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                 continue;
             }
             if (ao_edit_) {
-                auto edit=std::move(*ao_edit_);ao_edit_.reset();lock.unlock();
+                auto edit=std::move(*ao_edit_);ao_edit_.reset();const auto ao_folder=ao_folder_locked();lock.unlock();
                 ao::EditResult result;
-                if(personal_v3) result=ao::edit_inventory(*personal_v3,upload?&*upload:nullptr,assets?&*assets:nullptr,root_,agent_,edit,stop);
+                ao::InventoryTransport edits;edits.get=get;edits.post=transport;edits.patch=patch;edits.remove=remove;edits.ao=ao_folder;
+                edits.has_animation=[&](const std::string& id){std::lock_guard held(mutex_);const auto item=items_.find(id);return item!=items_.end() && (item->second.type=="animatn" || item->second.type=="20");};
+                if(personal_v3) result=ao::edit_inventory(*personal_v3,upload?&*upload:nullptr,assets?&*assets:nullptr,root_,agent_,edit,stop,edits);
                 else result.message="AO inventory editing is unavailable in this region";
+                if(!result.success && !stop.stop_requested()) {
+                    std::string text="AO edit "+std::to_string(int(edit.kind))+" on "+(edit.set.empty()?edit.item:edit.set)+" failed: "+result.message;
+                    for(const auto& line:result.trace)text+="\n  "+line;
+                    log_failure(cache_,text);
+                }
                 for(const auto& id:result.refresh)refresh(id);
-                lock.lock();ao_result_=std::move(result);ao_busy_=false;++revision_;continue;
+                lock.lock();
+                if(const auto trash=system_folder_locked(14);!result.discard.empty() && trash!=root_ && !ao_folder.empty()) {
+                    Op op;op.kind=Op::Kind::move;op.ao=true;op.destination=trash;op.failure="A half-made set could not be moved to Trash";
+                    Change change;change.id=result.discard;change.folder=true;change.before=ao_folder;change.after=trash;
+                    op.folders={ao_folder,trash,result.discard};op.changes.push_back(std::move(change));queue_op_locked(std::move(op));
+                }
+                ao_result_=std::move(result);ao_busy_=false;++revision_;continue;
             }
             if (!create_folders_.empty()) {
                 auto request=std::move(create_folders_.front()); create_folders_.pop_front(); lock.unlock();
@@ -2309,6 +2363,10 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                     for (const auto& [child,child_favorite]:children)
                         if (!folders_.contains(child.id) && (inbox_loaded_ || child.created_at>=session_started_)) note_delivery_locked(child.id,true);
                 }
+                // Links shown under ids made here, by what they point to: each becomes the new link the server has for it.
+                std::map<std::string,std::string> shown;
+                for (const auto& id:old_items) if (placeholders_.contains(id)) if (const auto old=items_.find(id);old!=items_.end() && !old->second.linked.empty()) shown.emplace(old->second.linked,id);
+                if (!shown.empty()) for (const auto& item:records) if (const auto link=shown.find(item.linked);link!=shown.end() && !items_.contains(item.id)) resolved_[link->second]=item.id;
                 bool gone=false;
                 for (std::size_t n=0;n<old_items.size() && !gone;++n) {
                     if (auto old=items_.find(old_items[n]);old!=items_.end() && old->second.parent==request.id) {

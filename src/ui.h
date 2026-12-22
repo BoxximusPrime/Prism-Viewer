@@ -640,9 +640,20 @@ private:
     session::AnimationOverrideView ao_view_;
     std::string ao_selected_,ao_active_,ao_account_,ao_message_;
     unsigned ao_state_=0;
-    int ao_animation_=-1;
+    // The animation list's rows: animations, and groups and tracks with their members below them.
+    struct AoRow {
+        enum Kind { single, group, member, track, track_member } kind=single;
+        std::string id,parent,name; // the link or folder; the group or track folder it is in
+        unsigned step=0; // its turn in the state's list
+        std::vector<session::Uuid> assets;
+        bool listed() const {return kind==single || kind==group;}
+    };
+    std::vector<AoRow> ao_rows() const;
+    std::set<std::string> ao_picked_;
     bool ao_visible_=false,ao_rendering_=false,ao_dirty_=true,ao_initializing_=false,ao_firestorm_visible_=false;
     std::string ao_firestorm_shown_; // what the Firestorm import list shows, to rebuild it only when that changes
+    std::string ao_importing_; // the Firestorm set being copied
+    std::optional<std::vector<session::InventoryFolder>> ao_firestorm_sample_; // ao_sample(): the import list without a login
     float ao_water_=20;
     std::chrono::steady_clock::time_point ao_refresh_{};
     std::map<session::Uuid,animation::Assets::Handle> ao_assets_;
@@ -2058,6 +2069,7 @@ private:
     void refresh_ao();
     void render_ao();
     void render_ao_firestorm();
+    void ao_sample();
     bool ao_event(Rml::Event&);
     void submit_ao(ao::Edit);
     void render_inventory(const session::InventoryView& view);
@@ -2091,6 +2103,13 @@ private:
     void apply_session();
     bool hud_visible() const;
     void render_chat();
+    // Avatars' name and text colours in nearby chat (ui_chat_colors.cpp), as #RRGGBB: Settings > General > Chat.
+    std::array<std::string,5> chat_colors_;
+    void bind_chat_colors(Rml::ElementDocument*);
+    void show_chat_colors(Rml::ElementDocument*);
+    void set_chat_color(std::size_t index,const std::string& hex);
+    void color_chat_row(Rml::Element* row) const;
+    bool chat_colors_event(Rml::Event&);
     bool chat_transcript_stale_=false; // the history window's rows are behind chat_history_: made when it opens
     void append_chat(session::LocalChat chat, std::chrono::steady_clock::time_point received);
     void update_chat(std::chrono::steady_clock::time_point now);

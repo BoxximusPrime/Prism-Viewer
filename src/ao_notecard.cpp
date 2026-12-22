@@ -15,7 +15,7 @@ const std::array<std::string, STATE_COUNT> STATE_NAMES = {
     "Crouching", "Crouch Walking", "Landing", "Soft Landing", "Standing Up",
     "Falling", "Flying Down", "Flying Up", "Flying", "Flying Slow", "Hovering",
     "Jumping", "Pre Jumping", "Turning Right", "Turning Left", "Typing",
-    "Floating", "Swimming Forward", "Swimming Up", "Swimming Down"
+    "Floating", "Swimming Forward", "Swimming Up", "Swimming Down", "Always"
 };
 
 namespace
@@ -42,7 +42,7 @@ int stateIndex(std::string name)
         "stand.1|stand.2|stand.3", "walk.n", "", "sit.n", "sit.g",
         "crouch", "walk.c", "land.n", "", "stand.u", "", "hover.d",
         "hover.u", "fly.n", "", "hover.n", "jump.n", "jump.p",
-        "turn.r", "turn.l", "", "swim.h", "swim.n", "swim.u", "swim.d"
+        "turn.r", "turn.l", "", "swim.h", "swim.n", "swim.u", "swim.d", ""
     };
     for (size_t i = 0; i < STATE_COUNT; ++i)
     {
@@ -93,15 +93,17 @@ bool parse(const std::string& text, Animations& result, std::string& error)
         std::string name;
         while (std::getline(names, name, '|'))
         {
-            name = trim(name);
-            if (name.empty()) continue;
-            if (name.find(',') != std::string::npos)
+            std::vector<std::string> step;
+            std::istringstream members(name);
+            std::string member;
+            while (std::getline(members, member, ','))
             {
-                error = "Simultaneous animation groups (comma-separated names) are not supported. No set was imported.";
-                return false;
+                member = trim(member);
+                if (!member.empty()) step.push_back(member);
             }
-            parsed[state].push_back(name);
-            ++count;
+            if (step.empty()) continue;
+            count += step.size();
+            parsed[state].push_back(std::move(step));
         }
     }
     if (!count)
@@ -123,17 +125,23 @@ bool serialize(const Animations& animations, std::string& text, std::string& err
     size_t count = 0;
     for (size_t i = 0; i < STATE_COUNT; ++i)
     {
-        for (const auto& name : animations[i])
+        for (const auto& step : animations[i])
         {
-            if (name.empty() || name != trim(name) || name.find_first_of("|,\r\n") != std::string::npos)
+            std::string names;
+            for (const auto& name : step)
             {
-                error = "An animation name cannot be represented in a ZHAO-II notecard: " + name;
-                return false;
+                if (name.empty() || name != trim(name) || name.find_first_of("|,\r\n") != std::string::npos)
+                {
+                    error = "An animation name cannot be represented in a ZHAO-II notecard: " + name;
+                    return false;
+                }
+                names += (names.empty() ? "" : ",") + name;
             }
-            const std::string line = "[ " + STATE_NAMES[i] + " ]" + name + "\n";
+            if (names.empty()) continue;
+            const std::string line = "[ " + STATE_NAMES[i] + " ]" + names + "\n";
             if (line.size() > 256)
             {
-                error = "An animation name exceeds the notecard line limit: " + name;
+                error = "An animation name or group exceeds the notecard line limit: " + names;
                 return false;
             }
             output += line;
