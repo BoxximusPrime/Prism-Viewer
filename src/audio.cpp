@@ -88,7 +88,7 @@ void Audio::update_typing(const std::array<float,3>& listener, const std::array<
             alSourcei(source, AL_BUFFER, static_cast<ALint>(buffer));
             alSourcef(source, AL_REFERENCE_DISTANCE, 1.f);
             alSourcef(source, AL_MAX_DISTANCE, 32.f);
-            alSourcef(source, AL_GAIN, volumes_.ui);
+            alSourcef(source, AL_GAIN, volumes_.sfx);
             it=typing_sources_.emplace(emitter.id, source).first;
             alSource3f(source, AL_POSITION, emitter.position[0], emitter.position[1], emitter.position[2]);
             alSourcePlay(source);
@@ -131,7 +131,7 @@ void Audio::set_volumes(const AudioVolumes& requested) {
     alListenerf(AL_GAIN, volumes_.master);
     for (auto source : sources_) if (source) alSourcef(source, AL_GAIN, volumes_.ui);
     if (const auto fly = sources_[static_cast<std::size_t>(UiSound::flying)]) alSourcef(fly, AL_GAIN, fly_level_ * volumes_.sfx);
-    for (const auto& [id, source] : typing_sources_) alSourcef(source, AL_GAIN, volumes_.ui);
+    for (const auto& [id, source] : typing_sources_) alSourcef(source, AL_GAIN, volumes_.sfx);
     for (const auto& item : world_sources_) apply_gain(item);
 }
 

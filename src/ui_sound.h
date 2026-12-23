@@ -13,6 +13,6 @@ enum class UiSound { click, window_open, window_close, dm_new, dm_reply, dm_send
 // sounds from worn attachments are Gestures.
 enum class AudioChannel : std::uint8_t { sfx, gesture };
 struct AudioVolumes {
-    float master=1, sfx=1, gesture=1, music=.5f, voice=1, ui=1; // ui: the interface's own sounds and avatars typing
+    float master=1, sfx=1, gesture=1, music=.5f, voice=1, ui=1; // ui: the interface's own sounds; avatars typing are sfx
     bool operator==(const AudioVolumes&) const = default;
 };
