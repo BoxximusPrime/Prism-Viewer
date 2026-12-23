@@ -160,6 +160,7 @@
                             <button id="menu-home" class="flat"><span class="menu-label">Teleport Home</span><span
                                     class="menu-shortcut" data-action="world.home">Ctrl+Shift+H</span></button>
                             <button id="menu-pose-studio" class="flat"><span class="menu-label">Pose studio</span></button>
+                            <button id="menu-posebox-stop" class="flat gone"><span class="menu-label">Stop poseBOX link</span></button>
                             <button id="menu-restrictions" class="flat gone"><span class="menu-label">Restrictions</span></button>
                             <button id="settings-toggle" class="flat"><span class="menu-label">Settings</span><span
                                     class="menu-shortcut" data-action="window.settings">Ctrl+P</span></button>
@@ -320,6 +321,7 @@
                 <div class="glass-bottom-rule"></div>
             </div>
             <div id="window-tray"></div>
+            <div id="posebox-live" class="glass gone"><div id="posebox-live-dot"></div><div id="posebox-live-text">poseBOX live</div><button id="posebox-stop">Stop</button></div>
             <div id="now-playing" class="glass gone">
                 <button id="now-playing-title" class="flat" title="Copy"></button>
                 <button id="now-playing-station" class="flat" title="Copy"></button>

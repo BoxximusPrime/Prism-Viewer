@@ -334,8 +334,10 @@ public:
     void set_world_drop_handler(std::function<void(const std::vector<std::string>& items,int x,int y)> handler) {world_drop_=std::move(handler);}
     // While inventory holding an object is dragged over the world: the pointer, in window pixels (for the rez marker).
     std::optional<std::array<int,2>> world_drag_pointer() const;
-    // Asks before `confirm` runs; nothing runs on Cancel or close.
-    void confirm_action(const std::string& title,const std::string& message,const std::string& label,std::function<void()> confirm);
+    // Asks before `confirm` runs; `decline`, if any, runs on Cancel, close or another question taking its place. False when
+    // it cannot be asked now.
+    bool confirm_action(const std::string& title,const std::string& message,const std::string& label,std::function<void()> confirm,std::function<void()> decline={});
+    void close_object_delete();
     // The object menu's Delete, shown only while an action is set; the menu clears it when it closes.
     void set_delete_action(std::function<void()>);
     // Asks before `confirm` runs; nothing runs on Cancel or close.
@@ -1433,7 +1435,8 @@ private:
         unsigned shown=UINT32_MAX; // the bone the sliders show
         // A slider being dragged (turn X, Y, Z, then offset X, Y, Z), its bone, and that bone's values when the drag began.
         int jog=-1;unsigned jog_joint=UINT32_MAX;std::array<float,3> jog_base{};
-        bool active=false,starting=false;
+        bool active=false,starting=false,linked=false;
+        std::chrono::steady_clock::time_point linked_shown{};
         std::vector<std::pair<unsigned,Rml::Element*>> rows;
         std::chrono::steady_clock::time_point reset_armed{};
     };
@@ -1739,7 +1742,7 @@ private:
     int build_part_number_=-2;bool build_part_cycle_=false; // as last shown (-1 hidden)
     std::function<void()> build_duplicate_;
     std::string build_message_;std::chrono::steady_clock::time_point build_message_until_{};
-    std::function<void()> delete_action_,delete_confirmed_;
+    std::function<void()> delete_action_,delete_confirmed_,delete_declined_;
     std::optional<build::GeneralModel> build_general_applied_;
     std::function<void(const session::PropertyChange&)> build_change_;
     std::function<void(build::TransformField,const build::Vec3&)> build_transform_;
@@ -1802,7 +1805,6 @@ private:
     } build_clipboard_;
     void bind_build_general(Rml::ElementDocument*);
     bool build_general_event(Rml::Event&);
-    void close_object_delete();
     std::array<std::string,9> build_fields_;
     std::function<bool(int,int,float)> depth_hit_test_;
     bool avatar_menu_held_=false;

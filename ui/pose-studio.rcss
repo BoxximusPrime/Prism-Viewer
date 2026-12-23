@@ -40,6 +40,12 @@ button.pose-small:hover { color: #ffffff; }
 .pose-buttons { display: flex; align-items: center; gap: 4dp; flex-shrink: 0; }
 .pose-buttons button { height: 28dp; padding: 0 12dp; }
 .pose-spacer { flex: 1 1 auto; }
+/* While poseBOX poses the avatar (posebox_link.h). */
+#posebox-live { position: absolute; left: 50%; top: 60dp; transform: translateX(-50%); width: 196dp; box-sizing: border-box; padding: 6dp 6dp 6dp 12dp; display: flex; align-items: center; gap: 8dp; pointer-events: auto; }
+#posebox-live.gone { display: none; }
+#posebox-live-dot { flex-shrink: 0; width: 8dp; height: 8dp; border-radius: 4dp; background-color: #4eac69; }
+#posebox-live-text { flex: 1 1 auto; white-space: nowrap; }
+#posebox-stop { flex-shrink: 0; height: 26dp; padding: 0 12dp; line-height: 24dp; }
 #pose-reset-all { color: var(--muted); }
 #pose-reset-all.armed { color: #ffffff; background-color: #6b2b26; border-color: #b8524a; }
 /* Photo mode hides the rest of the interface (hud.rcss); this window stays usable over the picture. */

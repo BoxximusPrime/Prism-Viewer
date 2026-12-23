@@ -86,7 +86,7 @@ bool Ui::build_event(Rml::Event& event) {
         return true;
     }
     if(id=="object-delete-confirm" && type=="click") {
-        auto confirm=std::move(delete_confirmed_);close_object_delete();
+        auto confirm=std::move(delete_confirmed_);delete_declined_={};close_object_delete();
         if(confirm)confirm();
         return true;
     }
@@ -257,7 +257,9 @@ void Ui::confirm_object_delete(const std::string& message,std::function<void()> 
 }
 void Ui::close_object_delete() {
     delete_confirmed_={};
+    const auto declined=std::exchange(delete_declined_,{});
     if(document_)static_cast<UiWindow*>(kept_element("object-delete"))->SetOpen(false);
+    if(declined)declined();
 }
 std::optional<std::string> Ui::build_create_shape() const {
     auto* window=build_visible_ && document_ ? kept_element("build") : nullptr;

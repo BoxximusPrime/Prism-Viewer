@@ -93,14 +93,16 @@ void Ui::set_build_general(const build::GeneralModel& model,bool force) {
     build_general_applied_=model;
 }
 
-void Ui::confirm_action(const std::string& title,const std::string& message,const std::string& label,std::function<void()> confirm) {
-    if(!document_ || !hud_visible() || !confirm)return;
-    delete_confirmed_=std::move(confirm);
+bool Ui::confirm_action(const std::string& title,const std::string& message,const std::string& label,std::function<void()> confirm,std::function<void()> decline) {
+    if(!document_ || !hud_visible() || !confirm)return false;
+    if(const auto declined=std::exchange(delete_declined_,{}))declined();
+    delete_confirmed_=std::move(confirm);delete_declined_=std::move(decline);
     auto* window=static_cast<UiWindow*>(kept_element("object-delete"));
     window->SetAttribute("title",title);
     kept_element("object-delete-confirm")->SetInnerRML(Rml::StringUtilities::EncodeRml(label));
     set_text(kept_element("object-delete-message"),message);
     window->SetOpen(true);
+    return true;
 }
 
 bool Ui::build_general_event(Rml::Event& event) {

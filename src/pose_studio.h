@@ -36,7 +36,13 @@ class Studio {
 public:
     enum class Ended : std::uint8_t {none,stopped,skeleton,lost};
     // Asks for the avatar's joints; the next ones published are held.
-    void start();
+    // `linked`: for the poseBOX live link (posebox_link.h), which then sets the pose until posing ends.
+    void start(bool linked=false);
+    bool linked() const {return linked_;}
+    // A pose from the link: joints as they stand in their parents. One without a position has the avatar's own; joints
+    // not named stay as they are. No undo step.
+    struct Linked {unsigned joint=avatar::no_joint;Quat rotation{0,0,0,1};std::optional<Vec3> position;};
+    void apply_link(const std::vector<Linked>&);
     void stop(Ended why=Ended::stopped);
     bool active() const {return bool(definition_);}
     bool starting() const {return starting_;}
@@ -105,7 +111,7 @@ private:
     std::vector<Joint> joints_;
     Placement root_;
     std::shared_ptr<const avatar::PoseHold> hold_;
-    bool starting_=false,dirty_=true;
+    bool starting_=false,dirty_=true,linked_=false;
     Ended ended_=Ended::none;
     unsigned missing_=0;
     std::uint64_t revision_=0;

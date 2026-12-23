@@ -46,6 +46,7 @@
 #include <dwmapi.h>
 #include "build_ghost.h"
 #include "pose_studio.h"
+#include "posebox_link.h"
 #include "audio.h"
 #include "voice.h"
 #include "world_sounds.h"
@@ -154,7 +155,8 @@ struct Window {
     std::function<void(SceneId)> inspect_object_commerce;
     bool commerce_highlight=false,build_mode=false;
     build::Editor* editor=nullptr;
-    // Pose studio's handles (pose_studio.h), and whether the player's avatar is held in a pose (it does not walk then).
+    // Pose studio's handles (pose_studio.h), and whether the player's avatar is held in a pose made there (it does not walk then;
+    // one poseBOX sends goes along as it walks).
     pose::Gizmo* pose_gizmo=nullptr;
     bool posing=false;
     // Build mode with a HUD object selected: the wheel zooms the HUD out (to a tenth) and back, as the reference viewer does.
@@ -2077,6 +2079,8 @@ int main(int argc, char** argv)
             build::ContentsController build_contents;
             // The script editor's VS Code button (script_link.h): listens from its first click.
             ScriptLink script_link;
+            // poseBOX showing its pose on the player's avatar (posebox_link.h).
+            PoseBoxLink posebox_link;bool posebox_offline=false;
             struct ResetEditor {Window& window;~ResetEditor(){window.editor=nullptr;window.offer_object_delete={};window.delete_selected={};window.select_hud={};window.select_hud_part={};window.gesture_key={};window.land_menu={};window.rlv_world=nullptr;window.note_click={};window.prim_id={};window.limit_object_menu={};window.covered={};window.rlv=nullptr;}} reset_editor{window};
             // The Build window's General tab: what the simulator has said about the selected linkset, shown as the
             // agent's rights allow, and changes sent back only where they do.
@@ -4687,12 +4691,22 @@ int main(int argc, char** argv)
                 ui->set_world_frozen(params["on"].get<bool>());
                 return AgentReply{json{{"frozen",ui->world_frozen()}}};
             });
-            agent.handle("dev.actions",[&](const json&) {auto actions=Ui::dev_actions();actions.push_back("vscode_link_listen");return AgentReply{json{{"actions",actions}}};});
+            agent.handle("dev.actions",[&](const json&) {auto actions=Ui::dev_actions();actions.push_back("vscode_link_listen");actions.push_back("posebox_link_offline");actions.push_back("posebox_link_accept");return AgentReply{json{{"actions",actions}}};});
             agent.handle("dev.run",[&](const json& params) {
                 const auto name=params.value("name",std::string());
                 // The VS Code link without a script open, to check its protocol (script_link.h).
                 if(name=="vscode_link_listen") {
                     if(!script_link.listen())throw AgentError("refused",script_link.error());
+                    return AgentReply{json{{"ran",name}}};
+                }
+                // The poseBOX link without a login: the first avatar of the offline world passes for the player's.
+                if(name=="posebox_link_offline") {
+                    if(online || !controller_frame || controller_frame->avatars.empty())throw AgentError("refused","Only in an offline world with an avatar");
+                    if(self_id==session::Uuid{})self_id=controller_frame->avatars.front()->id;
+                    posebox_offline=true;return AgentReply{json{{"ran",name}}};
+                }
+                if(name=="posebox_link_accept") {
+                    if(online || !ui || !posebox_link.accept_offline(*ui))throw AgentError("refused","Only in an offline world, while poseBOX is asked about");
                     return AgentReply{json{{"ran",name}}};
                 }
                 if(!ui || !ui->run_dev_action(name))throw AgentError("not_found","No Dev menu action "+name+"; dev_actions names them");
@@ -5046,7 +5060,11 @@ int main(int argc, char** argv)
             };
             while ((pace(),renderer.begin_latency_frame(),pump()) && (!frame_limit || frame < frame_limit)) {
                 agent.serve();
-                if(ui)script_link.update(online.get(),*ui);
+                if(ui) {
+                    script_link.update(online.get(),*ui);
+                    const bool in_world=controller_frame && !controller_frame->failed && controller_frame->find(self_id);
+                    posebox_link.update(pose_studio,*ui,in_world && (online ? !online->teleporting() : posebox_offline));
+                }
                 if(!rlv_script.empty() && !rlv_offline()->step()) {
                     // In one piece, between two lines nothing else prints, and the run is over.
                     std::cout << "==== rlv script\n" << rlv_runner->take_output() << "==== end of rlv script" << std::endl;
@@ -5127,7 +5145,7 @@ int main(int argc, char** argv)
                     sync_bake_previews();sync_local_textures();world_scene.update(world_worker,renderer,window.camera,assets);scene_ahead=false;
                     const auto& avatar_frame=overlapped_frame ? *overlapped_frame : avatars.finish(observe_avatars,true);
                     const auto head=avatar_frame.head_drops.find(self_id);window.self_head=avatar_frame.self_head;window.pelvis_to_foot=avatar_frame.self_pelvis_to_foot;
-                    pose_studio.update(avatar_frame.self_skeleton);window.posing=pose_studio.active();if(ui)ui->update_pose_studio();
+                    pose_studio.update(avatar_frame.self_skeleton);window.posing=pose_studio.active() && !pose_studio.linked();if(ui)ui->update_pose_studio();
                     if(const auto& p=avatar_frame.preview_progress;ui)ui->set_animation_progress(p ? std::optional{p->phase} : std::nullopt,p ? p->duration : 0.f,p ? p->keys : nullptr);
                     window.character.settings.head_drop=head==avatar_frame.head_drops.end() ? 0.f : head->second;
                     if(online && world_replay.empty()) for(const auto& [avatar,animation]:avatar_frame.finished_animations)
@@ -5200,7 +5218,7 @@ int main(int argc, char** argv)
                     app_metrics.scene_changes_held=world_scene.membership_held();
                     const auto& avatar_frame=overlapped_frame ? *overlapped_frame : avatars.finish(observe_avatars,true);
                     const auto head=avatar_frame.head_drops.find(self_id);window.self_head=avatar_frame.self_head;window.pelvis_to_foot=avatar_frame.self_pelvis_to_foot;
-                    pose_studio.update(avatar_frame.self_skeleton);window.posing=pose_studio.active();if(ui)ui->update_pose_studio();
+                    pose_studio.update(avatar_frame.self_skeleton);window.posing=pose_studio.active() && !pose_studio.linked();if(ui)ui->update_pose_studio();
                     if(const auto& p=avatar_frame.preview_progress;ui)ui->set_animation_progress(p ? std::optional{p->phase} : std::nullopt,p ? p->duration : 0.f,p ? p->keys : nullptr);
                     window.character.settings.head_drop=head==avatar_frame.head_drops.end() ? 0.f : head->second;
                     if(online && world_replay.empty()) for(const auto& [avatar,animation]:avatar_frame.finished_animations)
@@ -5474,7 +5492,7 @@ int main(int argc, char** argv)
                     // Pose studio's handles, never in a photo.
                     if(ui) {
                         pose::Gizmo::Frame pose_frame;pose_frame.view=edit_frame.view;pose_frame.local=ui->pose_local();
-                        pose_frame.shown=ui->pose_handles() && !ui->photo_wanted();
+                        pose_frame.shown=ui->pose_handles() && !ui->photo_wanted() && !pose_studio.linked();
                         auto handles=pose_gizmo.update(pose_studio,pose_frame);
                         overlay.insert(overlay.end(),handles.begin(),handles.end());
                     }

@@ -169,15 +169,24 @@ std::string joint_label(std::string_view name) {
     return label;
 }
 
-void Studio::start() {
+void Studio::start(bool linked) {
     if(active())return;
-    starting_=true;ended_=Ended::none;missing_=0;
+    linked_=linked;starting_=true;ended_=Ended::none;missing_=0;
 }
 void Studio::stop(Ended why) {
     if(!active() && !starting_)return;
-    definition_.reset();joints_.clear();hold_.reset();starting_=false;ended_=why;limb_.reset();world_.clear();solved_=false;
+    definition_.reset();joints_.clear();hold_.reset();starting_=linked_=false;ended_=why;limb_.reset();world_.clear();solved_=false;
     undo_.clear();redo_.clear();remembered_key_=0;
     ++session_;++revision_;
+}
+void Studio::apply_link(const std::vector<Linked>& pose) {
+    if(!active() || !linked_)return;
+    for(const auto& p:pose) {
+        if(p.joint>=joints_.size())continue;
+        auto t=joints_[p.joint].captured;t.rotation=xm(p.rotation);if(p.position)t.position=xm(*p.position);
+        set_local(p.joint,t);
+    }
+    changed();
 }
 void Studio::update(const std::shared_ptr<const avatar::SelfSkeleton>& skeleton) {
     if(!wants_skeleton())return;

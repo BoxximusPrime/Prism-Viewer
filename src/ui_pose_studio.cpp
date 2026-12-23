@@ -18,7 +18,7 @@ namespace prism {
 namespace {
 constexpr const char* rotation_ids[3]{"pose-rot-x","pose-rot-y","pose-rot-z"};
 constexpr const char* offset_ids[3]{"pose-pos-x","pose-pos-y","pose-pos-z"};
-constexpr const char* buttons[]{"menu-pose-studio","pose-start","pose-local","pose-handles","pose-bones",
+constexpr const char* buttons[]{"menu-pose-studio","menu-posebox-stop","posebox-stop","pose-start","pose-local","pose-handles","pose-bones",
     "pose-save","pose-load","pose-reset-bone","pose-reset-all"};
 std::string lower(std::string s) {for(auto& c:s)c=char(std::tolower(static_cast<unsigned char>(c)));return s;}
 std::optional<float> parse(std::string_view text,float limit) {
@@ -46,7 +46,7 @@ void Ui::bind_pose_studio(Rml::ElementDocument* document) {
         value->AddEventListener("change",this);value->AddEventListener("blur",this);
     }
     pose_.revision=UINT64_MAX;pose_.session=UINT32_MAX;pose_.shown=UINT32_MAX;pose_.rows.clear();
-    pose_.active=!(pose_studio_ && pose_studio_->wants_skeleton());
+    pose_.active=!(pose_studio_ && pose_studio_->wants_skeleton());pose_.linked=false;
 }
 void Ui::set_pose_studio(pose::Studio* studio) {
     if(pose_studio_ && pose_studio_!=studio)pose_studio_->stop();
@@ -55,7 +55,8 @@ void Ui::set_pose_studio(pose::Studio* studio) {
 void Ui::open_pose_studio(bool open) {
     if(open==pose_visible_)return;
     pose_visible_=open;
-    if(!open && pose_studio_)pose_studio_->stop();
+    // A pose poseBOX sends goes on without the window.
+    if(!open && pose_studio_ && !pose_studio_->linked())pose_studio_->stop();
     apply_settings();
 }
 void Ui::build_pose_rows() {
@@ -101,7 +102,7 @@ void Ui::show_pose_values(bool) {
         row->SetClass("selected",joint==pose_studio_->selected());
     }
     const auto joint=active ? pose_studio_->selected() : UINT32_MAX;
-    const bool bone=active && joint<pose_studio_->joints();
+    const bool bone=active && joint<pose_studio_->joints(),own=!pose_studio_ || !pose_studio_->linked(); // poseBOX's pose is only shown
     text("pose-bone-name",bone ? pose::joint_label(pose_studio_->skeleton()->joints[joint].name) : std::string());
     const auto degrees=bone ? pose_studio_->degrees(joint) : pose::Vec3{};
     const auto offset=bone ? pose_studio_->offset(joint) : pose::Vec3{};
@@ -112,11 +113,12 @@ void Ui::show_pose_values(bool) {
         auto* rotation_value=kept_element(Rml::String(rotation_ids[i])+"-value");auto* offset_value=kept_element(Rml::String(offset_ids[i])+"-value");
         if(context_->GetFocusElement()!=rotation_value)input(rotation_value)->SetValue(degrees_text(degrees[i]));
         if(context_->GetFocusElement()!=offset_value)input(offset_value)->SetValue(metres_text(offset[i]));
-        for(auto* e:{rotation,moved,rotation_value,offset_value})enable(e,bone);
+        for(auto* e:{rotation,moved,rotation_value,offset_value})enable(e,bone && own);
     }
     pose_.syncing=false;pose_.shown=joint;
-    for(const char* id:{"pose-save","pose-load","pose-reset-all"})enable(kept_element(id),active);
-    enable(kept_element("pose-reset-bone"),bone);
+    enable(kept_element("pose-save"),active);
+    for(const char* id:{"pose-load","pose-reset-all"})enable(kept_element(id),active && own);
+    enable(kept_element("pose-reset-bone"),bone && own);
 }
 void Ui::update_pose_studio() {
     if(!document_ || !pose_studio_)return;
@@ -128,10 +130,12 @@ void Ui::update_pose_studio() {
     }
     auto& studio=*pose_studio_;
     const bool active=studio.active(),starting=studio.starting();
-    if(active!=pose_.active || starting!=pose_.starting) {
-        pose_.active=active;pose_.starting=starting;
+    const bool linked=studio.linked();
+    if(active!=pose_.active || starting!=pose_.starting || linked!=pose_.linked) {
+        if(linked!=pose_.linked)for(const char* id:{"menu-posebox-stop","posebox-live"})kept_element(id)->SetClass("gone",!linked);
+        pose_.active=active;pose_.starting=starting;pose_.linked=linked;
         auto* start=kept_element("pose-start");
-        text(start,active ? "Stop posing" : starting ? "Starting\xE2\x80\xA6" : "Start posing");
+        text(start,active ? linked ? "Stop poseBOX link" : "Stop posing" : starting ? "Starting\xE2\x80\xA6" : "Start posing");
         start->SetClass("button-accent",!active);
         if(!active)pose_.session=UINT32_MAX;
     }
@@ -141,6 +145,12 @@ void Ui::update_pose_studio() {
     if(!pose_visible_)return;
     if(studio.session()!=pose_.session){pose_.session=studio.session();build_pose_rows();}
     if(studio.revision()==pose_.revision)return;
+    if(linked) {
+        // It changes with every frame poseBOX plays: a few times a second is enough to read.
+        const auto now=std::chrono::steady_clock::now();
+        if(now-pose_.linked_shown<std::chrono::milliseconds(200))return;
+        pose_.linked_shown=now;
+    }
     // A hand or foot handle chose a bone a search hides: the search ends.
     const auto selected=studio.selected();
     if(active && selected<studio.joints() && std::none_of(pose_.rows.begin(),pose_.rows.end(),[&](const auto& r){return r.first==selected;})) {
@@ -185,6 +195,11 @@ bool Ui::pose_studio_event(Rml::Event& event) {
         kept_element("menu-me-popup")->SetClass("gone",true);
         if(!restore_window("pose-studio"))open_pose_studio(!pose_visible_);
         if(id=="photo-pose")show_photo_values();
+        return true;
+    }
+    if(id=="menu-posebox-stop" || id=="posebox-stop") {
+        kept_element("menu-me-popup")->SetClass("gone",true);
+        if(pose_studio_ && pose_studio_->linked())pose_studio_->stop();
         return true;
     }
     if(id!="pose-studio" && !id.starts_with("pose-"))return false;
