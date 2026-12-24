@@ -26,6 +26,8 @@
 .inventory-tabs button:focus, button.inventory-folder:focus { border-color: transparent; }
 .inventory-tabs button:focus-visible { border-color: var(--muted); }
 .inventory-tabs button.active { color: #f5f5f5; border-bottom: 2dp var(--accent); }
+.inventory-tabs select { flex: 0 1 150dp; min-width: 0; height: 28dp; margin-left: auto; box-sizing: border-box; padding: 4dp 8dp; }
+.inventory-tabs select.gone { display: none; }
 .inventory-columns { display: flex; flex: 1 1 0; height: 0; min-height: 0; font-size: 13dp; background-color: var(--content-pane); }
 .inventory-tree, .inventory-list { min-height: 0; overflow: auto; clip: always; }
 .inventory-folders { display: flex; flex-direction: column; width: 400dp; flex-shrink: 0; min-height: 0; border-right: 1dp #414141; }
@@ -65,6 +67,8 @@ button.inventory-folder.selected:focus, .inventory-row.selected:focus { border-c
 .inventory-display-menu.gone { display: none; }
 .inventory-display-option { display: flex; align-items: center; gap: 8dp; height: 28dp; padding: 0 8dp; border-radius: 5dp; font-size: 13dp; white-space: nowrap; cursor: pointer; }
 .inventory-display-option:hover { background-color: #2f2f2f; }
+.inventory-toolbar button.inventory-display-option { justify-content: flex-start; width: 100%; height: 28dp; padding: 0 8dp; box-sizing: border-box; background-color: transparent; border-color: transparent; }
+.inventory-toolbar button.inventory-display-option:hover { background-color: #2f2f2f; }
 .inventory-filter-wrap { position: relative; flex-shrink: 0; }
 .inventory-filter-menu { left: auto; right: 0; width: 300dp; padding: 6dp; }
 .inventory-filter-kinds { display: flex; flex-wrap: wrap; }

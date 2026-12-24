@@ -26,7 +26,7 @@ struct AppearanceCapabilities {
     std::optional<HttpsUrl> inventory, update, items, preferences;
 };
 // Group and friendship answers, experience permissions, and a group's member list (GroupMemberData).
-struct NotificationCapabilities { std::optional<HttpsUrl> accept_group, decline_group, accept_friend, decline_friend, experience, group_members; };
+struct NotificationCapabilities { std::optional<HttpsUrl> accept_group, decline_group, accept_friend, decline_friend, experience, group_members, group_chat; };
 // ExtEnvironment, or the pre-2020 EnvironmentSettings on regions without it.
 struct EnvironmentCapabilities { std::optional<HttpsUrl> extended, legacy; };
 // Saving scripts: in a prim (UpdateScriptTask) and in the agent's inventory (UpdateScriptAgent).
@@ -36,8 +36,9 @@ struct EnvironmentCapabilities { std::optional<HttpsUrl> extended, legacy; };
 // About Land: parcel changes (ParcelPropertiesUpdate) and experience names and search (GetExperienceInfo, FindExperienceByName);
 // Script Info's parcel id (RemoteParcelRequest) and its scripts (LandResources); the region's script definitions for the VS
 // Code link (SimulatorFeatures for their id, ScriptDefinitions for the files; script_definitions.h). Saving environment
-// settings assets: UpdateSettingsTaskInventory and UpdateSettingsAgentInventory.
-struct ScriptCapabilities { std::optional<HttpsUrl> task, agent, notecard_task, notecard_agent, modify_material, object_media, parcel_properties, experience_info, find_experience, remote_parcel, land_resources, simulator_features, script_definitions, settings_task, settings_agent; };
+// settings assets: UpdateSettingsTaskInventory and UpdateSettingsAgentInventory. Land impact: GetObjectCost. A new notecard in a prim:
+// CreateTaskInventoryItem.
+struct ScriptCapabilities { std::optional<HttpsUrl> task, agent, notecard_task, notecard_agent, modify_material, object_media, parcel_properties, experience_info, find_experience, remote_parcel, land_resources, simulator_features, script_definitions, settings_task, settings_agent, object_cost, create_task_item; };
 // Voice (doc/voice-protocol.md): the SDP offer and logout go to ProvisionVoiceAccountRequest, ICE candidates to VoiceSignalingRequest.
 struct VoiceCapabilities { std::optional<HttpsUrl> provision, signaling; };
 struct InventoryCapabilities { std::optional<HttpsUrl> personal, library, personal_v3, library_v3, upload; std::optional<MeshEndpoint> assets; };
@@ -58,10 +59,14 @@ struct ParcelRules { std::uint32_t flags=0; bool see_avatars=true, owner=false; 
 std::optional<ParcelMusicUpdate> read_parcel_music(const Value&);
 // The parcel a right-click on the ground selected (ParcelProperties answering selected_parcel_sequence), with which of
 // its 4 m squares it covers: a bit per square, the region's 64 x 64 squares row by row from the south-west, the
-// lowest bit first.
+// lowest bit first. `whole`: that parcel, else only `area` of it (then the bitmap is the area's); `multiple`: the area
+// reaches over more than one parcel, and `parcel` is one of them.
 struct ParcelSelection { std::shared_ptr<const ParcelDetails> parcel; std::vector<std::uint8_t> bitmap; std::uint64_t revision=0;
+    bool multiple=false; std::optional<bool> whole; LandArea area{};
     bool covers(int x,int y) const {const auto bit=std::size_t(y)*64+std::size_t(x);return x>=0 && y>=0 && x<64 && y<64 && bit/8<bitmap.size() && (bitmap[bit/8]>>(bit%8)&1);} };
-std::optional<ParcelSelection> read_parcel_selection(const Value&);
+std::optional<ParcelSelection> read_parcel_selection(const Value&,std::int32_t sequence=selected_parcel_sequence);
+std::vector<std::uint8_t> area_bitmap(const LandArea&); // the squares an area on the 4 m grid covers
+LandArea bitmap_area(const std::vector<std::uint8_t>&);  // the bounds of a bitmap's squares
 // Ban lines: ParcelProperties with a collision sequence, which the simulator sends as the agent nears a parcel it may not
 // enter, with that parcel's squares (as ParcelSelection's). `banned`: on its ban list (else not on its access list or
 // group); `pass`: it sells passes. `seen` is when it last came, `blocked` when entering one was last refused.

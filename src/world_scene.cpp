@@ -329,6 +329,7 @@ void WorldScene::refresh_textures(SceneId object_id,const streaming::AssetClient
     auto& entry=object->second; std::vector<TextureKey> next;
     const auto append=[&](const session::Uuid& id,TextureRole role) {if(auto key=texture_key(entry,id,role)) next.push_back(*key);};
     for (const auto& id:entry.surface_textures) append(id,TextureRole::color);
+    if(face_preview_.image!=session::Uuid{} && entry.instance.selection==face_preview_.selection)append(face_preview_.image,TextureRole::color);
     if (assets && entry.projector && std::any_of(entry.projector->texture.begin(),entry.projector->texture.end(),[](auto b){return b!=0;}))
         next.push_back({entry.projector->texture,TextureRole::color});
     if (assets) for (const auto& face:entry.overrides) for (std::size_t slot=0;slot<face.value.textures.size();++slot) {
@@ -377,6 +378,7 @@ void WorldScene::refresh_surfaces(SceneId object_id) {
             legacy_value=legacy_item->second.asset.value.get();
         entry.surfaces.push_back(material::resolve_surface(face,requested,pbr,
             override==entry.overrides.end() ? nullptr : &override->value,legacy_value));
+        if(face_previewed(entry,object_id,std::uint32_t(index)))entry.surfaces.back().textures[unsigned(material::SurfaceSlot::base_color)].image=face_preview_.image;
     }
     // Resolve once per appearance change, not once per face during every visibility scan.
     entry.texture_uses.clear(); entry.texture_uses.reserve(entry.textures.size());
@@ -416,6 +418,20 @@ void WorldScene::bind_surfaces(SceneId object_id) {
     bool hair=false;
     for (std::size_t face=0;face<entry.surfaces.size();++face) {
         const auto& source=entry.surfaces[face];
+        // A probe's prim shows no surface of its own, whatever its faces say: only its volume, under Show Transparent.
+        if(entry.instance.probe) {
+            static const auto volume=[] {
+                auto surface=std::make_shared<material::BoundSurface>();
+                surface->alpha=material::SurfaceAlpha::blend;surface->base_color={1,1,1,0};
+                surface->double_sided=surface->probe_volume=true;
+                return std::shared_ptr<const material::BoundSurface>(std::move(surface));
+            }();
+            auto& shown=entry.instance.faces[face];
+            if(shown.surface!=volume || shown.hidden || !shown.invisible) {
+                shown.surface=volume;shown.hidden=false;shown.invisible=true;changed=true;++static_scene_revision_;
+            }
+            continue;
+        }
         std::array<std::uint64_t,unsigned(material::SurfaceSlot::count)> handles;
         handles.fill(material::unbound_texture);
         const TextureResource* base_texture=nullptr;
@@ -696,6 +712,24 @@ void WorldScene::set_bake_previews(const session::Uuid& avatar,const std::array<
         bake_preview_avatar_=avatar;bake_previews_={};
     }
     bake_previews_wanted_=images;
+}
+void WorldScene::set_face_preview(const session::Uuid& image,const SelectionKey& selection,SceneId part,std::span<const std::pair<SceneId,std::uint32_t>> faces) {
+    face_preview_wanted_={};
+    if(image!=session::Uuid{} && selection.root)face_preview_wanted_={image,selection,part,{faces.begin(),faces.end()}};
+}
+bool WorldScene::face_previewed(const Entry& entry,SceneId id,std::uint32_t face) const {
+    const auto& shown=face_preview_;
+    if(shown.image==session::Uuid{} || entry.instance.selection!=shown.selection)return false;
+    if(!shown.faces.empty())return std::find(shown.faces.begin(),shown.faces.end(),std::pair{id,face})!=shown.faces.end();
+    return !shown.part || shown.part==id;
+}
+void WorldScene::advance_face_preview(const streaming::AssetClient& assets) {
+    if(face_preview_wanted_==face_preview_)return;
+    const auto before=std::exchange(face_preview_,face_preview_wanted_);
+    std::vector<SceneId> changed;
+    for(const auto& [id,entry]:objects_)if((before.image!=session::Uuid{} && entry.instance.selection==before.selection) ||
+        (face_preview_.image!=session::Uuid{} && entry.instance.selection==face_preview_.selection))changed.push_back(id);
+    for(const auto id:changed)refresh_textures(id,assets);
 }
 void WorldScene::advance_bake_previews(const streaming::AssetClient& assets) {
     if(bake_previews_wanted_==bake_previews_)return;
@@ -1486,14 +1520,6 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
         }
         return true;
     }
-    if (change.type==SceneChange::Type::object && change.probe) {
-        const auto old=objects_.find(change.id);
-        if (old!=objects_.end() && old->second.lifetime<=change.lifetime) {
-            SceneChange removal; removal.type=SceneChange::Type::remove; removal.id=change.id; removal.lifetime=old->second.lifetime;
-            return apply(removal,renderer,camera,assets);
-        }
-        return true;
-    }
     auto& entries = change.type == SceneChange::Type::terrain ? terrain_ : objects_;
     auto existing = entries.find(change.id);
     if(existing!=entries.end() && change.lifetime<existing->second.lifetime) return true;
@@ -1611,9 +1637,11 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
         if(flex.lifetime!=change.lifetime || flex.prim.size!=change.flexible_prim->size)flex.body.reset();
         flex.lifetime=change.lifetime;flex.prim=*change.flexible_prim;flex.faces=change.skin->section_centers.size();
     } else if(change.type==SceneChange::Type::object)flexing_.erase(change.id);
+    const bool was_probe=instance.probe;
     // Every prim's own shape, for Edit linked parts (worn prims carry none).
     if(change.type==SceneChange::Type::object && !avatar_scene_id(change.id)) {
         entry.shape=change.shape;entry.material=change.material;entry.asset_id=change.asset_id;entry.flexible=change.flexible;entry.probe=change.probe;
+        instance.probe=change.probe.has_value();
     }
     // A linkset root this agent just made, which the simulator says to show selected.
     if(fresh && change.type==SceneChange::Type::object && (change.edit_flags&session::create_selected_flag) &&
@@ -1624,6 +1652,8 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
     // Per prim, as in the reference viewer: a root set to ignore leaves its other prims clickable.
     instance.click_ignore=entry.commerce.part_click==session::click_ignore;
     if(instance.click_ignore)instance.touchable=false;
+    // A probe fills a room: clicks and hovers go through it to what is inside.
+    if(instance.probe) {instance.touchable=instance.commerce_click=instance.sit_click=false;instance.click_ignore=true;}
     if (change.type == SceneChange::Type::terrain) {
         terrain_regions_[change.id]=change.region;
         const auto& p=change.pose.position;
@@ -1662,7 +1692,7 @@ bool WorldScene::apply(const SceneChange& change, Renderer& renderer, Camera& ca
             entry.parent=change.parent;entry.local_target=local;entry.world_target=change.pose;entry.placed=true;
         }
         instance.color = change.appearance ? DirectX::XMFLOAT3{1,1,1} : DirectX::XMFLOAT3{.72f,.72f,.72f};
-        bool textures_changed=false;
+        bool textures_changed=was_probe!=instance.probe;
         if(entry.avatar_id!=change.avatar_id || entry.avatar_appearance!=change.avatar_appearance || entry.skin_layers!=change.skin_layers || entry.hair_part!=change.hair_part) {
             entry.avatar_id=change.avatar_id;entry.avatar_appearance=change.avatar_appearance;entry.skin_layers=change.skin_layers;entry.hair_part=change.hair_part;textures_changed=true;
         }
@@ -1762,7 +1792,7 @@ void WorldScene::queue_change(SceneChange change) {
 }
 void WorldScene::update(WorldWorker& worker, Renderer& renderer, Camera& camera, const streaming::AssetClient& assets) {
     streaming_assets_=assets;damping_eye_=camera.position;
-    advance_bake_previews(assets);
+    advance_bake_previews(assets);advance_face_preview(assets);
     metadata_memory_.usage(objects_.size()*sizeof(Entry)+textures_.size()*sizeof(TextureResource)+
         materials_.size()*sizeof(MaterialResource)+legacy_materials_.size()*sizeof(LegacyResource)+pending_.size()*(sizeof(SceneChange)+128));
     if(asset_context_revision_!=assets.context_revision()) {

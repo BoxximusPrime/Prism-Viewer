@@ -74,14 +74,23 @@ std::optional<Answer> read_provision_reply(std::string_view llsd) {
     return Answer{*sdp,*session};
 }
 
+namespace {
+std::string agent_text(const AgentId& agent) {
+    constexpr char hex[]="0123456789abcdef";std::string id;
+    for (unsigned i=0;i<16;++i) {if (i==4 || i==6 || i==8 || i==10) id+='-';id+=hex[agent[i]>>4];id+=hex[agent[i]&15];}
+    return id;
+}
+}
 std::string mute_message(std::span<const std::pair<AgentId,bool>> changes) {
     nlohmann::json people=nlohmann::json::object();
-    for (const auto& [agent,mute]:changes) {
-        constexpr char hex[]="0123456789abcdef";std::string id;
-        for (unsigned i=0;i<16;++i) {if (i==4 || i==6 || i==8 || i==10) id+='-';id+=hex[agent[i]>>4];id+=hex[agent[i]&15];}
-        people[id]=mute;
-    }
+    for (const auto& [agent,mute]:changes) people[agent_text(agent)]=mute;
     return nlohmann::json{{"m",people}}.dump();
+}
+std::string gain_message(std::span<const std::pair<AgentId,float>> changes) {
+    // The server's scale has normal at 110 and the loudest at 220.
+    nlohmann::json people=nlohmann::json::object();
+    for (const auto& [agent,gain]:changes) people[agent_text(agent)]=unsigned(std::clamp(gain,0.f,2.f)*110.f+.5f);
+    return nlohmann::json{{"ug",people}}.dump();
 }
 std::string join_message(bool primary) {
     return primary ? R"({"j":{"p":true}})" : R"({"j":{}})";

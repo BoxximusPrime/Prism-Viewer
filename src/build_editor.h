@@ -96,6 +96,7 @@ public:
         View view;
         View hud_view;                     // the HUD's (View::hud), for an object on the HUD
         bool vertex_key=false;             // V is held: vertex snap (the window has the keyboard and nothing is typed into)
+        bool aim_key=false;                // Ctrl+Shift are held: a drag of the free rotation sphere aims at the cursor
         // The other objects selected (Shift+click), each with the prim picked in it for Edit linked parts: the handles
         // move, rotate and stretch them with the selection, as long as the tool may act on every one.
         std::vector<std::pair<SelectionKey,SceneId>> others;
@@ -187,7 +188,17 @@ private:
     std::vector<SceneId> moving_;
     bool copy_wanted_=false,copy_ready_=false,stretched_=false;
     bool snappable_=false,vertex_key_=false;
+    // Aim at cursor: whether it is on for this drag, and the point last aimed at. The point comes from the same pick as
+    // surface snap's (take_surface_pick).
+    bool aiming_=false;
+    std::optional<Vec3> aimed_;
     std::optional<Vec3> pivot_;
+    // Where a HUD object's move and rotate handles stand when its own centre would leave them off the screen (many HUDs
+    // park most of themselves past the edge); a drag keeps how far that was from the centre, which it still turns about.
+    std::optional<Vec3> hud_at_;
+    Vec3 hud_shift_{};
+    Target standing() const; // target_, with its handles where they are shown
+    Transform transform() const; // the drag's, about the object's own centre
     enum class Mode : std::uint8_t {plain,surface,vertex} mode_=Mode::plain;
     // Where the dragged point (the vertex, or the box's centre) was as the drag began; the point a snap has reached
     // (drawn green); the selection's extent about its centre along the world's axes and the side last set down.

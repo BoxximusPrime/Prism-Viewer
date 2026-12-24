@@ -94,6 +94,7 @@ void Ui::show_inventory_keywords() {
 bool Ui::inventory_keywords_event(Rml::Event& event) {
     auto* element=event.GetCurrentElement();const auto& id=element->GetId();const auto type=event.GetType();
     if(id=="inventory-more") {
+        kept_element("inventory-display-menu")->SetClass("gone",true);
         sync_inventory_keywords();show_inventory_keywords();
         auto* window=static_cast<UiWindow*>(kept_element("inventory-keywords"));
         window->SetOpen(true);

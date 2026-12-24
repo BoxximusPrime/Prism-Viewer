@@ -175,4 +175,10 @@ private:
 void bind_number_fields(Rml::Element* root);
 void update_number_fields();
 
+// For a readout that changes on every frame. Any change of text has RmlUi lay the whole interface out again (it has
+// no partial layout) and the draw waits for that: 10 ms of every frame while an animation played in a busy region
+// (2026-12-19). This puts the new text where the line laid out last stands, keeping the edge its alignment holds,
+// and nothing is laid out; the next real layout places it as it would have. Only for one line in a box that does
+// not take its size from its text. False when the text has no line yet: the caller sets it the ordinary way.
+bool live_text(Rml::Element* element,const std::string& value);
 }

@@ -2,6 +2,7 @@
 #include "world_scene.h"
 #include "prim_geometry.h"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <set>
 
@@ -284,6 +285,24 @@ void WorldScene::cancel_edit() {end_edit();}
 std::vector<WorldScene::EditStart> WorldScene::edit_starts() const {
     std::vector<EditStart> out;
     if(edit_)for(const auto& [id,part]:edit_->parts)out.push_back({id,part.key,part.start.scale});
+    return out;
+}
+WorldScene::CostRoots WorldScene::cost_roots(std::span<const SelectionKey> keys,std::uint64_t region) const {
+    CostRoots out;
+    if(!active_ || keys.empty())return out;
+    for(const auto& [id,entry]:objects_) {
+        const auto& prim=entry.instance;
+        if(!prim.selection.root || prim.avatar || prim.hud || avatar_scene_id(id) || entry.commerce.root.id==session::Uuid{} ||
+           std::find(keys.begin(),keys.end(),prim.selection)==keys.end())continue;
+        if(entry.commerce.root.region!=region)return {};
+        if(entry.commerce.part==entry.commerce.root)out.roots.push_back(entry.commerce.root.id);
+        // Added up, so the order the prims are met in does not matter.
+        std::uint64_t h=std::hash<std::string>{}(entry.key)^id*0x9e3779b97f4a7c15ull;
+        const auto mix=[&](std::uint64_t v){h=(h^v)*0x100000001b3ull;h^=h>>29;};
+        mix(entry.own_flags);mix(std::bit_cast<std::uint32_t>(prim.scale.x));mix(std::bit_cast<std::uint32_t>(prim.scale.y));mix(std::bit_cast<std::uint32_t>(prim.scale.z));
+        out.signature+=h;
+    }
+    std::sort(out.roots.begin(),out.roots.end());out.roots.erase(std::unique(out.roots.begin(),out.roots.end()),out.roots.end());
     return out;
 }
 std::vector<SceneId> WorldScene::link_order(const SelectionKey& key) const {

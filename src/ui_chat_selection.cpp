@@ -155,7 +155,7 @@ std::string copy_text(Rml::Element* history,const Range& range,const std::string
         if(to<=from)continue;
         if(single){out=text.substr(from,to-from);break;}
         if(!out.empty())out+="\n";
-        out+=(bubble->IsClassSet("outgoing") ? outgoing_name : incoming_name)+": "+text.substr(from,to-from);
+        out+=bubble->GetAttribute<Rml::String>("data-name",bubble->IsClassSet("outgoing") ? outgoing_name : incoming_name)+": "+text.substr(from,to-from);
     }
     return out;
 }
@@ -171,9 +171,7 @@ std::optional<chat_selection::Range> ordered(const std::optional<chat_selection:
 }
 }
 
-bool Ui::direct_selection_event(Rml::Event& event,DirectConversation& conversation) {
-    auto* history=conversation.window ? conversation.window->GetElementById("dm-live-history"+conversation.window->GetId().substr(std::string_view("dm-live").size())) : nullptr;
-    if(!history || event.GetCurrentElement()!=history)return false;
+bool Ui::direct_selection_event(Rml::Event& event,ChatView& conversation,Rml::Element* history) {
     const auto type=event.GetType();
     const Rml::Vector2f at{event.GetParameter<float>("mouse_x",0),event.GetParameter<float>("mouse_y",0)};
     if(type=="mousedown") {
@@ -182,9 +180,9 @@ bool Ui::direct_selection_event(Rml::Event& event,DirectConversation& conversati
         for(auto* target=event.GetTargetElement();target && target!=history;target=target->GetParentNode())
             if(target->GetTagName().starts_with("scrollbar") || target->GetTagName().starts_with("slider"))return true;
         // A selection in another conversation ends with this press.
-        for(auto& [peer,other]:direct_messages_) if(&other!=&conversation && other.sel_anchor) {
-            other.sel_anchor=other.sel_caret=std::nullopt;paint_direct_selection(other);
-        }
+        const auto drop=[&](ChatView& other) {if(&other!=&conversation && other.sel_anchor){other.sel_anchor=other.sel_caret=std::nullopt;paint_direct_selection(other);}};
+        for(auto& [peer,other]:direct_messages_)drop(other);
+        for(auto& [id,other]:group_chats_)drop(other);
         conversation.sel_anchor=conversation.sel_caret=chat_selection::hit(history,at.x,at.y);
         conversation.sel_dragging=true;conversation.sel_moved=false;
         paint_direct_selection(conversation);
@@ -206,7 +204,7 @@ bool Ui::direct_selection_event(Rml::Event& event,DirectConversation& conversati
     return false;
 }
 
-void Ui::paint_direct_selection(DirectConversation& conversation) {
+void Ui::paint_direct_selection(ChatView& conversation) {
     if(!conversation.window)return;
     auto* history=conversation.window->GetElementById("dm-live-history"+conversation.window->GetId().substr(std::string_view("dm-live").size()));
     if(!history)return;
@@ -232,6 +230,14 @@ bool Ui::copy_direct_selection() {
         }
         theirs=listed_name(peer,theirs);
         const auto text=chat_selection::copy_text(history,*range,theirs,mine);
+        if(text.empty())continue;
+        Rml::GetSystemInterface()->SetClipboardText(text);
+        return true;
+    }
+    for(auto& [id,room]:group_chats_) {
+        const auto range=ordered(room.sel_anchor,room.sel_caret);
+        if(!range || !room.window)continue;
+        const auto text=chat_selection::copy_text(room.history_element,*range,{},{}); // each bubble says who
         if(text.empty())continue;
         Rml::GetSystemInterface()->SetClipboardText(text);
         return true;

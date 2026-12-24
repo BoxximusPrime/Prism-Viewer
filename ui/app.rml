@@ -12,6 +12,7 @@
     <link type="text/rcss" href="inventory.rcss" />
     <link type="text/rcss" href="outfits.rcss" />
     <link type="text/rcss" href="direct-message.rcss" />
+    <link type="text/rcss" href="group-chat.rcss" />
     <link type="text/rcss" href="friends.rcss" />
     <link type="text/rcss" href="groups.rcss" />
     <link type="text/rcss" href="profile.rcss" />
@@ -21,6 +22,7 @@
     <link type="text/rcss" href="wearable-editor.rcss" />
     <link type="text/rcss" href="object-contents.rcss" />
     <link type="text/rcss" href="teleport-history.rcss" />
+    <link type="text/rcss" href="money-history.rcss" />
     <link type="text/rcss" href="restrictions.rcss" />
     <link type="text/rcss" href="test-scenes.rcss" />
     <link type="text/rcss" href="about.rcss" />
@@ -42,6 +44,7 @@
     <link type="text/rcss" href="script-editor.rcss" />
     <link type="text/rcss" href="profile-edit.rcss" />
     <link type="text/rcss" href="texture-upload.rcss" />
+    <link type="text/rcss" href="animation-upload.rcss" />
     <link type="text/rcss" href="compare-items.rcss" />
     <link type="text/rcss" href="inventory-keywords.rcss" />
     <link type="text/rcss" href="share-picker.rcss" />

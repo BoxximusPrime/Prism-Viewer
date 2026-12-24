@@ -28,6 +28,12 @@
 .spell-suggestion { font-weight: bold; }
 prism-spellcheck { position: absolute; width: 0; height: 0; pointer-events: none; }
 #avatar-menu.gone, #object-menu.gone, #object-menu button.gone, #land-menu.gone, #spell-menu.gone { display: none; }
+/* How loud their voice is, while they are in voice. */
+#avatar-voice { display: flex; align-items: center; margin-top: 4dp; padding: 3dp 9dp 3dp 3dp; border-top: 1dp #606060; }
+#avatar-voice.gone { display: none; }
+#avatar-voice button.speaker-mute { flex: 0 0 28dp; width: 28dp; height: 26dp; padding: 0; }
+#avatar-voice input { flex: 1 1 0; min-width: 0; width: 60dp; }
+#avatar-voice-value { flex: 0 0 38dp; text-align: right; font-size: 12dp; color: var(--muted); }
 #avatar-menu button, #object-menu button, #land-menu button, #spell-menu button { display: block; white-space: nowrap; width: 100%; height: 30dp; padding: 5dp 9dp; text-align: left; }
 .land-menu-rule { height: 1dp; margin: 4dp 6dp; background-color: #3b3b3b; }
 #object-commerce { left: 50%; top: 24vh; transform: translateX(-50%); width: 320dp; max-width: 94vw; height: auto; min-height: 0; max-height: 70vh; }

@@ -412,7 +412,7 @@ bool Manipulator::begin(const View& view,const Target& target,const Settings& se
     if(!handle)return false;
     const Lens lens(view);const Ray ray{lens.origin(x,y),lens.ray(x,y)};
     const auto c=target.position;const float px=lens.pixel(c);
-    start_=target;settings_=settings;pointer_={x,y};angle_=0;accumulated_={0,0,0,1};
+    start_=target;settings_=settings;pointer_={x,y};angle_=0;accumulated_={0,0,0,1};aim_from_.reset();
     const auto frame=handle_frame(target,settings.local);
     switch(handle.part) {
     case Part::axis: {
@@ -574,6 +574,26 @@ bool Manipulator::update(const View& view,float x,float y) {
     return changed;
 }
 
+bool Manipulator::aim(const Vec3& point) {
+    if(active_.part!=Part::trackball)return false;
+    const auto toward=point-start_.position;
+    if(length(toward)<1e-3f)return false;
+    if(!aim_from_)aim_from_=accumulated_;
+    const auto down=rotate(multiply(*aim_from_,start_.rotation),{0,0,-1});
+    accumulated_=normalize(multiply(between(down,toward),*aim_from_));
+    if(accumulated_==transform_.rotation)return false;
+    transform_.rotation=accumulated_;transform_.pivot=start_.position;
+    return true;
+}
+void Manipulator::end_aim(const View& view,float x,float y) {
+    if(!aim_from_)return;
+    aim_from_.reset();
+    const Lens lens(view);const auto center=lens.project(start_.position);
+    if(!center || ring_pixels_<=0)return;
+    const float sx=(x-(*center)[0])/ring_pixels_,sy=((*center)[1]-y)/ring_pixels_,r=sx*sx+sy*sy;
+    previous_=r<1 ? Vec3{sx,sy,std::sqrt(1-r)} : normalize(Vec3{sx,sy,0});
+}
+
 std::optional<std::array<float,3>> screen_point(const View& view,const Vec3& point) {return Lens(view).project(point);}
 PointerRay pointer_ray(const View& view,float x,float y) {const Lens lens(view);return {lens.origin(x,y),lens.ray(x,y)};}
 float pixel_slope(const View& view) {const Lens lens(view);return lens.pixel(lens.eye+lens.forward);}
@@ -586,6 +606,51 @@ void draw_point_marker(std::vector<OverlayVertex>& out,const View& view,const Ve
     const Vec3 corners[4]{corner(-1,-1),corner(1,-1),corner(1,1),corner(-1,1)};
     for(unsigned i=0;i<4;++i)mesh.line(corners[i],corners[(i+1)%4],2.5f,color);
     const float d=.22f;mesh.quad(corner(-d,-d),corner(d,-d),corner(d,d),corner(-d,d),color);
+}
+
+void draw_lines(std::vector<OverlayVertex>& out,const View& view,const std::vector<std::array<Vec3,2>>& lines,float width,std::uint32_t color) {
+    const Lens lens(view);Mesh mesh{out,lens};
+    for(const auto& [a,b]:lines)mesh.line(a,b,width,color);
+}
+void draw_dotted_line(std::vector<OverlayVertex>& out,const View& view,const Vec3& from,const Vec3& to,std::uint32_t color) {
+    const Lens lens(view);Mesh mesh{out,lens};
+    const auto span=to-from;
+    // Dots a steady distance apart in the world, 10 pixels where the line starts, fewer when that would be a great many.
+    const float step=std::max(10*lens.pixel(from),1e-4f);
+    const unsigned dots=unsigned(std::clamp(std::ceil(length(span)/step),1.f,256.f));
+    for(unsigned i=0;i<dots;++i)mesh.line(from+span*(float(i)/float(dots)),from+span*((float(i)+.45f)/float(dots)),2.5f,color);
+}
+void draw_source_icon(std::vector<OverlayVertex>& out,const View& view,const DirectX::XMFLOAT3& position,SourceIcon icon) {
+    const Lens lens(view);Mesh mesh{out,lens};
+    const auto c=world_point(position);const auto at=lens.project(c);
+    const float margin=source_icon_size*lens.dpi;
+    if(!at || (*at)[0]<-margin || (*at)[1]<-margin || (*at)[0]>lens.width+margin || (*at)[1]>lens.height+margin)return;
+    // Drawn 24 units across the badge, x right and y up.
+    const auto toward=lens.toward_eye(c);const auto u=normalize(cross(lens.up,toward)),v=cross(toward,u);
+    const float unit=source_icon_size/24*lens.pixel(c);
+    const auto point=[&](float x,float y){return c+u*(x*unit)+v*(y*unit);};
+    const auto disc=[&](float x,float y,float radius,unsigned sides,std::uint32_t color) {
+        for(unsigned i=0;i<sides;++i) {
+            const float a=2*pi*float(i)/float(sides),b=2*pi*float(i+1)/float(sides);
+            mesh.triangle(point(x,y),point(x+radius*std::cos(a),y+radius*std::sin(a)),point(x+radius*std::cos(b),y+radius*std::sin(b)),color);
+        }
+    };
+    const auto oval=[&](float rx,float ry,float width,std::uint32_t color) {
+        constexpr unsigned sides=24;
+        for(unsigned i=0;i<sides;++i) {
+            const float a=2*pi*float(i)/sides,b=2*pi*float(i+1)/sides;const float h=width/2;
+            const auto edge=[&](float t,float by){return point((rx+by)*std::cos(t),(ry+by)*std::sin(t));};
+            mesh.quad(edge(a,-h),edge(a,h),edge(b,h),edge(b,-h),color);
+        }
+    };
+    constexpr std::uint32_t badge=0xd01c1814u,bulb=0xff4dd2ffu,probe=0xffffb347u; // RGBA8, red in the low byte
+    disc(0,0,12,24,badge);
+    if(icon==SourceIcon::light) {
+        const auto bar=[&](float half,float top,float bottom){mesh.quad(point(-half,bottom),point(half,bottom),point(half,top),point(-half,top),bulb);};
+        disc(0,2,5.5f,20,bulb);
+        mesh.quad(point(-2.6f,-4.2f),point(2.6f,-4.2f),point(4,-1.4f),point(-4,-1.4f),bulb);
+        bar(2.6f,-5.2f,-6.4f);bar(1.6f,-7.2f,-8.4f);
+    } else {oval(7.5f,7.5f,1.6f,probe);oval(7.5f,2.6f,1.2f,probe);oval(2.6f,7.5f,1.2f,probe);}
 }
 
 void draw_rez_marker(std::vector<OverlayVertex>& out,const DirectX::XMFLOAT3& point,const DirectX::XMFLOAT3& eye,bool allowed,float seconds) {

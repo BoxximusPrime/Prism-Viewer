@@ -18,6 +18,18 @@ Target standing_at(Target target,const Vec3& point) {
     target.position=point;
     return target;
 }
+// `point` on the HUD, brought inside the window far enough that handles standing on it show whole, clear of the top bar.
+Vec3 on_screen(const View& view,const Vec3& point) {
+    constexpr float reach=140,top_bar=48;
+    const auto at=screen_point(view,point);if(!at)return point;
+    const float width=float(std::max(1u,view.width)),height=float(std::max(1u,view.height)),dpi=view.dpi>0 ? view.dpi : 1.f;
+    const auto inside=[](float v,float low,float high){return low<high ? std::clamp(v,low,high) : (low+high)*.5f;};
+    const float x=inside((*at)[0],reach*dpi,width-reach*dpi),y=inside((*at)[1],(reach+top_bar)*dpi,height-reach*dpi);
+    if(x==(*at)[0] && y==(*at)[1])return point;
+    const auto from=pointer_ray(view,(*at)[0],(*at)[1]).origin,to=pointer_ray(view,x,y).origin;
+    Vec3 out;for(unsigned i=0;i<3;++i)out[i]=point[i]+to[i]-from[i];
+    return out;
+}
 float length(const Vec3& v) {return std::sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);}
 // One box around several objects' boxes, turned as the first is (the reference viewer's selection box). Its `scale` is
 // the smallest side among them, then the largest twice: the manipulator keeps a corner stretch (the only kind several
@@ -53,6 +65,12 @@ Target dragged(const Transform& t,const Target& start,Target box) {
 }
 }
 
+Target Editor::standing() const {return vertex_key_ && pivot_ ? standing_at(*target_,*pivot_) : hud_at_ ? standing_at(*target_,*hud_at_) : *target_;}
+Transform Editor::transform() const {
+    auto t=manipulator_.transform();
+    for(unsigned i=0;i<3;++i)t.pivot[i]-=hud_shift_[i];
+    return t;
+}
 std::optional<Vec3> Editor::nearest_vertex(std::span<const SceneId> prims,float x,float y) {
     if(!scene_)return {};
     const float reach=vertex_reach*view_.dpi;
@@ -93,6 +111,11 @@ bool Editor::snap_vertex(float x,float y) {
     return true;
 }
 void Editor::surface_hit(const Vec3& point,const Vec3& normal) {
+    if(dragging() && aiming_ && scene_) {
+        aimed_=point;
+        if(manipulator_.aim(point))scene_->preview_edit(transform());
+        return;
+    }
     if(!dragging() || mode_!=Mode::surface || !scene_)return;
     // The side set down is the one facing the surface along its normal's strongest axis (Z on ties), centred on the others.
     unsigned axis=2;
@@ -193,17 +216,34 @@ std::vector<OverlayVertex> Editor::update(const Frame& frame) {
     vertex_key_=frame.vertex_key && snappable_ && moving;
     // V held: the handles stand on the selection's vertex under the pointer.
     if(!dragging())pivot_=vertex_key_ ? nearest_vertex(moving_,pointer_[0],pointer_[1]) : std::nullopt;
+    if(!dragging())hud_at_=hud_ && settings_.tool!=Tool::stretch ? std::optional(on_screen(view_,target_->position)) : std::nullopt;
+    // Ctrl+Shift in a drag of the free rotation sphere: it points at what is under the pointer, followed every frame (the
+    // keys and the camera change without the pointer moving). Letting go keeps that turn and goes on from it.
+    const bool aim=dragging() && frame.aim_key && !hud_ && manipulator_.active().part==Part::trackball;
+    if(aiming_ && !aim){aimed_.reset();surface_wanted_.reset();if(dragging())manipulator_.end_aim(view_,pointer_[0],pointer_[1]);}
+    aiming_=aim;
+    if(aiming_ && pointer_[0]>=0 && pointer_[1]>=0 && pointer_[0]<float(view_.width) && pointer_[1]<float(view_.height))
+        surface_wanted_=std::array{int(pointer_[0]),int(pointer_[1])};
     std::vector<OverlayVertex> out;
     auto handles=*target_;
     if(mode_==Mode::vertex) {
         Vec3 at;const auto& t=manipulator_.transform().translation;for(unsigned i=0;i<3;++i)at[i]=drag_pivot_[i]+t[i];
         handles=standing_at(handles,at);
-    } else if(!dragging() && pivot_)handles=standing_at(handles,*pivot_);
+    } else if(!dragging())handles=standing();
+    else if(hud_at_) {
+        // They go with a move, and stay put for a turn.
+        Vec3 at;const auto& t=manipulator_.transform().translation;for(unsigned i=0;i<3;++i)at[i]=manipulator_.start().position[i]+t[i];
+        handles=standing_at(handles,at);
+    }
     manipulator_.draw(out,view_,handles,settings_,hover_);
     if(mode_==Mode::vertex || (!dragging() && pivot_))draw_point_marker(out,view_,handles.position,marker_yellow,false);
     if(mode_==Mode::surface) {
         Vec3 contact;for(unsigned i=0;i<3;++i)contact[i]=target_->position[i]+contact_[i];
         draw_point_marker(out,view_,contact,marker_yellow,false);
+    }
+    if(aimed_) {
+        draw_dotted_line(out,view_,manipulator_.start().position,*aimed_,marker_yellow);
+        draw_point_marker(out,view_,*aimed_,marker_yellow,false);
     }
     if(snapped_ && (mode_==Mode::surface || (mode_==Mode::vertex && vertex_key_)))draw_point_marker(out,view_,*snapped_,marker_green,false,16);
     return out;
@@ -214,11 +254,12 @@ bool Editor::press(float x,float y,bool copy) {
     pointer_={x,y};
     // V held over a vertex: the handles stand on it; a press anywhere but on an arrow or plane drags the vertex freely.
     const bool vertex=vertex_key_ && pivot_;
-    const auto start=vertex ? standing_at(*target_,*pivot_) : *target_;
+    const auto start=standing();
     auto handle=manipulator_.hit(view_,start,settings_,x,y);
     if(vertex && (!handle || handle.part==Part::center))handle={Part::center};
     if(!handle || !manipulator_.begin(view_,start,settings_,handle,x,y))return false;
     mode_=vertex ? Mode::vertex : handle.part==Part::center && snappable_ && settings_.tool==Tool::move ? Mode::surface : Mode::plain;
+    hud_shift_={};if(hud_at_)for(unsigned i=0;i<3;++i)hud_shift_[i]=start.position[i]-target_->position[i];
     drag_pivot_=start.position;snapped_.reset();press_at_={x,y};slop_=false;contact_={};
     if(mode_==Mode::surface) {
         // The selection's reach from its centre along each world axis, from every corner of its prims (and the others').
@@ -252,21 +293,22 @@ void Editor::move(float x,float y) {
             slop_=true;surface_wanted_=std::array{int(x),int(y)};
             return;
         }
+        if(aiming_)return; // update() asks for the point under the pointer
         bool changed=manipulator_.update(view_,x,y);
         if(mode_==Mode::vertex)changed|=snap_vertex(x,y);
-        if(changed && scene_)scene_->preview_edit(manipulator_.transform());
+        if(changed && scene_)scene_->preview_edit(transform());
         return;
     }
     if(!allowed_ || !target_){hover_={};return;}
     if(vertex_key_)pivot_=nearest_vertex(moving_,x,y);
-    hover_=manipulator_.hit(view_,pivot_ && vertex_key_ ? standing_at(*target_,*pivot_) : *target_,settings_,x,y);
+    hover_=manipulator_.hit(view_,standing(),settings_,x,y);
 }
 
 void Editor::release() {
     if(!dragging())return;
-    const auto transform=manipulator_.transform();const auto handle=manipulator_.active();
+    const auto transform=this->transform();const auto handle=manipulator_.active();
     const auto start=manipulator_.start();
-    manipulator_.end();mode_=Mode::plain;snapped_.reset();surface_wanted_.reset();copy_wanted_=false;
+    manipulator_.end();mode_=Mode::plain;snapped_.reset();surface_wanted_.reset();copy_wanted_=false;aiming_=false;aimed_.reset();
     const auto others=std::exchange(drag_others_,{});
     if(!scene_)return;
     if(transform.translation==Vec3{} && transform.rotation==Quat{0,0,0,1} && transform.scale==Vec3{1,1,1}) {scene_->cancel_edit();return;}
@@ -300,7 +342,7 @@ void Editor::release() {
 
 void Editor::cancel() {
     if(!dragging())return;
-    manipulator_.end();mode_=Mode::plain;snapped_.reset();surface_wanted_.reset();copy_wanted_=false;drag_others_.clear();
+    manipulator_.end();mode_=Mode::plain;snapped_.reset();surface_wanted_.reset();copy_wanted_=false;aiming_=false;aimed_.reset();drag_others_.clear();
     if(scene_)scene_->cancel_edit();
 }
 

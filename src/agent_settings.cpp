@@ -87,6 +87,7 @@ std::vector<AgentSetting> make() {
     flag("graphics.motion_blur.enabled",[](auto& s) -> auto& {return s.motion_blur.enabled;});
     flag("graphics.motion_blur.camera",[](auto& s) -> auto& {return s.motion_blur.camera;});
     flag("graphics.motion_blur.objects",[](auto& s) -> auto& {return s.motion_blur.objects;});
+    flag("graphics.sun_flare.enabled",[](auto& s) -> auto& {return s.sun_flare.enabled;});
     flag("graphics.physical_sky",[](auto& s) -> auto& {return s.physical_sky;});
     flag("graphics.physical_sky.matched",[](auto& s) -> auto& {return s.physical_sky_look.matched;});
     flag("graphics.bloom.automatic",[](auto& s) -> auto& {return s.bloom.automatic;});
@@ -166,6 +167,8 @@ std::vector<AgentSetting> make() {
     sliders(out,&GraphicsSettings::avatar_physics,avatar_physics_controls);
     sliders(out,&GraphicsSettings::volumetric_fog,volumetric_fog_controls);
     sliders(out,&GraphicsSettings::motion_blur,motion_blur_controls);
+    sliders(out,&GraphicsSettings::sun_flare,sun_flare_controls);
+    sliders(out,&GraphicsSettings::post,post_controls);
     sliders(out,&GraphicsSettings::clouds,cloud_controls);
     sliders(out,&GraphicsSettings::physical_sky_look,physical_sky_controls);
     sliders(out,&GraphicsSettings::rez,rez_controls);

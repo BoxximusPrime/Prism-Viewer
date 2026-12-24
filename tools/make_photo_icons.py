@@ -1,4 +1,4 @@
-"""Draws ui/photo/*.png, the photo mode's icons: lens, light, look, reset, freeze, guides, backdrop, huds, folder,
+"""Draws ui/photo/*.png, the photo mode's icons: lens, light, look, effects, reset, freeze, guides, backdrop, huds, folder,
 close and pose. White line art
 on transparent in the 24-unit grid and 2-unit stroke of the Lucide icons used elsewhere; the interface tints it
 (image-color).
@@ -73,6 +73,18 @@ def look():
     i.circle(12, 12, 10)
     i.d.pieslice((6 * U, 6 * U, 18 * U, 18 * U), -90, 90, fill=255)
     i.save('look')
+
+
+def effects():
+    """Two sparkles: the effects (vignette, aberration, grain) panel."""
+    i = Icon()
+    for x, y, r in ((10, 13, 8), (19, 5, 3)):
+        points = []
+        for k in range(4):
+            a, b = math.radians(90 * k - 90), math.radians(90 * k - 45)
+            points += [(x + r * math.cos(a), y + r * math.sin(a)), (x + r * .34 * math.cos(b), y + r * .34 * math.sin(b))]
+        i.line(*points, points[0])
+    i.save('effects')
 
 
 def reset():
@@ -177,5 +189,5 @@ def pose():
 
 
 if __name__ == '__main__':
-    for draw in (lens, light, look, reset, freeze, guides, backdrop, huds, folder, close, pose):
+    for draw in (lens, light, look, effects, reset, freeze, guides, backdrop, huds, folder, close, pose):
         draw()

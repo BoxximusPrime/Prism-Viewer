@@ -47,8 +47,8 @@ namespace {
 // Texture mip bias while temporal antialiasing is on (see texture_sampler_taa_).
 constexpr float taa_mip_bias=-.75f;
 // shaders/tonemap.hlsl, cbuffer Tone.
-struct ToneConstants {float sharpness,checker,brightness,contrast,gamma,saturation,sepia;unsigned graded;float sky_gamma,hdr_peak;};
-static_assert(sizeof(ToneConstants)==40);
+struct ToneConstants {float sharpness,checker,brightness,contrast,gamma,saturation,sepia;unsigned graded;float sky_gamma,hdr_peak,aberration,vignette,frame_x,frame_y,highlights,shadows;std::array<float,3> balance;float grain;unsigned seed;};
+static_assert(sizeof(ToneConstants)==84);
 // Hands a container of resource references to the background releaser and leaves it empty. The
 // last reference to a buffer or texture destroys it, which takes hundreds of microseconds, and a
 // frame slot is often the last holder of something the scene let go of several frames ago.
@@ -653,6 +653,9 @@ struct Renderer::Bloom {
         float glow,strength,threshold,scatter;
     };
     static_assert(sizeof(Parameters)==40);
+    // The sun's lens flare (draw_sun_flare), over the first level once it is finished.
+    struct Flare {XMFLOAT2 sun,extent;XMFLOAT3 color;float rays,ghosts,aspect,bare;};
+    static_assert(sizeof(Flare)==44);
     static constexpr unsigned level_limit=6;
     struct Level {
         nvrhi::TextureHandle texture;
@@ -662,8 +665,9 @@ struct Renderer::Bloom {
     };
     nvrhi::BindingLayoutHandle layout;
     nvrhi::SamplerHandle sampler;
-    nvrhi::ShaderHandle vertex,prefilter_shader,down_shader,up_shader;
-    nvrhi::GraphicsPipelineHandle prefilter,down,up;
+    nvrhi::ShaderHandle vertex,prefilter_shader,down_shader,up_shader,flare_vertex,flare_shader;
+    nvrhi::GraphicsPipelineHandle prefilter,down,up,flare;
+    nvrhi::BindingLayoutHandle flare_layout;
     std::vector<Level> levels;
     nvrhi::BindingSetHandle scene; // the first pass's input without temporal antialiasing
     // Colour to blur, and the texture whose alpha holds the glow amounts.
@@ -796,8 +800,10 @@ struct Renderer::ScreenSpace {
         float reflect_reach,reflect_thickness;
         unsigned reflect_steps,reflect_noise;
         XMFLOAT4 world_to_view[3]; // the view's axes in the world, z into the screen
+        XMFLOAT2 jitter,jitter_before; // antialiasing's shift of this frame and the last, in scene pixels
+        float reflect_history,unused[3];
     };
-    static_assert(sizeof(Constants)==192);
+    static_assert(sizeof(Constants)==224);
     static constexpr unsigned depth_mips=4,reflection_mips=5;
     unsigned width=0,height=0,mips=0;
     bool bounce=false,reflections=false; // which of the two this was made for
@@ -807,11 +813,15 @@ struct Renderer::ScreenSpace {
     // the view depth it was gathered at, and the result.
     nvrhi::TextureHandle raw,history[2],history_depth[2],bounced;
     nvrhi::TextureHandle reflected;      // reflections, with blurred levels
+    // This frame's reflections and how far off what they show is, and what the frames so far come to, with the view depth
+    // and count of frames of each.
+    nvrhi::TextureHandle found,met,kept[2],kept_surface[2];
     nvrhi::BufferHandle constants;
-    nvrhi::ComputePipelineHandle prepare,trace,gather,smooth,smooth_wide,mirror,spread;
+    nvrhi::ComputePipelineHandle prepare,trace,gather,smooth,smooth_wide,mirror,steady,spread;
     // gather_binding[i] writes history[i] from history[1-i]; smooth_binding[i] reads history[i].
-    nvrhi::BindingSetHandle prepare_binding,trace_binding,gather_binding[2],smooth_binding[2],wide_binding,mirror_binding,spread_binding;
-    unsigned sequence=0,current=0; // current: the history last written
+    nvrhi::BindingSetHandle prepare_binding,trace_binding,gather_binding[2],smooth_binding[2],wide_binding,mirror_binding,steady_binding[2],spread_binding;
+    unsigned sequence=0,current=0,kept_last=0; // current, kept_last: the history last written
+    XMFLOAT2 jitter{}; // of the frame the results are of, in scene pixels
     // What the results were computed from, as in AmbientOcclusion.
     XMFLOAT4X4 view_projection{};
     XMFLOAT3 eye{};
@@ -1669,7 +1679,12 @@ void Renderer::make_bloom() {
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(2)).addItem(nvrhi::BindingLayoutItem::Sampler(0))
             .addItem(nvrhi::BindingLayoutItem::PushConstants(0,sizeof(Bloom::Parameters))));
         bloom->sampler=device_->createSampler(nvrhi::SamplerDesc().setAllFilters(true).setAllAddressModes(nvrhi::SamplerAddressMode::Clamp));
-        check(bloom->layout && bloom->sampler,"Bloom bindings unavailable");
+        bloom->flare_layout=device_->createBindingLayout(nvrhi::BindingLayoutDesc().setVisibility(nvrhi::ShaderType::All)
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(1)).addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
+            .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(3)).addItem(nvrhi::BindingLayoutItem::Sampler(0))
+            .addItem(nvrhi::BindingLayoutItem::PushConstants(0,sizeof(Bloom::Flare))));
+        bloom->flare_vertex=shader("flare_vs",nvrhi::ShaderType::Vertex);bloom->flare_shader=shader("flare_ps",nvrhi::ShaderType::Pixel);
+        check(bloom->layout && bloom->sampler && bloom->flare_layout,"Bloom bindings unavailable");
         bloom_=std::move(bloom);
     }
     auto& bloom=*bloom_;
@@ -1698,10 +1713,48 @@ void Renderer::make_bloom() {
         state.blendState.targets[0].enableBlend().setSrcBlend(nvrhi::BlendFactor::SrcAlpha).setDestBlend(nvrhi::BlendFactor::InvSrcAlpha)
             .setSrcBlendAlpha(nvrhi::BlendFactor::Zero).setDestBlendAlpha(nvrhi::BlendFactor::One);
         bloom.up=device_->createGraphicsPipeline(desc.setPixelShader(bloom.up_shader).setRenderState(state),info);
-        check(bloom.prefilter && bloom.down && bloom.up,"Bloom pipelines unavailable");
+        state.blendState.targets[0].setSrcBlend(nvrhi::BlendFactor::One).setDestBlend(nvrhi::BlendFactor::One);
+        bloom.flare=device_->createGraphicsPipeline(nvrhi::GraphicsPipelineDesc().setVertexShader(bloom.flare_vertex).setPixelShader(bloom.flare_shader)
+            .setRenderState(state).addBindingLayout(bloom.flare_layout),info);
+        check(bloom.prefilter && bloom.down && bloom.up && bloom.flare,"Bloom pipelines unavailable");
     }
     bloom.scene=bloom.bind(device_,hdr_scene_,hdr_scene_,exposure_value_);
     check(bool(bloom.scene),"Bloom scene binding unavailable");
+}
+
+// The sun's lens flare (shaders/sun_flare.hlsl): only for a sun that is in the view, the one the sky names a texture for
+// (sky_bodies.hlsl) or the physical sky's own glow, which shows without one.
+void Renderer::draw_sun_flare(nvrhi::ICommandList* commands,const FrameLighting& lighting,const XMMATRIX& relative_view_projection,
+    const XMMATRIX& projection,nvrhi::ITexture* depth) {
+    const auto& a=lighting.environment.atmosphere;const auto handle=lighting.sky_textures[0];
+    if(!lighting.sun_flare.enabled || !a.enabled || !(a.sun_body.y>0))return;
+    auto* const sun=handle!=no_texture && texture_ready(handle) ? textures_[std::uint32_t(handle)].texture->texture.Get() : nullptr;
+    if(!sun && !a.physical)return;
+    XMFLOAT4 clip;XMStoreFloat4(&clip,XMVector4Transform(XMVectorSet(a.sun_body.x*1000,a.sun_body.y*1000,a.sun_body.z*1000,1),relative_view_projection));
+    if(!(clip.w>0))return;
+    const auto settings=bounded_sun_flare_settings(lighting.sun_flare);
+    const float size=.05f*a.sun_scale; // as the disc is drawn
+    Bloom::Flare flare{{.5f+.5f*clip.x/clip.w,.5f-.5f*clip.y/clip.w},{.5f*size*XMVectorGetX(projection.r[0]),.5f*size*XMVectorGetY(projection.r[1])},{},
+        settings.rays,settings.ghosts,float(width_)/float(height_),a.physical ? 1.f : 0.f};
+    if(!(std::abs(flare.sun.x-.5f)<.5f+flare.extent.x && std::abs(flare.sun.y-.5f)<.5f+flare.extent.y))return;
+    // The sunlight's own colour, paler. Second Life's flat clouds leave no picture of what they cover: there the flare is
+    // dimmed by how much of the sky they do.
+    const auto& c=lighting.environment.sun_color;const float most=std::max({c.x,c.y,c.z});
+    if(!(most>0) || !is_finite(most))return;
+    auto* const clouds=volumetric_clouds();
+    const float cover=lighting.clouds.mode==CloudMode::flat ? std::clamp(lighting.clouds.cover,0.f,1.f) : 0.f;
+    const float strength=settings.strength*std::min(most/.12f,1.f)*(1-.8f*cover);
+    flare.color={strength*std::lerp(1.f,c.x/most,.75f),strength*std::lerp(1.f,c.y/most,.75f),strength*std::lerp(1.f,c.z/most,.75f)};
+    const auto binding=device_->createBindingSet(nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::Texture_SRV(0,depth))
+        .addItem(nvrhi::BindingSetItem::Texture_SRV(1,clouds ? clouds : white_texture_.Get()))
+        .addItem(nvrhi::BindingSetItem::Texture_SRV(2,sun ? sun : white_texture_.Get(),sampled_format(sun ? sun : white_texture_.Get(),true))).addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(3,exposure_value_))
+        .addItem(nvrhi::BindingSetItem::Sampler(0,bloom_->sampler)).addItem(nvrhi::BindingSetItem::PushConstants(0,sizeof(flare))),bloom_->flare_layout);
+    check(bool(binding),"Sun flare binding unavailable");
+    const auto& target=bloom_->levels[0];
+    commands->setGraphicsState(nvrhi::GraphicsState().setPipeline(bloom_->flare).setFramebuffer(target.target)
+        .setViewport(nvrhi::ViewportState().addViewportAndScissorRect(nvrhi::Viewport(float(target.width),float(target.height)))).addBindingSet(binding));
+    commands->setPushConstants(&flare,sizeof(flare));
+    commands->draw(nvrhi::DrawArguments().setVertexCount(3));
 }
 
 void Renderer::make_ambient_occlusion() {
@@ -2129,13 +2182,25 @@ void Renderer::make_screen_space(bool bounce,bool reflections) {
     }
     if(reflections) {
         const unsigned mips=std::min(ScreenSpace::reflection_mips,levels);
-        const auto trace=layout({Layout::Texture_SRV(0),Layout::Texture_SRV(1),Layout::Texture_SRV(2),Layout::Texture_SRV(3),Layout::Sampler(0),Layout::Sampler(1),Layout::Texture_UAV(0)});
+        const auto trace=layout({Layout::Texture_SRV(0),Layout::Texture_SRV(1),Layout::Texture_SRV(2),Layout::Texture_SRV(3),Layout::Sampler(0),Layout::Sampler(1),Layout::Texture_UAV(0),Layout::Texture_UAV(1)});
         const auto pyramid=layout({Layout::Texture_SRV(0),Layout::Texture_UAV(0),Layout::Texture_UAV(1),Layout::Texture_UAV(2),Layout::Texture_UAV(3)});
-        state->mirror=pipeline("mirror",trace);state->spread=pipeline("spread",pyramid);
+        state->mirror=pipeline("reflect",trace);state->spread=pipeline("spread",pyramid);
+        const auto join=layout({Layout::Texture_SRV(0),Layout::Texture_SRV(1),Layout::Texture_SRV(2),Layout::Texture_SRV(3),Layout::Texture_SRV(4),Layout::Sampler(0),
+            Layout::Texture_UAV(0),Layout::Texture_UAV(1),Layout::Texture_UAV(2)});
+        state->steady=pipeline("steady",join);
         state->reflected=texture(nvrhi::Format::RGBA16_FLOAT,"screen-space reflections",mips);
+        state->found=texture(nvrhi::Format::RGBA16_FLOAT,"screen-space reflections, one frame");state->met=texture(nvrhi::Format::R16_FLOAT,"screen-space reflections, distance");
+        for(unsigned i=0;i<2;++i) {
+            state->kept[i]=texture(nvrhi::Format::RGBA16_FLOAT,"screen-space reflections, joined");
+            state->kept_surface[i]=texture(nvrhi::Format::RG32_FLOAT,"screen-space reflections, joined depth and frames");
+        }
         state->mirror_binding=binding(trace,nvrhi::BindingSetDesc().addItem(Set::Texture_SRV(0,state->depth)).addItem(Set::Texture_SRV(1,hdr_scene_))
             .addItem(Set::Texture_SRV(2,state->normal)).addItem(Set::Texture_SRV(3,state->shading)).addItem(Set::Sampler(0,point)).addItem(Set::Sampler(1,linear))
-            .addItem(Set::Texture_UAV(0,state->reflected,nvrhi::Format::UNKNOWN,level(0))));
+            .addItem(Set::Texture_UAV(0,state->found)).addItem(Set::Texture_UAV(1,state->met)));
+        for(unsigned i=0;i<2;++i)
+            state->steady_binding[i]=binding(join,nvrhi::BindingSetDesc().addItem(Set::Texture_SRV(0,state->found)).addItem(Set::Texture_SRV(1,state->met))
+                .addItem(Set::Texture_SRV(2,state->depth)).addItem(Set::Texture_SRV(3,state->kept[1-i])).addItem(Set::Texture_SRV(4,state->kept_surface[1-i])).addItem(Set::Sampler(0,linear))
+                .addItem(Set::Texture_UAV(0,state->reflected,nvrhi::Format::UNKNOWN,level(0))).addItem(Set::Texture_UAV(1,state->kept[i])).addItem(Set::Texture_UAV(2,state->kept_surface[i])));
         auto spread=nvrhi::BindingSetDesc().addItem(Set::Texture_SRV(0,state->reflected,nvrhi::Format::UNKNOWN,level(0)));
         for(unsigned i=0;i<ScreenSpace::reflection_mips-1;++i)
             spread.addItem(Set::Texture_UAV(i,state->reflected,nvrhi::Format::UNKNOWN,level(std::min(i+1,mips-1))));
@@ -4330,7 +4395,9 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
     if(screen && screen->valid && screen->epoch==lighting->epoch) {
         light_constants.screen_clip=screen->view_projection;
         light_constants.screen_eye={camera.position.x-screen->eye.x,camera.position.y-screen->eye.y,camera.position.z-screen->eye.z,gi_on ? gi_settings.strength : 0};
-        light_constants.screen_reflect={mirror_on ? mirror_settings.strength : 0,mirror_settings.roughness,8,0};
+        const auto half=[](float value) {return std::uint32_t(DirectX::PackedVector::XMConvertFloatToHalf(value));};
+        light_constants.screen_reflect={mirror_on ? mirror_settings.strength : 0,mirror_settings.roughness,8,
+            std::bit_cast<float>(half(screen->jitter.x/float(scene_width_))|(half(screen->jitter.y/float(scene_height_))<<16))};
     }
     light_constants.debug_view={show_transparent_ ? 1.f : 0.f,float(std::fmod(seconds,3600.)),0,0};
     const auto rez=bounded_rez_settings(lighting ? lighting->rez : RezSettings{.style=RezStyle::off});
@@ -6129,6 +6196,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
             if (surface.skin_mesh) value.flags.w|=1u<<12;
             if (surface.hair) value.flags.w|=1u<<13;
             if (surface.hair_across) value.flags.w|=1u<<14;
+            if (surface.probe_volume) value.flags.w|=1u<<15;
             if(cached){cached->value=value;cached->packed_revision=cached->revision;}
             }
             value.flags.w&=~(63u|1u<<10);
@@ -7720,6 +7788,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         XMFLOAT4X4 axes;XMStoreFloat4x4(&axes,camera_view(camera));
         constants.world_to_view[0]={axes._11,axes._21,axes._31,0};constants.world_to_view[1]={axes._12,axes._22,axes._32,0};
         constants.world_to_view[2]={-axes._13,-axes._23,-axes._33,0};
+        constants.jitter=jitter;constants.jitter_before=screen->jitter;constants.reflect_history=history ? 16.f : 0;
         write(screen->constants,&constants,sizeof(constants));
         const auto pass=[&](nvrhi::IComputePipeline* pipeline,nvrhi::IBindingSet* binding,unsigned width,unsigned height) {
             commands->setComputeState(nvrhi::ComputeState().setPipeline(pipeline).addBindingSet(binding));
@@ -7740,11 +7809,13 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         }
         if(screen->reflections) {
             pass(screen->mirror,screen->mirror_binding,screen->width,screen->height);
+            screen->kept_last=1-screen->kept_last;
+            pass(screen->steady,screen->steady_binding[screen->kept_last],screen->width,screen->height);
             pass(screen->spread,screen->spread_binding,(screen->width+1)/2,(screen->height+1)/2);
         }
         end_stage(screen->reflections ? prism::screen_space_reflections : prism::screen_space_gi,pass_start);
         XMStoreFloat4x4(&screen->view_projection,clip);
-        screen->eye=camera.position;screen->epoch=lighting->epoch;screen->valid=true;
+        screen->eye=camera.position;screen->epoch=lighting->epoch;screen->valid=true;screen->jitter=jitter;
     }
     // The water's planar reflection is drawn here, once the main view's solid faces are down: its picture
     // is then drawn only where they leave water showing (WaterRenderer::reflection_mask), which is all the
@@ -8161,6 +8232,8 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
                 parameters.texel={1.f/float(levels[i+1].width),1.f/float(levels[i+1].height)};
                 pass(bloom_->up,levels[i],levels[i+1].source);
             }
+            if(!cutout && !(lighting->water_height && camera.position.y<*lighting->water_height))
+                draw_sun_flare(commands,*lighting,relative_view_projection,projection,oit ? oit->depth.Get() : depth_.Get());
             end_stage(prism::bloom,bloom_start);
         }
         const auto state=nvrhi::GraphicsState().setPipeline(taa ? taa->tone : tone_pipeline_).setFramebuffer(resolved_framebuffer)
@@ -8180,7 +8253,8 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
             constants={taa && is_finite(lighting->sharpen) ? std::clamp(lighting->sharpen,0.f,1.f) : 0.f,
                 taa && cutout ? (capture && capture_scene_only ? -square : square) : 0.f,
                 grade.brightness,grade.contrast,grade.gamma,grade.saturation,grade.sepia,grade.neutral() ? 0u : 1u,sky_gamma,
-                hdr_output_ ? std::max(hdr_peak_/hdr_paper_white_,1.01f) : 0.f};
+                hdr_output_ ? std::max(hdr_peak_/hdr_paper_white_,1.01f) : 0.f,grade.aberration,grade.vignette,grade.frame_x,grade.frame_y,
+                grade.highlights,grade.shadows,white_balance(grade.temperature,grade.tint),grade.grain,grain_seed_++%1024};
             commands->setPushConstants(&constants,sizeof(constants));
         }
         commands->draw(nvrhi::DrawArguments().setVertexCount(3));
@@ -8270,6 +8344,7 @@ std::vector<std::uint8_t> Renderer::draw(InstanceView instances, const Camera& c
         for(std::size_t i=0;i<instances.size();++i) {
             const auto& instance=instances[i];const auto& object=prepared[i];
             if(!object.valid || !object.main_visible || instance.hud || (!selection_pixel_ && out_of_sight(object.sphere)))continue; // to a click it is still in the way
+            if(selection_pixel_ && instance.probe && !show_transparent_)continue;
             const auto outline=selection_pixel_ ? Outlined{} : outlined(instance);
             const bool more=outline.more,by_face=outline.by_face;
             if(!selection_pixel_ && !outline.drawn)continue;

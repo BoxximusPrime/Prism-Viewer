@@ -1,0 +1,29 @@
+<template name="group-chat">
+<head>
+</head>
+<body>
+<prism-window id="dm-room" class="no-minimize dm-window room-window hidden window-animated" title="" icon="groups/fallback.png" action-icon="dm/minimize.png" action-title="Minimize">
+        <div class="dm-actions">
+            <button id="dm-room-toggle" class="dm-action room-count" title="Participants"><img src="dock/people.png" /><span id="dm-room-count"></span></button>
+            <button id="dm-room-info" class="dm-action" title="Group info" aria-label="Group info"><img src="dock/groups.png" /></button>
+            <button id="dm-room-add" class="dm-action" title="Add person" aria-label="Add person"><img src="dm/add-person.png" /></button>
+        </div>
+        <div class="room-body">
+            <div id="dm-room-people" class="people-list room-people"></div>
+            <div class="room-talk">
+                <div id="dm-room-history" class="dm-history"></div>
+                <div id="dm-room-status" class="room-status"></div>
+                <div class="dm-compose">
+                    <textarea id="dm-room-draft" maxlength="1023" rows="1" placeholder="Message"></textarea>
+                    <prism-spellcheck />
+                    <div id="dm-room-emoji" class="chat-emoji" data-input="dm-room-draft">
+                        <button class="flat emoji-toggle" title="Emoji" aria-label="Emoji" aria-expanded="false">&#9786;</button>
+                        <div class="emoji-picker gone"></div>
+                    </div>
+                    <button id="dm-room-send" class="flat dm-send" title="Send">Send</button>
+                </div>
+            </div>
+        </div>
+    </prism-window>
+</body>
+</template>

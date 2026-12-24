@@ -3,6 +3,13 @@
 #build .window-content { display: flex; flex-direction: column; overflow: hidden; }
 #build .gone { display: none; }
 .build-layout { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+/* The title bar's Prism button and the shortcuts under it. */
+#build .window-extra { position: relative; overflow: visible; width: 30dp; height: 30dp; margin-top: 6dp; margin-right: 0; padding: 5dp; }
+#build .window-extra-icon { width: 18dp; height: 18dp; }
+#build-tips { display: none; position: absolute; z-index: 20; top: 30dp; right: -64dp; width: 330dp; box-sizing: border-box; padding: 6dp 12dp; background-color: #141414; border: 1dp #3a3d3f; border-radius: 6dp; font-size: 13dp; line-height: 18dp; }
+.window-extra:hover #build-tips { display: block; }
+.build-tip { display: flex; align-items: center; justify-content: space-between; height: 28dp; white-space: nowrap; color: var(--text); }
+.build-tip > span { color: var(--muted); }
 .build-spacer { flex: 1 1 0; }
 
 /* Segmented choices: tools, tool modes, texture maps. */
@@ -12,10 +19,33 @@
 #build button.build-switch.selected { color: #f5f5f5; background-color: #2b603b; border-color: #4eac69; }
 .build-tools button { padding: 7dp 4dp; font-size: 14dp; }
 .build-tool-options { flex-shrink: 0; margin-top: 8dp; padding: 8dp; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+/* The tool strip and, under it, the tool's own modes: joined, and only the tool is green. */
+#build .build-tools, #build .build-tool-options .build-seg { gap: 2dp; padding: 2dp; background-color: #101214; border: 1dp #35383a; border-radius: 10dp; /* the buttons' 7dp, 3dp further out */ }
+#build .build-tools button, #build .build-tool-options .build-seg button { background-color: transparent; border-color: transparent; color: var(--muted); }
+#build .build-tools button:hover, #build .build-tool-options .build-seg button:hover { color: var(--text); background-color: #25282a; }
+#build .build-tools button:disabled { color: #5c5f60; background-color: transparent; }
+#build .build-tools button.build-switch.selected { color: #f5f5f5; background-color: #2b603b; border-color: #4eac69; }
+#build .build-tool-options .build-seg button.build-switch.selected, #build .build-shapes button.build-switch.selected { color: #f5f5f5; background-color: #3d4245; border-color: #6d7375; }
+#build .build-shapes button { background-color: #181a1c; border-color: #303335; color: var(--muted); }
+#build .build-shapes button:hover { color: var(--text); background-color: #25282a; }
+#build .build-shapes button.build-switch.selected { border-color: #9aa1a4; }
+.build-options { margin-top: 8dp; }
+.build-option { display: flex; align-items: center; min-height: 32dp; }
+.build-option > .build-check { width: 50%; }
+.build-option-controls { display: flex; align-items: center; gap: 6dp; width: 50%; }
+.build-option-controls button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+#build .build-option-controls select { flex: 1 1 0; width: auto; min-width: 0; }
+#build-grid-panel .build-check { min-height: 28dp; }
+.build-create-checks { margin-top: 8dp; }
+#build .build-create-checks .build-check { width: 33.3%; }
 .build-hint { margin-top: 6dp; color: var(--muted); font-size: 12dp; }
 .build-shapes { display: flex; flex-wrap: wrap; gap: 4dp; }
 .build-shapes button { width: 19%; flex-grow: 1; min-width: 0; padding: 5dp 2dp; font-size: 12dp; white-space: nowrap; }
 .build-land-modes button { width: 23%; }
+.build-land-brush { margin-top: 6dp; }
+.build-land-actions { display: flex; gap: 6dp; margin-top: 8dp; }
+.build-land-actions button { flex: 1 1 0; min-width: 0; padding: 6dp 2dp; white-space: nowrap; }
+.build-land-owners { margin-top: 10dp; min-height: 28dp; }
 .build-inset { margin-top: 6dp; padding: 2dp 8dp 6dp; border-left: 2dp #2b603b; }
 
 /* Rows: a fixed label column, then controls. */
@@ -80,14 +110,35 @@
 #build .build-off { opacity: 0.45; }
 .build-texture-note { margin-top: 8dp; padding: 6dp 8dp; color: #e0a96a; font-size: 12dp; background-color: #2a241c; border-radius: var(--control-radius); }
 .build-layers { margin-top: 8dp; }
+#build .build-layers { gap: 2dp; padding: 2dp; background-color: #101214; border: 1dp #35383a; border-radius: 10dp; }
+#build .build-layers button { background-color: transparent; border-color: transparent; color: var(--muted); }
+#build .build-layers button:hover { color: var(--text); background-color: #25282a; }
+#build .build-layers button.build-switch.selected { color: #f5f5f5; background-color: #3d4245; border-color: #6d7375; }
+#build button.flat.build-action:disabled { background-color: transparent; border-color: transparent; }
+/* The tab's columns: labels 92dp (the picture and its gap fill the same), then controls out to the right edge. */
+.build-columns { display: flex; }
+.build-column { flex: 1 1 0; min-width: 0; }
+.build-cell { display: flex; align-items: center; gap: 6dp; flex: 1 1 0; min-width: 0; }
+.build-cell-label { flex: 1 1 0; text-align: right; color: var(--muted); white-space: nowrap; }
+#build .build-cell input.build-num { flex: 1 1 0; width: auto; min-width: 0; }
+#build .build-cell .build-cell-label + input.build-num { flex: 0 0 auto; width: 62dp; }
+#build .build-cell button { flex: 1 1 0; min-width: 0; }
+#build #build-texture-page select { flex: 1 1 0; width: auto; min-width: 0; }
+#build #build-texture-page .build-swatch { width: 52dp; }
+#build #build-texture-page .build-texture { width: 88dp; height: 88dp; }
+#build #build-texture-page .build-texture img { width: 86dp; height: 86dp; }
+#build #build-texture-page .build-stack button:not(.build-swatch) { flex: 1 1 0; min-width: 0; }
 .build-stack .build-row > label { width: 80dp; }
 
 /* Selection line, tabs and pages. */
 .build-body { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; margin-top: 8dp; }
-.build-selection { display: flex; align-items: center; gap: 4dp; flex-shrink: 0; height: 24dp; padding: 0 2dp; }
-#build-selection-status { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#build-selection-status.build-refused { color: #e0a96a; }
-#build-part { color: var(--muted); font-size: 12dp; }
+.build-selection { display: flex; align-items: center; gap: 4dp; flex-shrink: 0; height: 30dp; padding: 0 2dp; }
+#build-selection-status, #build-land-status { color: var(--text); font-size: 14dp; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A prim on its own has no others to step to. */
+#build .build-selection button.build-step:disabled { display: none; }
+#build-selection-status.build-refused, #build-land-status.build-refused { color: #e0a96a; }
+#build-part, #build-land-impact, #build-land-area { flex-shrink: 0; color: var(--muted); font-size: 12dp; white-space: nowrap; }
+#build-land-impact { margin-right: 4dp; }
 .build-tabs { display: flex; flex-shrink: 0; margin-top: 4dp; border-bottom: 1dp #3e3e3e; }
 #build .build-tabs button { flex: 1 1 0; min-width: 0; height: 30dp; padding: 4dp 2dp; border-radius: 0; border: 0dp transparent; border-bottom: 2dp transparent; background-color: transparent; color: var(--muted); }
 #build .build-tabs button:hover { color: var(--text); background-color: #2d2d2d; }
@@ -108,11 +159,19 @@
 #build #build-content-filter { flex: 0 0 auto; width: 100%; margin-top: 8dp; }
 .build-list { flex: 1 1 0; min-height: 60dp; margin-top: 8dp; overflow-y: auto; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
 .build-empty { padding: 18dp 10dp; text-align: center; color: var(--muted); }
-.build-content-row { display: flex; flex-direction: row; align-items: center; gap: 6dp; padding: 3dp 6dp; }
-.build-content-row:hover { background-color: rgba(255, 255, 255, 10); }
+.build-content-row { display: flex; flex-direction: row; align-items: center; gap: 6dp; height: 24dp; padding: 0 6dp; box-sizing: border-box; border: 1dp transparent; cursor: pointer; drag: drag-drop; }
+.build-content-row:hover { background-color: #2f2f2f; }
+.build-content-row.selected { background-color: #393939; border-color: #555555; }
+.build-content-row > * { pointer-events: none; }
+.build-content-row.renaming .build-content-name { display: none; }
+#build #build-content-rename { height: 20dp; padding: 0 5dp; pointer-events: auto; cursor: text; }
 .build-content-icon { width: 16dp; height: 16dp; flex: 0 0 auto; }
-.build-content-name { white-space: nowrap; overflow: hidden; }
-.build-content-note { color: var(--muted); white-space: nowrap; }
-#build .build-content-row button { padding: 2dp 8dp; flex: 0 0 auto; }
+.build-content-name { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.build-content-note { flex: 0 0 auto; color: var(--muted); white-space: nowrap; }
+#build-permissions { flex: 0 0 auto; margin-top: 8dp; }
+#build-permissions .build-checks { margin-top: 0; }
+#build-permissions .build-checks .build-check { width: 33.3%; }
+#build-contents-menu { width: 120dp; z-index: 20; }
+#build #build-contents-menu button { padding: 3dp 8dp; }
 .build-content-notice { padding: 4dp 8dp; color: var(--muted); }
 .build-list.build-drop-target { border-color: #4eac69; background-color: #1e1e1e; }

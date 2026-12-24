@@ -344,6 +344,10 @@ add_custom_command(OUTPUT ${PRISM_BLOOM_SHADERS}
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E ps_down -Fo "${CMAKE_CURRENT_BINARY_DIR}/bloom_down.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/bloom.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T ps_6_0 -E ps_up -Fo "${CMAKE_CURRENT_BINARY_DIR}/bloom_up.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/bloom.hlsl"
     DEPENDS shaders/bloom.hlsl VERBATIM)
+# The sun's lens flare (Renderer::draw_sun_flare), over the finished bloom.
+prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/bloom_flare_vs.dxil" shaders/sun_flare.hlsl -T vs_6_0 -E vs_main)
+prism_dxc("${CMAKE_CURRENT_BINARY_DIR}/bloom_flare_ps.dxil" shaders/sun_flare.hlsl -T ps_6_0 -E ps_main)
+list(APPEND PRISM_BLOOM_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/bloom_flare_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/bloom_flare_ps.dxil")
 set(PRISM_OVERLAY_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/overlay_vs.dxil" "${CMAKE_CURRENT_BINARY_DIR}/overlay_ps.dxil")
 add_custom_command(OUTPUT ${PRISM_OVERLAY_SHADERS}
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T vs_6_0 -E vs_main -Fo "${CMAKE_CURRENT_BINARY_DIR}/overlay_vs.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/overlay.hlsl"
@@ -365,15 +369,16 @@ add_custom_command(OUTPUT "${PRISM_FRAME_GENERATION_SHADER}"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -T cs_6_0 -E main -Fo "${PRISM_FRAME_GENERATION_SHADER}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/frame_generation.hlsl"
     DEPENDS shaders/frame_generation.hlsl VERBATIM)
 # Light found on screen (shaders/screen_space.hlsl): the half-size depth and colour both read, bounced light
-# (trace, history, two blurs) and reflections (trace, blurred levels).
-set(PRISM_SCREEN_SPACE_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/screen_space_prepare.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_bounce.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_gather.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_smooth.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_smooth_wide.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_mirror.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_spread.dxil")
+# (trace, history, two blurs) and reflections (trace, history, blurred levels).
+set(PRISM_SCREEN_SPACE_SHADERS "${CMAKE_CURRENT_BINARY_DIR}/screen_space_prepare.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_bounce.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_gather.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_smooth.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_smooth_wide.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_reflect.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_steady.dxil" "${CMAKE_CURRENT_BINARY_DIR}/screen_space_spread.dxil")
 add_custom_command(OUTPUT ${PRISM_SCREEN_SPACE_SHADERS}
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D PREPARE=1 -T cs_6_0 -E prepare -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_prepare.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D BOUNCE=1 -T cs_6_0 -E bounce -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_bounce.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D GATHER=1 -T cs_6_0 -E gather -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_gather.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D SMOOTH=1 -D STRIDE=1 -T cs_6_0 -E smooth -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_smooth.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D SMOOTH=1 -D STRIDE=2 -T cs_6_0 -E smooth -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_smooth_wide.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
-    COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D MIRROR=1 -T cs_6_0 -E mirror -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_mirror.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
+    COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D MIRROR=1 -T cs_6_0 -E mirror -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_reflect.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
+    COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D STEADY=1 -T cs_6_0 -E steady -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_steady.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
     COMMAND "${dxc_SOURCE_DIR}/bin/x64/dxc.exe" -D SPREAD=1 -T cs_6_0 -E spread -Fo "${CMAKE_CURRENT_BINARY_DIR}/screen_space_spread.dxil" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/screen_space.hlsl"
     DEPENDS shaders/screen_space.hlsl VERBATIM)
 set(PRISM_FOG_VOLUME_SHADER "${CMAKE_CURRENT_BINARY_DIR}/fog_volume.dxil")
@@ -533,7 +538,7 @@ add_library(prism_session_xml STATIC src/string_utils.cpp src/session_xml.cpp sr
 target_sources(prism_session_xml PRIVATE src/session_touch.cpp)
 # A prim's inventory and scripts (the Build window's Contents tab and the script editor).
 target_sources(prism_session_xml PRIVATE src/task_inventory.cpp src/block_list.cpp)
-target_sources(prism_session_xml PRIVATE src/avatar_names.cpp)
+target_sources(prism_session_xml PRIVATE src/avatar_names.cpp src/group_chat.cpp)
 target_sources(prism_session_xml PRIVATE src/outfit_sync.cpp)
 # Saving the worn shape or physics: the wearable asset's text form and the save itself.
 target_sources(prism_session_xml PRIVATE src/wearable_asset.cpp src/wearable_save.cpp)
@@ -559,7 +564,7 @@ target_link_libraries(prism_asset_streamer PUBLIC prism_mesh_decode prism_textur
 target_link_libraries(prism_world_geometry PUBLIC prism_asset_streamer)
 target_sources(prism_world_geometry PRIVATE src/avatar_assets.cpp)
 
-add_executable(prism src/performance_capture.cpp src/test_scenes.cpp src/ui_test_scenes.cpp src/script_camera.cpp src/agent_control.cpp src/local_websocket.cpp src/script_link.cpp src/script_definitions.cpp src/agent_settings.cpp src/graphics_presets.cpp src/main.cpp src/sky_lighting.cpp src/sky_textures.cpp src/layer_composites.cpp src/camera.cpp src/gpu_uploads.cpp src/gpu_visibility.cpp src/renderer.cpp src/renderer_impostors.cpp src/renderer_pictures.cpp src/reflection_probes.cpp src/scene_lighting.cpp src/image.cpp src/ui.cpp src/keymap.cpp src/ui_keybindings.cpp src/ui_profile.cpp src/ui_landmark_info.cpp src/ui_texture_viewer.cpp src/ui_hover_height.cpp src/ui_camera_controls.cpp src/ui_shape_editor.cpp src/ui_physics_editor.cpp src/ui_script_dialog.cpp src/ui_color_picker.cpp src/color_model.cpp src/ui_build.cpp src/ui_build_general.cpp src/ui_build_object.cpp src/build_editor.cpp src/build_general.cpp src/build_object.cpp src/build_shape.cpp src/texture_picker.cpp src/local_textures.cpp src/ui_texture_picker.cpp src/matball.cpp src/manipulator.cpp src/ui_ao.cpp src/ui_poses.cpp src/ui_pose_studio.cpp src/pose_studio.cpp src/posebox_link.cpp src/ui_photo.cpp src/picture_file.cpp src/ui_login.cpp src/login_cards.cpp src/grid_status.cpp src/web_get.cpp src/release_check.cpp src/ui_agent.cpp src/ui_elements.cpp src/ui_renderer.cpp src/frame_stats.cpp src/world_scene.cpp src/world_terrain.cpp src/camera_cursors.rc src/application.rc src/prism.manifest
+add_executable(prism src/performance_capture.cpp src/test_scenes.cpp src/ui_test_scenes.cpp src/script_camera.cpp src/agent_control.cpp src/local_websocket.cpp src/script_link.cpp src/script_definitions.cpp src/agent_settings.cpp src/graphics_presets.cpp src/main.cpp src/sky_lighting.cpp src/sky_textures.cpp src/layer_composites.cpp src/camera.cpp src/gpu_uploads.cpp src/gpu_visibility.cpp src/renderer.cpp src/renderer_impostors.cpp src/renderer_pictures.cpp src/reflection_probes.cpp src/scene_lighting.cpp src/image.cpp src/ui.cpp src/keymap.cpp src/ui_keybindings.cpp src/ui_profile.cpp src/ui_landmark_info.cpp src/ui_texture_viewer.cpp src/ui_hover_height.cpp src/ui_camera_controls.cpp src/ui_shape_editor.cpp src/ui_physics_editor.cpp src/ui_script_dialog.cpp src/ui_color_picker.cpp src/color_model.cpp src/ui_build.cpp src/ui_build_general.cpp src/ui_build_object.cpp src/ui_build_land.cpp src/land_tool.cpp src/build_editor.cpp src/build_general.cpp src/build_object.cpp src/build_shape.cpp src/texture_picker.cpp src/local_textures.cpp src/ui_texture_picker.cpp src/matball.cpp src/manipulator.cpp src/ui_ao.cpp src/ui_poses.cpp src/ui_pose_studio.cpp src/pose_studio.cpp src/posebox_link.cpp src/ui_photo.cpp src/picture_file.cpp src/ui_login.cpp src/login_cards.cpp src/grid_status.cpp src/web_get.cpp src/release_check.cpp src/ui_agent.cpp src/ui_elements.cpp src/ui_renderer.cpp src/frame_stats.cpp src/world_scene.cpp src/world_terrain.cpp src/camera_cursors.rc src/application.rc src/prism.manifest
     third_party/rmlui/RmlUi_Platform_Win32.cpp)
 # prism.map beside prism.exe names every function by address: what tools/sample_threads.py and
 # tools/crash_report.py read offsets with. prism.pdb beside it is the full debug information, for opening a crash's
@@ -578,7 +583,7 @@ target_link_libraries(prism_user_prefs PUBLIC nlohmann_json::nlohmann_json PRIVA
 target_link_libraries(prism_session_xml PRIVATE prism_user_prefs)
 target_link_libraries(prism PRIVATE prism_user_prefs)
 target_sources(prism PRIVATE src/ui_look_targets.cpp src/spell_check.cpp)
-target_sources(prism PRIVATE src/lsl_syntax.cpp src/ui_code_editor.cpp src/ui_script_editor.cpp src/ui_wearable_editor.cpp src/ui_object_contents.cpp src/ui_teleport_history.cpp src/ui_search.cpp src/ui_area_search.cpp src/ui_parcel_info.cpp src/teleport_history.cpp src/ui_world_map.cpp src/world_map_tiles.cpp src/link_previews.cpp src/ui_link_previews.cpp src/ui_friend_toasts.cpp src/ui_delivery_toasts.cpp src/ui_friends.cpp src/ui_groups.cpp src/ui_dm_history.cpp src/inventory_manager.cpp src/ui_profile_edit.cpp src/ui_texture_upload.cpp src/ui_give_pay.cpp src/ui_compare_items.cpp src/ui_item_properties.cpp src/ui_inventory_keywords.cpp src/ui_inventory_filter.cpp src/ui_worn_attachments.cpp src/ui_chat_selection.cpp src/ui_chat_colors.cpp src/ui_region_restart.cpp src/notecard_text.cpp src/ui_notecard_editor.cpp src/ui_build_contents.cpp src/build_contents.cpp src/build_contents_controller.cpp src/build_ghost.cpp)
+target_sources(prism PRIVATE src/lsl_syntax.cpp src/ui_code_editor.cpp src/ui_script_editor.cpp src/ui_wearable_editor.cpp src/ui_object_contents.cpp src/ui_teleport_history.cpp src/ui_money_history.cpp src/ui_search.cpp src/ui_area_search.cpp src/ui_parcel_info.cpp src/teleport_history.cpp src/ui_world_map.cpp src/world_map_tiles.cpp src/link_previews.cpp src/ui_link_previews.cpp src/ui_friend_toasts.cpp src/ui_delivery_toasts.cpp src/ui_friends.cpp src/ui_groups.cpp src/ui_dm_history.cpp src/inventory_manager.cpp src/ui_profile_edit.cpp src/ui_texture_upload.cpp src/ui_animation_upload.cpp src/ui_give_pay.cpp src/ui_compare_items.cpp src/ui_item_properties.cpp src/ui_inventory_keywords.cpp src/ui_inventory_filter.cpp src/ui_worn_attachments.cpp src/ui_chat_selection.cpp src/ui_chat_colors.cpp src/ui_region_restart.cpp src/notecard_text.cpp src/ui_notecard_editor.cpp src/ui_build_contents.cpp src/build_contents.cpp src/build_contents_controller.cpp src/build_ghost.cpp)
 # Script particles: the simulation (CPU only) and its placing, images and drawing.
 add_library(prism_particles STATIC src/particle_simulation.cpp)
 target_include_directories(prism_particles PUBLIC src)
@@ -632,7 +637,7 @@ add_dependencies(prism prism_hud_shaders)
 target_sources(prism PRIVATE src/renderer_hud.cpp src/world_hud.cpp src/world_edit.cpp)
 target_sources(prism PRIVATE src/hud_controller.cpp)
 target_sources(prism PRIVATE src/ui_object_commerce.cpp)
-target_sources(prism PRIVATE src/translate.cpp src/ui_translate.cpp src/radar.cpp src/ui_radar.cpp src/ui_minimap.cpp src/ui_window_tray.cpp src/ui_now_playing.cpp)
+target_sources(prism PRIVATE src/translate.cpp src/ui_translate.cpp src/radar.cpp src/ui_radar.cpp src/ui_minimap.cpp src/ui_window_tray.cpp src/ui_now_playing.cpp src/ui_people_list.cpp src/ui_group_chat.cpp)
 target_sources(prism PRIVATE src/resource_monitor.cpp src/ui_resource_monitor.cpp src/feature_costs.cpp src/ui_feature_costs.cpp)
 # RLV's hold on the viewer (doc/rlv.md): what each part does is in its header.
 target_sources(prism PRIVATE src/rlv_parts.cpp src/rlv_wardrobe.cpp src/rlv_world.cpp src/rlv_names.cpp src/rlv_view.cpp src/rlv_vision.cpp src/renderer_rlv.cpp src/ui_rlv.cpp src/ui_rlv_chat.cpp src/ui_rlv_names.cpp src/ui_rlv_view.cpp)
@@ -724,10 +729,11 @@ target_compile_definitions(prism PRIVATE UNICODE _UNICODE _WIN32_WINNT=0x0A00 WI
     "PRISM_GLASS_DOWN_PATH=PRISM_RUNTIME_PATH(\"${PRISM_GLASS_DOWN}\")" "PRISM_GLASS_H_PATH=PRISM_RUNTIME_PATH(\"${PRISM_GLASS_H}\")" "PRISM_GLASS_V_PATH=PRISM_RUNTIME_PATH(\"${PRISM_GLASS_V}\")"
     "PRISM_GLASS_VS_PATH=PRISM_RUNTIME_PATH(\"${PRISM_GLASS_VS}\")" "PRISM_GLASS_PS_PATH=PRISM_RUNTIME_PATH(\"${PRISM_GLASS_PS}\")"
     "PRISM_UI_DOCUMENT=PRISM_RUNTIME_PATH(\"${CMAKE_CURRENT_SOURCE_DIR}/ui/app.rml\")"
+    PRISM_ANIMATION_SAMPLE="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/wave.bvh"
     PRISM_SESSION_EVIDENCE="${CMAKE_CURRENT_SOURCE_DIR}/build/session-evidence.jsonl"
     PRISM_PERFORMANCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/build/performance")
 
-add_library(prism_avatar STATIC src/avatar.cpp src/animation_decode.cpp src/animation_capture.cpp src/avatar_definition.cpp src/avatar_skin.cpp src/avatar_mesh.cpp src/avatar_system.cpp src/avatar_animation.cpp src/texture_compositor.cpp)
+add_library(prism_avatar STATIC src/avatar.cpp src/animation_decode.cpp src/animation_file.cpp src/animation_capture.cpp src/avatar_definition.cpp src/avatar_skin.cpp src/avatar_mesh.cpp src/avatar_system.cpp src/avatar_animation.cpp src/texture_compositor.cpp)
 target_sources(prism_avatar PRIVATE src/avatar_pose.cpp src/avatar_physics.cpp src/avatar_hand.cpp src/avatar_face.cpp src/avatar_quality.cpp src/avatar_schedule.cpp)
 target_sources(prism_avatar PRIVATE src/avatar_placement.cpp src/shoe_height.cpp src/shape_editor.cpp src/physics_editor.cpp src/wearable_editor.cpp)
 target_sources(prism_avatar PRIVATE src/avatar_constraints.cpp)

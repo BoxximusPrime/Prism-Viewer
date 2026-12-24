@@ -203,37 +203,170 @@ void ContentsController::open_inventory_notecard(const session::InventoryItem& i
     show_notecard({},*item,owned && (item->owner_mask&session::permission_modify),viewable ? std::string() : "You can't view this notecard: it is no copy, or not yours.");
 }
 
-void ContentsController::drop(const ContentsAction& request) {
-    if(!session_ || !target_)return;
-    auto inventory=session_->inventory();
-    if(!inventory)return;
-    unsigned sent=0;std::string refused;
-    for(const auto& id:request.inventory) {
-        const auto found=inventory->resolve_item(id);
-        const auto item=found ? task_item(*found) : std::nullopt;
-        if(!item){if(refused.empty())refused="That can't go into an object.";continue;}
-        if(auto why=drop_refusal(*item,target_->flags,agent_);!why.empty()){if(refused.empty())refused=std::move(why);continue;}
-        session::TaskRequest add;add.kind=session::TaskRequest::Kind::add_item;add.object=target_->root;add.item=*item;
-        add.item.created=std::int64_t(std::time(nullptr));add.running=request.running;
-        if(session_->task_request(add))++sent;
-        if(sent>=32)break;
+const session::TaskItem* ContentsController::find(const session::Uuid& id) const {
+    if(inventory_)for(const auto& item:inventory_->items)if(item.id==id)return &item;
+    return nullptr;
+}
+
+void ContentsController::send(session::TaskRequest request,std::string leaves) {
+    if(outbox_.size()<4096)outbox_.push_back({std::move(request),std::move(leaves)});
+}
+
+void ContentsController::pump(Clock::time_point now) {
+    if(!session_){outbox_.clear();bulk_.reset();return;}
+    if(outbox_.empty() || now<next_send_)return;
+    for(unsigned i=0;i<4 && !outbox_.empty();++i) {
+        auto& out=outbox_.front();
+        if(!session_->task_request(out.request)) {
+            // The session's queue is full, or it is between regions.
+            if(blocked_since_==Clock::time_point{})blocked_since_=now;
+            if(now-blocked_since_>std::chrono::seconds(10)) {
+                show("Not connected; "+std::to_string(outbox_.size())+(outbox_.size()==1 ? " change was" : " changes were")+" not made.");
+                outbox_.clear();blocked_since_={};bulk_.reset();
+            }
+            break;
+        }
+        blocked_since_={};
+        if(target_ && out.request.object==target_->root && out.request.kind!=session::TaskRequest::Kind::contents)outbox_target_=true;
+        // A no-copy item is in the object now, not in the inventory.
+        if(!out.leaves.empty())if(const auto inventory=session_->inventory())inventory->item_left(out.leaves);
+        outbox_.pop_front();
     }
-    if(sent) {
-        show(sent==1 ? "Added 1 item." : "Added "+std::to_string(sent)+" items.");
-        refresh_at_=Clock::now()+std::chrono::seconds(1);
+    next_send_=now+std::chrono::milliseconds(100);
+    if(outbox_.empty()) {
+        if(std::exchange(outbox_target_,false))refresh_at_=now+std::chrono::seconds(1);
+        if(folder_refresh_)folder_refresh_->first=now+std::chrono::milliseconds(1500);
     }
-    if(!refused.empty())show(sent ? notice_+" "+refused : refused);
+}
+
+bool ContentsController::drop(const Target& target,const std::vector<std::string>& entries,bool running) {
+    if(!session_ || !ui_)return false;
+    const auto inventory=session_->inventory();
+    if(!inventory)return false;
+    const bool shown=target_ && target_->root==target.root;
+    if(!session_->may_change(target.root.id)){if(shown)show(std::string(session::gate_refusal));return false;}
+    const auto plan=plan_drop(*inventory,entries,target.flags,target.attachment,agent_,[this](const session::InventoryItem& item){return ui_->kept_item(item);});
+    if(!plan.ok()){if(shown)show(plan.refused);return false;}
+    for(const auto& entry:plan.items) {
+        session::TaskRequest add;add.kind=session::TaskRequest::Kind::add_item;add.object=target.root;add.item=entry.item;
+        add.item.created=std::int64_t(std::time(nullptr));add.running=running;
+        send(std::move(add),(entry.item.owner_mask&session::permission_copy) ? std::string() : entry.id);
+    }
+    if(shown)show(plan.items.size()==1 ? "Added "+plan.items.front().item.name+"." : "Added "+std::to_string(plan.items.size())+" items.");
+    return true;
+}
+
+// Items dragged to an inventory folder: copied where the agent may copy them, otherwise moved out of the object.
+void ContentsController::take(const ContentsAction& request) {
+    const auto inventory=session_->inventory();const auto folder=session::parse_uuid(request.text);
+    if(!inventory || !folder || !ui_ || !session_->may_change(target_->root.id))return;
+    const auto model=describe_contents({inventory_ ? &*inventory_ : nullptr,state_,target_->flags,agent_,target_->attachment,false});
+    std::vector<session::TaskItem> items;bool moves=false;
+    for(const auto& id:request.items) {
+        const auto* item=find(id);
+        const auto row=std::find_if(model.rows.begin(),model.rows.end(),[&](const ContentsRow& r){return r.item==id;});
+        if(!item || row==model.rows.end())continue;
+        if(!row->can_take){show("You can't take "+row->name+" from this object.");return;}
+        if(!inventory->can_receive(request.text,item->type)){show("That folder can't hold "+row->name+".");return;}
+        moves=moves || !(item_rights(*item,agent_)&session::permission_copy);
+        items.push_back(*item);
+    }
+    if(items.empty())return;
+    const auto go=[this,items,object=target_->root,folder=*folder,name=request.text] {
+        for(const auto& item:items) {
+            session::TaskRequest move;move.kind=session::TaskRequest::Kind::move;move.object=object;move.asset.item=item.id;move.folder=folder;
+            send(std::move(move));
+            if(!(item_rights(item,agent_)&session::permission_copy) && inventory_ && target_ && target_->root==object) {
+                std::erase_if(inventory_->items,[&](const session::TaskItem& held){return held.id==item.id;});dirty_=true;
+            }
+        }
+        folder_refresh_.emplace(Clock::time_point::max(),name);
+    };
+    if(!moves)return go();
+    ui_->confirm_action("Move to inventory",std::string(items.size()==1 ? items.front().name+" can't be copied, so it will be moved out of this object." :
+                                                                     "Items that can't be copied will be moved out of this object.")+
+                        ((target_->flags&world::object_scripted_flag) ? " Its scripts may stop working." : ""),"Move",go);
+}
+
+void ContentsController::remove(const std::vector<session::TaskItem>& items) {
+    if(items.empty() || !ui_)return;
+    const auto what=items.size()==1 ? (items.front().name.empty() ? std::string("this item") : items.front().name) : std::to_string(items.size())+" items";
+    ui_->confirm_action(items.size()==1 ? "Delete item" : "Delete items","Delete "+what+" from this object? "+(items.size()==1 ? "It does" : "They do")+" not go to your Trash.","Delete",
+                        [this,items,object=target_->root] {
+        if(!session_ || !ui_)return;
+        for(const auto& item:items) {
+            // Its open editor has nothing left to save to.
+            if(ui_->script_editor().showing(object.id,item.id))ui_->script_editor().close();
+            if(ui_->notecard_editor().showing(object.id,item.id))ui_->notecard_editor().close();
+            session::TaskRequest remove;remove.kind=session::TaskRequest::Kind::remove;remove.object=object;remove.asset.item=item.id;
+            send(std::move(remove));
+        }
+    });
+}
+
+void ContentsController::rename(const session::TaskItem& item,std::string name) {
+    // As the simulator keeps names: one line, no field separators, 63 bytes at most.
+    std::erase_if(name,[](char c){return static_cast<unsigned char>(c)<32 || c=='|' || c==127;});
+    while(!name.empty() && name.front()==' ')name.erase(name.begin());
+    if(name.size()>63){std::size_t end=63;while(end && (static_cast<unsigned char>(name[end])&0xc0)==0x80)--end;name.resize(end);}
+    while(!name.empty() && name.back()==' ')name.pop_back();
+    dirty_=true; // the row shows its name again either way
+    if(name.empty() || name==item.name)return;
+    session::TaskRequest update;update.kind=session::TaskRequest::Kind::update_item;update.object=target_->root;update.item=item;update.item.name=name;
+    send(std::move(update));
+    for(auto& held:inventory_->items)if(held.id==item.id)held.name=name;
+}
+
+void ContentsController::start_permissions(const ContentsPermissions& set) {
+    if(!prims_ || bulk_ || !set.types)return;
+    Bulk bulk;bulk.set=set;
+    for(auto& [object,flags]:prims_())if((flags&world::object_modify_flag) && session_->may_change(object.id))bulk.todo.push_back(object);
+    if(bulk.todo.empty()){show("You can't modify this object.");return;}
+    bulk_=std::move(bulk);show("Setting permissions...");
+}
+
+void ContentsController::permissions_reply(const session::TaskReply& reply) {
+    if(!bulk_)return;
+    const auto waiting=bulk_->waiting.find(reply.object);
+    if(waiting==bulk_->waiting.end())return;
+    if(!reply.ok || !reply.inventory)++bulk_->failed;
+    else for(const auto& item:reply.inventory->items) {
+        if(item.type<0 || item.type>=64 || !(bulk_->set.types>>item.type&1))continue;
+        auto changed=with_permissions(item,bulk_->set);
+        if(changed==item)continue;
+        session::TaskRequest update;update.kind=session::TaskRequest::Kind::update_item;update.object=waiting->second;update.item=std::move(changed);
+        send(std::move(update));++bulk_->items;
+    }
+    bulk_->waiting.erase(waiting);
+}
+
+std::pair<session::Uuid,std::vector<session::TaskItem>> ContentsController::rezzable(const std::vector<session::Uuid>& ids) const {
+    std::pair<session::Uuid,std::vector<session::TaskItem>> out;
+    if(!target_ || !inventory_)return out;
+    out.first=target_->root.id;
+    for(const auto& id:ids)if(const auto* item=find(id);item && item->type==session::asset_object && (item_rights(*item,agent_)&session::permission_copy) &&
+                                                        (item->base_mask&session::permission_transfer))out.second.push_back(*item);
+    return out;
 }
 
 void ContentsController::action(const ContentsAction& request) {
     if(!target_ || !session_)return;
-    if(request.kind==ContentsAction::Kind::refresh){ask_contents();return;}
-    if(request.kind==ContentsAction::Kind::drop){drop(request);return;}
-    if(request.kind==ContentsAction::Kind::create_script) {
-        if(!(target_->flags&world::object_modify_flag)){show("You can't modify this object.");return;}
-        // The reference viewer's description: the local time and the script's kind.
+    using Kind=ContentsAction::Kind;
+    const bool modify=(target_->flags&world::object_modify_flag)!=0;
+    if(request.kind==Kind::refresh){ask_contents();return;}
+    if(request.kind==Kind::drop){drop(*target_,request.inventory,request.running);return;}
+    if(request.kind==Kind::take){take(request);return;}
+    if(request.kind==Kind::create_script || request.kind==Kind::create_notecard) {
+        const bool script=request.kind==Kind::create_script;
+        if(!modify){show("You can't modify this object.");return;}
+        // The reference viewer's description: the local time and the item's kind.
         const auto now=std::time(nullptr);std::tm local{};localtime_s(&local,&now);
         char stamp[32]{};std::strftime(stamp,sizeof stamp,"%Y-%m-%d %H:%M:%S ",&local);
+        if(!script) {
+            notecard_query_=session_->create_task_notecard(target_->root.id,std::string(stamp)+"note card");
+            if(!notecard_query_)show("Not connected; no notecard was made.");
+            return;
+        }
         session::TaskRequest create;create.kind=session::TaskRequest::Kind::create_script;create.object=target_->root;create.running=true;
         create.item=session::new_script_item(agent_,target_->root.id,std::int64_t(now),std::string(stamp)+"lsl2 script");
         if(!session_->task_request(create)){show("Not connected; no script was made.");return;}
@@ -241,25 +374,23 @@ void ContentsController::action(const ContentsAction& request) {
         refresh_at_=Clock::now()+std::chrono::seconds(1);
         return;
     }
-    if(!inventory_)return;
-    const auto found=std::find_if(inventory_->items.begin(),inventory_->items.end(),[&](const session::TaskItem& item){return item.id==request.item;});
-    if(found==inventory_->items.end())return;
-    const auto model=describe_contents({&*inventory_,state_,target_->flags,agent_});
-    const auto row=std::find_if(model.rows.begin(),model.rows.end(),[&](const ContentsRow& r){return r.item==request.item;});
+    if(request.kind==Kind::permissions){start_permissions(request.permissions);return;}
+    if(!inventory_ || request.items.empty())return;
+    if(request.kind==Kind::remove) {
+        std::vector<session::TaskItem> items;
+        if(modify)for(const auto& id:request.items)if(const auto* item=find(id))items.push_back(*item);
+        remove(items);return;
+    }
+    const auto* found=find(request.items.front());
+    if(!found)return;
+    const auto model=describe_contents({&*inventory_,state_,target_->flags,agent_,target_->attachment,false});
+    const auto row=std::find_if(model.rows.begin(),model.rows.end(),[&](const ContentsRow& r){return r.item==found->id;});
     if(row==model.rows.end())return;
-    if(request.kind==ContentsAction::Kind::open) {
-        if(row->script && row->can_open)open_script(*found);
-        else if(row->notecard && row->can_open)open_notecard(*found);
-        return;
-    }
-    if(request.kind==ContentsAction::Kind::remove && row->can_delete && ui_) {
-        const auto object=target_->root;const auto item=found->id;
-        ui_->confirm_action("Delete item","Delete "+row->name+" from this object? It does not go to your Trash.","Delete",[this,object,item] {
-            if(!session_)return;
-            session::TaskRequest remove;remove.kind=session::TaskRequest::Kind::remove;remove.object=object;remove.asset.item=item;
-            if(session_->task_request(remove) && target_ && target_->root==object)refresh_at_=Clock::now()+std::chrono::milliseconds(600);
-        });
-    }
+    if(request.kind==Kind::rename){if(row->can_rename)rename(*found,request.text);return;}
+    if(request.kind!=Kind::open || !row->can_open || !ui_)return;
+    if(row->script)open_script(*found);
+    else if(row->notecard)open_notecard(*found);
+    else ui_->open_contents_item(*found);
 }
 
 void ContentsController::update(session::Session* session,const std::optional<Target>& target,const session::Uuid& agent,Ui& ui) {
@@ -269,16 +400,37 @@ void ContentsController::update(session::Session* session,const std::optional<Ta
     if(agent!=agent_){agent_=agent;dirty_=true;}
     const bool changed=target.has_value()!=target_.has_value() || (target && target_ && !(target->root==target_->root));
     if(changed) {
-        target_=target;inventory_.reset();refresh_at_.reset();notice_.clear();dirty_=true;
+        target_=target;inventory_.reset();refresh_at_.reset();notice_.clear();notecard_query_=0;outbox_target_=false;dirty_=true;
         state_=target_ ? ContentsModel::State::loading : ContentsModel::State::none;
         ask_contents();
-    } else if(target && target_ && target->flags!=target_->flags){target_->flags=target->flags;dirty_=true;}
+    } else if(target && target_ && (target->flags!=target_->flags || target->attachment!=target_->attachment)){target_=target;dirty_=true;}
+    if(bulk_ && session_) {
+        while(bulk_->waiting.size()<4 && !bulk_->todo.empty() && outbox_.size()<64) {
+            session::TaskRequest ask;ask.kind=session::TaskRequest::Kind::contents;ask.object=bulk_->todo.front();
+            bulk_->waiting.emplace(ask.object.id,ask.object);bulk_->todo.pop_front();send(std::move(ask));
+        }
+    }
+    pump(now);
+    if(bulk_ && bulk_->todo.empty() && bulk_->waiting.empty() && outbox_.empty()) {
+        show(bulk_->failed ? "Some contents could not be read; permissions set on "+std::to_string(bulk_->items)+(bulk_->items==1 ? " item." : " items.") :
+             bulk_->items ? "Permissions set on "+std::to_string(bulk_->items)+(bulk_->items==1 ? " item." : " items.") : std::string("No permissions needed changing."));
+        bulk_.reset();
+    }
+    if(notecard_query_ && session_)if(const auto made=session_->task_item_made();made.done && made.query>=notecard_query_) {
+        notecard_query_=0;show(made.error.empty() ? "New notecard added." : made.error);
+        if(made.error.empty())refresh_at_=now;
+    }
+    if(folder_refresh_ && now>=folder_refresh_->first) {
+        if(session_)if(const auto inventory=session_->inventory())inventory->refresh(folder_refresh_->second);
+        folder_refresh_.reset();
+    }
     if(refresh_at_ && now>=*refresh_at_){refresh_at_.reset();ask_contents();}
     auto& editor=ui.script_editor();
     const auto opened=ui_ ? ui_->object_contents_object() : session::Uuid{};
-    if(session_)for(auto& reply:session_->take_task_replies([&](const session::TaskReply& r){return opened==session::Uuid{} || r.object!=opened;})) {
+    if(session_)for(auto& reply:session_->take_task_replies([&](const session::TaskReply& r){return opened==session::Uuid{} || r.object!=opened || (bulk_ && bulk_->waiting.contains(r.object));})) {
         using Kind=session::TaskReply::Kind;
         if(reply.kind==Kind::contents) {
+            permissions_reply(reply);
             if(!target_ || reply.object!=target_->root.id)continue;
             // A failed refresh keeps the list already shown.
             if(reply.ok && reply.inventory){inventory_=std::move(reply.inventory);state_=ContentsModel::State::ready;}
@@ -331,7 +483,8 @@ void ContentsController::update(session::Session* session,const std::optional<Ta
     }
     if(dirty_) {
         dirty_=false;
-        auto model=describe_contents({inventory_ ? &*inventory_ : nullptr,state_,target_ ? target_->flags : 0u,agent_});
+        auto model=describe_contents({inventory_ ? &*inventory_ : nullptr,state_,target_ ? target_->flags : 0u,agent_,target_ && target_->attachment,
+                                      session_ && session_->can_create_task_notecard()});
         model.notice=notice_;
         ui.set_build_contents(model);
     }

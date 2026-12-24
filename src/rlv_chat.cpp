@@ -42,6 +42,15 @@ bool in_range(const Engine& engine,Behaviour behaviour,const Uuid& person) {
 bool reachable(const Engine& engine,Behaviour general,Behaviour listed,const Uuid& person) {
     return !engine.targeted(listed,person) && engine.allowed(general,person) && in_range(engine,general,person);
 }
+bool group_reachable(const Engine& engine,Behaviour general,Behaviour listed,const Uuid& group,std::string_view name) {
+    if(!engine.present(general) && !engine.present(listed))return true;
+    const auto called=lower(name);constexpr std::string_view all="allgroups";
+    const bool named=!called.empty();
+    if(engine.targeted(listed,group) || engine.targeted(listed,all) || (named && engine.targeted(listed,called)))return false;
+    // An exception for it, or no restriction. The distance forms bar groups, which are nowhere, unless one is for them.
+    const auto let=[&](std::string_view option) {return std::ranges::any_of(engine.of(general),[&](const Entry* e) {return e->role==Role::exception && e->option==option;}) && engine.allowed(general,option);};
+    return reachable(engine,general,listed,group) || let(all) || (named && let(called));
+}
 }
 void register_chat(Engine&) {} // every command here is a restriction the engine knows; none has a query or a forced action
 
@@ -106,6 +115,9 @@ bool hears(const Engine& engine,const session::LocalChat& chat,const Uuid& self)
 bool may_send_im(const Engine& engine,const Uuid& person) {return reachable(engine,B::sendim,B::sendimto,person);}
 bool may_receive_im(const Engine& engine,const Uuid& person) {return reachable(engine,B::recvim,B::recvimfrom,person);}
 bool may_start_im(const Engine& engine,const Uuid& person) {return reachable(engine,B::startim,B::startimto,person);}
+bool may_send_group(const Engine& engine,const Uuid& group,std::string_view name) {return group_reachable(engine,B::sendim,B::sendimto,group,name);}
+bool may_receive_group(const Engine& engine,const Uuid& group,std::string_view name) {return group_reachable(engine,B::recvim,B::recvimfrom,group,name);}
+bool may_start_group(const Engine& engine,const Uuid& group,std::string_view name) {return group_reachable(engine,B::startim,B::startimto,group,name);}
 bool always_received(const session::DirectMessage& message) {return message.offline || message.name.ends_with(" Linden");}
 
 Answer teleport_answer(const Engine& engine,const session::DirectMessage& message) {

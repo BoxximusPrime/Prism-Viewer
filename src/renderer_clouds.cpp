@@ -314,7 +314,14 @@ bool Renderer::prepare_cloud_panorama(const FrameLighting* lighting,const Camera
     // part, which is what is seen from below. The flat layer is Second Life's dome, 600 m overhead (clouds.hlsl, flat_cloud).
     const float reach=frame.mode==CloudMode::volumetric ? std::max(frame.period,1.f)/(std::lerp(frame.base,frame.top,.35f)-eye.y) : 50*frame.scale;
     const auto moved=[&](unsigned i,unsigned axis) {return wrapped_difference(frame.density1[axis],p.pictures[i].density[axis])*reach;};
-    reflection={shiny,water ? 1.f : 0.f,p.whole ? 1.f : float(p.tile)/panorama_tiles,0};
+    // The water shows them as the eye's mirror image sees them, as far under the surface as the camera is over it: farther off
+    // the higher the camera, and so smaller (scene.hlsl, cloudRise). The flat layer keeps over the eye at any height.
+    float rise=1;
+    if(frame.mode==CloudMode::volumetric && lighting->water_height) {
+        const float layer=std::lerp(frame.base,frame.top,.35f),over=std::max(camera.position.y-*lighting->water_height,0.f);
+        rise=std::clamp((layer-eye.y)/std::max(layer-*lighting->water_height+over,1.f),.01f,1.f);
+    }
+    reflection={shiny,water ? rise : 0.f,p.whole ? 1.f : float(p.tile)/panorama_tiles,0};
     drift={moved(p.older,0),moved(p.older,1),moved(p.newer,0),moved(p.newer,1)};
     cloud_panorama_={p.pictures[p.older].texture,p.pictures[p.newer].texture};
     return true;
@@ -373,6 +380,8 @@ void Renderer::march_clouds(nvrhi::ICommandList* commands,nvrhi::IBindingSet* li
     pass(c.eye_light,c.eye_light_framebuffer,1,1,white,white,white,white,white);cloud_eye_light_written_=true;
     if(tile)finish_cloud_panorama(commands);
 }
+
+nvrhi::ITexture* Renderer::volumetric_clouds() const {return clouds_ && clouds_->mode==CloudMode::volumetric ? clouds_->result[clouds_->current].Get() : nullptr;}
 
 void Renderer::composite_clouds(nvrhi::ICommandList* commands,nvrhi::IBindingSet* lighting) {
     auto& c=*clouds_;

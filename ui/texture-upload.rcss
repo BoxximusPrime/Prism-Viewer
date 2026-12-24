@@ -1,10 +1,34 @@
 /* Texture upload window (src/ui_texture_upload.cpp). */
-#texture-upload { left: 36vw; top: 12vh; width: 320dp; height: 520dp; min-width: 300dp; min-height: 480dp; }
+#texture-upload { left: 30vw; top: 5vh; width: 1000dp; height: 1100dp; min-width: 340dp; min-height: 560dp; }
 #texture-upload .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 12dp; }
-.texture-upload-preview { display: flex; align-items: center; justify-content: center; flex-shrink: 0; height: 250dp; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
-#texture-upload-size { flex-shrink: 0; margin: 6dp 0 4dp; text-align: center; color: var(--muted); font-size: 12dp; }
-#texture-upload label { flex-shrink: 0; margin-top: 8dp; margin-bottom: 4dp; }
+.texture-upload-preview { position: relative; flex: 1 1 0; min-height: 200dp; overflow: hidden; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+#texture-upload-stage { position: absolute; left: 0; top: 0; drag: drag; pointer-events: auto; }
+#texture-upload-image { display: block; width: 100%; height: 100%; pointer-events: none; }
+.texture-upload-shade { position: absolute; background-color: #000000a8; pointer-events: none; }
+#texture-upload-crop { position: absolute; box-sizing: border-box; border: 1dp #ffffff; drag: drag; cursor: move; pointer-events: auto; }
+#texture-upload-stage.sculpt #texture-upload-crop, #texture-upload-stage.sculpt .texture-upload-shade { display: none; }
+.texture-upload-handle { position: absolute; width: 16dp; height: 16dp; drag: drag; cursor: cross; pointer-events: auto; }
+.texture-upload-handle span { display: block; width: 8dp; height: 8dp; margin: 4dp; background-color: #ffffff; pointer-events: none; }
+.texture-upload-tools { display: flex; align-items: center; flex-shrink: 0; height: 30dp; margin: 8dp 0 4dp; }
+.texture-upload-tools select { width: 66dp; height: 30dp; flex-shrink: 0; margin-right: 6dp; }
+.texture-upload-tools button { flex-shrink: 0; height: 30dp; }
+#texture-upload button#texture-upload-reset { padding: 0 9dp; line-height: 28dp; }
+#texture-upload button.texture-upload-tool { width: 30dp; padding: 0; margin-right: 3dp; }
+.texture-upload-tool img { display: block; width: 18dp; height: 18dp; margin: 5dp auto; image-color: #ffffffc0; pointer-events: none; }
+.texture-upload-tool:hover img { image-color: #ffffff; }
+#texture-upload-size { flex: 1 1 0; min-width: 0; text-align: right; white-space: nowrap; color: var(--muted); font-size: 12dp; }
+#texture-upload .window-content > label { flex-shrink: 0; margin-top: 6dp; margin-bottom: 4dp; }
 #texture-upload input[type=text] { flex-shrink: 0; width: 100%; box-sizing: border-box; }
-#texture-upload-status { flex: 1 1 auto; min-height: 18dp; margin-top: 8dp; font-size: 12dp; color: var(--muted); }
+.texture-upload-row { display: flex; align-items: center; flex-shrink: 0; height: 30dp; margin-top: 8dp; }
+.texture-upload-row > label { width: 70dp; flex-shrink: 0; }
+.texture-upload-row > select { flex: 1 1 0; min-width: 0; height: 30dp; }
+.texture-upload-check { display: flex; align-items: center; flex-shrink: 0; margin-right: 18dp; }
+.texture-upload-check.gone, .texture-upload-row.gone { display: none; }
+.texture-upload-check input { flex-shrink: 0; margin-right: 6dp; }
+#texture-upload-status { flex-shrink: 0; min-height: 18dp; margin: 6dp 0; font-size: 12dp; color: var(--muted); }
 .texture-upload-buttons { display: flex; flex-direction: row; justify-content: flex-end; flex-shrink: 0; }
 .texture-upload-buttons button { margin-left: 8dp; }
+/* Smaller screens: the window opens inside them. */
+@media (max-height: 1160dp) { #texture-upload { top: 2vh; height: 96vh; } }
+@media (max-width: 1440dp) { #texture-upload { left: 10vw; } }
+@media (max-width: 1120dp) { #texture-upload { left: 2vw; width: 96vw; } }

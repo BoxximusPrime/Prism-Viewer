@@ -211,7 +211,7 @@ cbuffer Lighting : register(b0,space1)
     // (hair_through) less 1, so that older code gives it at 1. Zero (off) from older code.
     float4 hairStyle,hairRim;
     // The clouds in reflections (reflect_clouds; Renderer::prepare_cloud_panorama): x how much of them shiny surfaces show,
-    // y the water, z how far the older picture of them has faded into the newer. cloudDrift: how far the clouds have moved
+    // y the water (0 none, otherwise cloudRise below), z how far the older picture of them has faded into the newer. cloudDrift: how far the clouds have moved
     // since each was drawn (xy the older's, zw the newer's), over their height. Zero (none) from older code, and while
     // there are none to show.
     float4 cloudReflection,cloudDrift;
@@ -376,7 +376,9 @@ bool screen_place(float3 relative,out float2 uv)
 // the rest is left to the probes and the sky.
 float4 screen_reflection(float2 uv,float roughness)
 {
-    float4 found=screenReflection.SampleLevel(projectorSampler,uv,roughness*screenReflect.z);
+    // They are kept without temporal antialiasing's shift of that frame (screen_space.hlsl, STEADY): w holds it, as two halves.
+    uint shift=asuint(screenReflect.w);
+    float4 found=screenReflection.SampleLevel(projectorSampler,uv-f16tof32(uint2(shift&0xffff,shift>>16)),roughness*screenReflect.z);
     float fade=saturate((screenReflect.y-roughness)/(.3*screenReflect.y));
     return float4(found.rgb/max(found.a,1e-3),saturate(found.a)*fade*screenReflect.x);
 }
@@ -632,6 +634,15 @@ bool fog_sample(float3 relative,float distance,out float2 volume,out float3 mist
 // The share of the shadowed haze's once-scattered light that the fog's shadows take away: the Shadowing
 // setting's share of the sun's, and all of the moon's, whose halo, half kept, showed on a wall in front of it.
 float fog_shadowing() {return atmosphereSunlit.w!=0 ? fogFlags.y : 1;}
+// How much of a surface's own light the last haze worked out let through to the eye: the air's, or the water's and
+// what the water above took from the light on its way down (surface_haze). Skin diffusion moves light by this much.
+// Blended faces leave no light to spread, and working it out for them made the transparent pass 8% slower.
+static float3 hazeThrough=1;
+#ifdef PRISM_OIT
+#define HAZE_THROUGH(value)
+#else
+#define HAZE_THROUGH(value) hazeThrough=value
+#endif
 // Section 16.2: the haze between the eye and a surface `relative` to the eye
 // (atmosphericsFuncs.glsl and atmosphericsF.glsl). The light is the one surfaces get. With volumetric
 // fog on, the share of the haze's sunlight that falls in shadow is taken away, and the extra mist, if
@@ -652,6 +663,7 @@ float3 second_life_haze(float3 color,float3 relative,float distance,float3 dir)
     }
     float3 additive=min((sun+ambient)*haze,10);
     // Second Life dims by the red channel's transmittance only.
+    HAZE_THROUGH((1-haze.r)*volume.y);
     return (color*(1-haze.r)+from_srgb(additive*2)*atmosphereFlags.z)*volume.y+mist;
 }
 // The haze's light from the sky read toward `table` (the glow toward `dir`), at the share of that sky's whole
@@ -735,6 +747,7 @@ float3 physical_haze(float3 color,float3 relative,float distance,float3 dir)
     float3 haze;
     [branch] if((uint(atmosphereGlow.w)&1u)!=0)haze=physical_haze_light_untabled(dir,distance,through,shadowed);
     else haze=physical_haze_light(dir,distance,through,shadowed);
+    HAZE_THROUGH(through*volume.y);
     return (color*through+haze)*volume.y+mist;
 }
 float3 atmosphere_haze(float3 color,float3 relative)
@@ -746,7 +759,10 @@ float3 atmosphere_haze(float3 color,float3 relative)
     [branch] if(atmosphereGlow.z!=0) {
         // Where the physical sky falls back to Second Life's (physical_sky.hlsl, summary), so does its haze.
         float fallback=physicalSummary[0].y;float3 hazed=physical_haze(color,relative,distance,dir);
-        [branch] if(fallback>0)hazed=lerp(hazed,second_life_haze(color,relative,distance,dir),fallback);
+        [branch] if(fallback>0) {
+            float3 through=hazeThrough;hazed=lerp(hazed,second_life_haze(color,relative,distance,dir),fallback);
+            HAZE_THROUGH(lerp(through,hazeThrough,fallback));
+        }
         return hazed;
     }
     return second_life_haze(color,relative,distance,dir);
@@ -805,6 +821,10 @@ float3 filtered_sky(float3 reflection,float roughness)
 // The clouds over `reflected`, what is reflected from `direction`: `share` is how much of it is the open sky, times the
 // setting. The panorama ends at the horizon, where the clouds have become the sky; a rough surface's cone reaches past
 // it, so there they fade over as much of it.
+// `cloudRise` is for the water: its mirror image of the eye lies as far under the surface as the eye is over it, so what it
+// mirrors is that much farther off, and smaller, than from the eye, where the panorama is drawn. It is the layer's height
+// over the panorama's eye by that over the mirrored one: a look up meets the layer where one so much flatter does from there.
+static float cloudRise=1;
 float3 reflect_clouds(float3 reflected,float3 direction,float roughness,float share)
 {
     float cone=roughness*roughness,edge=max(cone,.004);
@@ -812,7 +832,7 @@ float3 reflect_clouds(float3 reflected,float3 direction,float roughness,float sh
     [branch] if(share<=0)return reflected;
     // Mips as wide as the cone; the last is eight texels a side (cloud_panorama.hlsl). What is there now was, when a
     // picture was drawn, as far away on the clouds' layer as they have moved since.
-    direction.y=max(direction.y,0);float lod=log2(max(cone*panoramaSize,1));
+    direction.y=max(direction.y,0)*cloudRise;float lod=log2(max(cone*panoramaSize*sqrt(cloudRise),1));
     float4 clouds=lerp(cloudPanorama.SampleLevel(projectorSampler,panorama_place(direction+float3(cloudDrift.x,0,cloudDrift.y)*direction.y),lod),
                        cloudPanoramaNext.SampleLevel(projectorSampler,panorama_place(direction+float3(cloudDrift.z,0,cloudDrift.w)*direction.y),lod),cloudReflection.z);
     return reflected*(1-share*(1-clouds.a))+clouds.rgb*share;
@@ -1127,6 +1147,7 @@ float3 water_fog(float3 color,float3 eye,float3 relative)
     float depth=max(0,waterLight.x-eye.y-.5*ray.y*gathered)*under;
     // Toward the draw distance what lies there fades into the water whole, so that where the scene ends shows no edge.
     if(waterCaustic.z>0)through*=1-smoothstep(.6*waterCaustic.z,waterCaustic.z,distance);
+    HAZE_THROUGH(through);
 #ifndef PRISM_PICTURE
     [branch] if(fogFlags.x==2) {
         float4 clip=mul(float4(relative,1),fogClip);
@@ -1145,8 +1166,10 @@ float3 water_fog(float3 color,float3 eye,float3 relative)
 float3 surface_haze(float3 color,float3 relative,float3 eye)
 {
     [branch] if(waterLight.w!=0 && relative.y+eye.y<waterLight.x) {
-        color*=water_absorption((waterLight.x-relative.y-eye.y)*waterDescent*(eye.y<waterLight.x ? water_under() : 1));
-        return eye.y<waterLight.x ? water_fog(color,eye,relative) : color;
+        float3 down=water_absorption((waterLight.x-relative.y-eye.y)*waterDescent*(eye.y<waterLight.x ? water_under() : 1));
+        color*=down;HAZE_THROUGH(1);
+        color=eye.y<waterLight.x ? water_fog(color,eye,relative) : color;
+        HAZE_THROUGH(hazeThrough*down);return color;
     }
     return atmosphere_haze(color,relative);
 }
@@ -2159,7 +2182,11 @@ float4 shade(VertexOut input,bool front,float skyVisibility,bool softShadows,out
         }
         // Face glow is not added here: the main view passes it on as an amount (surface_glow below).
         // Classic skies brighten the result 1.1 times (softenLightF.glsl); then the haze toward the eye.
-        return float4(safe_hdr(surface_haze(color*tint.rgb*(classic_sky() ? 1.1 : 1),relative,cameraPosition.xyz)),saturate(alpha*tint.a));
+        color=surface_haze(color*tint.rgb*(classic_sky() ? 1.1 : 1),relative,cameraPosition.xyz);
+        // The light skin diffusion spreads is dimmed as the colour was. Left whole, it took more red from lit skin under
+        // the water than the water had left there: the skin turned blue where light fell on it.
+        skin.irradiance*=hazeThrough;
+        return float4(safe_hdr(color),saturate(alpha*tint.a));
     }
     if (pbr) {
         float a=roughness*roughness,a2=a*a;
@@ -2448,8 +2475,12 @@ void ps_oit_depth(VertexOut input,bool front : SV_IsFrontFace) {
 // Build > Show Transparent: every blended face shows red, as bright as it is lit so it reads in any light,
 // fainter where it faces the eye and brighter toward its silhouette. Where nothing would be drawn at all
 // (a fully transparent face, or texels with no alpha) slow diagonal stripes drift across it as well.
+// A reflection probe's volume is blue and fainter, as it fills a room and is seen from inside too.
 float4 show_transparent(VertexOut input,float4 color) {
     if(debugView.x==0)return color;
+#ifdef PRISM_INDIRECT
+    MaterialValues material=load_material(input.draw_record);
+#endif
     const float3 n=safe_normalize(input.normal,float3(0,0,1)),v=safe_normalize(-input.world,n);
     const float rim=pow(1-saturate(abs(dot(n,v))),2.5);
     const float level=max(max(max(color.r,color.g),color.b),.6);
@@ -2457,6 +2488,7 @@ float4 show_transparent(VertexOut input,float4 color) {
     // 14 pixel period, a third of it lit, moving about 5 pixels a second.
     const float phase=frac((input.position.x+input.position.y)/14-debugView.y*.35);
     const float stripe=1-smoothstep(0,.08,abs(phase-.5)-.15);
+    if((materialFlags.w & 32768u)!=0) return float4(level*(1+.7*rim+.3*stripe)*float3(0,.55,1),.1+.5*rim+.1*stripe);
     return float4(float3(level*(1+.7*rim+.15*stripe),0,0),.25+.4*rim+.07*stripe);
 }
 // Depth is tested before shading, and fragments the material rejects write nothing after discard.

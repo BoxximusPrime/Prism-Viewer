@@ -184,11 +184,12 @@ void Voice::run_connections(Clock::time_point now, const World& world) {
         case prism_voice_candidates_done: link.gathered=true; break;
         case prism_voice_connected: link.connected=true; break;
         case prism_voice_data_open:
-            link.data_open=true;link.joined=false;link.muted.clear();force_position_=true;backoff_.erase(link.region);retry_.erase(link.region);
+            link.data_open=true;link.joined=false;link.muted.clear();link.gains.clear();force_position_=true;backoff_.erase(link.region);retry_.erase(link.region);
             break;
         case prism_voice_data:
             for (const auto& update:read_server_message(event.text)) {
                 if (update.agent==world.agent || std::find(world.blocked.begin(),world.blocked.end(),update.agent)!=world.blocked.end()) continue;
+                if (update.joined || update.left) link.gains.erase(update.agent);
                 auto speaker=speakers_.find(update.agent);
                 // Everyone is reported by every region's server near them; they are added by the one they talk through.
                 if (update.joined && update.primary && speaker==speakers_.end()) speaker=speakers_.emplace(update.agent,Speaker{link.region}).first;
@@ -255,6 +256,17 @@ void Voice::run_connections(Clock::time_point now, const World& world) {
             if (!changes.empty()) {
                 prism_voice_send(engine_,link.connection,mute_message(changes).c_str());
                 for (const auto& [agent,mute]:changes) if (mute) link.muted.insert(agent); else link.muted.erase(agent);
+            }
+            // Louder or quieter, for those here now: told again each time they join.
+            std::vector<std::pair<AgentId,float>> gains;
+            for (const auto& [agent,speaker]:speakers_) {
+                const auto wanted=world.gains.find(agent);const auto told=link.gains.find(agent);
+                const float gain=wanted==world.gains.end() ? 1.f : wanted->second;
+                if (gain!=(told==link.gains.end() ? 1.f : told->second)) gains.emplace_back(agent,gain);
+            }
+            if (!gains.empty()) {
+                prism_voice_send(engine_,link.connection,gain_message(gains).c_str());
+                for (const auto& [agent,gain]:gains) link.gains[agent]=gain;
             }
         }
         // Only your region's server hears you: the others would send you to everyone twice.

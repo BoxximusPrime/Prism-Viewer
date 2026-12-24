@@ -171,14 +171,14 @@ bool Session::start(LoginInput input)
         typing_in_.clear(); typing_out_.clear();hover_.reset();hover_capable_=false;hover_revision_=0;hover_changed_={};hover_error_.clear();hover_save_error_.clear();hover_saved_.reset();
         friend_presence_out_.clear();friend_rights_out_.clear();unfriend_out_.clear();avatar_search_out_.reset();avatar_search_={};reset_directory();
         {const auto revision=blocks_.revision+1;blocks_={};blocks_.revision=revision;} block_out_.assign(1,BlockEdit{}); block_early_.clear(); block_requests_=1;
-        parcel_music_.reset(); parcel_requests_out_.clear(); parcel_actions_out_.clear(); parcel_highlight_wanted_=false; parcel_highlight_.objects.clear(); ++parcel_highlight_.revision; selection_.reset(); selection_wanted_=false; parcel_overlays_.clear(); ban_lines_.reset(); {const auto revision=about_land_.revision+1;about_land_={};about_land_.revision=revision;} about_land_parcel_=0;
+        parcel_music_.reset(); parcel_requests_out_.clear(); hovered_parcel_.reset(); parcel_actions_out_.clear(); parcel_highlight_wanted_=false; parcel_highlight_.objects.clear(); ++parcel_highlight_.revision; selection_.reset(); selection_wanted_=false; parcel_overlays_.clear(); ban_lines_.reset(); {const auto revision=about_land_.revision+1;about_land_={};about_land_.revision=revision;} about_land_parcel_=0;
         groups_.clear(); agent_data_={}; group_names_.clear(); group_names_asked_.clear(); group_names_out_.clear();
-        chat_ready_=false; hold_detached_=false; detached_in_.clear(); chat_out_.clear(); dm_out_.clear(); dm_in_.clear(); notifications_in_.clear(); notifications_out_.clear(); notification_http_out_.clear(); notification_accept_cap_=false; notification_decline_cap_=false; friendship_accept_cap_=false; friendship_decline_cap_=false;experience_cap_=false; notification_results_.clear(); region_flags_.clear(); voice_regions_.clear(); ++voice_revision_; profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); profiles_in_.clear(); friends_={}; landmark_out_.reset(); landmark_result_.reset(); landmark_busy_=false; landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); landmark_info_in_.clear(); session_name_=input.first+" "+input.last; animations_out_.clear(); animations_start_out_.clear(); stop_all_out_=false; controls_taken_={}; controls_passed_={}; control_release_out_=false; follow_cams_in_.clear(); follow_cams_in_.push_back(FollowCamChange{.clear=true}); sit_responses_in_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; session_agent_={}; chat_in_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); inventory_.reset(); avatar_names_.reset(); teleporting_=false; teleport_out_.reset();
-        wipe(answer_token_); camera_.reset(); input_.reset(); money_balance_.reset(); last_packet_ticks_=0; appearance_service_flags_=0; mesh_endpoint_.reset(); texture_endpoint_.reset(); legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); appearance_endpoint_.reset();
+        chat_ready_=false; hold_detached_=false; detached_in_.clear(); chat_out_.clear(); dm_out_.clear(); dm_in_.clear(); notifications_in_.clear(); notifications_out_.clear(); notification_http_out_.clear(); notification_accept_cap_=false; notification_decline_cap_=false; friendship_accept_cap_=false; friendship_decline_cap_=false;experience_cap_=false; notification_results_.clear(); region_flags_.clear(); voice_regions_.clear(); ++voice_revision_; profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); clear_group_chat(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); profiles_in_.clear(); friends_={}; landmark_out_.reset(); landmark_result_.reset(); landmark_busy_=false; landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); landmark_info_in_.clear(); session_name_=input.first+" "+input.last; animations_out_.clear(); animations_start_out_.clear(); stop_all_out_=false; controls_taken_={}; controls_passed_={}; control_release_out_=false; follow_cams_in_.clear(); follow_cams_in_.push_back(FollowCamChange{.clear=true}); sit_responses_in_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; session_agent_={}; chat_in_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); inventory_.reset(); avatar_names_.reset(); teleporting_=false; teleport_out_.reset();
+        wipe(answer_token_); camera_.reset(); input_.reset(); money_balance_.reset(); money_transactions_.clear(); last_packet_ticks_=0; appearance_service_flags_=0; mesh_endpoint_.reset(); texture_endpoint_.reset(); legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); appearance_endpoint_.reset();
         asset_stop_=std::stop_source{}; mesh_capability_flags_ = 0; legacy_material_capability_flags_=0; logout_ = false;
         tasks_out_.clear(); tasks_in_.clear(); update_script_endpoint_.reset(); update_agent_script_endpoint_.reset(); update_notecard_task_endpoint_.reset(); update_notecard_agent_endpoint_.reset();
         update_settings_task_endpoint_.reset(); update_settings_agent_endpoint_.reset(); region_rights_.reset(); environment_results_.clear();
-        modify_material_endpoint_.reset(); object_media_endpoint_.reset(); parcel_properties_endpoint_.reset(); experience_info_endpoint_.reset(); find_experience_endpoint_.reset(); environment_endpoints_.reset(); remote_parcel_endpoint_.reset(); land_resources_endpoint_.reset(); simulator_features_endpoint_.reset(); script_definitions_endpoint_.reset();
+        modify_material_endpoint_.reset(); object_media_endpoint_.reset(); parcel_properties_endpoint_.reset(); experience_info_endpoint_.reset(); find_experience_endpoint_.reset(); environment_endpoints_.reset(); remote_parcel_endpoint_.reset(); land_resources_endpoint_.reset(); object_cost_endpoint_.reset(); create_task_item_endpoint_.reset(); simulator_features_endpoint_.reset(); script_definitions_endpoint_.reset();
         wearable_save_out_.reset(); wearable_save_result_.reset(); wearable_save_busy_=false; asset_upload_out_.reset(); asset_upload_in_.reset();
         wearable_create_out_.reset(); wearable_create_pending_=0; wearable_created_.reset();
         wearable_new_out_.reset(); wearable_new_result_.reset(); wearable_new_busy_=false;
@@ -204,7 +204,7 @@ void Session::answer(bool accept, std::string token)
     if (!awaiting_ || answered_ || token.size() > 128) { wipe(token); return; }
     accepted_ = accept; wipe(answer_token_); answer_token_ = std::move(token); answered_ = true; changed_.notify_all();
 }
-void Session::logout() { save_hover_height(); logout_ = true; std::lock_guard lock(mutex_); reset_directory(); landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); typing_in_.clear(); typing_out_.clear(); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); changed_.notify_all(); }
+void Session::logout() { save_hover_height(); logout_ = true; std::lock_guard lock(mutex_); reset_directory(); landmark_info_out_.clear(); place_names_out_.clear(); place_pending_.clear(); place_handles_.clear(); parcel_info_out_.clear(); parcel_lookups_.clear(); typing_in_.clear(); typing_out_.clear(); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); clear_group_chat(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); changed_.notify_all(); }
 std::string Session::ask_teleport(const TeleportDestination& destination,TeleportLimits& limits)
 {
     return gate_ && !gate_->teleport(destination,limits) ? std::string(gate_refusal) : std::string{};
@@ -538,11 +538,36 @@ bool Session::select_parcel(const Vec3& point)
 {
     std::lock_guard lock(mutex_);
     if (!chat_ready_ || logout_ || teleporting_ || !std::isfinite(point[0]) || !std::isfinite(point[1])) return false;
-    selection_.reset(); selection_wanted_=true;
-    std::erase_if(parcel_requests_out_,[](const ParcelRequest& r){return r.kind==ParcelRequest::Kind::select;});
+    selection_.reset(); selection_wanted_=true; selection_area_.reset();
+    std::erase_if(parcel_requests_out_,[](const ParcelRequest& r){return r.kind==ParcelRequest::Kind::select || r.kind==ParcelRequest::Kind::select_area;});
     ParcelRequest request; request.kind=ParcelRequest::Kind::select; request.point=point;
     parcel_requests_out_.push_back(request);
     return true;
+}
+bool Session::select_land(const LandArea& area,bool snap)
+{
+    std::lock_guard lock(mutex_);
+    if (!chat_ready_ || logout_ || teleporting_ || !(area.east>area.west) || !(area.north>area.south)) return false;
+    selection_.reset(); selection_wanted_=true; selection_area_.reset(); if (!snap) selection_area_=area;
+    std::erase_if(parcel_requests_out_,[](const ParcelRequest& r){return r.kind==ParcelRequest::Kind::select || r.kind==ParcelRequest::Kind::select_area;});
+    ParcelRequest request; request.kind=ParcelRequest::Kind::select_area; request.area=area; request.snap=snap;
+    parcel_requests_out_.push_back(request);
+    return true;
+}
+bool Session::request_hovered_parcel(const Vec3& point)
+{
+    std::lock_guard lock(mutex_);
+    hovered_parcel_.reset();
+    if (!chat_ready_ || logout_ || teleporting_ || !std::isfinite(point[0]) || !std::isfinite(point[1])) return false;
+    std::erase_if(parcel_requests_out_,[](const ParcelRequest& r){return r.kind==ParcelRequest::Kind::hover;});
+    ParcelRequest request; request.kind=ParcelRequest::Kind::hover; request.point=point;
+    parcel_requests_out_.push_back(request);
+    return true;
+}
+std::shared_ptr<const ParcelDetails> Session::hovered_parcel()
+{
+    std::lock_guard lock(mutex_);
+    return hovered_parcel_;
 }
 void Session::deselect_parcel()
 {
@@ -586,7 +611,7 @@ bool Session::request_about_land(bool selected)
     const auto local=parcel->local_id;
     const auto revision=about_land_.revision+1;
     about_land_=AboutLand{}; about_land_.revision=revision; about_land_parcel_=local; about_land_selected_=selected;
-    std::erase_if(parcel_requests_out_,[](const ParcelRequest& r){return r.kind!=ParcelRequest::Kind::select && r.kind!=ParcelRequest::Kind::go_here;});
+    std::erase_if(parcel_requests_out_,[](const ParcelRequest& r){return r.kind!=ParcelRequest::Kind::select && r.kind!=ParcelRequest::Kind::select_area && r.kind!=ParcelRequest::Kind::hover && r.kind!=ParcelRequest::Kind::go_here;});
     using Kind=ParcelRequest::Kind;
     parcel_requests_out_.push_back({Kind::dwell,local});
     parcel_requests_out_.push_back({Kind::covenant,local});
@@ -969,6 +994,78 @@ std::uint64_t Session::request_script_info(const Uuid& region,const Vec3& point)
     })) return 0;
     return query;
 }
+std::uint64_t Session::request_land_impact(std::vector<Uuid> roots)
+{
+    std::uint64_t query=0;
+    {
+        std::lock_guard lock(mutex_);
+        if (!chat_ready_ || logout_ || teleporting_ || !object_cost_endpoint_ || roots.empty()) return 0;
+        query=++land_impact_queries_;
+    }
+    if (!object_job([this,query,roots=std::move(roots)](std::stop_token stop) {
+        std::shared_ptr<const HttpsUrl> endpoint;
+        {std::lock_guard lock(mutex_);if (query!=land_impact_queries_) return;endpoint=object_cost_endpoint_;} // a newer one asks instead
+        std::optional<double> total;
+        if (endpoint) {
+            std::string body="<llsd><map><key>object_ids</key><array>";
+            for (const auto& id:roots) body+="<uuid>"+inventory_uuid(id)+"</uuid>";
+            body+="</array></map></llsd>";
+            const auto reply=https_post(*endpoint,text_bytes(body),HttpContent::llsd,stop,std::chrono::seconds(20));
+            if (stop.stop_requested()) return;
+            const auto parsed=reply.error==HttpError::none?parse_llsd(std::string_view(reinterpret_cast<const char*>(reply.body.data()),reply.body.size())):std::nullopt;
+            const auto cost=[&](const Uuid& id)->std::optional<double> {
+                const auto* map=parsed?std::get_if<Value::Object>(&parsed->data):nullptr;if (!map) return {};
+                const auto entry=map->find(inventory_uuid(id));if (entry==map->end()) return {};
+                const auto* costs=std::get_if<Value::Object>(&entry->second.data);if (!costs) return {};
+                const auto found=costs->find("linked_set_resource_cost");if (found==costs->end()) return {};
+                if (const auto* d=std::get_if<double>(&found->second.data)) return std::isfinite(*d)?std::optional(*d):std::nullopt;
+                if (const auto* i=std::get_if<std::int64_t>(&found->second.data)) return double(*i);
+                return {};
+            };
+            double sum=0;bool every=true;
+            for (const auto& id:roots) {if (const auto c=cost(id)) sum+=*c;else {every=false;break;}}
+            if (every) total=sum;
+        }
+        std::lock_guard lock(mutex_);
+        if (query>land_impact_.query) land_impact_={query,true,total};
+    })) return 0;
+    return query;
+}
+Session::LandImpact Session::land_impact()
+{
+    std::lock_guard lock(mutex_);
+    return land_impact_;
+}
+bool Session::can_create_task_notecard()
+{
+    std::lock_guard lock(mutex_);
+    return chat_ready_ && !logout_ && !teleporting_ && create_task_item_endpoint_;
+}
+std::uint64_t Session::create_task_notecard(const Uuid& object,std::string description)
+{
+    if (!may_change(object)) return 0;
+    std::uint64_t query=0;
+    std::shared_ptr<const HttpsUrl> endpoint;
+    {
+        std::lock_guard lock(mutex_);
+        if (!chat_ready_ || logout_ || teleporting_ || !create_task_item_endpoint_) return 0;
+        query=++task_item_queries_;endpoint=create_task_item_endpoint_;
+    }
+    if (!object_job([this,query,endpoint,body=create_task_notecard_body(object,"New Notecard",description)](std::stop_token stop) {
+        const auto reply=https_post(*endpoint,text_bytes(body),HttpContent::llsd,stop,std::chrono::seconds(20));
+        if (stop.stop_requested()) return;
+        auto error=reply.error==HttpError::none ? read_task_item_created(std::string_view(reinterpret_cast<const char*>(reply.body.data()),reply.body.size())) :
+                                                  std::string("The simulator did not make the notecard.");
+        std::lock_guard lock(mutex_);
+        if (query>task_item_made_.query) task_item_made_={query,true,std::move(error)};
+    })) return 0;
+    return query;
+}
+Session::TaskItemMade Session::task_item_made()
+{
+    std::lock_guard lock(mutex_);
+    return task_item_made_;
+}
 Session::ScriptInfo Session::script_info()
 {
     std::lock_guard lock(mutex_);
@@ -1024,8 +1121,74 @@ bool Session::respond_notification(NotificationResponse response) {
     notifications_out_.push_back(std::move(response)); return true;
 }
 std::deque<std::pair<std::uint64_t,bool>> Session::poll_notification_responses() { std::lock_guard lock(mutex_); std::deque<std::pair<std::uint64_t,bool>> result; result.swap(notification_results_); return result; }
+std::deque<MoneyTransaction> Session::poll_money_transactions() { std::lock_guard lock(mutex_); std::deque<MoneyTransaction> result; result.swap(money_transactions_); return result; }
 std::deque<Notification> Session::poll_notifications() { std::lock_guard lock(mutex_); std::deque<Notification> result; result.swap(notifications_in_); return result; }
 std::deque<DirectMessage> Session::poll_direct_messages() { std::lock_guard lock(mutex_); std::deque<DirectMessage> result; result.swap(dm_in_); return result; }
+std::deque<GroupChatEvent> Session::poll_group_chat() { std::lock_guard lock(mutex_); std::deque<GroupChatEvent> result; result.swap(group_chat_in_); return result; }
+bool Session::group_chat_muted(const GroupChatEvent& event)
+{
+    if (!muted_groups_.contains(event.session)) return false;
+    // An invitation, or the reply to one accepted before the group was muted.
+    if ((event.invited || event.whole) && group_chat_out_.size()<64) group_chat_out_.push_back({GroupChatCommand::Kind::leave,event.session,event.session});
+    return true;
+}
+void Session::set_muted_groups(std::set<Uuid> groups)
+{
+    std::lock_guard lock(mutex_); muted_groups_=std::move(groups);
+    std::erase_if(group_chat_http_,[&](const GroupChatRequest& request){return muted_groups_.contains(request.session);});
+    std::erase_if(group_chat_in_,[&](const GroupChatEvent& event){return group_chat_muted(event);});
+}
+bool Session::start_group_chat(const Uuid& group)
+{
+    std::lock_guard lock(mutex_); if (!chat_ready_ || logout_ || group==Uuid{} || group_chat_out_.size()>=32) return false;
+    group_chat_out_.push_back({GroupChatCommand::Kind::start_group,group,group}); changed_.notify_all(); return true;
+}
+std::optional<Uuid> Session::start_conference(std::vector<Uuid> people)
+{
+    std::lock_guard lock(mutex_);
+    std::erase_if(people,[&](const Uuid& person){return person==Uuid{} || person==session_agent_;});
+    if (!chat_ready_ || logout_ || people.empty() || people.size()>40 || group_chat_http_.size()>=32 || group_chat_out_.size()>=32) return {};
+    Uuid id{}; std::random_device random; for (auto& byte:id) byte=std::uint8_t(random());
+    // Regions without the capability take it as an instant message, as the reference viewer does.
+    if (group_chat_endpoint_) group_chat_http_.push_back({GroupChatRequest::Kind::start_conference,id,std::move(people)});
+    else {const auto first=people.front(); group_chat_out_.push_back({GroupChatCommand::Kind::start_conference,id,first,{},std::move(people)});}
+    changed_.notify_all(); return id;
+}
+bool Session::say_group_chat(const Uuid& session,const Uuid& to,std::string message)
+{
+    std::lock_guard lock(mutex_);
+    if (!chat_ready_ || logout_ || session==Uuid{} || message.empty() || message.size()>1023 || message.find('\0')!=std::string::npos || group_chat_out_.size()>=32) return false;
+    group_chat_out_.push_back({GroupChatCommand::Kind::say,session,to,std::move(message)}); return true;
+}
+bool Session::leave_group_chat(const Uuid& session,const Uuid& to)
+{
+    std::lock_guard lock(mutex_); if (!chat_ready_ || logout_ || session==Uuid{} || group_chat_out_.size()>=64) return false;
+    std::erase_if(group_chat_in_,[&](const GroupChatEvent& event){return event.session==session;});
+    group_chat_out_.push_back({GroupChatCommand::Kind::leave,session,to}); return true;
+}
+bool Session::request_group_chat(GroupChatRequest request)
+{
+    std::lock_guard lock(mutex_); if (!chat_ready_ || logout_ || request.session==Uuid{} || !group_chat_endpoint_ || group_chat_http_.size()>=32) return false;
+    group_chat_http_.push_back(std::move(request)); changed_.notify_all(); return true;
+}
+void Session::group_chat_arrived(GroupChatEvent event)
+{
+    if (group_chat_muted(event)) return;
+    if (event.kind==GroupChatEvent::Kind::message) {
+        if (event.invited && event.from==session_agent_) return;
+        const bool group=std::any_of(groups_.begin(),groups_.end(),[&](const auto& entry){return entry.id==event.session;});
+        if (blocks_text(event.from)) {
+            // Someone blocked who starts a conference: it is left at once, as the reference viewer does.
+            if (event.invited && !group && group_chat_out_.size()<64) group_chat_out_.push_back({GroupChatCommand::Kind::leave,event.session,event.from});
+            return;
+        }
+    }
+    // An invitation is accepted as it comes: that is what makes the rest of the session reach the agent.
+    if (event.invited && group_chat_http_.size()<64) group_chat_http_.push_back({GroupChatRequest::Kind::accept,event.session});
+    if (event.kind==GroupChatEvent::Kind::history) std::erase_if(event.lines,[&](const auto& line){return blocks_text(line.from);});
+    if (group_chat_in_.size()>=2048) group_chat_in_.pop_front();
+    group_chat_in_.push_back(std::move(event)); changed_.notify_all();
+}
 bool Session::request_group_profile(const Uuid& group)
 {
     std::lock_guard lock(mutex_);if(!chat_ready_ || logout_ || group==Uuid{} || groups_out_.size()>=128)return false;
@@ -1063,6 +1226,7 @@ bool Session::leave_group(const Uuid& group)
     changed_.notify_all();return true;
 }
 std::optional<std::uint32_t> Session::group_limit() {std::lock_guard lock(mutex_);return group_limit_;}
+std::optional<std::uint32_t> Session::texture_upload_price(std::uint64_t pixels) {std::lock_guard lock(mutex_);return pixels>1024*1024 ? large_texture_cost_ : texture_cost_;}
 bool Session::group_request(GroupRequest request)
 {
     std::lock_guard lock(mutex_);if(!chat_ready_ || logout_ || group_requests_out_.size()>=64)return false;
@@ -1176,6 +1340,7 @@ bool Session::block(const Uuid& person,std::string name,std::int32_t type)
     block_out_.push_back(std::move(edit));
     // What they sent that is still waiting to be shown goes too.
     std::erase_if(dm_in_,[&](const DirectMessage& message){return blocks_text(message.peer);});
+    std::erase_if(group_chat_in_,[&](const GroupChatEvent& event){return event.kind==GroupChatEvent::Kind::message && blocks_text(event.from);});
     std::erase_if(typing_in_,[&](const LocalChat& chat){return blocks_text(chat.source);});
     std::erase_if(script_commands_in_,[&](const LocalChat& chat){return blocks_text(chat.source,chat.name);});
     std::erase_if(notifications_in_,[&](const Notification& n){return blocks_notification(n);});
@@ -1325,7 +1490,7 @@ bool Session::attachment_actions(std::vector<AttachmentAction> actions) {
 void Session::cancel() {
     { std::lock_guard lock(mutex_); typing_in_.clear(); typing_out_.clear(); }
     if (worker_.joinable()) worker_.request_stop();
-    { std::lock_guard lock(mutex_); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); }
+    { std::lock_guard lock(mutex_); chat_ready_=false; chat_out_.clear(); script_commands_in_.clear(); script_replies_out_.clear(); dm_out_.clear(); profiles_out_.clear(); groups_out_.clear(); group_settings_out_.clear(); group_requests_out_.clear(); group_replies_in_.clear(); group_members_endpoint_.reset(); clear_group_chat(); groups_in_.clear(); picks_out_.clear(); picks_in_.clear(); animations_out_.clear(); animations_start_out_.clear(); touches_out_.clear(); edits_out_.clear(); properties_in_.clear(); property_requests_out_.clear(); physics_in_.clear(); seat_out_.reset(); commerce_out_.clear(); commerce_in_.clear(); attachments_out_.clear(); outfit_reorder_request_.reset();outfit_reorder_result_.reset();outfit_reorder_busy_=false; inventory_.reset(); avatar_names_.reset(); teleport_out_.reset(); asset_stop_.request_stop(); }
     changed_.notify_all();
 }
 HttpResult Session::mesh_range(const Uuid& id, std::uint64_t offset, std::size_t length, std::stop_token stop)
@@ -1880,7 +2045,9 @@ Session::NewFileResult Session::upload_new_file(std::string_view body,std::span<
     const auto uploader=parse_https_url_utf8(text_of(*start,"uploader"));
     if(text_of(*start,"state")!="upload" || !uploader){result.error=failure(first,"The upload was refused");return result;}
     if(!send){result.ok=true;return result;}
-    if(price && result.price>=0 && result.price!=*price){result.error="The upload now costs L$"+std::to_string(result.price)+".";return result;}
+    // Never for more than was agreed to. Less is let through: the region is not told the size, so may name the ordinary
+    // price for a large texture.
+    if(price && result.price>*price){result.error="The upload now costs L$"+std::to_string(result.price)+".";return result;}
     const auto second=transport_(*uploader,bytes,HttpContent::binary,combined.get_token(),std::chrono::seconds(120));
     if(second.error!=HttpError::none){result.error=failure(second,"The upload failed");return result;}
     const auto* done=reply_map(second,done_holder);
@@ -2228,7 +2395,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
     auto names=std::make_shared<AvatarNames>();
     {
         std::lock_guard lock(mutex_);
-        if (generation==generation_ && !asset_stop_.stop_requested()) {inventory_=inventory;avatar_names_=names;session_agent_=accepted->identity.agent;load_hover_height();friends_.available=accepted->friends_available;friends_.entries=accepted->friends;group_limit_=accepted->group_limit;++friends_.revision;
+        if (generation==generation_ && !asset_stop_.stop_requested()) {inventory_=inventory;avatar_names_=names;session_agent_=accepted->identity.agent;load_hover_height();friends_.available=accepted->friends_available;friends_.entries=accepted->friends;group_limit_=accepted->group_limit;texture_cost_=accepted->texture_cost;large_texture_cost_=accepted->large_texture_cost;++friends_.revision;
             gestures_.items=accepted->gestures;++gestures_.revision;}
         appearance_service_flags_=accepted->appearance_service_flags;
         if (generation==generation_ && accepted->appearance_service && !asset_stop_.stop_requested()) {
@@ -2338,9 +2505,9 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         std::shared_ptr<const EnvironmentCapabilities> environment;
         std::shared_ptr<const HttpsUrl> update_script,update_agent_script,update_notecard_task,update_notecard_agent,modify_material,object_media;
         std::shared_ptr<const HttpsUrl> update_settings_task,update_settings_agent;
-        std::shared_ptr<const HttpsUrl> parcel_properties,experience_info,find_experience,remote_parcel,land_resources,simulator_features,script_definitions;
+        std::shared_ptr<const HttpsUrl> parcel_properties,experience_info,find_experience,remote_parcel,land_resources,object_cost,create_task_item,simulator_features,script_definitions;
         std::shared_ptr<const VoiceCapabilities> voice;
-        std::shared_ptr<const HttpsUrl> group_members;
+        std::shared_ptr<const HttpsUrl> group_members,group_chat;
         std::uint32_t mesh_flags=0,legacy_flags=0;
         bool ready=false;
         std::deque<material::OverrideUpdate> overrides;
@@ -2377,12 +2544,12 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         if (services.legacy) legacy_material_endpoint_=services.legacy;
         mesh_capability_flags_=services.mesh_flags;
         legacy_material_capability_flags_=services.legacy_flags;
-        group_members_endpoint_=services.group_members;
+        group_members_endpoint_=services.group_members;group_chat_endpoint_=services.group_chat;
         update_script_endpoint_=services.update_script;update_agent_script_endpoint_=services.update_agent_script;update_notecard_task_endpoint_=services.update_notecard_task;update_notecard_agent_endpoint_=services.update_notecard_agent;
         update_settings_task_endpoint_=services.update_settings_task;update_settings_agent_endpoint_=services.update_settings_agent;
         modify_material_endpoint_=services.modify_material;object_media_endpoint_=services.object_media;
         parcel_properties_endpoint_=services.parcel_properties;experience_info_endpoint_=services.experience_info;find_experience_endpoint_=services.find_experience;
-        remote_parcel_endpoint_=services.remote_parcel;land_resources_endpoint_=services.land_resources;
+        remote_parcel_endpoint_=services.remote_parcel;land_resources_endpoint_=services.land_resources;object_cost_endpoint_=services.object_cost;create_task_item_endpoint_=services.create_task_item;
         simulator_features_endpoint_=services.simulator_features;script_definitions_endpoint_=services.script_definitions;
         environment_endpoints_=services.environment;
         ++asset_context_revision_;
@@ -2433,8 +2600,18 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
             }
             return;
         }
+        if (name=="ParcelProperties" && source==primary_sim) if (auto hovered=read_parcel_selection(body,hovered_parcel_sequence)) {
+            std::lock_guard lock(mutex_);
+            if (generation==generation_ && !logout_) hovered_parcel_=std::move(hovered->parcel);
+            return;
+        }
         if (name=="ParcelProperties" && source==primary_sim) if (auto selection=read_parcel_selection(body)) {
             std::lock_guard lock(mutex_);
+            // A late answer to the rectangle before a whole parcel was asked for, or the other way round, is not this selection.
+            if (selection->whole.value_or(!selection_area_)==selection_area_.has_value()) return;
+            selection->whole=!selection_area_;
+            if (selection_area_) {selection->area=*selection_area_; selection->bitmap=area_bitmap(*selection_area_);}
+            else selection->area=bitmap_area(selection->bitmap);
             if (generation==generation_ && !logout_ && selection_wanted_) {selection->revision=++selection_revision_;selection_=std::make_shared<const ParcelSelection>(std::move(*selection));}
             return;
         }
@@ -2501,6 +2678,13 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         if (name.starts_with("Dir")) if (auto reply=read_directory_reply_event(name,body,accepted->identity)) {
             std::lock_guard lock(mutex_);
             if (generation==generation_ && !logout_) directory_arrived(std::move(*reply));
+            return;
+        }
+        if (name.starts_with("ChatterBox") || name=="ForceCloseChatterBoxSession") {
+            if (auto event=read_group_chat_event(name,body)) {
+                std::lock_guard lock(mutex_);
+                if (generation==generation_ && !logout_) group_chat_arrived(std::move(*event));
+            }
             return;
         }
         if (auto notification=read_notification_event(name,body,accepted->identity)) {
@@ -2596,6 +2780,11 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
                         initial_services.group_members=std::make_shared<const HttpsUrl>(std::move(*endpoints.group_members));
                         if(generation==generation_ && !asset_stop_.stop_requested())group_members_endpoint_=initial_services.group_members;
                     }
+                    if(endpoints.group_chat) {
+                        std::lock_guard lock(mutex_);
+                        initial_services.group_chat=std::make_shared<const HttpsUrl>(std::move(*endpoints.group_chat));
+                        if(generation==generation_ && !asset_stop_.stop_requested())group_chat_endpoint_=initial_services.group_chat;
+                    }
                     notification_caps=std::move(endpoints);
                 },
                 [&](std::string_view name,const Value& body) {capability_message(0,name,body);},
@@ -2622,7 +2811,9 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
                     parcel_properties_endpoint_=initial_services.parcel_properties;experience_info_endpoint_=initial_services.experience_info;find_experience_endpoint_=initial_services.find_experience;
                     if (endpoints.remote_parcel) initial_services.remote_parcel=std::make_shared<const HttpsUrl>(std::move(*endpoints.remote_parcel));
                     if (endpoints.land_resources) initial_services.land_resources=std::make_shared<const HttpsUrl>(std::move(*endpoints.land_resources));
-                    remote_parcel_endpoint_=initial_services.remote_parcel;land_resources_endpoint_=initial_services.land_resources;
+                    if (endpoints.object_cost) initial_services.object_cost=std::make_shared<const HttpsUrl>(std::move(*endpoints.object_cost));
+                    if (endpoints.create_task_item) initial_services.create_task_item=std::make_shared<const HttpsUrl>(std::move(*endpoints.create_task_item));
+                    remote_parcel_endpoint_=initial_services.remote_parcel;land_resources_endpoint_=initial_services.land_resources;object_cost_endpoint_=initial_services.object_cost;create_task_item_endpoint_=initial_services.create_task_item;
                     if (endpoints.simulator_features) initial_services.simulator_features=std::make_shared<const HttpsUrl>(std::move(*endpoints.simulator_features));
                     if (endpoints.script_definitions) initial_services.script_definitions=std::make_shared<const HttpsUrl>(std::move(*endpoints.script_definitions));
                     simulator_features_endpoint_=initial_services.simulator_features;script_definitions_endpoint_=initial_services.script_definitions;
@@ -2722,6 +2913,38 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
                 }
             } } catch (...) { }
             std::lock_guard lock(mutex_); notification_results_.emplace_back(response->token,success);
+        }
+    });
+    // Group chats' requests, one at a time, to the region the agent is in when each is sent.
+    std::jthread group_chat_worker([&](std::stop_token thread_stop) {
+        const auto com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+        struct Guard {HRESULT value;~Guard(){if(SUCCEEDED(value))CoUninitialize();}} guard{com};
+        while (!thread_stop.stop_requested() && !circuit_stop.stop_requested()) {
+            GroupChatRequest request; std::shared_ptr<const HttpsUrl> endpoint;
+            { std::unique_lock lock(mutex_); changed_.wait_for(lock,thread_stop,std::chrono::milliseconds(250),[&]{return !group_chat_http_.empty() && group_chat_endpoint_;});
+              if (group_chat_http_.empty() || !group_chat_endpoint_) continue;
+              request=std::move(group_chat_http_.front()); group_chat_http_.pop_front(); endpoint=group_chat_endpoint_; }
+            try {
+                using Ask=GroupChatRequest::Kind;
+                const auto body=group_chat_body(request);
+                const auto reply=transport_(*endpoint,{reinterpret_cast<const std::uint8_t*>(body.data()),body.size()},HttpContent::llsd,thread_stop,std::chrono::seconds(30));
+                std::optional<GroupChatEvent> event;
+                if (reply.error==HttpError::none) event=read_group_chat_reply(request,{reinterpret_cast<const char*>(reply.body.data()),reply.body.size()});
+                else if (reply.error==HttpError::cancelled) continue;
+                else if (request.kind!=Ask::history) {
+                    // A conference the capability will not start is asked for the older way.
+                    if (request.kind==Ask::start_conference && reply.status==400) {
+                        std::lock_guard lock(mutex_);
+                        if (generation==generation_ && !logout_) {const auto first=request.people.front();group_chat_out_.push_back({GroupChatCommand::Kind::start_conference,request.session,first,{},std::move(request.people)});}
+                        continue;
+                    }
+                    event.emplace(); event->kind=GroupChatEvent::Kind::failed; event->session=request.session;
+                    event->closed=request.kind==Ask::start_conference || (request.kind==Ask::accept && reply.status==404);
+                    event->text=request.kind==Ask::start_conference ? "The chat could not be started." : request.kind==Ask::accept ? (reply.status==404 ? "This chat no longer exists." : "The chat could not be joined.") :
+                        request.kind==Ask::invite ? "They could not be added." : reply.status==403 ? "Only a moderator can do that." : "That could not be done.";
+                }
+                if (event) {std::lock_guard lock(mutex_); if (generation==generation_ && !logout_) group_chat_arrived(std::move(*event));}
+            } catch (...) { }
         }
     });
     std::mutex outfit_mutex;std::condition_variable_any outfit_changed;
@@ -3127,6 +3350,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
                 [&](NotificationCapabilities endpoints) {
                     std::lock_guard lock(simulator_mutex);
                     if (endpoints.group_members) services->group_members=std::make_shared<const HttpsUrl>(std::move(*endpoints.group_members));
+                    if (endpoints.group_chat) services->group_chat=std::make_shared<const HttpsUrl>(std::move(*endpoints.group_chat));
                 },
                 [&](std::string_view name,const Value& value) {if (!stop.stop_requested()) capability_message(id,name,value);},
                 [&](EnvironmentCapabilities endpoints) {std::lock_guard lock(simulator_mutex);services->environment=std::make_shared<const EnvironmentCapabilities>(std::move(endpoints));},
@@ -3145,6 +3369,8 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
                     if (endpoints.find_experience) services->find_experience=std::make_shared<const HttpsUrl>(std::move(*endpoints.find_experience));
                     if (endpoints.remote_parcel) services->remote_parcel=std::make_shared<const HttpsUrl>(std::move(*endpoints.remote_parcel));
                     if (endpoints.land_resources) services->land_resources=std::make_shared<const HttpsUrl>(std::move(*endpoints.land_resources));
+                    if (endpoints.object_cost) services->object_cost=std::make_shared<const HttpsUrl>(std::move(*endpoints.object_cost));
+                    if (endpoints.create_task_item) services->create_task_item=std::make_shared<const HttpsUrl>(std::move(*endpoints.create_task_item));
                     if (endpoints.simulator_features) services->simulator_features=std::make_shared<const HttpsUrl>(std::move(*endpoints.simulator_features));
                     if (endpoints.script_definitions) services->script_definitions=std::make_shared<const HttpsUrl>(std::move(*endpoints.script_definitions));
                 },{},
@@ -3393,10 +3619,17 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
         directory_details_in_.push_back(std::move(detail));
     };
     callbacks.outgoing_dm = [&]() -> std::optional<DirectMessage> { std::lock_guard lock(mutex_); if (dm_out_.empty()) return {}; auto item=std::move(dm_out_.front()); dm_out_.pop_front(); return item; };
+    callbacks.outgoing_group_chat = [&]() -> std::optional<GroupChatCommand> { std::lock_guard lock(mutex_); if (group_chat_out_.empty()) return {}; auto command=std::move(group_chat_out_.front()); group_chat_out_.pop_front(); return command; };
+    callbacks.incoming_group_chat = [&](GroupChatEvent event) { std::lock_guard lock(mutex_); group_chat_arrived(std::move(event)); };
     callbacks.notification_sender_name=session_name_;
     callbacks.outgoing_notification = [&]() -> std::optional<NotificationResponse> { std::lock_guard lock(mutex_); if (notifications_out_.empty()) return {}; auto item=std::move(notifications_out_.front()); notifications_out_.pop_front(); return item; };
     callbacks.notification_sent = [&](std::uint64_t token,bool sent) { std::lock_guard lock(mutex_); notification_results_.emplace_back(token,sent); };
     callbacks.money_balance = [&](std::int32_t balance) { std::lock_guard lock(mutex_); money_balance_=balance; };
+    callbacks.money_transaction = [&](MoneyTransaction item) {
+        std::lock_guard lock(mutex_);
+        if (money_transactions_.size()>=256) money_transactions_.pop_front();
+        money_transactions_.push_back(std::move(item));
+    };
     callbacks.incoming_notification = [&](Notification item) {
         {std::lock_guard lock(mutex_);note_entry_refused(item);}
         // Delivery diagnostics (inventory-errors.log): what arrives when something is bought or given.
@@ -3714,6 +3947,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
     for (auto& [id,neighbor]:neighbor_caps) neighbor.thread.request_stop();
     neighbor_caps.clear(); retired_caps.clear();
     notification_worker.request_stop(); notification_worker.join();
+    group_chat_worker.request_stop(); group_chat_worker.join();
     { std::lock_guard lock(mutex_); notification_accept_cap_=false;notification_decline_cap_=false;friendship_accept_cap_=false;friendship_decline_cap_=false;experience_cap_=false; while (!notification_http_out_.empty()) {notification_results_.emplace_back(notification_http_out_.front().token,false);notification_http_out_.pop_front();} while (!notifications_out_.empty()) {notification_results_.emplace_back(notifications_out_.front().token,false);notifications_out_.pop_front();} }
     terrain_worker.request_stop(); terrain_worker.join();
     inventory_worker.request_stop(); inventory_worker.join();
@@ -3733,7 +3967,7 @@ void Session::run(std::stop_token stop, LoginInput input, std::uint64_t generati
             parcel_music_.reset();
             mesh_endpoint_.reset(); texture_endpoint_.reset(); legacy_material_endpoint_.reset(); legacy_material_regions_.clear(); update_script_endpoint_.reset(); update_agent_script_endpoint_.reset(); update_notecard_task_endpoint_.reset(); update_notecard_agent_endpoint_.reset();
             update_settings_task_endpoint_.reset(); update_settings_agent_endpoint_.reset(); region_rights_.reset();
-            modify_material_endpoint_.reset(); object_media_endpoint_.reset(); parcel_properties_endpoint_.reset(); experience_info_endpoint_.reset(); find_experience_endpoint_.reset(); environment_endpoints_.reset(); remote_parcel_endpoint_.reset(); land_resources_endpoint_.reset(); simulator_features_endpoint_.reset(); script_definitions_endpoint_.reset();
+            modify_material_endpoint_.reset(); object_media_endpoint_.reset(); parcel_properties_endpoint_.reset(); experience_info_endpoint_.reset(); find_experience_endpoint_.reset(); environment_endpoints_.reset(); remote_parcel_endpoint_.reset(); land_resources_endpoint_.reset(); object_cost_endpoint_.reset(); create_task_item_endpoint_.reset(); simulator_features_endpoint_.reset(); script_definitions_endpoint_.reset();
             mesh_capability_flags_=0; legacy_material_capability_flags_=0; camera_.reset(); input_.reset();
         }
         changing_region=arriving=true;

@@ -16,6 +16,7 @@
 #include "ui_sound.h"
 #include "photo_grade.h"
 #include "build_editor.h"
+#include "land_tool.h"
 #include "build_general.h"
 #include "build_object.h"
 #include "build_contents.h"
@@ -126,6 +127,9 @@ public:
     bool huds_hidden() const {return huds_hidden_;}
     // Build > Show Transparent (Ctrl+Alt+T): blended and fully transparent faces are drawn red.
     bool show_transparent() const {return show_transparent_;}
+    // Build > Show Lights and Show Probes: an icon where each light and reflection probe is.
+    bool show_lights() const {return show_lights_;}
+    bool show_probes() const {return show_probes_;}
     void hide_transparent() {if(show_transparent_)toggle_show_transparent();}
     // World > Property Lines and Parcel Walls; Settings > General > Ban lines: 0 off, 1 when entering was refused, 2 nearby.
     bool property_lines() const {return property_lines_;}
@@ -163,7 +167,7 @@ public:
     float photo_yaw() const;
     float photo_pitch() const;
     // The look panel; the defaults outside photo mode.
-    PhotoGrade photo_grade() const {return photo_mode() ? photo_.grade : PhotoGrade{};}
+    PhotoGrade photo_grade() const; // in photo mode
     // Every avatar's eyes on the camera while photo mode is open with Eye contact on.
     bool photo_eye_contact() const {return photo_mode() && photo_.eyes;}
     bool photo_wanted() const {return photo_.shot;}
@@ -258,8 +262,12 @@ public:
     float area_search_radius() const {return area_search_.radius;}
     void set_area_objects(std::vector<area_search::Object>,std::uint64_t agent_region,const SelectionKey& selected);
     std::optional<SelectionKey> hovered_area_object() const;
-    struct AreaMenu {SelectionKey key;int x=0,y=0;};
-    std::optional<AreaMenu> take_area_search_menu() {return std::exchange(area_search_.menu,std::nullopt);}
+    // The object menu asked for from a list: an Area Search row, or an object's name in chat. `held`: by a right press still down.
+    struct AreaMenu {SelectionKey key;int x=0,y=0;bool held=false;};
+    std::optional<AreaMenu> take_object_menu_request() {
+        auto menu=std::exchange(area_search_.menu,std::nullopt);auto chat=std::exchange(chat_menu_request_,std::nullopt);
+        return chat ? chat : menu;
+    }
     bool area_search_only(const session::Uuid&,const SelectionKey& selected) const;
     std::optional<std::uint32_t> take_shoe_request() {return std::exchange(shoe_request_,std::nullopt);}
     void finish_shoe_height(const avatar::SoleMeasurement&);
@@ -280,6 +288,9 @@ public:
     std::optional<build::Tool> build_tool() const;
     // Edit linked parts: the edit tool acts on the one prim clicked, not its whole linkset.
     bool build_edit_parts() const;
+    // Ticks Edit linked parts, now in build mode or else when the open object menu's Edit is chosen (a child prim's icon).
+    void edit_linked_part();
+    void forget_linked_part() {edit_part_next_=false;}
     // The edit tool's Select face: clicks pick faces for the Texture tab instead of objects for the handles.
     bool build_face_mode() const;
     // How many faces Select face has picked (shown on the selection line).
@@ -301,9 +312,18 @@ public:
     // The Edit tool's Stretch textures.
     bool build_stretch_textures() const;
     // The linked part counter: the prim's link number as scripts count it (0 a prim alone, 1 a root, 2 on for its
-    // children), or none to hide it; with `cycle` its arrows step through the linkset, by the handler (true: next).
-    void set_build_part(std::optional<int> number,bool cycle);
+    // children), or none to hide it, of `count` prims; with `cycle` its arrows step through the linkset, by the handler (true: next).
+    void set_build_part(std::optional<int> number,std::size_t count,bool cycle);
     void set_build_part_handler(std::function<void(bool next)> handler) {build_part_=std::move(handler);}
+    // The selected objects' land impact on the selection line, or none to hide it.
+    void set_build_land_impact(std::optional<int> impact);
+    // The Land tool while in use (ui_build_land.cpp); update_build_land shows the selected land, once a frame.
+    std::optional<build::LandSettings> build_land() const;
+    bool build_land_owners() const;
+    void use_land_tool();
+    void update_build_land();
+    void land_stroke(const session::Vec3& point); // a brush stroke began there: says so where the ground can't be changed
+    void set_build_land_handlers(std::function<bool()> apply,std::function<void()> undo) {land_tool_.apply=std::move(apply);land_tool_.undo=std::move(undo);}
     // Ctrl+B: build mode with the Create tool on Cube.
     void start_create();
     // After making something: the Edit tool's Move handles, ready for what was made.
@@ -320,6 +340,19 @@ public:
     // The Contents tab: shown from the model (re-drawn only when it changes); what it asks for goes to the handler.
     void set_build_contents(const build::ContentsModel&);
     void set_build_contents_handler(std::function<void(const build::ContentsAction&)>);
+    // Opens a texture, sound, animation or landmark in an object's contents.
+    void open_contents_item(const session::TaskItem&);
+    // Turns the Build window to its Contents tab, when it is editing.
+    void show_build_contents();
+    // The Build window has the keyboard and items are selected in its Contents tab.
+    bool contents_keys() const;
+    // Why the agent keeps an inventory item out of objects (it is worn, or held by an object), or nothing.
+    std::string kept_item(const session::InventoryItem&) const;
+    // Whether every one of these inventory entries may go into a prim (build::plan_drop); remembered for a moment, as a
+    // drag asks at every move.
+    bool may_drop_into(const std::vector<std::string>& entries,std::uint32_t update_flags,bool attachment);
+    // Objects dragged out of the Contents tab and let go over the world.
+    void set_contents_rez_handler(std::function<void(const std::vector<session::Uuid>& items,int x,int y)> handler) {contents_rez_=std::move(handler);}
     // The script editor window (ui_script_editor.h).
     ScriptEditor& script_editor();
     // The notecard window (ui_notecard_editor.h), and a notecard in the agent's inventory opened in the inventory window.
@@ -332,8 +365,12 @@ public:
     // Inventory items dragged out of the inventory window and let go over the world, at window pixel x, y.
     void set_reset_skeleton_handler(std::function<void(const session::Uuid&)> handler) {reset_skeleton_=std::move(handler);}
     void set_world_drop_handler(std::function<void(const std::vector<std::string>& items,int x,int y)> handler) {world_drop_=std::move(handler);}
-    // While inventory holding an object is dragged over the world: the pointer, in window pixels (for the rez marker).
-    std::optional<std::array<int,2>> world_drag_pointer() const;
+    // Items dragged over the world: the pointer in window pixels, and whether letting go rezzes objects there. If not,
+    // they go into the contents of the object under it (`entries`; with Ctrl held, objects too).
+    struct WorldDrag {std::array<int,2> at{};bool rez=false;std::vector<std::string> entries;};
+    std::optional<WorldDrag> world_drag() const;
+    // Shows on the dragged card whether the object under the pointer takes it; nothing when there is none.
+    void set_world_drag_accepted(std::optional<bool>);
     // Asks before `confirm` runs; `decline`, if any, runs on Cancel, close or another question taking its place. False when
     // it cannot be asked now.
     bool confirm_action(const std::string& title,const std::string& message,const std::string& label,std::function<void()> confirm,std::function<void()> decline={});
@@ -373,6 +410,11 @@ public:
     void set_zoom_object_handler(std::function<void(const SelectionKey&)> handler) {zoom_object_=std::move(handler);}
     // An object in the scene by its id, if it is there: an object message's Zoom In.
     void set_locate_object_handler(std::function<std::optional<SelectionKey>(const session::Uuid&)> handler) {locate_object_=std::move(handler);}
+    // An object that spoke in chat, as the scene has it: its selection while it stands in the world, or whether the agent wears it.
+    struct ChatObject {std::optional<SelectionKey> key;bool group_owned=false,worn=false;};
+    void set_chat_object_handler(std::function<ChatObject(const session::Uuid&)> find,std::function<std::optional<session::AttachmentItem>(const session::Uuid&)> worn_item) {
+        find_chat_object_=std::move(find);chat_worn_item_=std::move(worn_item);
+    }
     // The object menu's Zoom In, for the object of an Area Search row (after show_object_menu, which takes it away).
     void offer_object_zoom(std::optional<SelectionKey> key);
     // The object menu's Open: the object's root and its update flags, while it can be opened (ui_object_contents.cpp).
@@ -455,6 +497,7 @@ public:
     const voice::Settings& voice_settings() const { return voice_settings_; }
     // Muted from the chat bar's microphone: push-to-talk sends nothing until it is unmuted.
     bool voice_muted() const { return voice_muted_; }
+    std::map<session::Uuid,float> voice_gains(); // people turned up or down in their menu: 0..2, 1 being normal
     void set_voice(const voice::Status& status,const session::Uuid& self);
     bool reload();
     bool show_style_sample();
@@ -559,7 +602,7 @@ private:
     HWND window_;
     std::function<void(std::optional<session::Uuid>)> animation_preview_;
     session::Uuid animation_asset_{};
-    int animation_mode_=0;
+    int animation_mode_=0; // 1 played locally, 2 in world, 3 locally by the animation upload window
     bool animation_paused_ao_=false;
     void stop_animation_preview();
     // The animation viewer's progress slider (ui_texture_viewer.cpp): where the animation is, and the phase it is held at
@@ -594,6 +637,16 @@ private:
     std::function<void(const SelectionKey&)> zoom_object_;
     std::function<std::optional<SelectionKey>(const session::Uuid&)> locate_object_;
     std::optional<SelectionKey> object_menu_zoom_;
+    // The object menu opened from an object's name in chat: who it is, its owner, and where it spoke ("Region/x/y/z").
+    struct ChatSpeaker {session::Uuid id{},owner{};std::string name,place;bool group_owned=false,here=false;};
+    std::optional<ChatSpeaker> chat_menu_next_,chat_menu_; // for the menu about to open; for the one shown
+    bool chat_menu_only_=false; // the object is not in the world to act on: the menu has only what its chat line knows
+    std::optional<AreaMenu> chat_menu_request_;
+    std::function<ChatObject(const session::Uuid&)> find_chat_object_;
+    std::function<std::optional<session::AttachmentItem>(const session::Uuid&)> chat_worn_item_;
+    void open_chat_object_menu(std::uint64_t serial,int x,int y,bool held);
+    void show_chat_menu_items();
+    bool chat_object_menu_event(Rml::Event&);
     bool music_muted_=false;
     void update_parcel_music();
     // The Now Playing card (ui_now_playing.cpp). The sample is a dev action's: when it began.
@@ -798,6 +851,11 @@ private:
     // The last 10 moves to Trash: each entry and the folder it came from. Undo moves them back one folder at a time.
     struct TrashMove {std::vector<std::pair<std::string,std::string>> entries;std::chrono::steady_clock::time_point at{};};
     std::deque<TrashMove> inventory_trash_moves_;
+    std::set<std::string> inventory_key_targets() const; // what a key acts on: the tree's folder or the contents' selection
+    void inventory_duplicate(const std::set<std::string>& targets);
+    void inventory_restore(const std::set<std::string>& targets); // from Trash
+    void inventory_empty_lost(const std::string& folder); // Lost and Found's contents to Trash
+    void show_new_inventory_folder(const std::string& made,const std::string& parent); // in the contents, its name open to edit
     std::deque<std::pair<std::set<std::string>,std::string>> inventory_undo_queue_;
     std::chrono::steady_clock::time_point inventory_undo_deadline_{};
     bool inventory_hotkey_char_=false;
@@ -841,10 +899,27 @@ private:
     bool inventory_updating_ = false;
     std::optional<session::Vec3> region_position_;
     std::chrono::steady_clock::time_point location_notice_until_{};
-    struct ChatLine { session::LocalChat chat; std::chrono::steady_clock::time_point received; std::uint64_t serial=0; std::string translation, original; };
+    struct ChatLine { session::LocalChat chat; std::chrono::steady_clock::time_point received; std::uint64_t serial=0; std::string translation, original, region; };
     std::uint64_t chat_serial_=0;
     std::deque<ChatLine> chat_history_;
-    struct DirectConversation {
+    // A conversation's window and its history: where it is scrolled, what is selected in it, what is out of layout.
+    struct ChatView {
+        UiWindow* window=nullptr;
+        bool scroll_at_bottom=true, scroll_pending=false, focus_pending=false;
+        float scroll=0.f;
+        // Text selected in the history (ui_chat_selection.h): where the press began and where the drag is now.
+        std::optional<chat_selection::Point> sel_anchor,sel_caret;
+        // The window's layout (UiWindow::LayoutSerial) the selection's boxes were last placed over.
+        unsigned sel_painted_layout=~0u;
+        bool sel_dragging=false,sel_moved=false;
+        // New text can change the history's height a frame after it is placed: it is kept at the bottom until then.
+        std::chrono::steady_clock::time_point stick_until{};
+        // The history's first `folded` rows are out of layout (.dm-folded): any change in the HUD lays the whole document
+        // out again, and every row of a long conversation with it. They come back as the history is scrolled up;
+        // `reveal_height` is its scroll height before rows came back, to keep the view where it was.
+        int folded=0; float reveal_height=-1.f;
+    };
+    struct DirectConversation : ChatView {
         std::string name, draft, image="dm/avatar-fallback.png";
         std::vector<std::pair<bool,std::string>> messages;
         // What was typed, for messages sent as a translation, by message index.
@@ -854,18 +929,16 @@ private:
         std::optional<session::DirectMessage> invitation;
         bool offer_only=false; // made by an offer or a request, not by a message or the person: no conversation yet to RLV's @startim
         unsigned unread=0, cascade_offset=0;
-        UiWindow* window=nullptr;
         std::size_t rendered_messages=0;
-        bool opened=false, scroll_at_bottom=true, scroll_pending=false, focus_pending=false;
+        bool opened=false;
         std::chrono::steady_clock::time_point remote_typing_until{}, typing_edit{}, typing_sent{};
-        float scroll=0.f;
-        // Text selected in the history (ui_chat_selection.h): where the press began and where the drag is now.
-        std::optional<chat_selection::Point> sel_anchor,sel_caret;
-        // The window's layout (UiWindow::LayoutSerial) the selection's boxes were last placed over.
-        unsigned sel_painted_layout=~0u;
-        bool sel_dragging=false,sel_moved=false;
         bool requested=false, profile_received=false;
         std::chrono::steady_clock::time_point profile_retry{};
+        // Whether a person who is no friend is online, from their profile: asked for when the window opens and once a minute
+        // while it is. `status_pending`: the next profile was asked for this alone.
+        std::optional<bool> online;
+        bool status_open=false,status_pending=false;
+        std::chrono::steady_clock::time_point status_asked{};
         session::Uuid profile_image{};
         streaming::Handle<texture::Asset> portrait;
         bool portrait_set=false;
@@ -875,14 +948,70 @@ private:
         // came (seconds since 1970; from the history file, else when it was first shown).
         std::map<std::size_t,std::string> translations;
         std::map<std::size_t,std::int64_t> times;
-        // New text can change the history's height a frame after it is placed: it is kept at the bottom until then.
-        std::chrono::steady_clock::time_point stick_until{};
-        // The history's first `folded` rows are out of layout (.dm-folded): any change in the HUD lays the whole document
-        // out again, and every row of a long conversation with it. They come back as the history is scrolled up;
-        // `reveal_height` is its scroll height before rows came back, to keep the view where it was.
-        int folded=0; float reveal_height=-1.f;
     };
-    void fold_direct_history(DirectConversation&);
+    struct PeopleList {
+        struct Person {session::Uuid id{};std::string name;bool moderator=false;};
+        std::string shown;
+        std::vector<std::pair<session::Uuid,Rml::ObserverPtr<Rml::Element>>> marks;
+    };
+    // A group's chat or a conference (ui_group_chat.cpp), by its session's id.
+    struct GroupConversation : ChatView {
+        struct Line { session::Uuid from{}; std::string text; std::int64_t time=0; bool own=false,past=false; };
+        session::Uuid id{},other{}; // other: whom a conference's messages are addressed to
+        bool group=false;           // a group's; else a conference
+        bool started=false,ended=false,fresh=false,opened=false,people_shown=true,history_asked=false,members_asked=false;
+        std::string name,draft,status,status_shown="-",count_shown;
+        std::vector<Line> lines;std::size_t rendered=0;
+        std::vector<std::string> waiting; // written before it had started
+        std::map<session::Uuid,session::GroupChatMember> members;
+        std::map<session::Uuid,std::string> names; // as the messages gave them
+        std::vector<session::Uuid> spoke;          // the last to have spoken first
+        unsigned unread=0,cascade_offset=0;
+        std::chrono::steady_clock::time_point asked{},began{},people_refresh{};
+        PeopleList people;
+        Rml::Element *history_element=nullptr,*status_element=nullptr,*draft_element=nullptr,*emoji_element=nullptr,*send_element=nullptr,*people_element=nullptr,*count_element=nullptr,*add_element=nullptr;
+    };
+    struct RoomFace { session::Uuid image{}; streaming::Handle<texture::Asset> portrait; bool received=false,set=false; std::chrono::steady_clock::time_point retry{}; };
+    std::map<session::Uuid,GroupConversation> group_chats_;
+    std::map<session::Uuid,RoomFace> room_faces_;
+    std::chrono::steady_clock::time_point room_look_{};
+    session::Uuid avatar_menu_room_{}; // the chat whose list the avatar menu is being opened from
+    bool room_members_busy_=false;
+    std::mutex room_members_mutex_;
+    std::optional<std::pair<session::Uuid,session::Session::GroupMembers>> room_members_result_;
+    std::jthread room_members_thread_; // after what it writes
+    GroupConversation* room_of(const Rml::Element*);
+    session::Uuid room_target(const GroupConversation&) const;
+    std::string room_title(const GroupConversation&) const;
+    std::string room_person(const GroupConversation&,const session::Uuid&) const;
+    bool room_may_talk(const GroupConversation&) const;
+    std::vector<session::Uuid> room_faces(const GroupConversation&) const;
+    void create_room_window(GroupConversation&);
+    void open_room(GroupConversation&,bool focus_input);
+    void open_group_chat(const session::Uuid& group,const std::string& name);
+    void start_conference(std::vector<session::Uuid> people);
+    void receive_group_chat(session::GroupChatEvent event);
+    void send_room_message(GroupConversation&);
+    bool group_chat_event(Rml::Event&);
+    void group_chat_profile(const session::AvatarProfileImage&);
+    bool update_room_faces();
+    void update_room_people(GroupConversation&);
+    void ask_room_members(GroupConversation&);
+    void update_group_chats();
+    void render_room(GroupConversation&);
+    void render_room_chiclets(Rml::Element* chips);
+    void rebind_group_chats();
+    void keep_group_drafts();
+    void redraw_group_chats();
+    void clear_group_chats();
+    // Groups whose chat never shows (their page's "Mute Group DMs"), kept per account.
+    std::set<session::Uuid> muted_groups_;std::string muted_groups_account_;
+    void load_muted_groups();
+    void mute_group(const session::Uuid& group,bool on);
+    void show_room_mute(const session::Uuid& person);
+    void mute_in_room(Rml::Element* item);
+    void group_chat_sample();
+    void fold_direct_history(ChatView&);
     // Thumbnails below a direct message's web links (link_previews.h, ui_link_previews.cpp). A message's links wait in
     // link_preview_waits_ until their pictures come; the row under the message shows once the first one has.
     struct LinkPreviewWait {Rml::ObserverPtr<Rml::Element> row;session::Uuid peer{};std::string link;link_preview::Source source;};
@@ -1007,7 +1136,7 @@ private:
     std::chrono::sys_time<std::chrono::minutes> sl_time_minute_{};
     // Ctrl+Alt+F1 hides the interface except nameplates; Ctrl+Alt+F2 hides attached HUDs.
     void set_interface_hidden(bool hidden);
-    bool interface_hidden_=false,huds_hidden_=false,show_transparent_=false;
+    bool interface_hidden_=false,huds_hidden_=false,show_transparent_=false,show_lights_=false,show_probes_=false,edit_part_next_=false;
     void toggle_show_transparent();
     std::map<session::Uuid,DirectConversation> friend_details_;
     std::chrono::steady_clock::time_point friends_refresh_{};
@@ -1110,6 +1239,29 @@ private:
     std::chrono::steady_clock::time_point update_next_check_{};
     void update_release_check();
     void render_release_check();
+    // Money History (ui_money_history.cpp).
+    struct MoneyHistoryState {
+        struct Entry {
+            std::int64_t time=0;
+            session::Uuid id{},other{}; // the transaction; who it was with, null for the grid
+            bool group=false;
+            std::string name;           // of `other`, once known
+            std::uint32_t type=0;
+            std::string item;
+            std::int32_t amount=0,balance=0; // amount: negative when paid
+        };
+        bool open=false,confirming=false,unsaved=false,stale=false;
+        std::string account;
+        std::vector<Entry> entries; // oldest first
+        std::chrono::steady_clock::time_point saved{},rendered{},names_due{};
+    } money_history_;
+    void bind_money_history(Rml::ElementDocument*);
+    void open_money_history();
+    void render_money_history();
+    void save_money_history();
+    void test_money_history();
+    void update_money_history();
+    bool money_history_event(Rml::Event&);
     // Teleport History (ui_teleport_history.cpp).
     struct TeleportHistoryState {
         bool open=false,was_teleporting=false,arrival_teleport=false;
@@ -1320,7 +1472,22 @@ private:
     // About Land's changes (ui_parcel_info.cpp): what the agent may change on the parcel shown, and the edits.
     struct LandRights { bool identity=false,options=false,media=false,landing=false,find_places=false,manage_allowed=false,manage_banned=false,
         group=false,deed_allow=false,deed=false,sell=false,release=false,reclaim=false,environment=false,return_owner=false,return_group=false,return_other=false,
-        buy=false,buy_group=false,buy_pass=false; };
+        buy=false,buy_group=false,buy_pass=false,divide=false,terraform=false; };
+    static std::string parcel_area(const session::ParcelDetails&);
+    void buy_land(const session::ParcelDetails&,bool for_group);
+    void abandon_land(const session::ParcelDetails&);
+    void confirm_land(const char* title,const std::string& message,const char* label,session::ParcelAction);
+    // The Land tool (ui_build_land.cpp).
+    void bind_build_land(Rml::ElementDocument*);
+    bool build_land_event(Rml::Event&);
+    void land_changed(); // a parcel was changed: what was selected is asked for again once the simulator has redrawn its lines
+    struct LandToolState {
+        bool active=false;
+        std::string status,area;bool refused=false;
+        std::optional<session::Vec3> reselect;std::uint64_t reselect_revision=0;std::chrono::steady_clock::time_point reselect_by{};
+        bool checking=false; // a stroke began on ground that is not the agent's: whether it may be changed has been asked
+        std::function<bool()> apply;std::function<void()> undo;
+    } land_tool_;
     LandRights land_rights(const session::ParcelDetails&);
     void edit_parcel(const std::function<void(session::ParcelDetails&)>& change);
     void commit_parcel_control(Rml::Element*);
@@ -1456,7 +1623,8 @@ private:
     struct PhotoMode {
         float focal=0,roll=0,day=.5f;  // millimetres in front of a frame 24 mm tall; degrees; the time slider's place in the day
         float yaw=0,pitch=0;           // degrees from where the camera looks
-        PhotoGrade grade;              // the look panel, kept from one visit to the next
+        PhotoGrade grade;              // the look panel, kept from one visit to the next but for the start's Post processing
+        PhotoGrade start;              // where its controls go back to: the defaults, and the Post processing settings
         bool eyes=false;               // Eye contact
         bool full=true;                // Full resolution
         int aspect=0,guide=0;          // the picture's shape and the guide laid over it
@@ -1721,6 +1889,22 @@ private:
     bool voice_event(Rml::Event&);
     void update_voice_devices();
     void update_nameplate_voice(Rml::Element* panel,const session::Uuid& id);
+    // How loud each person is, in percent of normal (0 to 200, those at 100 left out), kept for the account.
+    std::map<session::Uuid,int> voice_volumes_;
+    std::string voice_volumes_account_;
+    std::chrono::steady_clock::time_point voice_volumes_changed_{}; // saved a moment after the slider rests
+    void set_voice_volume(const session::Uuid& id,int percent);
+    void save_voice_volumes();
+    void show_avatar_voice(); // the avatar menu's slider, while its person is in voice
+    // A list of people beside a conversation: names, their voice marks, and the nameplate's menu on a right press.
+    std::optional<voice::Status> voice_sample_; // group_chat_sample's, in place of the real one
+    PeopleList chat_nearby_;
+    std::chrono::steady_clock::time_point chat_nearby_refresh_{};
+    bool chat_nearby_shown() const;
+    void update_chat_nearby();
+    void fill_people(Rml::Element* list,PeopleList& people,const std::vector<PeopleList::Person>& entries);
+    void update_people_voice(PeopleList& people);
+    bool people_list_event(Rml::Event&);
     struct ShoeChoice {std::uint32_t local_id=0;std::string name,point;bool footwear=false;bool operator==(const ShoeChoice&) const=default;};
     std::vector<ShoeChoice> shoe_choices_;
     std::optional<std::uint32_t> shoe_request_;
@@ -1739,7 +1923,7 @@ private:
     // the same kind it is left as chosen.
     std::optional<bool> build_reference_attachment_;
     std::function<void(bool)> build_link_,build_part_;
-    int build_part_number_=-2;bool build_part_cycle_=false; // as last shown (-1 hidden)
+    int build_part_number_=-2;std::size_t build_part_count_=0;int build_land_impact_=-1;bool build_part_cycle_=false; // as last shown (-1 hidden)
     std::function<void()> build_duplicate_;
     std::string build_message_;std::chrono::steady_clock::time_point build_message_until_{};
     std::function<void()> delete_action_,delete_confirmed_,delete_declined_;
@@ -1753,6 +1937,23 @@ private:
     void bind_build_object(Rml::ElementDocument*);
     std::optional<build::ContentsModel> build_contents_applied_;
     std::function<void(const build::ContentsAction&)> build_contents_;
+    std::set<session::Uuid> build_contents_selection_;
+    session::Uuid build_contents_anchor_{},build_contents_rename_{}; // the last row clicked; the row being renamed
+    bool build_contents_blurred_=false;             // the rename field lost the keyboard
+    std::vector<session::Uuid> build_contents_drag_; // rows dragged out of the tab
+    std::function<void(const std::vector<session::Uuid>&,int,int)> contents_rez_;
+    struct DropCheck {std::vector<std::string> entries;std::uint32_t flags=0;bool attachment=false,ok=false;std::chrono::steady_clock::time_point at{};} drop_check_;
+    void mark_build_contents();                     // the rows' selected class
+    const build::ContentsRow* build_contents_row(const session::Uuid&) const;
+    std::vector<session::Uuid> build_contents_targets() const; // the selection, in the list's order
+    void build_contents_menu(Rml::Event&);
+    void build_contents_menu_action(const std::string& id);
+    void start_contents_rename(const session::Uuid&);
+    void end_contents_rename(bool save);
+    bool contents_drag_accepts(const std::string& folder) const; // the inventory folder takes every dragged row
+    void drop_contents_in(const std::string& folder);
+    void apply_contents_permissions();
+    bool show_contents_sample(); // the Contents tab with made-up items, to look at without a login
     std::function<void(const session::InventoryItem&)> open_inventory_script_;
     std::function<void(const session::LocalChat&)> chat_observer_;
     std::function<void(const session::InventoryItem&)> open_inventory_notecard_;
@@ -1858,16 +2059,39 @@ private:
     picker::Reply profile_edit_picker(picker::Request::Action,const session::Uuid&);
     bool profile_edit_event(Rml::Event&);
     std::jthread profile_save_thread_; // last of these: joined before what it writes goes
+    // The upload windows' threads, one a request. Each holds its window's state, so the state must not own it: once the
+    // window is closed the thread is the last to let go, and would wait for itself.
+    std::vector<std::jthread> upload_threads_;
     // Texture upload (ui_texture_upload.cpp).
     struct TextureUploadState;
     std::shared_ptr<TextureUploadState> texture_upload_;
     void bind_texture_upload(Rml::ElementDocument*);
     void open_texture_upload(std::string folder={}); // into that folder, or else Textures
+    bool load_texture_upload(const std::filesystem::path&,std::string folder); // false when it cannot be read; the inventory window says why
+    void show_texture_upload_view(); // the picture as turned, or the sculpt, at the size it has room for
+    void place_texture_crop();
+    void texture_upload_changed(); // the crop, its size or its alpha: the sizes offered, and the pictures tried on things
+    void try_texture_upload();
+    void end_texture_tries(const std::string& show);
     void render_texture_upload();
     void close_texture_upload();
     void update_texture_upload();
     void send_texture_upload();
     bool texture_upload_event(Rml::Event&);
+    // Animation upload (ui_animation_upload.cpp).
+    struct AnimationUploadState;
+    std::shared_ptr<AnimationUploadState> animation_upload_;
+    void bind_animation_upload(Rml::ElementDocument*);
+    void open_animation_upload();
+    bool load_animation_upload(const std::filesystem::path&); // false when the file cannot be used; the inventory window says why
+    void read_animation_settings();
+    void play_animation_upload(std::optional<float> hold);
+    void animation_upload_progress(std::optional<float> phase);
+    void render_animation_upload();
+    void close_animation_upload();
+    void update_animation_upload();
+    void send_animation_upload();
+    bool animation_upload_event(Rml::Event&);
     // Giving and paying from a DM window (ui_give_pay.cpp, ui_object_commerce.cpp).
     std::optional<std::pair<session::Uuid,std::string>> pay_avatar_; // the person the pay window is paying, when it is not an object
     void add_direct_notice(const session::Uuid& peer,const std::string& text);
@@ -1903,11 +2127,15 @@ public:
     // in place of the unbaked previews. compare_revision() changes with them.
     const std::array<ComparePreview,11>& compare_previews() const {return compare_previews_;}
     std::uint64_t compare_revision() const {return compare_revision_;}
+    // The picture in the texture upload window, to show on what is selected; no image: none.
+    const ComparePreview& upload_on_faces() const {return upload_on_faces_;}
+    void set_upload_selected(bool selected) {upload_selected_=selected;}
     void set_layer_composites(avatar::LayerComposites* composites) {composites_=composites;}
 private:
     avatar::LayerComposites* composites_=nullptr;
     std::array<ComparePreview,11> compare_previews_{};
     std::uint64_t compare_revision_=0,compare_image_counter_=0;
+    ComparePreview upload_on_faces_;bool upload_selected_=false;
     bool clothing_worn(const std::string& id) const {return clothing_ready_ && worn_clothing_.contains(id);}
     std::vector<CompareEntry> compare_selection(compare::Kind&,std::string& why) const;
     void bind_compare_items(Rml::ElementDocument*);
@@ -1949,6 +2177,9 @@ private:
     bool inventory_filter_event(Rml::Event&);
     void apply_inventory_filter(); // reads the Filter menu into inventory_filter_ and the inventory
     session::InventoryFilter inventory_filter_;
+    void sync_inventory_recent(); // the Recent tab's range, per avatar, from the preferences
+    std::string recent_account_;
+    const void* recent_model_=nullptr;
     bool inventory_filter_updating_=false;
     std::chrono::steady_clock::time_point group_links_checked_{};
     // The group window does not exist yet; a click on a group name comes here and does nothing for now.
@@ -2091,10 +2322,10 @@ private:
     void close_friend_request();
     void open_direct_message(const session::Uuid&,const std::string& name,bool focus_input=false);
     void render_direct_messages();
-    bool direct_selection_event(Rml::Event&,DirectConversation&);
-    void paint_direct_selection(DirectConversation&);
+    bool direct_selection_event(Rml::Event&,ChatView&,Rml::Element* history);
+    void paint_direct_selection(ChatView&);
     bool copy_direct_selection();
-    void remember_direct_scroll(DirectConversation&);
+    void remember_direct_scroll(ChatView&);
     void create_direct_window(const session::Uuid&,DirectConversation&);
     void clear_direct_messages();
     void bind_emoji(Rml::Element*);
@@ -2197,6 +2428,7 @@ private:
     // Rows above the contents list's own (1 while the ".." row to the folder above shows): scroll positions count them.
     std::size_t inventory_list_lead() const;
     void inventory_action(const std::string& id);
+    void open_animation_viewer(const session::Uuid& asset,const std::string& name);
     bool inventory_drag_event(Rml::Event&);
     bool worn_drag_event(Rml::Event&);
     void clear_inventory_drag();
@@ -2219,6 +2451,11 @@ private:
     bool share_picker_event(Rml::Event&);
     void open_share_picker(std::vector<std::string> ids);
     void render_share_picker();
+    // The same list to pick one person for something else: `picked` gets them.
+    std::function<void(const session::Uuid&,const std::string&)> share_pick_;
+    void open_person_picker(const std::string& title,std::function<void(const session::Uuid&,const std::string&)> picked);
+    bool share_picker_open() const {return share_pick_ || !share_items_.empty();}
+    void close_share_picker() {share_items_.clear();share_pick_={};share_shown_.clear();}
     void update_cache_button();
     void update_streaming();
     void apply_session();

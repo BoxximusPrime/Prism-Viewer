@@ -411,7 +411,7 @@ void Ui::open_friend_menu(float x,float y)
     const bool single=friends_selection_.size()==1;
     const auto online=[&](const session::Uuid& id){return std::any_of(friends_snapshot_.entries.begin(),friends_snapshot_.entries.end(),[&](const auto& b){return b.id==id && b.online;});};
     const bool any_online=std::any_of(friends_selection_.begin(),friends_selection_.end(),online);
-    kept_element("friend-menu-message")->SetClass("gone",!single);
+    text("friend-menu-message",single ? "Send Message" : "Start Group Chat");
     kept_element("friend-menu-profile")->SetClass("gone",!single);
     kept_element("friend-menu-offer")->SetClass("gone",!any_online);
     kept_element("friend-menu-request")->SetClass("gone",!single || !any_online);
@@ -575,6 +575,7 @@ bool Ui::friends_event(Rml::Event& event)
         const std::vector<session::Uuid> selected(friends_selection_.begin(),friends_selection_.end());
         if(selected.empty())return true;
         if(id.starts_with("friend-menu-right-"))grant_friend_right(selected.front(),std::uint32_t(current->GetAttribute<int>("data-bit",0)),false);
+        else if(id=="friend-menu-message" && selected.size()>1)start_conference(selected);
         else if(id=="friend-menu-message")open_direct_message(selected.front(),name_of(selected.front()),true);
         else if(id=="friend-menu-profile")open_profile(selected.front(),name_of(selected.front()));
         else if(id=="friend-menu-map")show_friend_on_map(selected.front(),name_of(selected.front()));

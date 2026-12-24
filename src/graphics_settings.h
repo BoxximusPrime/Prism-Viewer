@@ -6,6 +6,8 @@
 #include "probe_settings.h"
 #include "depth_of_field_settings.h"
 #include "motion_blur_settings.h"
+#include "sun_flare_settings.h"
+#include "post_settings.h"
 #include "ambient_occlusion_settings.h"
 #include "screen_space_settings.h"
 #include "shadow_settings.h"
@@ -70,6 +72,8 @@ struct GraphicsSettings {
     RezSettings rez; // how faces look while their textures load, and how the textures arrive
     DepthOfFieldSettings depth_of_field; // how photo mode's depth of field is drawn; Settings > Graphics > Depth of field
     MotionBlurSettings motion_blur; // Settings > Graphics > Motion blur; turns temporal antialiasing on for its motion
+    SunFlareSettings sun_flare; // Settings > Graphics > Post processing
+    PostSettings post; // chromatic aberration and vignette, in the same place
     TransparencySettings transparency; // a diagnostic: classes of blended face the main view leaves out
     bool temporal_aa=false;
     // NVIDIA DLSS in place of temporal antialiasing's resolve (Renderer::set_dlss), at the scene's resolution scale (DLAA

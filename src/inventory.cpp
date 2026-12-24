@@ -144,6 +144,8 @@ InventorySearch parse_inventory_search(std::string_view query) {
     return search;
 }
 namespace {
+// The system folders kept newest first whatever the order chosen; the inventory roots and My Outfits (48) follow it.
+bool newest_first(std::int64_t type) {return protected_inventory_folder(type) && type!=8 && type!=52 && type!=48;}
 bool item_before(const InventoryItem& a,const InventoryItem& b,InventorySort sort) {
     if (sort_by_date(sort) && std::max(a.created_at,std::int64_t(0))!=std::max(b.created_at,std::int64_t(0)))
         return date_before(a.created_at,b.created_at,sort);
@@ -299,9 +301,18 @@ Inventory::Inventory(InventoryBootstrap bootstrap,std::string agent,std::filesys
     : agent_(std::move(agent)),root_(std::move(bootstrap.root)),library_root_(std::move(bootstrap.library_root)),selected_(root_),cache_(std::move(cache)),
       session_started_(std::chrono::ceil<std::chrono::seconds>(std::chrono::system_clock::now()).time_since_epoch().count()) {
     for (auto& f:bootstrap.folders) { f.sort_key=folded(f.name); folders_.insert_or_assign(f.id,std::move(f)); }
+    for (const auto& [key,f]:folders_) if (f.owner==agent_ && key!=root_) {folders_listed_=true;break;}
     if (!root_.empty() && !folders_.contains(root_)) folders_.emplace(root_,InventoryFolder{root_,{},agent_,"My Inventory"});
     if (!library_root_.empty() && !folders_.contains(library_root_)) folders_.emplace(library_root_,InventoryFolder{library_root_,{},bootstrap.library_owner,"Library"});
     for (auto& [key,f]:folders_) if (f.sort_key.empty()) f.sort_key=folded(f.name);
+    // The last logout: noted when a session ends, else when the cache was last written, else now.
+    last_logout_=session_started_;
+    if (!cache_.empty()) {
+        std::int64_t noted=0;std::error_code ec;
+        if (std::ifstream in(logout_path());in>>noted && noted>0) last_logout_=std::min(noted,session_started_);
+        else if (const auto written=std::filesystem::last_write_time(cache_,ec);!ec)
+            last_logout_=std::min<std::int64_t>(session_started_,std::chrono::duration_cast<std::chrono::seconds>(std::chrono::clock_cast<std::chrono::system_clock>(written).time_since_epoch()).count());
+    }
     load_cache(); expanded_.insert(root_);
     if (!cache_.empty()) log_inventory_requests((cache_.parent_path().parent_path()/L"inventory-requests.log").wstring());
     for (const auto& [id,f]:folders_) if (f.favorite && f.owner==agent_ && id!=root_) favorite_ids_.insert(id);
@@ -311,6 +322,13 @@ Inventory::Inventory(InventoryBootstrap bootstrap,std::string agent,std::filesys
     for (auto& [p,ids]:child_folders_) std::sort(ids.begin(),ids.end(),[&](const auto& a,const auto& b){return folder_before(folders_.at(a),folders_.at(b));});
     for (auto& [p,ids]:child_items_) std::sort(ids.begin(),ids.end(),[&](const auto& a,const auto& b){return items_.at(a).sort_key<items_.at(b).sort_key;});
     for (auto& [key,f]:folders_) if (f.state!=InventoryLoad::complete) queue_locked(key,false);
+    // A folder in Received Items that the cache does not hold may have been delivered since the last logout: those are
+    // fetched early, and the dates of what is in them say (run).
+    if (const auto inbox=inbox_locked();!inbox.empty()) {
+        const auto state=folders_.at(inbox).state; inbox_loaded_=state==InventoryLoad::complete || state==InventoryLoad::stale;
+        if (const auto inside=child_folders_.find(inbox);inside!=child_folders_.end() && last_logout_<session_started_)
+            for (const auto& id:inside->second) if (folders_.at(id).state==InventoryLoad::unknown) {away_.insert(id);queue_locked(id,true);}
+    }
     queue_locked(root_,true);
     for (const auto& [key,f]:folders_) if (f.preferred_type==46 || (f.owner==agent_ && f.preferred_type==23)) queue_locked(key,true);
     rebuild_locked();
@@ -366,13 +384,14 @@ InventorySort Inventory::sort_in_locked(std::string_view folder) const {
     if (sort_by_date(sort_) || folder==root_) return sort_;
     const auto it=folders_.find(folder);
     if (it==folders_.end() || it->second.owner!=agent_) return sort_;
-    const auto type=it->second.preferred_type;
-    return protected_inventory_folder(type) && type!=8 && type!=52 && type!=48 ? InventorySort::date_descending : sort_;
+    return newest_first(it->second.preferred_type) ? InventorySort::date_descending : sort_;
 }
 void Inventory::sort_items_locked(std::vector<const InventoryItem*>& items,std::string_view parent) const {
     const auto sort=sort_in_locked(parent);
     const auto folder=folders_.find(parent);
-    const bool promote=!priority_keywords_.empty() && folder!=folders_.end() && inventory_keywords::promotes_in_folder(folder->second.preferred_type);
+    // Not in the system folders kept newest first: what just arrived would be lost below the keyword matches.
+    const bool promote=!priority_keywords_.empty() && folder!=folders_.end() && inventory_keywords::promotes_in_folder(folder->second.preferred_type) &&
+        !(folder->second.owner==agent_ && newest_first(folder->second.preferred_type));
     std::sort(items.begin(),items.end(),[&](auto* a,auto* b) {
         if (promote) {
             const bool first=inventory_keywords::matches(a->name,priority_keywords_),second=inventory_keywords::matches(b->name,priority_keywords_);
@@ -476,6 +495,22 @@ void Inventory::set_filter(InventoryFilter filter) {
     if (filter_==filter) return;
     filter_=filter;sorted_revision_=UINT64_MAX;
     rebuild_locked();
+}
+void Inventory::set_recent_range(std::int64_t seconds) {
+    std::lock_guard lock(mutex_);
+    if (recent_seconds_==seconds) return;
+    recent_seconds_=seconds;recent_revision_=UINT64_MAX;++revision_;
+}
+std::filesystem::path Inventory::logout_path() const {auto path=cache_;return path.replace_extension(L".logout");}
+// By the date an item carries, as Second Life's Recent tab: when it was acquired. What arrived this session counts from
+// the login if its date is older (the contents of a given folder can keep theirs).
+const std::vector<std::string>& Inventory::recent_ids_locked(std::int64_t now) const {
+    if (recent_revision_==revision_) return recent_ids_;
+    recent_ids_.clear();recent_revision_=revision_;
+    const auto since=recent_seconds_>0 ? now-recent_seconds_ : last_logout_;
+    for (const auto& [id,item]:items_)
+        if (item.created_at>=since || (session_started_>=since && recent_items_.contains(id))) recent_ids_.push_back(id);
+    return recent_ids_;
 }
 void Inventory::rebuild_locked() {
     tree_.clear(); selected_folder_index_.reset();
@@ -829,8 +864,9 @@ std::optional<OutfitWearSnapshot> Inventory::outfit_wear_snapshot(std::string_vi
 void Inventory::set_equipped(const std::set<std::string>& ids) {
     std::lock_guard lock(mutex_); if (equipped_!=ids) {equipped_=ids; ++revision_;}
 }
-std::string Inventory::create_folder(std::string_view parent) {
-    std::lock_guard lock(mutex_); auto it=folders_.find(parent);
+std::string Inventory::create_folder(std::string_view parent) {std::lock_guard lock(mutex_); return create_folder_locked(parent);}
+std::string Inventory::create_folder_locked(std::string_view parent) {
+    auto it=folders_.find(parent);
     if (it==folders_.end() || it->second.owner!=agent_ || it->second.preferred_type==46 || it->second.preferred_type==14 || in_trash_locked(parent) || held_inside_locked(parent)) return {};
     Op op; op.kind=Op::Kind::create_folder; op.destination=it->first; op.name="New Folder"; op.failure="Could not create a folder";
     InventoryFolder folder; folder.id=make_id(); folder.parent=it->first; folder.owner=agent_; folder.name=op.name; folder.sort_key=folded(op.name);
@@ -906,11 +942,11 @@ bool Inventory::can_move(const std::set<std::string>& ids,std::string_view desti
     std::lock_guard lock(mutex_);
     return !plan_move_locked(ids,destination).empty();
 }
-bool Inventory::move(const std::set<std::string>& ids,std::string_view destination) {
-    std::lock_guard lock(mutex_);
+bool Inventory::move(const std::set<std::string>& ids,std::string_view destination) {std::lock_guard lock(mutex_); return queue_move_locked(ids,destination)!=0;}
+std::uint64_t Inventory::queue_move_locked(const std::set<std::string>& ids,std::string_view destination,bool follows) {
     const auto plan=plan_move_locked(ids,destination);
-    if (plan.empty()) return false;
-    Op op; op.kind=Op::Kind::move; op.destination=std::string(destination);
+    if (plan.empty()) return 0;
+    Op op; op.kind=Op::Kind::move; op.destination=std::string(destination); op.follows=follows;
     const auto target=folders_.find(destination);const bool trash=target!=folders_.end() && target->second.preferred_type==14;
     op.failure=plan.size()==1 ? (trash?"Could not move it to Trash":"Could not move it") : (trash?"Could not move them to Trash":"Could not move them");
     op.folders.insert(op.destination); op.uses.insert(op.destination);
@@ -920,7 +956,68 @@ bool Inventory::move(const std::set<std::string>& ids,std::string_view destinati
         // A moved folder waits too: fetched now, the server would still name the folder it left.
         if (entry.folder) op.folders.insert(entry.id);
     }
-    return queue_op_locked(std::move(op))!=0;
+    return queue_op_locked(std::move(op));
+}
+bool Inventory::can_group_locked(const std::set<std::string>& ids) const {
+    if (ids.empty() || ids.size()>256) return false;
+    const auto parent=[&](const std::string& id)->std::string_view {
+        if (const auto folder=folders_.find(id);folder!=folders_.end()) return folder->second.parent;
+        const auto item=items_.find(id); return item!=items_.end() ? std::string_view(item->second.parent) : std::string_view{};
+    };
+    const auto where=parent(*ids.begin());
+    if (!can_create_locked(where)) return false;
+    // Not in the outfit or marketplace folders, whose contents are theirs to arrange (plan_move_locked).
+    for (const auto type:{46,47,48,53,54,55}) if (under_locked(*ids.begin(),type)) return false;
+    return std::all_of(ids.begin(),ids.end(),[&](const std::string& id){return parent(id)==where && editable_locked(id) && free_locked(id);});
+}
+bool Inventory::can_group(const std::set<std::string>& ids) const {std::lock_guard lock(mutex_); return can_group_locked(ids);}
+std::string Inventory::group(const std::set<std::string>& ids) {
+    std::lock_guard lock(mutex_);
+    if (!can_group_locked(ids) || ops_.size()+2>256) return {};
+    const auto item=items_.find(*ids.begin());
+    const std::string parent=item!=items_.end() ? item->second.parent : folders_.at(*ids.begin()).parent;
+    auto made=create_folder_locked(parent);
+    if (!made.empty()) queue_move_locked(ids,made); // waits for the server's folder; dropped if it is not made
+    return made;
+}
+std::optional<std::set<std::string>> Inventory::children_locked(std::string_view id) const {
+    const auto folder=folders_.find(id);
+    if (folder==folders_.end() || folder->second.state!=InventoryLoad::complete) return {};
+    std::set<std::string> out;
+    if (const auto found=child_folders_.find(folder->first);found!=child_folders_.end()) out.insert(found->second.begin(),found->second.end());
+    if (const auto found=child_items_.find(folder->first);found!=child_items_.end()) out.insert(found->second.begin(),found->second.end());
+    return out;
+}
+std::optional<std::set<std::string>> Inventory::children(std::string_view id) const {std::lock_guard lock(mutex_); return children_locked(id);}
+std::vector<std::set<std::string>> Inventory::ungroup_plan_locked(std::string_view id) const {
+    const auto folder=folders_.find(id);
+    if (folder==folders_.end() || !editable_locked(id) || !free_locked(id) || in_trash_locked(id)) return {};
+    const auto held=children_locked(id);
+    if (!held || held->empty()) return {};
+    std::vector<std::set<std::string>> parts;
+    for (const auto& child:*held) {if (parts.empty() || parts.back().size()==256) parts.emplace_back();parts.back().insert(child);}
+    // All of it or none: what stayed behind would go to Trash with the folder.
+    for (const auto& part:parts) if (plan_move_locked(part,folder->second.parent).size()!=part.size()) return {};
+    return parts;
+}
+bool Inventory::can_ungroup(std::string_view folder) const {std::lock_guard lock(mutex_); return !ungroup_plan_locked(folder).empty();}
+bool Inventory::ungroup(std::string_view id) {
+    std::lock_guard lock(mutex_);
+    const auto parts=ungroup_plan_locked(id);
+    if (parts.empty() || ops_.size()+parts.size()+1>256) return false;
+    const std::string folder(id),parent=folders_.find(id)->second.parent,trash=system_folder_locked(14);
+    bool follows=false;
+    for (const auto& part:parts) {if (!queue_move_locked(part,parent,follows)) return false;follows=true;}
+    if (trash!=root_) queue_move_locked({folder},trash,true); // dropped with them if the region refuses a move
+    return true;
+}
+std::string Inventory::default_folder(std::string_view id) const {
+    std::lock_guard lock(mutex_);
+    const auto item=items_.find(id); if (item==items_.end()) return root_;
+    std::int64_t type=-1; const auto key=inventory_type_key(item->second);
+    std::from_chars(key.data(),key.data()+key.size(),type);
+    if (type==0 && (item->second.inventory_type=="snapshot" || item->second.inventory_type=="15")) type=15;
+    return type<0 ? root_ : system_folder_locked(type);
 }
 std::optional<InventoryMove> Inventory::take_move() {
     std::lock_guard lock(mutex_);
@@ -949,14 +1046,15 @@ bool Inventory::owned_folder_locked(std::string_view id) const {
     const auto folder=folders_.find(id);
     return folder!=folders_.end() && folder->second.owner==agent_;
 }
-bool Inventory::in_trash_locked(std::string_view id) const {
+bool Inventory::under(std::string_view id,std::int64_t type) const {std::lock_guard lock(mutex_); return under_locked(id,type);}
+bool Inventory::under_locked(std::string_view id,std::int64_t type) const {
     std::string_view parent;
     if (auto item=items_.find(id);item!=items_.end()) parent=item->second.parent;
     else if (auto folder=folders_.find(id);folder!=folders_.end()) parent=folder->second.parent;
     for (unsigned depth=0;depth<=128 && !parent.empty();++depth) {
         const auto folder=folders_.find(parent);
         if (folder==folders_.end() || folder->second.owner!=agent_) return false;
-        if (folder->second.preferred_type==14) return true;
+        if (folder->second.preferred_type==type) return true;
         parent=folder->second.parent;
     }
     return false;
@@ -1620,6 +1718,25 @@ void Inventory::refresh_item_parent(const Uuid& item) {
     if (!parent.empty()) refresh(parent);
     if (auto trash=folder_for_asset(14)) refresh(inventory_uuid(*trash));
 }
+void Inventory::item_left(std::string_view id) {
+    std::lock_guard lock(mutex_);
+    if (!items_.contains(id)) return;
+    erase_item_locked(std::string(id)); rebuild_locked(); ++revision_;
+}
+bool Inventory::can_receive(std::string_view id,std::int64_t asset_type) const {
+    std::lock_guard lock(mutex_);
+    if (!can_create_locked(id)) return false;
+    // Outfits, marketplace listings and their stock take nothing directly; Landmarks and Favorites take landmarks only.
+    for (unsigned depth=0;depth<=128;++depth) {
+        const auto folder=folders_.find(id); if (folder==folders_.end()) return false;
+        const auto type=folder->second.preferred_type;
+        if (type==46 || type==47 || type==48 || (type>=53 && type<=55)) return false;
+        if (depth==0 && (type==3 || type==23) && asset_type!=3) return false;
+        if (id==root_) return true;
+        id=folder->second.parent;
+    }
+    return false;
+}
 void Inventory::refresh(std::string_view id) {
     std::lock_guard lock(mutex_); refresh_locked(id);
 }
@@ -1653,18 +1770,12 @@ void Inventory::observe_update(const InventoryUpdate& update) {
         }
         refresh.insert(root_);
     };
-    // New entries put straight into Received Items (not made by this viewer) are deliveries.
-    std::string inbox;
-    for (const auto& [key,folder]:folders_) if (folder.owner==agent_ && folder.preferred_type==52) {inbox=key;break;}
-    {
-        std::string trace="delivery trace: update, inbox "+(inbox.empty() ? std::string("unknown") : inbox);
-        for (const auto& folder:update.folders) trace+=" | folder "+inventory_uuid(folder.id)+" in "+inventory_uuid(folder.parent)+(folders_.contains(inventory_uuid(folder.id)) ? " known" : " new");
-        for (const auto& item:update.items) trace+=" | item "+inventory_uuid(item.id)+" in "+inventory_uuid(item.parent)+" cb "+std::to_string(item.callback)+(items_.contains(inventory_uuid(item.id)) ? " known" : " new");
-        log_error(trace);
-    }
+    // New entries put straight into Received Items (not made by this viewer) are deliveries. The Marketplace's arrive as one
+    // BulkUpdateInventory: Received Items itself, the new folder in it, and that folder's items.
+    const auto inbox=inbox_locked();
     for (const auto& folder:update.folders) {
         const auto key=inventory_uuid(folder.id);
-        if (!inbox.empty() && !folders_.contains(key) && inventory_uuid(folder.parent)==inbox) note_delivery_locked(key,true);
+        if (!inbox.empty() && !folders_.contains(key) && inventory_uuid(folder.parent)==inbox) note_delivery_locked(key,true,"update");
         if (!folders_.contains(key)) recent_folders_.insert(key);
         refresh_parent(folder.parent);
     }
@@ -1672,7 +1783,7 @@ void Inventory::observe_update(const InventoryUpdate& update) {
         const auto key=inventory_uuid(item.id),parent=inventory_uuid(item.parent);
         const auto old=items_.find(key);
         if (old==items_.end()) recent_items_.insert(key);
-        if (!inbox.empty() && old==items_.end() && item.callback==0 && parent==inbox) note_delivery_locked(key,false);
+        if (!inbox.empty() && old==items_.end() && parent==inbox) {if (item.callback==0) note_delivery_locked(key,false,"update"); else delivered_.insert(key);}
         // The item a create_named_item or copy_named_item ticket waits for: in the folder it asked for, with its callback
         // or (when the answer carries none) new.
         if (!ops_.empty()) if (const auto& head=ops_.front();(head.kind==Op::Kind::create_item || head.kind==Op::Kind::copy) && head.phase==Op::Phase::sent &&
@@ -1690,16 +1801,47 @@ void Inventory::observe_update(const InventoryUpdate& update) {
         if (old!=items_.end() && old->second.parent!=parent) refresh.insert(old->second.parent);
         refresh_parent(item.parent);
     }
+    // A few are fetched by themselves first, to show at once. Many (a folder given whole) come with their folder.
+    if (update.items.size()<=16) for (const auto& item:update.items)
+        if (auto key=inventory_uuid(item.id);folders_.contains(inventory_uuid(item.parent)) && std::find(arrived_.begin(),arrived_.end(),key)==arrived_.end()) arrived_.push_back(std::move(key));
     for (const auto& folder:refresh) refresh_locked(folder);
+    changed_.notify_all();
 }
-void Inventory::note_delivery_locked(const std::string& id,bool folder) {
-    if (!delivered_.contains(id)) deliveries_.try_emplace(id,PendingDelivery{folder,false,std::chrono::steady_clock::now()});
+void Inventory::item_arrived(const Uuid& item,const Uuid& folder) {
+    std::lock_guard lock(mutex_);
+    if (item!=Uuid{}) {recent_items_.insert(inventory_uuid(item));arrived_.push_back(inventory_uuid(item));}
+    refresh_locked(inventory_uuid(folder));
+    changed_.notify_all();
 }
-std::optional<InventoryGiveTree> Inventory::give_tree(std::string_view folder) {
+// One item as the server has it, shown before the fetch of its folder brings the rest. Folders with edits waiting keep what
+// they show, and a folder just given is left to its own fetch, which tells what in it is new.
+void Inventory::show_arrived_locked(InventoryItem item) {
+    const auto parent=folders_.find(item.parent);
+    if (parent==folders_.end() || parent->second.owner!=agent_ || placeholders_.contains(item.parent) || held_locked(item.parent) ||
+        (recent_folders_.contains(item.parent) && !child_items_.contains(item.parent))) return;
+    if (const auto old=items_.find(item.id);old!=items_.end()) {
+        if (held_locked(old->second.parent)) return;
+        erase_item_locked(item.id);
+    }
+    auto& list=child_items_[item.parent];
+    list.insert(std::upper_bound(list.begin(),list.end(),item.sort_key,[&](const std::string& key,const std::string& other) {
+        const auto found=items_.find(other); return found!=items_.end() && key<found->second.sort_key;}),item.id);
+    index_favorite_locked(item.id,item.favorite); invalidate_folder_date_locked(item.parent);
+    items_.insert_or_assign(item.id,std::move(item)); rebuild_locked();
+}
+std::string Inventory::inbox_locked() const {
+    for (const auto& [id,folder]:folders_) if (folder.owner==agent_ && folder.preferred_type==received_items_type) return id;
+    return {};
+}
+void Inventory::note_delivery_locked(const std::string& id,bool folder,const char* how) {
+    if (!delivered_.contains(id) && deliveries_.try_emplace(id,PendingDelivery{folder,false,std::chrono::steady_clock::now()}).second)
+        log_error(std::string("delivery noticed: ")+(folder ? "folder" : "item")+", by "+how);
+}
+std::optional<InventoryGiveTree> Inventory::give_tree(std::string_view folder,std::size_t limit) {
     std::lock_guard lock(mutex_);
     if (!folders_.contains(folder)) return std::nullopt;
     InventoryGiveTree tree;std::vector<std::string> open{std::string(folder)};
-    while (!open.empty() && tree.folders.size()+tree.items.size()<64) {
+    while (!open.empty() && tree.folders.size()+tree.items.size()<limit) {
         const auto id=std::move(open.back());open.pop_back();
         if (const auto it=folders_.find(id);it!=folders_.end() && it->second.state!=InventoryLoad::complete){tree.complete=false;refresh_locked(id);}
         if (const auto items=child_items_.find(id);items!=child_items_.end())
@@ -1722,15 +1864,21 @@ std::vector<InventoryDelivery> Inventory::take_deliveries() {
             if (const auto folder=folders_.find(id);folder!=folders_.end()) {
                 delivery.name=folder->second.name;
                 // Who it is from comes from what is in it, fetched once; after a few seconds it goes without.
-                if (!pending.fetched) {pending.fetched=true;refresh_locked(id);}
+                if (!pending.fetched) {
+                    pending.fetched=true;pending.since=now;
+                    if (folder->second.state!=InventoryLoad::complete && folder->second.state!=InventoryLoad::loading) refresh_locked(id);
+                }
                 if (const auto children=child_items_.find(id);children!=child_items_.end())
                     for (const auto& child:children->second) if (const auto item=items_.find(child);item!=items_.end()) {delivery.from=from(item->second);break;}
                 ready=!delivery.from.empty() || folder->second.state==InventoryLoad::complete || now-pending.since>std::chrono::seconds(8);
             }
         } else if (const auto item=items_.find(id);item!=items_.end()) {delivery.name=item->second.name;delivery.from=from(item->second);ready=true;}
         // Never named (moved or gone before the fetch): dropped.
-        if (ready) {log_error("delivery trace: card for "+id+" \""+delivery.name+"\" from "+delivery.from);delivered_.insert(id);out.push_back(std::move(delivery));it=deliveries_.erase(it);}
-        else if (now-pending.since>std::chrono::seconds(30)) it=deliveries_.erase(it);
+        if (ready) {
+            log_error(std::string("delivery shown: ")+(delivery.folder ? "folder" : "item")+(delivery.from.empty() ? ", sender unknown" : ", sender known"));
+            delivered_.insert(id);out.push_back(std::move(delivery));it=deliveries_.erase(it);
+        }
+        else if (now-pending.since>std::chrono::seconds(30)) {log_error("delivery dropped: never found in Received Items");it=deliveries_.erase(it);}
         else ++it;
     }
     return out;
@@ -1875,7 +2023,6 @@ void Inventory::pinned_folders_locked(InventoryView& view,InventoryTab tab) cons
 InventoryView Inventory::filtered_view_locked(std::size_t fo,std::size_t io,std::size_t count,InventoryTab tab,InventoryPrefix prefix) const {
     const bool recent=tab==InventoryTab::recent;
     const bool favorites=tab==InventoryTab::favorites;
-    const auto& ids=favorites?favorite_ids_:recent?recent_items_:equipped_;
     const auto& tree=filtered_tree_locked(tab);
     InventoryView view;
     view.revision=revision_;
@@ -1899,13 +2046,13 @@ InventoryView Inventory::filtered_view_locked(std::size_t fo,std::size_t io,std:
         return false;
     };
     const auto now=std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    for (const auto& id:ids) {
+    const auto take=[&](const std::string& id) {
         const auto item=items_.find(id);
         auto folder=folders_.end();
         if (item!=items_.end()) {
             folder=folders_.find(item->second.parent);
-            if (recent && (folder==folders_.end() || folder->second.owner!=agent_ || folder->second.preferred_type==46)) continue;
-            if (!filter_passes_locked(item->second,now)) continue;
+            if (recent && (folder==folders_.end() || folder->second.owner!=agent_ || folder->second.preferred_type==46)) return;
+            if (!filter_passes_locked(item->second,now)) return;
             if (search_.matches(item->second.sort_key)) {
                 if (under_selected(item->second.parent)) shown.push_back(&item->second);
                 if (nested) for (auto at=folder;at!=folders_.end() && hits.insert(at->first).second;at=folders_.find(at->second.parent)) {}
@@ -1916,7 +2063,9 @@ InventoryView Inventory::filtered_view_locked(std::size_t fo,std::size_t io,std:
         }
         for (;folder!=folders_.end() && paths.insert(folder->first).second;
              folder=folders_.find(folder->second.parent)) {}
-    }
+    };
+    if (recent) for (const auto& id:recent_ids_locked(now)) take(id);
+    else for (const auto& id:favorites ? favorite_ids_ : equipped_) take(id);
     if (nested) if (const auto children=child_folders_.find(tree.selected);children!=child_folders_.end())
         for (const auto& child:children->second) if (hits.contains(child)) shown_folders.push_back(child);
     sort_folders_locked(shown_folders);
@@ -2070,6 +2219,12 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                     const std::function<HttpResult(const HttpsUrl&,std::stop_token,std::chrono::milliseconds)>& remove) {
     const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     struct Com { HRESULT result; ~Com() { if (SUCCEEDED(result)) CoUninitialize(); } } com_guard{com};
+    // The session is over when this returns: the next one's Recent tab starts from here.
+    struct Logout { std::filesystem::path path; ~Logout() {
+        if (path.empty()) return;
+        std::error_code ec; std::filesystem::create_directories(path.parent_path(),ec);
+        if (std::ofstream out(path,std::ios::trunc);out) out<<std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    } } logout{cache_.empty() ? std::filesystem::path{} : logout_path()};
     std::map<std::string,unsigned> attempts;
     std::set<std::string> absent; // link targets the server did not send with their folder: links to what is gone
     bool dirty=false;
@@ -2207,12 +2362,28 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                 if (created) refresh_locked(request.parent);
                 continue;
             }
+            if (!arrived_.empty()) {
+                const auto wanted=std::move(arrived_.front()); arrived_.pop_front();
+                const auto url=personal_v3 ? inventory_record_url(*personal_v3,wanted,false) : std::nullopt;
+                if (!url) continue;
+                lock.unlock();
+                const auto reply=get(*url,stop,std::chrono::seconds(10));
+                std::optional<InventoryItem> item;
+                if (reply.error==HttpError::none) if (const auto parsed=parse_inventory_llsd({reinterpret_cast<const char*>(reply.body.data()),reply.body.size()}))
+                    if (const auto* record=object(&*parsed)) item=read_item(*record,id(field(*record,"parent_id")));
+                lock.lock();
+                if (item && item->id==wanted) {
+                    if (item->type.empty() && !item->linked.empty()) item->type="link";
+                    show_arrived_locked(std::move(*item));
+                }
+                continue;
+            }
             if (queue_.empty()) {
                 const bool failed=std::any_of(folders_.begin(),folders_.end(),[](const auto& pair){return pair.second.state==InventoryLoad::failed;});
                 if (const std::string status=failed?"Some folders failed to load":"";status!=status_) {status_=status;++revision_;}
                 // The cache is written when the session ends (below), as the reference viewer does at logout. Written here, after
                 // every fetch, a large inventory held the model a third of a second at a time and the frame waited for it.
-                const auto ready=[&]{return !queue_.empty() || !create_folders_.empty() || ao_edit_.has_value() || head_runs_here();};
+                const auto ready=[&]{return !queue_.empty() || !arrived_.empty() || !create_folders_.empty() || ao_edit_.has_value() || head_runs_here();};
                 // With edits pending, wake now and then to give up on ones the server never answers.
                 if (ops_.empty()) {if (!changed_.wait(lock,stop,ready)) break;}
                 else {changed_.wait_for(lock,stop,std::chrono::milliseconds(250),ready); if (stop.stop_requested()) break;}
@@ -2360,18 +2531,18 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                 const auto pause=[&] {++revision_;lock.unlock();std::this_thread::yield();lock.lock();return folders_.contains(request.id);};
                 auto old_items=std::move(child_items_[request.id]);
                 child_items_[request.id].clear();
-                // Received Items fetched: entries new since it was last seen (or made since login) are deliveries, however the
-                // server told us. Marketplace sends no message of its own.
-                const bool inbox=request.owner==agent_ && it->second.preferred_type==52;
-                if (inbox) {
-                    log_error("delivery trace: inbox fetched, "+std::to_string(records.size())+" items "+std::to_string(children.size())+" folders, before "+
-                        std::to_string(old_items.size())+" items, loaded "+std::to_string(int(inbox_loaded_)));
-                    const std::set<std::string_view> before(old_items.begin(),old_items.end());
+                // Received Items fetched: entries nowhere in the inventory before are deliveries, however the server told us.
+                // A folder's record carries no date here, but the login named every folder there was; where what was directly in
+                // it is not known, an item's date says whether it came since the last logout.
+                if (request.owner==agent_ && it->second.preferred_type==received_items_type) {
                     for (const auto& item:records)
-                        if (!before.contains(item.id) && (inbox_loaded_ || item.created_at>=session_started_)) note_delivery_locked(item.id,false);
+                        if (!items_.contains(item.id) && item.linked.empty() && (inbox_loaded_ || item.created_at>last_logout_)) note_delivery_locked(item.id,false,"fetch");
                     for (const auto& [child,child_favorite]:children)
-                        if (!folders_.contains(child.id) && (inbox_loaded_ || child.created_at>=session_started_)) note_delivery_locked(child.id,true);
+                        if (!folders_.contains(child.id) && !child.name.empty() && (inbox_loaded_ || folders_listed_)) note_delivery_locked(child.id,true,"fetch");
                 }
+                // Delivered while logged out: all that is in it came after the last logout.
+                if (away_.erase(request.id) && !records.empty() && std::all_of(records.begin(),records.end(),[&](const auto& item){return item.created_at>last_logout_;}))
+                    note_delivery_locked(request.id,true,"date");
                 // Links shown under ids made here, by what they point to: each becomes the new link the server has for it.
                 std::map<std::string,std::string> shown;
                 for (const auto& id:old_items) if (placeholders_.contains(id)) if (const auto old=items_.find(id);old!=items_.end() && !old->second.linked.empty()) shown.emplace(old->second.linked,id);
@@ -2431,7 +2602,7 @@ void Inventory::run(std::optional<HttpsUrl> personal,std::optional<HttpsUrl> lib
                     it->second.favorite=*favorite;
                     index_favorite_locked(request.id,*favorite && request.owner==agent_ && request.id!=root_);
                 }
-                if (it->second.owner==agent_ && it->second.preferred_type==52) inbox_loaded_=true;
+                if (it->second.owner==agent_ && it->second.preferred_type==received_items_type) inbox_loaded_=true;
                 it->second.version=version; it->second.state=InventoryLoad::complete; attempts.erase(request.id); dirty=true; merged=true;
             }
             // An edit made while the lock was let go may have been written over: show every pending edit again, and

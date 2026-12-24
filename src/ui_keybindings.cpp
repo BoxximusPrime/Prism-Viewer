@@ -96,6 +96,11 @@ void Ui::bind_keys(Keymap& keymap) {
     add("inventory.upload_image","Upload image","Inventory",{'U',ctrl},Scope::global,no_dialog,[this]{open_texture_upload();});
     add("inventory.delete","Delete item","Inventory",{VK_DELETE},Scope::inventory,{},[this]{inventory_delete_hotkey();});
     add("inventory.delete_alternate","Delete item (alternate)","Inventory",{'D',shift},Scope::inventory,{},[this]{inventory_delete_hotkey();});
+    add("inventory.duplicate","Duplicate item","Inventory",{'D',ctrl},Scope::inventory,[this]{return bool(inventory_model_);},[this]{if(const auto targets=inventory_key_targets();!targets.empty())inventory_duplicate(targets);});
+
+    // The items selected in the Build window's Contents tab, not the object they are in.
+    add("build.contents_delete","Delete contents item","Build",{VK_DELETE},Scope::contents,{},[this]{build_contents_menu_action("build-contents-menu-delete");});
+    add("build.contents_rename","Rename contents item","Build",{VK_F2},Scope::contents,{},[this]{build_contents_menu_action("build-contents-menu-rename");});
 
     add("build.create","Create","Build",{'B',ctrl},Scope::world,ready,[this]{start_create();});
     add("build.link","Link","Build",{'L',ctrl},Scope::build,[this]{return bool(build_link_);},[this]{build_link_(false);});

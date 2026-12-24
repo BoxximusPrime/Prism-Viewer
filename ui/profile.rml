@@ -13,7 +13,7 @@
     <div class="profile-main">
       <div class="profile-tabs"><button id="profile-tab-main" class="flat selected">Profile</button><button id="profile-tab-picks" class="flat">Picks</button><button id="profile-tab-life" class="flat">First Life</button></div>
       <div id="profile-page-main" class="profile-page">
-        <div id="profile-member"></div>
+        <div id="profile-member"></div><div id="profile-partner" class="gone"></div>
         <div class="profile-heading">About</div><div id="profile-about" class="profile-scroll profile-prose"></div>
         <button id="profile-groups-toggle" class="flat profile-groups-toggle"><img id="profile-groups-chevron" src="inventory-icons/chevron-right.png" /><span>Groups</span><span id="profile-groups-count"></span></button><div id="profile-groups" class="profile-scroll gone"></div>
       </div>

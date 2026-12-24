@@ -57,7 +57,7 @@ Where the sources disagree. "RLVa wins" is the rule; these are the cases that ne
 | Logging in while `tploc` or `unsit` is held | The start location is still the person's choice |
 | `((...))` under `sendchat`, `recvchat`, `redirchat` | Always passes, both pairs needed, blanks before and after it aside: it is how people safeword |
 | `camdraw...` (RLV only) | Drawn as one more sphere round the head |
-| Group forms by name, `allgroups` | Prism has no group chat: accepted, nothing to act on |
+| Group chat under `sendim`, `recvim`, `startim` | A group is named by its id, its name or `allgroups`; the distance forms bar every group not excepted. A conference can be written to only if everyone in it can. What may not be read is dropped without a reply |
 | A blocked object's commands | Ignored, and what it held is let go: blocking it is the person's choice |
 | When an object is gone | Seen before: 10 s out of sight and silent. Never seen: 3 minutes after its last command. After a teleport or crossing, what is worn counts as never seen, since it can arrive late; a rezzed object does not |
 | Chat that is dropped (`sendchat`, `recvchat`) | Leaves no `...`, neither for others nor in the history |

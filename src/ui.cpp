@@ -192,6 +192,7 @@ constexpr TogglePreference toggle_preferences[] = {
     {"motion-blur","graphics.motion_blur.enabled",true},
     {"motion-blur-camera","graphics.motion_blur.camera",false},
     {"motion-blur-objects","graphics.motion_blur.objects",true},
+    {"sun-flare","graphics.sun_flare.enabled",true},
     {"physical-sky","graphics.physical_sky",true},
     {"physical-sky-matched","graphics.physical_sky.matched",true},
     {"automatic-exposure","graphics.automatic_exposure",true},
@@ -311,6 +312,7 @@ constexpr std::pair<const char*, const char*> window_geometry_preferences[] = {
     {"pose-studio", "windows.pose_studio.geometry"},
     {"camera-controls", "windows.camera_controls.geometry"},
     {"teleport-history", "windows.teleport_history.geometry"},
+    {"money-history", "windows.money_history.geometry"},
     {"restrictions", "windows.restrictions.geometry"},
     {"chat-history-window", "windows.chat_history.geometry"},
 };
@@ -486,6 +488,7 @@ Ui::Ui(HWND window, nvrhi::IDevice* device, const nvrhi::FramebufferInfo& frameb
 
 Ui::~Ui()
 {
+    save_money_history();
     if (keymap_) keymap_->forget(this);
     if (monitor_visible_) monitor::ResourceMonitor::instance().set_active(false);
     if (initialized_) Rml::Shutdown();
@@ -643,6 +646,11 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
         }
         return false;
     }
+    if(auto* edit=context_->GetFocusElement();edit && !ime_.IsComposing() && edit->GetId()=="build-content-rename" &&
+       (message==WM_KEYDOWN || message==WM_KEYUP) && (wparam==VK_RETURN || wparam==VK_ESCAPE)) {
+        if(message==WM_KEYDOWN && !(lparam & (LPARAM(1)<<30))) {suppress_chat_return_=true;end_contents_rename(wparam==VK_RETURN);}
+        return false;
+    }
     if (hud_visible() && context_->GetFocusElement()==kept_element("chat-input") &&
         message==WM_CHAR && (wparam>=32 || wparam==8)) last_typing_=std::chrono::steady_clock::now();
     if (hud_visible() && !ime_.IsComposing() && context_->GetFocusElement()==kept_element("chat-input")) {
@@ -715,8 +723,8 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
             if (!hit) spell->SetClass("gone",true);
         }
     }
-    // Display options, Filter and the AO window's menu close on a press outside them and their button (whose click toggles them).
-    for (const auto& [menu_id,button_id]:{std::pair{"inventory-display-menu","inventory-display"},{"inventory-filter-menu","inventory-filter"},{"ao-menu","ao-more"}})
+    // Display options, Filter, Create, Upload and the AO window's menu close on a press outside them and their button (whose click toggles them).
+    for (const auto& [menu_id,button_id]:{std::pair{"inventory-display-menu","inventory-display"},{"inventory-filter-menu","inventory-filter"},{"inventory-create-menu","inventory-create"},{"inventory-upload-menu","inventory-upload"},{"ao-menu","ao-more"}})
     if (auto* display=kept_element(menu_id);display && !display->IsClassSet("gone") && (message==WM_LBUTTONDOWN || message==WM_RBUTTONDOWN)) {
         auto* hit=context_->GetElementAtPoint({float(short(LOWORD(lparam))),float(short(HIWORD(lparam)))});
         while (hit && hit!=display && hit->GetId()!=button_id) hit=hit->GetParentNode();
@@ -728,7 +736,7 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
         while (hit && hit!=sort && hit->GetId()!="friends-sort") hit=hit->GetParentNode();
         if (!hit) sort->SetClass("gone",true);
     }
-    for(const auto* menu_id:{"inventory-item-menu","outfit-item-menu","outfit-header-menu","collection-set-menu","collection-item-menu","th-menu","friend-menu","notification-object-menu"}) {
+    for(const auto* menu_id:{"inventory-item-menu","outfit-item-menu","outfit-header-menu","collection-set-menu","collection-item-menu","th-menu","friend-menu","notification-object-menu","build-contents-menu"}) {
     auto* item_menu=kept_element(menu_id);
     if (item_menu && !item_menu->IsClassSet("gone")) {
         if (message==WM_KEYDOWN && wparam==VK_ESCAPE) {item_menu->SetClass("gone",true);return false;}
@@ -758,7 +766,8 @@ bool Ui::message(UINT message, WPARAM wparam, LPARAM lparam)
         if (message==WM_KEYDOWN && !(lparam & (LPARAM(1)<<30))) {
             if (wparam==VK_RETURN) {
                 suppress_chat_return_=true;
-                if (const auto peer=dm_peer(focused_dm)) send_direct_message(*peer);
+                if (auto* room=room_of(focused_dm)) send_room_message(*room);
+                else if (const auto peer=dm_peer(focused_dm)) send_direct_message(*peer);
             }
             else document_->Focus();
         }
@@ -955,15 +964,30 @@ void Ui::cancel_input()
     context_->ProcessMouseButtonUp(0,0);
 }
 
-std::optional<std::array<int,2>> Ui::world_drag_pointer() const
+std::optional<Ui::WorldDrag> Ui::world_drag() const
 {
-    if(inventory_drag_.empty() || !inventory_model_ || !world_drop_ || session_state_!=session::State::online) return std::nullopt;
+    if((inventory_drag_.empty() && build_contents_drag_.empty()) || !inventory_model_ || session_state_!=session::State::online) return std::nullopt;
     const auto [x,y]=inventory_drag_at_;
     if(x<0 || y<0 || !scene_at(x,y)) return std::nullopt;
-    // Only a drag holding something that rezzes.
-    for(const auto& id:inventory_drag_)
-        if(const auto item=inventory_model_->resolve_item(id); item && (item->type=="object" || item->type=="6")) return inventory_drag_at_;
-    return std::nullopt;
+    WorldDrag drag;drag.at=inventory_drag_at_;
+    if(!build_contents_drag_.empty()) {
+        // Out of an object's contents only objects go into the world, and nothing into another object.
+        drag.rez=contents_rez_ && std::all_of(build_contents_drag_.begin(),build_contents_drag_.end(),[&](const session::Uuid& id){const auto* row=build_contents_row(id);return row && row->can_rez;});
+        return drag.rez ? std::optional(drag) : std::nullopt;
+    }
+    if(!world_drop_) return std::nullopt;
+    // Objects are rezzed; with Ctrl, or with none among them, the drag goes into an object's contents.
+    if(!(GetKeyState(VK_CONTROL)&0x8000))for(const auto& id:inventory_drag_)
+        if(const auto item=inventory_model_->resolve_item(id); item && (item->type=="object" || item->type=="6")) {drag.rez=true;return drag;}
+    drag.entries.assign(inventory_drag_.begin(),inventory_drag_.end());
+    return drag;
+}
+
+void Ui::set_world_drag_accepted(std::optional<bool> accepted)
+{
+    auto* ghost=document_ ? kept_element("inventory-drag-ghost") : nullptr;
+    if(!ghost || ghost->IsClassSet("gone") || drop_nameplate_) return;
+    ghost->SetClass("can-drop",accepted.value_or(false));ghost->SetClass("no-drop",accepted && !*accepted);
 }
 
 std::optional<session::Uuid> Ui::nameplate_at(int x,int y) const
@@ -984,8 +1008,9 @@ void Ui::toggle_chat_history()
     window->SetOpen(!window->IsShown());
     if (window->IsOpen()) {
         if (chat_transcript_stale_) render_chat();
+        chat_nearby_refresh_={};
         window->Activate();context_->Update();
-        auto* transcript=window->Content();
+        auto* transcript=kept_element("chat-transcript");
         transcript->SetScrollTop(transcript->GetScrollHeight());
     }
 }
@@ -1047,6 +1072,7 @@ void Ui::layout_menu_groups(Rml::Element* menu)
 
 void Ui::show_object_menu(int x,int y,std::function<std::optional<session::AttachmentItem>()> detach_item,bool right_held)
 {
+    chat_menu_=std::exchange(chat_menu_next_,std::nullopt);chat_menu_only_=false;
     if(!hud_visible() || teleport_error_document_ || friend_request_document_)return;
     object_menu_drag_press_.reset();
     if(right_held)object_menu_drag_press_=Rml::Vector2f{float(x),float(y)};
@@ -1071,6 +1097,7 @@ void Ui::show_object_menu(int x,int y,std::function<std::optional<session::Attac
     show_inventory->SetClass("gone",!attachment);
     if(attachment && (!item || item->id==session::Uuid{}))show_inventory->SetAttribute("disabled","");
     else show_inventory->RemoveAttribute("disabled");
+    show_chat_menu_items();
     menu->SetClass("gone",false);
     object_menu_x_=x;object_menu_y_=y;
     place_object_menu();
@@ -1131,6 +1158,7 @@ void Ui::hide_object_menu()
 {
     kept_element("object-menu")->SetClass("gone",true);
     object_menu_drag_press_.reset();
+    chat_menu_.reset();chat_menu_next_.reset();chat_menu_request_.reset();chat_menu_only_=false;
     object_menu_detach_item_={};
     sit_action_={};delete_action_={};open_action_={};take_action_={};take_copy_action_={};object_menu_zoom_.reset();
     if(!commerce_dialog_) {
@@ -1141,9 +1169,9 @@ void Ui::hide_object_menu()
 void Ui::update_object_menu(bool world_selected)
 {
     if(kept_element("object-menu")->IsClassSet("gone"))return;
-    const bool target_present=object_menu_detach_item_ ?
+    const bool target_present=chat_menu_only_ || (object_menu_detach_item_ ?
         kept_element("object-menu-detach")->HasAttribute("disabled") || bool(object_menu_detach_item_()) :
-        world_selected;
+        world_selected);
     if(!target_present || !hud_visible() || teleport_error_document_)hide_object_menu();
 }
 
@@ -1296,6 +1324,19 @@ GraphicsSettings Ui::graphics_settings() const {
     result.motion_blur.enabled=kept_element("motion-blur")->HasAttribute("checked");
     result.motion_blur.camera=kept_element("motion-blur-camera")->HasAttribute("checked");
     result.motion_blur.objects=kept_element("motion-blur-objects")->HasAttribute("checked");
+    for(const auto& control:post_controls) {
+        const auto text=static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->GetValue();
+        float value=control.fallback;const auto parsed=std::from_chars(text.data(),text.data()+text.size(),value);
+        result.post.*control.member=parsed.ec==std::errc{} && parsed.ptr==text.data()+text.size() ? value : control.fallback;
+    }
+    result.post=bounded_post_settings(result.post);
+    for(const auto& control:sun_flare_controls) {
+        const auto text=static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->GetValue();
+        float value=control.fallback;const auto parsed=std::from_chars(text.data(),text.data()+text.size(),value);
+        result.sun_flare.*control.member=parsed.ec==std::errc{} && parsed.ptr==text.data()+text.size() ? value : control.fallback;
+    }
+    result.sun_flare=bounded_sun_flare_settings(result.sun_flare);
+    result.sun_flare.enabled=kept_element("sun-flare")->HasAttribute("checked");
     result.physical_sky=kept_element("physical-sky")->HasAttribute("checked");
     for(const auto& control:physical_sky_controls) {
         const auto text=static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->GetValue();
@@ -1470,6 +1511,18 @@ void Ui::set_graphics_settings(const GraphicsSettings& value) {
         static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->SetValue(formatted);
         text((Rml::String(control.id)+"-value").c_str(),formatted);
     }
+    const auto post=bounded_post_settings(value.post);
+    for(const auto& control:post_controls) {
+        const auto formatted=slider_value(post.*control.member);
+        static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->SetValue(formatted);
+        text((Rml::String(control.id)+"-value").c_str(),formatted);
+    }
+    const auto flare=bounded_sun_flare_settings(value.sun_flare);
+    for(const auto& control:sun_flare_controls) {
+        const auto formatted=slider_value(flare.*control.member);
+        static_cast<Rml::ElementFormControlInput*>(kept_element(control.id))->SetValue(formatted);
+        text((Rml::String(control.id)+"-value").c_str(),formatted);
+    }
     const auto look=bounded_physical_sky_settings(value.physical_sky_look);
     for(const auto& control:physical_sky_controls) {
         const auto formatted=slider_value(look.*control.member);
@@ -1516,7 +1569,7 @@ void Ui::set_graphics_settings(const GraphicsSettings& value) {
         text((Rml::String(control.id)+"-value").c_str(),shadow_label(control,shadow_settings.*control.member));
     }
     for(const auto& [id,enabled]:{std::pair{"water-nearby-reflections",water.nearby_reflections},std::pair{"water-planar-reflections",water.planar_reflections},std::pair{"water-cloud-reflections",water.cloud_reflections},std::pair{"sun-shadows",value.sun_shadows},std::pair{"contact-shadows",value.shadows.contact},std::pair{"projector-shadow-soft",value.shadows.projector_soft},std::pair{"shadow-cache-middle",value.shadows.cache_middle},std::pair{"projector-shadow-contact",value.shadows.projector_contact},std::pair{"reflection-probes",value.reflection_probes},
-                                  std::pair{"ambient-occlusion",ambient_occlusion.enabled},std::pair{"ssgi",screen_gi.enabled},std::pair{"ssr",screen_reflections.enabled},std::pair{"skin-shading",skin.enabled},std::pair{"skin-outfit",skin.outfit},std::pair{"skin-hair-shadows",skin.hair_shadows},std::pair{"skin-show",skin.show},std::pair{"hair-shading",hair.enabled},std::pair{"hair-styled",hair.styled},std::pair{"hair-show",hair.show},std::pair{"avatar-physics",physics.enabled},std::pair{"avatar-physics-others",physics.others},std::pair{"volumetric-fog",fog.enabled},std::pair{"motion-blur",blur.enabled},std::pair{"motion-blur-camera",blur.camera},std::pair{"motion-blur-objects",blur.objects},std::pair{"physical-sky",value.physical_sky},std::pair{"physical-sky-matched",value.physical_sky_look.matched},std::pair{"automatic-exposure",value.automatic_exposure},std::pair{"resolution-scaling",value.resolution_scaling},std::pair{"aa-resolution-scaling",value.resolution_scaling},std::pair{"frame-generation",value.frame_generation},std::pair{"variable-rate-shading",value.variable_rate_shading},std::pair{"bloom-automatic",bloom.automatic},std::pair{"hdr",hdr.enabled},std::pair{"vsync",value.vsync}}) {
+                                  std::pair{"ambient-occlusion",ambient_occlusion.enabled},std::pair{"ssgi",screen_gi.enabled},std::pair{"ssr",screen_reflections.enabled},std::pair{"skin-shading",skin.enabled},std::pair{"skin-outfit",skin.outfit},std::pair{"skin-hair-shadows",skin.hair_shadows},std::pair{"skin-show",skin.show},std::pair{"hair-shading",hair.enabled},std::pair{"hair-styled",hair.styled},std::pair{"hair-show",hair.show},std::pair{"avatar-physics",physics.enabled},std::pair{"avatar-physics-others",physics.others},std::pair{"volumetric-fog",fog.enabled},std::pair{"motion-blur",blur.enabled},std::pair{"motion-blur-camera",blur.camera},std::pair{"motion-blur-objects",blur.objects},std::pair{"sun-flare",flare.enabled},std::pair{"physical-sky",value.physical_sky},std::pair{"physical-sky-matched",value.physical_sky_look.matched},std::pair{"automatic-exposure",value.automatic_exposure},std::pair{"resolution-scaling",value.resolution_scaling},std::pair{"aa-resolution-scaling",value.resolution_scaling},std::pair{"frame-generation",value.frame_generation},std::pair{"variable-rate-shading",value.variable_rate_shading},std::pair{"bloom-automatic",bloom.automatic},std::pair{"hdr",hdr.enabled},std::pair{"vsync",value.vsync}}) {
         auto* control=kept_element(id);if(enabled)control->SetAttribute("checked","");else control->RemoveAttribute("checked");
     }
     show_graphics_preset(value);
@@ -1798,6 +1851,7 @@ void Ui::update(unsigned width, unsigned height,bool diagnostics,bool profile,bo
     service_session();
     update_environment();
     update_test_scenes(); // a test scene has no session
+    update_texture_upload();
     update_object_commerce();update_script_dialog();
     if (session_) if (auto notice=session_->poll_attachment_notice();!notice.empty()) {
         if ((!outfits_wear_folder_.empty() || wearing_.busy())) {if(session_ && outfits_reorder_waiting_)session_->cancel_outfit_reorder();outfits_wear_folder_.clear();outfits_wear_queue_.clear();outfits_wear_pending_.reset();outfits_reorder_items_.clear();outfits_reorder_waiting_=false;collection_commit_.clear();outfits_message_=notice;outfits_revision_=UINT64_MAX;outfits_refresh_={};}
@@ -1953,6 +2007,7 @@ bool Ui::reload()
             conversation.draft=text_field(dm_control(conversation.window,"dm-live-draft"))->GetValue();
             remember_direct_scroll(conversation);
         }
+        keep_group_drafts();
         if (auto* focus = context_->GetFocusElement()) focused = focus->GetId();
         if (auto* focus = dynamic_cast<Rml::ElementFormControlInput*>(context_->GetFocusElement()))
             focus->GetSelection(&selection_start,&selection_end,nullptr);
@@ -2009,8 +2064,8 @@ bool Ui::reload()
         for (const auto* id : required) complete = complete && candidate->GetElementById(id);
         for (const auto* id : {"notifications-toggle","notifications-count","notification-list","notification-status","notification-tab-0","notification-tab-1","notification-tab-2","notification-tab-3","notification-count-0","notification-count-1","notification-count-2","notification-count-3","notification-countdown","notification-collapse","notification-delete"}) complete = complete && candidate->GetElementById(id);
         complete = complete && dynamic_cast<UiWindow*>(candidate->GetElementById("notifications"));
-        complete = complete && candidate->GetElementById("chat-history-toggle") && dynamic_cast<UiWindow*>(candidate->GetElementById("chat-history-window"));
-        for (const auto* id : {"dm-live","dm-live-windows","dm-live-typing","dm-live-send","dm-live-chiclets","dm-live-history","dm-live-status","dm-live-draft","dm-view-profile","dm-teleport-offer","dm-teleport-request","dm-invitation","dm-invitation-label","dm-invitation-accept","dm-invitation-decline","dm-add-friend","dm-friend-request","dm-friend-accept","dm-friend-decline","friends-status","money-balance","parcel-music-toggle","settings-link-audio","settings-page-audio"}) complete = complete && candidate->GetElementById(id);
+        complete = complete && candidate->GetElementById("chat-history-toggle") && dynamic_cast<UiWindow*>(candidate->GetElementById("chat-history-window")) && candidate->GetElementById("chat-nearby") && candidate->GetElementById("chat-transcript");
+        for (const auto* id : {"dm-live","dm-live-windows","dm-live-typing","dm-live-send","dm-live-chiclets","dm-live-history","dm-live-status","dm-live-draft","dm-view-profile","dm-teleport-offer","dm-teleport-request","dm-invitation","dm-invitation-label","dm-invitation-accept","dm-invitation-decline","dm-room","dm-room-people","dm-room-history","dm-room-status","dm-room-draft","dm-room-emoji","dm-room-send","dm-room-count","dm-room-toggle","dm-room-info","dm-room-add","group-page-chat","group-page-mute","avatar-group-mute","dm-add-person","dm-add-friend","dm-friend-request","dm-friend-accept","dm-friend-decline","friends-status","money-balance","parcel-music-toggle","settings-link-audio","settings-page-audio"}) complete = complete && candidate->GetElementById(id);
         for (const auto* id:{"parcel-music-volume","parcel-music-quick-volume","now-playing-volume","audio-master-volume","audio-sfx-volume","audio-gesture-volume","audio-voice-volume","audio-ui-volume"})
             complete=complete && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById(id));
         for (const auto* id:{"parcel-music-dock","parcel-music-controls","parcel-music-mute","now-playing","now-playing-title","now-playing-station","now-playing-time","now-playing-toggle"})
@@ -2024,7 +2079,7 @@ bool Ui::reload()
         complete = complete && dynamic_cast<UiWindow*>(candidate->GetElementById("outfits"));
         for(const auto* id:{"outfit-item-menu","outfit-item-find-original","outfit-item-edit","outfit-items-add","outfit-items-remove","outfit-header-menu"})complete=complete && candidate->GetElementById(id);
         for(const auto* id:{"outfits-toolbar","outfits-new","outfits-manage"})complete=complete && candidate->GetElementById(id);
-        for (const auto* id : {"inventory-all","inventory-recent","inventory-worn","inventory-favorites","inventory-star","inventory-folder-header"}) complete = complete && candidate->GetElementById(id);
+        for (const auto* id : {"inventory-all","inventory-recent","inventory-recent-range","inventory-worn","inventory-favorites","inventory-star","inventory-folder-header"}) complete = complete && candidate->GetElementById(id);
         for (const auto* id:emoji_controls) {
             auto* control=candidate->GetElementById(id);
             complete=complete && control && control->GetNumChildren()==2 &&
@@ -2084,6 +2139,9 @@ bool Ui::reload()
         complete=complete && candidate->GetElementById("settings-link-volumetric-fog") && candidate->GetElementById("settings-page-volumetric-fog") && candidate->GetElementById("volumetric-fog-reset");
         complete=complete && candidate->GetElementById("settings-link-motion-blur") && candidate->GetElementById("settings-page-motion-blur") && candidate->GetElementById("motion-blur-reset");
         for(const auto& control:motion_blur_controls)complete=complete && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById(control.id)) && candidate->GetElementById(Rml::String(control.id)+"-value");
+        complete=complete && candidate->GetElementById("settings-link-post-processing") && candidate->GetElementById("settings-page-post-processing") && candidate->GetElementById("post-reset") && candidate->GetElementById("sun-flare");
+        for(const auto& control:post_controls)complete=complete && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById(control.id)) && candidate->GetElementById(Rml::String(control.id)+"-value");
+        for(const auto& control:sun_flare_controls)complete=complete && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById(control.id)) && candidate->GetElementById(Rml::String(control.id)+"-value");
         for(const auto& control:volumetric_fog_controls)complete=complete && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById(control.id)) && candidate->GetElementById(Rml::String(control.id)+"-value");
         complete=complete && candidate->GetElementById("settings-link-physical-sky") && candidate->GetElementById("settings-page-physical-sky") && candidate->GetElementById("physical-sky-reset");
         for(const auto& control:physical_sky_controls)complete=complete && dynamic_cast<Rml::ElementFormControlInput*>(candidate->GetElementById(control.id)) && candidate->GetElementById(Rml::String(control.id)+"-value");
@@ -2099,7 +2157,7 @@ bool Ui::reload()
         complete=complete && dynamic_cast<Rml::ElementFormControlSelect*>(candidate->GetElementById("antialiasing")) &&
             dynamic_cast<Rml::ElementFormControlSelect*>(candidate->GetElementById("aa-resolution-scale")) && candidate->GetElementById("aa-resolution-scaling");
         complete = complete && candidate->GetElementById("show-look-targets") && dynamic_cast<UiLookTargets*>(candidate->GetElementById("look-targets"));
-        for(const auto* id:{"avatar-profile","avatar-view-profile","profile-image","profile-life-image","profile-pick-image","profile-name","profile-username","profile-member","profile-about","profile-life","profile-groups","profile-picks-list","profile-pick-name","profile-pick-description","profile-pick-location","profile-pick-teleport","profile-message","profile-offer","profile-tab-main","profile-tab-picks","profile-tab-life","profile-page-main","profile-page-picks","profile-page-life","profile-status","profile-retry"})complete=complete && candidate->GetElementById(id);
+        for(const auto* id:{"avatar-profile","avatar-view-profile","profile-image","profile-life-image","profile-pick-image","profile-name","profile-username","profile-member","profile-partner","profile-about","profile-life","profile-groups","profile-picks-list","profile-pick-name","profile-pick-description","profile-pick-location","profile-pick-teleport","profile-message","profile-offer","profile-tab-main","profile-tab-picks","profile-tab-life","profile-page-main","profile-page-picks","profile-page-life","profile-status","profile-retry"})complete=complete && candidate->GetElementById(id);
         for(const auto* id:{"hover-height","avatar-hover-height","hover-height-slider","hover-height-value","hover-height-status"})complete=complete && candidate->GetElementById(id);
         for(const auto* id:{"avatar-edit-shape","shape-sliders","shape-parts","shape-status","shape-height","shape-female","shape-male","shape-revert","shape-save"})complete=complete && candidate->GetElementById(id);
         complete=complete && dynamic_cast<UiWindow*>(candidate->GetElementById("shape-editor"));
@@ -2137,7 +2195,7 @@ bool Ui::reload()
                  dynamic_cast<Rml::ElementFormControlSelect*>(candidate->GetElementById("texture-viewer-ratio"));
         for (const auto* id:{"texture-viewer-name","texture-viewer-date","texture-viewer-stage","texture-viewer-status","texture-viewer-image"})
             complete=complete && candidate->GetElementById(id);
-        for(const auto* id:{"nameplates","avatar-menu","avatar-menu-name","avatar-send-message","avatar-add-friend","object-menu","object-menu-edit","object-menu-detach","object-menu-show-inventory","object-menu-sit","stand-up","dock-build","build-tool-edit","build-tool-create","object-menu-delete","object-delete-message","object-delete-confirm","object-delete-cancel"})
+        for(const auto* id:{"nameplates","avatar-menu","avatar-menu-name","avatar-send-message","avatar-add-friend","avatar-voice","avatar-voice-volume","avatar-voice-value","avatar-voice-mute","object-menu","object-menu-edit","object-menu-detach","object-menu-show-inventory","object-menu-map","object-menu-teleport","object-menu-owner","object-menu-copy","object-menu-block","object-menu-sit","stand-up","dock-build","build-tool-edit","build-tool-create","object-menu-delete","object-delete-message","object-delete-confirm","object-delete-cancel"})
             complete=complete && candidate->GetElementById(id);
         for(const auto* id:{"object-menu-pay","object-menu-buy","object-commerce","object-commerce-owner","object-commerce-name","object-commerce-sale",
                             "object-commerce-amount-row","object-commerce-amount","object-commerce-presets","object-commerce-status",
@@ -2171,12 +2229,14 @@ bool Ui::reload()
                 else control->RemoveAttribute("checked");
             }
         }
-        for (const char* id : {"performance-start","performance-stop","performance-open","settings-toggle","clear-asset-cache","inventory-upload","inventory-attachment-action","inventory-menu-edit","inventory-menu-open","inventory-menu-teleport","inventory-menu-gesture","inventory-replace-outfit","inventory-add-outfit","inventory-remove-outfit","inventory-add-new","inventory-menu-favorite","inventory-menu-play","inventory-menu-share","inventory-menu-copy-uuid","inventory-menu-copy-asset","inventory-menu-upload","inventory-menu-attach-to","inventory-menu-attach-hud","inventory-menu-cut","inventory-menu-copy","inventory-menu-paste","inventory-menu-paste-link","inventory-menu-rename","inventory-menu-delete","inventory-menu-empty-trash","inventory-edit-confirm","inventory-edit-cancel","inventory-retry","inventory-search-clear","inventory-menu-find-original","login-toggle","login-submit","mfa-submit","mfa-cancel","location-home","menu-self","menu-me","menu-world","menu-home","menu-landmark","menu-region-environment","menu-sunrise","menu-midday","menu-sunset","menu-midnight","menu-time-of-day","menu-midday-legacy","menu-pause-clouds","menu-my-environments","menu-personal-lighting","inventory-menu-env-use","inventory-menu-env-apply-parcel","inventory-menu-env-apply-region",
+        for (const char* id : {"performance-start","performance-stop","performance-open","settings-toggle","clear-asset-cache","inventory-upload","inventory-attachment-action","inventory-menu-edit","inventory-menu-open","inventory-menu-teleport","inventory-menu-gesture","inventory-replace-outfit","inventory-add-outfit","inventory-remove-outfit","inventory-add-new","inventory-menu-favorite","inventory-menu-play","inventory-menu-share","inventory-menu-copy-uuid","inventory-menu-copy-asset","inventory-menu-upload","inventory-menu-attach-to","inventory-menu-attach-hud","inventory-menu-cut","inventory-menu-copy","inventory-menu-paste","inventory-menu-paste-link","inventory-menu-rename","inventory-menu-delete","inventory-menu-empty-trash","inventory-menu-restore","inventory-menu-empty-lost","inventory-menu-duplicate","inventory-menu-group","inventory-menu-ungroup","inventory-menu-to-inventory","inventory-edit-confirm","inventory-edit-cancel","inventory-retry","inventory-search-clear","inventory-menu-find-original","login-toggle","login-submit","mfa-submit","mfa-cancel","location-home","menu-self","menu-me","menu-world","menu-home","menu-landmark","menu-region-environment","menu-sunrise","menu-midday","menu-sunset","menu-midnight","menu-time-of-day","menu-midday-legacy","menu-pause-clouds","menu-my-environments","menu-personal-lighting","inventory-menu-env-use","inventory-menu-env-apply-parcel","inventory-menu-env-apply-region",
                                "terms-accept","terms-decline","login-cancel","login-add","login-start-last","login-start-home","login-start-place","logout","parcel-music-toggle","parcel-music-mute"}) candidate->GetElementById(id)->AddEventListener("click",this);
         for(const char* control:{"day-time","day-time-fine"})candidate->GetElementById(control)->AddEventListener("change",this);
         candidate->GetElementById("environment")->AddEventListener("windowclose",this);
         for(const char* id:top_menus)candidate->GetElementById(id)->AddEventListener("mouseover",this);
-        for(const char* id:{"menu-build","menu-show-transparent","menu-dev","menu-dev-agent"})candidate->GetElementById(id)->AddEventListener("click",this);
+        for(const char* id:{"menu-build","menu-show-transparent","menu-show-lights","menu-show-probes","menu-dev","menu-dev-agent"})candidate->GetElementById(id)->AddEventListener("click",this);
+        show_lights_=UserPrefs::Get("build.show_lights",false);show_probes_=UserPrefs::Get("build.show_probes",false);
+        candidate->GetElementById("menu-show-lights")->SetClass("selected",show_lights_);candidate->GetElementById("menu-show-probes")->SetClass("selected",show_probes_);
         for(const auto& action:dev_action_items)candidate->GetElementById(action.id)->AddEventListener("click",this);
         for(const auto& control:water_controls) {
             candidate->GetElementById(control.id)->AddEventListener("change",this);
@@ -2249,6 +2309,16 @@ bool Ui::reload()
         }
         candidate->GetElementById("motion-blur-reset")->AddEventListener("click",this);
         candidate->GetElementById("motion-blur-reset")->AddEventListener("focus",this);
+        for(const auto& control:sun_flare_controls) {
+            candidate->GetElementById(control.id)->AddEventListener("change",this);
+            candidate->GetElementById(control.id)->AddEventListener("focus",this);
+        }
+        for(const auto& control:post_controls) {
+            candidate->GetElementById(control.id)->AddEventListener("change",this);
+            candidate->GetElementById(control.id)->AddEventListener("focus",this);
+        }
+        candidate->GetElementById("post-reset")->AddEventListener("click",this);
+        candidate->GetElementById("post-reset")->AddEventListener("focus",this);
         for(const auto& control:physical_sky_controls) {
             candidate->GetElementById(control.id)->AddEventListener("change",this);
             candidate->GetElementById(control.id)->AddEventListener("focus",this);
@@ -2300,7 +2370,7 @@ bool Ui::reload()
         for (const char* id : {"notifications-toggle","notification-tab-0","notification-tab-1","notification-tab-2","notification-tab-3","notification-collapse","notification-delete","notification-object-zoom","notification-object-map","notification-object-teleport","notification-object-owner","notification-object-copy","notification-object-block"}) candidate->GetElementById(id)->AddEventListener("click",this);
         candidate->GetElementById("notifications")->AddEventListener("windowclose",this);
         candidate->GetElementById("object-menu-detach")->AddEventListener("click",this);
-        for(const auto* id:{"object-menu-sit","object-menu-zoom","object-menu-show-inventory","stand-up"})
+        for(const auto* id:{"object-menu-sit","object-menu-zoom","object-menu-show-inventory","object-menu-map","object-menu-teleport","object-menu-owner","object-menu-copy","object-menu-block","stand-up"})
             candidate->GetElementById(id)->AddEventListener("click",this);
         bind_object_commerce(candidate);
         bind_profile(candidate);
@@ -2323,6 +2393,7 @@ bool Ui::reload()
         bind_compare_items(candidate);
         bind_item_properties(candidate);
         bind_texture_upload(candidate);
+        bind_animation_upload(candidate);
         bind_profile_edit(candidate);
         bind_voice(candidate);
         bind_link_previews(candidate);
@@ -2332,6 +2403,7 @@ bool Ui::reload()
         bind_wearable_editor(candidate);
         bind_object_contents(candidate);
         bind_teleport_history(candidate);
+        bind_money_history(candidate);
         bind_restrictions(candidate);
         bind_test_scenes(candidate);
         bind_about(candidate);
@@ -2376,7 +2448,7 @@ bool Ui::reload()
         for (const char* event : {"dblclick","dragover","dragout","dragdrop"}) candidate->GetElementById("inventory-list-up")->AddEventListener(event,this);
         for (const char* event : {"dragover","dragout","dragdrop"}) candidate->GetElementById("inventory-list")->AddEventListener(event,this);
         for (const char* id : {"performance-start","performance-stop","performance-open","draw-distance","object-detail","avatar-detail","max-full-avatars","scene-batch","asset-cache",
-                              "sun-shadows","contact-shadows","projector-shadow-soft","shadow-cache-middle","projector-shadow-contact","reflection-probes","ambient-occlusion","ssgi","ssr","skin-shading","skin-outfit","skin-hair-shadows","skin-show","hair-shading","hair-styled","hair-show","avatar-physics","avatar-physics-others","volumetric-fog","motion-blur","motion-blur-camera","motion-blur-objects","physical-sky","physical-sky-matched","automatic-exposure","antialiasing","aa-resolution-scaling","aa-resolution-scale","resolution-scaling","resolution-scale","frame-generation","frame-generator","variable-rate-shading","vsync","hdr"})
+                              "sun-shadows","contact-shadows","projector-shadow-soft","shadow-cache-middle","projector-shadow-contact","reflection-probes","ambient-occlusion","ssgi","ssr","skin-shading","skin-outfit","skin-hair-shadows","skin-show","hair-shading","hair-styled","hair-show","avatar-physics","avatar-physics-others","volumetric-fog","motion-blur","motion-blur-camera","motion-blur-objects","sun-flare","physical-sky","physical-sky-matched","automatic-exposure","antialiasing","aa-resolution-scaling","aa-resolution-scale","resolution-scaling","resolution-scale","frame-generation","frame-generator","variable-rate-shading","vsync","hdr"})
             candidate->GetElementById(id)->AddEventListener("focus",this);
         for (const char* id : {"settings","login","inventory","streaming"}) candidate->GetElementById(id)->AddEventListener("windowclose",this);
         for (const char* name : {"settings-link"}) {
@@ -2447,6 +2519,7 @@ bool Ui::reload()
     }
     for (auto& [peer,conversation]:direct_messages_)
         if (conversation.opened) create_direct_window(peer,conversation);
+    rebind_group_chats();
     streaming_rows_.clear(); streaming_failures_.clear(); next_streaming_refresh_={};
     if (first_load) restore_preferences();
     else {set_graphics_settings(graphics);set_camera_smoothing(camera_smoothing_);}
@@ -2487,6 +2560,7 @@ bool Ui::reload()
     if(physics_visible_)render_physics_editor();
     teleport_status_shown_.reset();
     fold_dock(dock_folded_,false);
+    if(money_history_.open) {static_cast<UiWindow*>(kept_element("money-history"))->SetOpen(true,false);render_money_history();}
     if(teleport_history_.open) {static_cast<UiWindow*>(kept_element("teleport-history"))->SetOpen(true,false);render_teleport_history();}
     if(restrictions_open_) {static_cast<UiWindow*>(kept_element("restrictions"))->SetOpen(true,false);render_restrictions();}
     render_test_scenes();
@@ -2768,11 +2842,13 @@ std::set<std::string> Ui::inventory_star_selection(const std::string& folder) co
 void Ui::refresh_inventory()
 {
     if (!document_ || inventory_updating_) return;
+    if (std::exchange(build_contents_blurred_,false)) end_contents_rename(false);
     if (std::exchange(inventory_edit_blurred_,false) && inventory_edit_mode_=="rename") close_inventory_edit();
     sync_inventory_keywords(); // the owner may not be known when the inventory first appears
+    sync_inventory_recent();
     auto current=session_ ? session_->inventory() : std::shared_ptr<session::Inventory>{};
     if (current!=inventory_model_) {
-        inventory_model_=std::move(current); inventory_revision_=UINT64_MAX;worn_revision_=UINT64_MAX;sync_inventory_keywords();if (inventory_model_) inventory_model_->set_filter(inventory_filter_);
+        inventory_model_=std::move(current); inventory_revision_=UINT64_MAX;worn_revision_=UINT64_MAX;sync_inventory_keywords();sync_inventory_recent();if (inventory_model_) inventory_model_->set_filter(inventory_filter_);
         outfits_selected_.clear();outfits_name_action_.clear();outfits_name_target_.clear();outfit_editing_=false;collection_category_.clear();collection_set_.clear();outfit_follow_ups_.clear();collection_initialized_=false;collection_editing_=false;outfits_revision_=UINT64_MAX;outfits_refresh_={};
         kept_element("outfits-save-row")->SetClass("gone",true);outfits_collapsed_=false;
         outfit_item_selection_.clear();kept_element("outfit-item-menu")->SetClass("gone",true);
@@ -3872,6 +3948,17 @@ void Ui::inventory_context(const std::string& id,bool folder,bool content,Rml::E
     text("inventory-menu-delete",trashed?"Delete Permanently":"Delete");
     enable("inventory-menu-delete",trashed || (trash_id && inventory_model_->can_move(targets,*trash_id)));
     enable("inventory-menu-empty-trash",true);
+    show("inventory-menu-restore",trashed);
+    show("inventory-menu-empty-lost",folder && inventory_model_->folder_type(id)==16);
+    const auto held=folder && inventory_model_->folder_type(id)==16 ? inventory_model_->children(id) : std::nullopt;
+    enable("inventory-menu-empty-lost",trash_id && (!held || !held->empty()));
+    show("inventory-menu-duplicate",!trashed && std::any_of(targets.begin(),targets.end(),[&](const auto& target) {
+        const auto parent=inventory_model_->parent_of(target);return parent && inventory_model_->copyable({target},*parent)>0;
+    }));
+    show("inventory-menu-group",inventory_model_->can_group(targets));
+    show("inventory-menu-ungroup",folder && targets.size()==1 && inventory_model_->can_ungroup(id));
+    show("inventory-menu-to-inventory",std::all_of(targets.begin(),targets.end(),[&](const auto& target){return inventory_model_->under(target,session::received_items_type);}) &&
+                                       inventory_model_->can_move(targets,inventory_model_->root_id()));
     if (clothing) text("inventory-attachment-action",(clothing->type=="bodypart" || clothing->type=="13")?"Wear":(worn_clothing_.contains(clothing->id)?"Take Off":"Wear"));
     else {
         // The option acts on every selected attachment, so it also shows when the right-clicked entry is not one itself.
@@ -4053,6 +4140,16 @@ void Ui::inventory_menu_action(const std::string& id)
     } else if (id=="inventory-menu-delete") {
         inventory_delete(targets);
     } else if (id=="inventory-menu-empty-trash") open_inventory_edit("empty-trash",{});
+    else if (id=="inventory-menu-restore") inventory_restore(targets);
+    else if (id=="inventory-menu-empty-lost") inventory_empty_lost(inventory_context_item_);
+    else if (id=="inventory-menu-duplicate") inventory_duplicate(targets);
+    else if (id=="inventory-menu-group") {
+        const auto parent=targets.empty() ? std::nullopt : inventory_model_->parent_of(*targets.begin());
+        if (const auto made=inventory_model_->group(targets);made.empty()) notice("Could not make a folder from these");
+        else show_new_inventory_folder(made,*parent);
+    }
+    else if (id=="inventory-menu-ungroup") {if (targets.empty() || !inventory_model_->ungroup(*targets.begin())) notice("Could not ungroup it");else inventory_selection_.clear();}
+    else if (id=="inventory-menu-to-inventory") {if (!inventory_model_->move(targets,inventory_model_->root_id())) notice("Could not move to My Inventory");else inventory_selection_.clear();}
     done();
 }
 
@@ -4073,9 +4170,73 @@ void Ui::inventory_delete(const std::set<std::string>& targets)
     inventory_revision_=UINT64_MAX;inventory_refresh_={};
 }
 
-void Ui::inventory_delete_hotkey()
+void Ui::inventory_duplicate(const std::set<std::string>& targets)
 {
-    if (!inventory_model_) return;
+    // Each beside its original, as the reference viewer's Ctrl+D. Folders, links and what may not be copied are left out.
+    std::map<std::string,std::set<std::string>> by_parent;
+    for (const auto& target:targets) if (const auto parent=inventory_model_->parent_of(target);parent && !parent->empty()) by_parent[*parent].insert(target);
+    std::size_t made=0;for (const auto& [parent,ids]:by_parent) made+=inventory_model_->copy(ids,parent);
+    inventory_notice_=made==0 ? "Nothing here can be duplicated" : made<targets.size() ? "Duplicated "+std::to_string(made)+" of "+std::to_string(targets.size()) : std::string{};
+    if (!inventory_notice_.empty()) inventory_notice_until_=std::chrono::steady_clock::now()+std::chrono::seconds(8);
+    inventory_revision_=UINT64_MAX;inventory_refresh_={};
+}
+
+// Back to the folder each was deleted from, when that was this session and the folder is still there; else to the system
+// folder for its kind, where the reference viewer always puts it.
+void Ui::inventory_restore(const std::set<std::string>& targets)
+{
+    if (!inventory_model_ || targets.empty()) return;
+    std::map<std::string,std::set<std::string>> by_parent;
+    for (const auto& target:targets) {
+        std::string home;
+        for (auto move=inventory_trash_moves_.rbegin();move!=inventory_trash_moves_.rend() && home.empty();++move)
+            for (const auto& [id,parent]:move->entries) if (inventory_model_->resolve(id)==target) {home=inventory_model_->resolve(parent);break;}
+        if (home.empty() || inventory_model_->in_trash(home) || !inventory_model_->can_move({target},home)) home=inventory_model_->default_folder(target);
+        by_parent[home].insert(target);
+    }
+    bool ok=true;for (const auto& [parent,ids]:by_parent) ok=inventory_model_->move(ids,parent) && ok;
+    inventory_selection_.clear();
+    inventory_notice_=ok ? "Restored "+std::to_string(targets.size())+(targets.size()==1?" entry":" entries") : "Could not restore everything";
+    inventory_notice_until_=std::chrono::steady_clock::now()+std::chrono::seconds(8);
+    inventory_revision_=UINT64_MAX;inventory_refresh_={};
+}
+
+// To Trash, where the reference viewer deletes for good: what an object was returned as may have no other copy, and
+// Ctrl+Z brings it back.
+void Ui::inventory_empty_lost(const std::string& folder)
+{
+    const auto notice=[&](std::string message) {inventory_notice_=std::move(message);inventory_notice_until_=std::chrono::steady_clock::now()+std::chrono::seconds(8);};
+    const auto held=inventory_model_->children(folder);const auto trash=inventory_model_->trash_folder();
+    if (!held) {notice("Lost and Found is still loading");return;}
+    if (!trash) {notice("Could not move to Trash");return;}
+    TrashMove move;move.at=std::chrono::steady_clock::now();
+    bool ok=true;std::set<std::string> part;std::size_t left=held->size();
+    for (const auto& id:*held) {
+        part.insert(id);--left;
+        if (part.size()<256 && left) continue;
+        if (inventory_model_->move(part,*trash)) for (const auto& moved:part) move.entries.emplace_back(moved,folder);
+        else ok=false;
+        part.clear();
+    }
+    if (!move.entries.empty()) {inventory_trash_moves_.push_back(std::move(move));while (inventory_trash_moves_.size()>10) inventory_trash_moves_.pop_front();}
+    inventory_selection_.clear();
+    notice(ok ? "Lost and Found moved to Trash" : "Could not move everything to Trash");
+}
+
+void Ui::show_new_inventory_folder(const std::string& made,const std::string& parent)
+{
+    // The new folder is shown in the contents, selected, and renamed in place once its row is drawn.
+    if (inventory_tab_!=InventoryTab::all || inventory_selected_folder_!=parent) {
+        inventory_tab_=InventoryTab::all;inventory_model_->enter(parent,InventoryTab::all);inventory_reveal_folder_=true;
+        kept_element("inventory-list")->SetScrollTop(0);
+    }
+    inventory_selection_={"f:"+made};inventory_selection_anchor_="f:"+made;inventory_contents_active_=true;inventory_double_click_.clear();
+    inventory_reveal_item_=inventory_model_->content_index(made);
+    inventory_rename_new_=made;inventory_rename_new_until_=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+}
+
+std::set<std::string> Ui::inventory_key_targets() const
+{
     bool tree=false;
     for (auto* element=context_->GetHoverElement();element;element=element->GetParentNode()) {
         const auto& id=element->GetId();
@@ -4088,6 +4249,13 @@ void Ui::inventory_delete_hotkey()
         if (const auto selected=inventory_model_->view(0,0,0,inventory_tab_).selected;!selected.empty()) targets.insert(selected);
     }
     else for (const auto& key:inventory_selection_) targets.insert(key.substr(2));
+    return targets;
+}
+
+void Ui::inventory_delete_hotkey()
+{
+    if (!inventory_model_) return;
+    const auto targets=inventory_key_targets();
     if (targets.empty()) {inventory_notice_="Select something to delete";inventory_notice_until_=std::chrono::steady_clock::now()+std::chrono::seconds(8);inventory_revision_=UINT64_MAX;inventory_refresh_={};return;}
     inventory_delete(targets);
 }
@@ -4219,16 +4387,7 @@ void Ui::inventory_new(Rml::Element* option)
     if (what=="folder") {
         handled=true;
         if (const auto made=inventory_model_->create_folder(folder);made.empty()) notice("Could not create folder");
-        else {
-            // The new folder is shown in the contents, selected, and renamed in place once its row is drawn.
-            if (inventory_tab_!=InventoryTab::all || inventory_selected_folder_!=folder) {
-                inventory_tab_=InventoryTab::all;inventory_model_->enter(folder,InventoryTab::all);inventory_reveal_folder_=true;
-                kept_element("inventory-list")->SetScrollTop(0);
-            }
-            inventory_selection_={"f:"+made};inventory_selection_anchor_="f:"+made;inventory_contents_active_=true;inventory_double_click_.clear();
-            inventory_reveal_item_=inventory_model_->content_index(made);
-            inventory_rename_new_=made;inventory_rename_new_until_=std::chrono::steady_clock::now()+std::chrono::seconds(5);
-        }
+        else show_new_inventory_folder(made,folder);
     }
     for (const auto& [name,kind]:items) if (what==name) {handled=true;if (!inventory_model_->create_item(folder,kind)) notice("Could not create the item here");}
     if (const auto* kind=session::wearable_kind(std::string_view(what)); !handled && kind) {
@@ -4312,6 +4471,7 @@ void Ui::render_inventory(const session::InventoryView& view)
     const bool filtered=inventory_tab_!=InventoryTab::all;
     kept_element("inventory-all")->SetClass("active",!filtered);
     kept_element("inventory-recent")->SetClass("active",inventory_tab_==InventoryTab::recent);
+    kept_element("inventory-recent-range")->SetClass("gone",inventory_tab_!=InventoryTab::recent);
     kept_element("inventory-worn")->SetClass("active",inventory_tab_==InventoryTab::worn);
     kept_element("inventory-favorites")->SetClass("active",inventory_tab_==InventoryTab::favorites);
     kept_element("inventory-folder-header")->SetClass("gone",filtered);
@@ -4559,6 +4719,9 @@ void Ui::restore_preferences()
     settings.motion_blur.enabled=UserPrefs::Get("graphics.motion_blur.enabled",true);
     settings.motion_blur.camera=UserPrefs::Get("graphics.motion_blur.camera",false);
     settings.motion_blur.objects=UserPrefs::Get("graphics.motion_blur.objects",true);
+    for(const auto& control:post_controls)settings.post.*control.member=UserPrefs::Get(control.key,control.fallback);
+    for(const auto& control:sun_flare_controls)settings.sun_flare.*control.member=UserPrefs::Get(control.key,control.fallback);
+    settings.sun_flare.enabled=UserPrefs::Get("graphics.sun_flare.enabled",true);
     for(const auto& control:physical_sky_controls)settings.physical_sky_look.*control.member=UserPrefs::Get(control.key,control.fallback);
     load_cloud_settings(settings.clouds);
     load_rez_settings(settings.rez);
@@ -5225,7 +5388,7 @@ void Ui::create_direct_window(const session::Uuid& peer,DirectConversation& conv
     window->SetAttribute("data-dm-peer",id);
     for (const char* control:{"dm-live-draft","dm-live-history","dm-live-status","dm-live-typing","dm-emoji","dm-live-send",
          "dm-view-profile","dm-teleport-offer","dm-teleport-request","dm-invitation","dm-invitation-label","dm-invitation-accept","dm-invitation-decline",
-         "dm-add-friend","dm-friend-request","dm-friend-accept","dm-friend-decline","dm-translate","dm-more","dm-more-menu","dm-zoom","dm-pay","dm-block"}) {
+         "dm-add-friend","dm-add-person","dm-friend-request","dm-friend-accept","dm-friend-decline","dm-translate","dm-more","dm-more-menu","dm-zoom","dm-pay","dm-block"}) {
         window->GetElementById(control)->SetId(std::string(control)+suffix);
     }
     host->AppendChild(std::move(clone));
@@ -5238,7 +5401,7 @@ void Ui::create_direct_window(const session::Uuid& peer,DirectConversation& conv
     emoji->SetAttribute("data-input",draft->GetId());
     bind_emoji(emoji);
     for (const char* control:{"dm-live-send","dm-view-profile","dm-teleport-offer","dm-teleport-request","dm-invitation-accept","dm-invitation-decline",
-                             "dm-add-friend","dm-friend-accept","dm-friend-decline","dm-more","dm-zoom","dm-pay","dm-block"})
+                             "dm-add-friend","dm-add-person","dm-friend-accept","dm-friend-decline","dm-more","dm-zoom","dm-pay","dm-block"})
         dm_control(window,control)->AddEventListener("click",this);
     // Inventory dropped on the window is offered to the person (ui_give_pay.cpp).
     for (const char* event:{"dragover","dragout","dragdrop"}) window->AddEventListener(event,this);
@@ -5265,8 +5428,9 @@ void Ui::create_direct_window(const session::Uuid& peer,DirectConversation& conv
 void Ui::clear_direct_messages()
 {
     auto* host=kept_element("dm-live-windows");
-    while (host->GetNumChildren()>1) host->RemoveChild(host->GetChild(host->GetNumChildren()-1));
-    direct_messages_.clear();
+    // All but the windows they are cloned from.
+    for (int i=host->GetNumChildren()-1;i>=0;--i) if (auto* child=host->GetChild(i);child->HasAttribute("data-dm-peer") || child->HasAttribute("data-room")) host->RemoveChild(child);
+    direct_messages_.clear();clear_group_chats();
     clear_link_previews();
     direct_dirty_=false;
     render_direct_messages();
@@ -5290,6 +5454,7 @@ void Ui::render_direct_messages()
         }
         auto* chip=chips->AppendChild(std::move(button)); chip->AddEventListener("click",this);
     }
+    render_room_chiclets(chips);
     const auto self=session_?session_->hover_height().avatar:session::Uuid{};
     for (auto& [peer,conversation]:direct_messages_) {
         auto* window=conversation.window;
@@ -5368,7 +5533,7 @@ void Ui::add_direct_translation(Rml::Element* bubble,const std::string& translat
     auto span=document_->CreateElement("span"); span->SetClass("dm-translation",true);
     span->AppendChild(document_->CreateTextNode(" "+translation)); bubble->AppendChild(std::move(span));
 }
-void Ui::remember_direct_scroll(DirectConversation& conversation)
+void Ui::remember_direct_scroll(ChatView& conversation)
 {
     if (conversation.scroll_pending || !conversation.window->IsOpen()) return;
     auto* history=dm_control(conversation.window,"dm-live-history");
@@ -5383,13 +5548,13 @@ void Ui::finish_direct_layout()
 {
     if (!document_) return;
     auto* host=kept_element("dm-live-windows");
-    for (int i=host->GetNumChildren()-1;i>0;--i) {
+    for (int i=host->GetNumChildren()-1;i>=0;--i) {
         auto* window=host->GetChild(i);
         if (window->IsClassSet("dm-closed")) host->RemoveChild(window);
     }
-    for (auto& [peer,conversation]:direct_messages_) {
+    const auto finish=[&](ChatView& conversation) {
         auto* window=conversation.window;
-        if (!window || !window->IsOpen()) continue;
+        if (!window || !window->IsOpen()) return;
         // A resize or a new message may have moved the text: the selection's boxes are placed again after a layout of the
         // window. On every frame, the search for the history's bubbles was 4% of the main thread (2026-12-20).
         if (conversation.sel_anchor && conversation.sel_painted_layout!=window->LayoutSerial()) {
@@ -5410,11 +5575,13 @@ void Ui::finish_direct_layout()
         if (conversation.focus_pending && (!window->IsClassSet("opening") || window->IsClassSet("revealing"))) {
             if (dm_control(window,"dm-live-draft")->Focus(true)) conversation.focus_pending=false;
         }
-    }
+    };
+    for (auto& [peer,conversation]:direct_messages_) finish(conversation);
+    for (auto& [id,room]:group_chats_) finish(room);
 }
 // After the layout: rows far above the view leave it while the history follows its end, and older ones come back,
 // a few at a time, as it is scrolled near its top.
-void Ui::fold_direct_history(DirectConversation& conversation)
+void Ui::fold_direct_history(ChatView& conversation)
 {
     auto* history=dm_control(conversation.window,"dm-live-history");
     const float client=history->GetClientHeight();
@@ -5470,6 +5637,7 @@ void Ui::open_direct_message(const session::Uuid& peer,const std::string& name,b
     conversation.focus_pending=focus_input;
     if (focus_input) for (auto& [other_id,other]:direct_messages_)
         if (other_id!=peer) other.focus_pending=false;
+    if (focus_input) for (auto& [id,room]:group_chats_) room.focus_pending=false;
     direct_dirty_=true;
 }
 void Ui::send_direct_message(const session::Uuid& peer)
@@ -5543,12 +5711,13 @@ bool Ui::direct_message_event(Rml::Event& event)
     auto& conversation=it->second;
     auto* window=conversation.window;
     if (current->GetOwnerDocument()!=document_ || !window) return false;
-    if (direct_selection_event(event,conversation)) return true;
+    if (current==dm_control(window,"dm-live-history") && direct_selection_event(event,conversation,current)) return true;
     const auto type=event.GetType();
     if (current==window && (type=="dragover" || type=="dragout" || type=="dragdrop")) return direct_drop_event(event,*peer,conversation);
     if (current==window) {
         if (type=="mousedown") {
             for (auto& [other_id,other]:direct_messages_) if (other_id!=*peer) other.focus_pending=false;
+            for (auto& [id,room]:group_chats_) room.focus_pending=false;
             if (conversation.unread) {
                 conversation.unread=0;
                 direct_dirty_=true;
@@ -5604,6 +5773,8 @@ bool Ui::direct_message_event(Rml::Event& event)
     else if (id.starts_with("dm-zoom-")) {dm_control(window,"dm-more-menu")->SetClass("gone",true);if (zoom_avatar_) zoom_avatar_(*peer);}
     else if (id.starts_with("dm-pay-")) {dm_control(window,"dm-more-menu")->SetClass("gone",true);open_pay_avatar(*peer,conversation.name);}
     else if (id.starts_with("dm-add-friend-")) open_friend_request(*peer,conversation.name);
+    else if (id.starts_with("dm-add-person-")) // a new group chat of the three; this conversation stays between two
+        open_person_picker("Start a group chat",[this,first=*peer](const session::Uuid& person,const std::string&) {if (person!=first) start_conference({first,person});});
     else if (id.starts_with("dm-friend-")) {
         if (auto* entry=incoming_friend_request(*peer)) {
             session::NotificationResponse response;
@@ -5679,14 +5850,33 @@ void Ui::update_direct_messages()
     bool changed=false;
     for (auto& profile : session_->poll_avatar_profiles()) {
         if (profile_edit_.open && !profile_edit_.loaded && profile.avatar==session_->hover_height().avatar) load_profile_edit(profile);
-        if(profile.avatar==profile_avatar_) {profile_data_=profile;profile_ready_=true;profile_deadline_={};profile_images_={};profile_images_set_={};render_profile();if(profile_tab_=="picks" && profile_pick_id_==session::Uuid{} && !profile_data_.picks.empty())select_profile_pick(profile_data_.picks.front().first);}
-        if (auto it=direct_messages_.find(profile.avatar);it!=direct_messages_.end()) { it->second.profile_received=true; it->second.profile_image=profile.image; }
+        group_chat_profile(profile);
+        const auto talked=direct_messages_.find(profile.avatar);
+        const bool status_only=talked!=direct_messages_.end() && std::exchange(talked->second.status_pending,false);
+        // One asked for a DM window's online dot leaves a profile already shown as it is.
+        if(profile.avatar==profile_avatar_ && !(status_only && profile_ready_)) {profile_data_=profile;profile_ready_=true;profile_deadline_={};profile_images_={};profile_images_set_={};render_profile();if(profile_tab_=="picks" && profile_pick_id_==session::Uuid{} && !profile_data_.picks.empty())select_profile_pick(profile_data_.picks.front().first);}
+        if (talked!=direct_messages_.end()) { talked->second.profile_received=true; talked->second.profile_image=profile.image; talked->second.online=profile.online; }
         if (auto it=friend_details_.find(profile.avatar);it!=friend_details_.end()) { it->second.profile_received=true; it->second.profile_image=profile.image; friends_refresh_={}; }
     }
     for (auto& [id,conversation] : direct_messages_) {
         if (!conversation.profile_received && (!conversation.requested || std::chrono::steady_clock::now()>=conversation.profile_retry)) {
             conversation.requested=session_->request_avatar_profile(id);
-            if (conversation.requested) conversation.profile_retry=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+            if (conversation.requested) {conversation.status_asked=std::chrono::steady_clock::now();conversation.profile_retry=conversation.status_asked+std::chrono::seconds(30);}
+        }
+        // The online dot: a friend as the friends list has them (one who hides their status shows none), anyone else as their profile says.
+        if (auto* window=conversation.window) {
+            const bool open=window->IsOpen();
+            if (open) {
+                const auto now=std::chrono::steady_clock::now();
+                const auto buddy=std::find_if(friends_snapshot_.entries.begin(),friends_snapshot_.entries.end(),[&](const auto& b){return b.id==id;});
+                const bool known=buddy!=friends_snapshot_.entries.end();
+                const bool other=friends_snapshot_.available && !known; // until the list is in, a friend looks like anyone else
+                if (other && now-conversation.status_asked>=std::chrono::seconds(conversation.status_open ? 60 : 10) && session_->request_avatar_profile(id)) {
+                    conversation.status_asked=now;conversation.status_pending=true;
+                }
+                window->SetClass("peer-online",(known ? buddy->online : other && conversation.online.value_or(false)) && !person_hidden(id));
+            }
+            conversation.status_open=open;
         }
         if (conversation.profile_image!=session::Uuid{} && !conversation.portrait && !conversation.portrait_set && assets_)
             conversation.portrait=assets_.request_texture(conversation.profile_image,{30,128,texture::Sampling::srgb_mips});
@@ -5941,6 +6131,62 @@ void Ui::open_notification_object_menu(const session::Uuid& object,float x,float
     menu->SetProperty("top",std::to_string(std::clamp(y-origin.y,0.f,std::max(0.f,size.y-menu_size.y)))+"px");
 }
 
+// A click on an object's name in chat. Standing in the world it gets the menu a right click on it opens (with Zoom In),
+// which the frame puts up once it is selected (take_object_menu_request); one the agent wears gets that of its attachments.
+// Gone, out of range or worn by someone else, it still has what the chat line knows of it.
+void Ui::open_chat_object_menu(std::uint64_t serial,int x,int y,bool held)
+{
+    const auto line=std::ranges::find(chat_history_,serial,&ChatLine::serial);
+    if(line==chat_history_.end())return;
+    hide_object_menu();
+    const auto& chat=line->chat;const auto found=find_chat_object_ ? find_chat_object_(chat.source) : ChatObject{};
+    ChatSpeaker speaker{chat.source,chat.owner,chat.name,{},found.group_owned,found.key || found.worn};
+    if(!line->region.empty()) {
+        char at[96];std::snprintf(at,sizeof at,"/%.0f/%.0f/%.0f",chat.position[0],chat.position[1],chat.position[2]);
+        speaker.place=line->region+at;
+    }
+    chat_menu_next_=std::move(speaker);
+    if(found.key) {chat_menu_request_=AreaMenu{*found.key,x,y,held};return;}
+    if(found.worn)show_object_menu(x,y,[this,id=chat.source] {return chat_worn_item_ ? chat_worn_item_(id) : std::nullopt;},held);
+    else show_object_menu(x,y,{},held);
+    chat_menu_only_=!found.worn && chat_menu_;
+    allow_object_edit(false);
+}
+
+// The object menu's options that are only there from chat. Where it spoke is only of use once it is not in sight.
+void Ui::show_chat_menu_items()
+{
+    const auto* speaker=chat_menu_ ? &*chat_menu_ : nullptr;
+    const bool place=speaker && !speaker->here && !place_hidden() && object_place(speaker->place);
+    kept_element("object-menu-map")->SetClass("gone",!place);kept_element("object-menu-teleport")->SetClass("gone",!place);
+    kept_element("object-menu-owner")->SetClass("gone",!speaker || speaker->owner==session::Uuid{});
+    text("object-menu-owner",speaker && speaker->group_owned ? "Owner's Group" : "Owner's Profile");
+    kept_element("object-menu-copy")->SetClass("gone",!speaker);kept_element("object-menu-block")->SetClass("gone",!speaker);
+    text("object-menu-block",speaker && session_ && session_->blocked_object(speaker->id,speaker->name) ? "Unblock" : "Block");
+}
+
+bool Ui::chat_object_menu_event(Rml::Event& event)
+{
+    const auto id=event.GetCurrentElement()->GetId();
+    if(id!="object-menu-map" && id!="object-menu-teleport" && id!="object-menu-owner" && id!="object-menu-copy" && id!="object-menu-block")return false;
+    if(event.GetType()!="click" || !chat_menu_)return true;
+    const auto speaker=*chat_menu_;const auto place=object_place(speaker.place);
+    hide_object_menu();
+    if(id=="object-menu-map") {if(place)find_on_world_map(place->region,place->spot);}
+    else if(id=="object-menu-teleport") {if(place && session_)if(const auto error=session_->teleport(place->slurl);!error.empty())show_teleport_error(error);}
+    else if(id=="object-menu-owner") {if(speaker.group_owned)open_group_profile(speaker.owner);else open_profile(speaker.owner);}
+    else if(id=="object-menu-copy")Rml::GetSystemInterface()->SetClipboardText(session::inventory_uuid(speaker.id));
+    else if(session_ && session_->blocked_object(speaker.id,speaker.name)) {
+        // Blocked by its id, by its name, or both.
+        const bool by_id=session_->unblock(speaker.id),by_name=session_->unblock({},speaker.name);
+        if(by_id || by_name) {friends_dirty_=true;friends_refresh_={};}
+    } else {
+        session::Notification n;n.kind=session::Notification::Kind::information;n.dialog=19;n.transaction=speaker.id;n.name=speaker.name;
+        block_from_notification(n);
+    }
+    return true;
+}
+
 void Ui::test_object_notification()
 {
     session::Notification n;n.dialog=19;n.name="Example Chat Relay";n.message="within 100m, you can disable by /999 off";
@@ -6003,6 +6249,7 @@ void Ui::service_session()
     update_translate();
     update_link_previews();
     update_radar();
+    update_chat_nearby();
     update_groups();
     update_rlv(now); // before anything else that was said is read
     if (!session_) return;
@@ -6059,7 +6306,7 @@ void Ui::service_session()
     } save_notifications(); render_notifications(); }
     update_region_restart();
     update_compare_items();
-    update_texture_upload();
+    update_animation_upload();
     update_profile_edit();
     // Group names arrive after the notifications that name them.
     if (document_ && std::chrono::steady_clock::now()-group_links_checked_>std::chrono::milliseconds(500)) {
@@ -6097,6 +6344,7 @@ void Ui::service_session()
         save_notifications();render_notifications();
     }
     update_friends();
+    update_group_chats();
     update_direct_messages();
     update_profile();
     refresh_pending_links();
@@ -6107,6 +6355,7 @@ void Ui::service_session()
     update_object_contents();
     update_teleport_status();
     update_teleport_history();
+    update_money_history();
     update_area_search();
     update_search();
     update_parcel_info();
@@ -6160,6 +6409,7 @@ void Ui::service_session()
             close_object_delete();
             static_cast<UiWindow*>(kept_element("texture-viewer"))->SetOpen(false,false);
             clear_texture_viewer();
+            close_animation_upload();
             stop_animation_preview();animation_asset_={};static_cast<UiWindow*>(kept_element("animation-viewer"))->SetOpen(false,false);
             profile_visible_=false;profile_avatar_={};profile_data_={};profile_pick_={};profile_images_={};profile_images_set_={};profile_ready_=false;profile_pick_ready_=false;
             notifications_.clear(); notifications_account_.clear(); notification_tab_=0; notification_new_={}; notification_close_at_={}; notification_popup_=false; static_cast<UiWindow*>(kept_element("notifications"))->SetOpen(false,false); render_notifications();
@@ -6298,7 +6548,8 @@ void Ui::open_avatar_menu(const std::string& avatar,const std::string& real,floa
     auto* block=kept_element("avatar-block");
     block->SetClass("gone",!peer || *peer==self);
     text(block,peer && is_blocked(*peer)?"Unblock":"Block");
-    menu->SetClass("gone",false);context_->Update();
+    show_room_mute(whose.value_or(session::Uuid{}));
+    menu->SetClass("gone",false);show_avatar_voice();context_->Update();
     const auto size=menu->GetBox().GetSize(Rml::BoxArea::Border);
     menu->SetProperty("left",std::to_string(std::clamp(x,0.f,std::max(0.f,float(width_)-size.x)))+"px");
     menu->SetProperty("top",std::to_string(std::clamp(y,0.f,std::max(0.f,float(height_)-size.y)))+"px");
@@ -6336,6 +6587,8 @@ void Ui::sync_top_menus()
         // turn of this loop, so every turn searched the whole document (3% of the main thread, 2026-12-20).
         kept_element(menu)->SetClass("open",!kept_element(std::string(menu)+"-popup")->IsClassSet("gone"));
     kept_element("menu-show-transparent")->SetClass("selected",show_transparent_);
+    kept_element("menu-show-lights")->SetClass("selected",show_lights_);
+    kept_element("menu-show-probes")->SetClass("selected",show_probes_);
     kept_element("menu-property-lines")->SetClass("selected",property_lines_);
     kept_element("menu-parcel-walls")->SetClass("selected",parcel_walls_);
 }
@@ -6589,7 +6842,7 @@ void Ui::append_chat(session::LocalChat chat, std::chrono::steady_clock::time_po
 {
     if (rlv_ && chat.source_type==1) meet_person(chat.source,chat.name);
     if (chat_history_.size()>=200) chat_history_.pop_front();
-    chat_history_.push_back({std::move(chat),received,++chat_serial_});
+    chat_history_.push_back({std::move(chat),received,++chat_serial_});chat_history_.back().region=region_name_;
     translate_incoming_chat(chat_history_.back());
 }
 
@@ -6597,7 +6850,7 @@ void Ui::render_chat()
 {
     auto* history=kept_element("chat-history");
     auto* window=static_cast<UiWindow*>(kept_element("chat-history-window"));
-    auto* transcript=window->Content();
+    auto* transcript=kept_element("chat-transcript");
     const bool follow=window->IsOpen() && transcript->GetScrollTop()+transcript->GetClientHeight()>=transcript->GetScrollHeight()-1.f;
     const auto self=session_ ? session_->hover_height().avatar : session::Uuid{};
     const auto render_lines=[&](Rml::Element* pane, size_t limit) {
@@ -6620,15 +6873,16 @@ void Ui::render_chat()
                 channel->AppendChild(document_->CreateTextNode("/"+std::to_string(chat.channel)+" ")); row->AppendChild(std::move(channel));
             }
             auto name=document_->CreateElement("span"); name->SetClass("chat-name",true);
-            // An avatar's name: a click opens their profile, a right press their nameplate's menu.
-            const bool person=chat.source_type==1 && chat.source!=session::Uuid{};
+            // An avatar's name: a click opens their profile, a right press their nameplate's menu. An object's: its menu, by either.
+            const bool person=chat.source_type==1 && chat.source!=session::Uuid{},object=chat.source_type==2 && chat.source!=session::Uuid{};
             // A resident's words are left as they are; what objects and the system say may hold names and places an object hides.
             const auto shown=[&](const std::string& said) {return person ? said : readable(said);};
             const auto speaker=person ? person_name(chat.source,chat.name) : readable(chat.name);
             auto* said_by=name.get();
-            if (person) {
+            if ((person || object) && !speaker.empty()) {
                 auto link=document_->CreateElement("span"); link->SetClass("chat-name-link",true);
-                link->SetAttribute("data-id",session::inventory_uuid(chat.source)); link->SetAttribute("data-name",speaker);
+                if (object) link->SetAttribute("data-object",std::to_string(chat_history_[i].serial));
+                else {link->SetAttribute("data-id",session::inventory_uuid(chat.source)); link->SetAttribute("data-name",speaker);}
                 link->AppendChild(document_->CreateTextNode(speaker));
                 for (const char* type:{"click","mousedown"}) link->AddEventListener(type,this);
                 name->AppendChild(std::move(link));
@@ -6811,7 +7065,7 @@ void Ui::move_inventory_drag_ghost(Rml::Event& event)
     ghost->SetProperty("left",std::to_string(x)+"px"); ghost->SetProperty("top",std::to_string(y)+"px");
     // Over a nameplate: dropping offers the inventory to that person.
     Rml::Element* plate=nullptr;
-    if(nameplate_at(inventory_drag_at_[0],inventory_drag_at_[1]))
+    if(build_contents_drag_.empty() && nameplate_at(inventory_drag_at_[0],inventory_drag_at_[1]))
         for(auto* at=context_->GetElementAtPoint({float(inventory_drag_at_[0]),float(inventory_drag_at_[1])});at;at=at->GetParentNode()) if(at->IsClassSet("nameplate")){plate=at;break;}
     if(plate!=drop_nameplate_.get()) {
         if(auto* old=drop_nameplate_.get()){old->SetClass("drop-hover",false);ghost->SetClass("can-drop",false);}
@@ -6831,8 +7085,8 @@ void Ui::clear_inventory_drag()
         if (auto* list=kept_element("inventory-list")) list->SetClass("inventory-drop-target",false);
     }
     drop_nameplate_.reset();
-    if (inventory_drag_.empty()) return;
-    inventory_drag_.clear();inventory_drag_source_.reset();
+    if (inventory_drag_.empty() && build_contents_drag_.empty()) return;
+    inventory_drag_.clear();build_contents_drag_.clear();inventory_drag_source_.reset();
     inventory_revision_=UINT64_MAX; // a row kept for the drag goes
     Rml::ElementList targets;
     kept_element("inventory")->GetElementsByClassName(targets,"inventory-drop-target");
@@ -6855,15 +7109,18 @@ bool Ui::inventory_drag_event(Rml::Event& event)
             if (at->IsClassSet("inventory-row") && at->GetAttribute<Rml::String>("data-kind","")=="folder") {on_folder=true;break;}
         if (on_folder) {row->SetClass("inventory-drop-target",false);return true;}
         const auto& target=inventory_selected_folder_;
-        const bool can=inventory_model_ && !inventory_drag_.empty() && session_state_==session::State::online && inventory_tab_==InventoryTab::all &&
+        // Rows of an object's contents (the Build window) go into the folder too.
+        const bool contents=!build_contents_drag_.empty();
+        const bool can=contents ? inventory_tab_==InventoryTab::all && !target.empty() && contents_drag_accepts(target) : inventory_model_ && !inventory_drag_.empty() && session_state_==session::State::online && inventory_tab_==InventoryTab::all &&
             !target.empty() && inventory_model_->can_move(inventory_drag_,target);
         if (type=="dragover") {
             row->SetClass("inventory-drop-target",can);
-            if (!inventory_drag_.empty()) {auto* ghost=inventory_drag_ghost();ghost->SetClass("can-drop",can);ghost->SetClass("no-drop",!can);}
+            if (contents || !inventory_drag_.empty()) {auto* ghost=inventory_drag_ghost();ghost->SetClass("can-drop",can);ghost->SetClass("no-drop",!can);}
             return true;
         }
         row->SetClass("inventory-drop-target",false);
-        if (can && inventory_model_->move(inventory_drag_,target)) {inventory_selection_.clear();inventory_revision_=UINT64_MAX;inventory_refresh_={};}
+        if (contents) {if (can) drop_contents_in(target);}
+        else if (can && inventory_model_->move(inventory_drag_,target)) {inventory_selection_.clear();inventory_revision_=UINT64_MAX;inventory_refresh_={};}
         clear_inventory_drag();
         return true;
     }
@@ -6905,6 +7162,17 @@ bool Ui::inventory_drag_event(Rml::Event& event)
         row->SetClass("inventory-drop-target",false);
         if (auto* ghost=kept_element("inventory-drag-ghost")) {ghost->SetClass("can-drop",false);ghost->SetClass("no-drop",false);}
     }
+    else if (folder && !build_contents_drag_.empty()) {
+        const bool can=contents_drag_accepts(id);
+        if (type=="dragover") {
+            row->SetClass("inventory-drop-target",can);
+            auto* ghost=inventory_drag_ghost(); ghost->SetClass("can-drop",can); ghost->SetClass("no-drop",!can);
+        } else {
+            if (can) drop_contents_in(id);
+            clear_inventory_drag();
+            event.StopPropagation();
+        }
+    }
     else if (folder && inventory_model_ && !inventory_drag_.empty() && session_state_==session::State::online) {
         if (type=="dragover") {
             const bool can=inventory_model_->can_move(inventory_drag_,id);
@@ -6932,6 +7200,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     }
     if (window_tray_event(event)) return;
     if (camera_controls_event(event)) return;
+    if (texture_upload_event(event)) return;
     if (inventory_drag_event(event)) return;
     if (worn_drag_event(event)) return;
     if(object_commerce_event(event))return;
@@ -6945,7 +7214,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (inventory_filter_event(event)) return;
     if (compare_items_event(event)) return;
     if (item_properties_event(event)) return;
-    if (texture_upload_event(event)) return;
+    if (animation_upload_event(event)) return;
     if (profile_edit_event(event)) return;
     if (outfits_extra_event(event)) return;
     if (voice_event(event)) return;
@@ -6956,6 +7225,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (wearable_editor_event(event)) return;
     if (object_contents_event(event)) return;
     if (teleport_history_event(event)) return;
+    if (money_history_event(event)) return;
     if (restrictions_event(event)) return;
     if (test_scenes_event(event)) return;
     if (about_event(event)) return;
@@ -6974,6 +7244,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (photo_tools_event(event)) return;
     if (animation_scrub_event(event)) return;
     if (radar_event(event)) return;
+    if (people_list_event(event)) return;
     if (groups_event(event)) return;
     if (friends_event(event)) return;
     if (event.GetType()=="click" && event.GetCurrentElement() && event.GetCurrentElement()->GetParentNode()==kept_element("spell-menu")) {
@@ -6981,6 +7252,14 @@ void Ui::ProcessEvent(Rml::Event& event)
     }
     if (event.GetCurrentElement() && event.GetCurrentElement()->IsClassSet("chat-name-link")) {
         auto* link=event.GetCurrentElement();
+        if (const auto object=link->GetAttribute<Rml::String>("data-object","");!object.empty()) {
+            const bool right=event.GetType()=="mousedown" && event.GetParameter<int>("button",0)==1;
+            if (right || (event.GetType()=="click" && event.GetParameter<int>("button",0)==0)) {
+                open_chat_object_menu(std::strtoull(object.c_str(),nullptr,10),int(event.GetParameter<float>("mouse_x",0.f)),int(event.GetParameter<float>("mouse_y",0.f)),right);
+                event.StopPropagation();
+            }
+            return;
+        }
         const auto avatar=link->GetAttribute<Rml::String>("data-id",""),name=link->GetAttribute<Rml::String>("data-name","");
         if (event.GetType()=="click" && event.GetParameter<int>("button",0)==0) {
             if (const auto id=session::parse_uuid(avatar)) open_profile(*id,name);
@@ -7148,6 +7427,11 @@ void Ui::ProcessEvent(Rml::Event& event)
         sync_top_menus();return;
     }
     if(current->GetId()=="menu-show-transparent") {kept_element("menu-build-popup")->SetClass("gone",true);sync_top_menus();toggle_show_transparent();return;}
+    if(const bool lights=current->GetId()=="menu-show-lights";lights || current->GetId()=="menu-show-probes") {
+        auto& value=lights ? show_lights_ : show_probes_;
+        value=!value;UserPrefs::Save(lights ? "build.show_lights" : "build.show_probes",value);
+        kept_element("menu-build-popup")->SetClass("gone",true);sync_top_menus();return;
+    }
     if(current->GetId()=="menu-dev-agent") {
         kept_element("menu-dev-popup")->SetClass("gone",true);sync_top_menus();
         if(agent_control_)agent_control_->set_enabled(!agent_control_->enabled());
@@ -7493,12 +7777,15 @@ void Ui::ProcessEvent(Rml::Event& event)
     if (current->GetId()=="dock-inventory") { if (restore_window("inventory")) return; inventory_visible_=!inventory_visible_; apply_settings(); return; }
     if (current->GetId()=="friends" && event.GetType()=="windowclose") { friends_visible_=false; apply_settings(); return; }
     if (current->IsClassSet("dm-chiclet") && current->HasAttribute("data-id")) {
-        if (const auto peer=session::parse_uuid(current->GetAttribute<Rml::String>("data-id","")))
+        const auto peer=session::parse_uuid(current->GetAttribute<Rml::String>("data-id",""));
+        if (current->IsClassSet("room")) {if (const auto it=peer ? group_chats_.find(*peer) : group_chats_.end();it!=group_chats_.end()) open_room(it->second,true);}
+        else if (peer)
             if (auto it=direct_messages_.find(*peer);it!=direct_messages_.end())
                 open_direct_message(*peer,it->second.name);
         return;
     }
-    if (current->GetId().starts_with("dm-") && direct_message_event(event)) return;
+    if (current->GetId()=="avatar-group-mute") {mute_in_room(current);return;}
+    if (current->GetId().starts_with("dm-") && (group_chat_event(event) || direct_message_event(event))) return;
 
     if (current->IsClassSet("dm-chiclet")) {
         auto* window=static_cast<UiWindow*>(kept_element("dm-preview"));
@@ -7654,6 +7941,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         select_settings_page(current->GetAttribute<Rml::String>("data-page",""),current->GetAttribute<Rml::String>("data-group",""));
         return;
     }
+    if(chat_object_menu_event(event))return;
     const auto& id = event.GetCurrentElement()->GetId();
     if(id=="object-menu-zoom" && event.GetType()=="click") {
         const auto key=object_menu_zoom_;
@@ -7737,6 +8025,12 @@ void Ui::ProcessEvent(Rml::Event& event)
         settings.motion_blur={};settings.motion_blur.enabled=enabled;set_graphics_settings(settings);
         for(const auto& control:motion_blur_controls)UserPrefs::Save(control.key,settings.motion_blur.*control.member);
         UserPrefs::Save("graphics.motion_blur.camera",true);UserPrefs::Save("graphics.motion_blur.objects",true);return;
+    }
+    if(id=="post-reset" && event.GetType()=="click") {
+        auto settings=graphics_settings();settings.sun_flare={};settings.post={};set_graphics_settings(settings);
+        for(const auto& control:post_controls)UserPrefs::Save(control.key,settings.post.*control.member);
+        for(const auto& control:sun_flare_controls)UserPrefs::Save(control.key,settings.sun_flare.*control.member);
+        UserPrefs::Save("graphics.sun_flare.enabled",settings.sun_flare.enabled);return;
     }
     if(id=="volumetric-fog-reset" && event.GetType()=="click") {
         auto settings=graphics_settings();settings.volumetric_fog={};set_graphics_settings(settings);
@@ -7924,6 +8218,18 @@ void Ui::ProcessEvent(Rml::Event& event)
         if(restoring_preferences_)return;
         const auto settings=graphics_settings();
         UserPrefs::Save(control.key,settings.motion_blur.*control.member);
+        set_graphics_settings(settings);return;
+    }
+    if(event.GetType()=="change")for(const auto& control:post_controls)if(id==control.id) {
+        if(restoring_preferences_)return;
+        const auto settings=graphics_settings();
+        UserPrefs::Save(control.key,settings.post.*control.member);
+        set_graphics_settings(settings);return;
+    }
+    if(event.GetType()=="change")for(const auto& control:sun_flare_controls)if(id==control.id) {
+        if(restoring_preferences_)return;
+        const auto settings=graphics_settings();
+        UserPrefs::Save(control.key,settings.sun_flare.*control.member);
         set_graphics_settings(settings);return;
     }
     if(event.GetType()=="change")for(const auto& control:volumetric_fog_controls)if(id==control.id) {
@@ -8190,6 +8496,7 @@ void Ui::ProcessEvent(Rml::Event& event)
     }
     if (id=="inventory-menu-cut" || id=="inventory-menu-copy" || id=="inventory-menu-paste" || id=="inventory-menu-paste-link" ||
         id=="inventory-menu-rename" || id=="inventory-menu-delete" || id=="inventory-menu-empty-trash" ||
+        id=="inventory-menu-restore" || id=="inventory-menu-empty-lost" || id=="inventory-menu-duplicate" || id=="inventory-menu-group" || id=="inventory-menu-ungroup" || id=="inventory-menu-to-inventory" ||
         id=="inventory-edit-confirm" || id=="inventory-edit-cancel") {inventory_menu_action(id);return;}
     if (id=="inventory-replace-outfit" || id=="inventory-add-outfit" || id=="inventory-remove-outfit") {
         if (current->HasAttribute("disabled")) return;
@@ -8243,7 +8550,7 @@ void Ui::ProcessEvent(Rml::Event& event)
         id=="parcel-music-volume" || id=="parcel-music-autoplay" || id=="now-playing-show" || id=="message-sounds" || id.find("audio-")==0 ||
         id=="camera-smoothing" || id=="camera-smoothing-reset" ||
         id=="draw-distance" || id=="object-detail" || id=="avatar-detail" || id=="max-full-avatars" || id=="scene-batch" || id=="asset-cache" ||id=="sun-shadows" ||
-        id=="reflection-probes" || id.find("probe-")==0 || id.find("shadow-")==0 || id.find("contact-shadow")==0 || id.find("projector-shadow")==0 || id.find("ambient-occlusion")==0 || id.find("ssgi")==0 || id.find("ssr")==0 || id.find("skin-")==0 || id.find("hair-")==0 || id.find("avatar-physics")==0 || id.find("volumetric-fog")==0 || id.find("motion-blur")==0 || id.find("physical-sky")==0 || id=="automatic-exposure" || id=="antialiasing" || id.find("aa-resolution-")==0 || id=="taa-sharpen" || id.find("resolution-")==0 || id=="vsync" || id.find("water-")==0 || id.find("bloom-")==0 || id.find("hdr")==0 || id.find("dof-")==0)) {
+        id=="reflection-probes" || id.find("probe-")==0 || id.find("shadow-")==0 || id.find("contact-shadow")==0 || id.find("projector-shadow")==0 || id.find("ambient-occlusion")==0 || id.find("ssgi")==0 || id.find("ssr")==0 || id.find("skin-")==0 || id.find("hair-")==0 || id.find("avatar-physics")==0 || id.find("volumetric-fog")==0 || id.find("motion-blur")==0 || id.find("sun-flare")==0 || id.find("post-")==0 || id.find("physical-sky")==0 || id=="automatic-exposure" || id=="antialiasing" || id.find("aa-resolution-")==0 || id=="taa-sharpen" || id.find("resolution-")==0 || id=="vsync" || id.find("water-")==0 || id.find("bloom-")==0 || id.find("hdr")==0 || id.find("dof-")==0)) {
         Rml::ScrollIntoViewOptions options;options.behavior=Rml::ScrollBehavior::Instant;
         options.vertical=Rml::ScrollAlignment::Nearest;options.horizontal=Rml::ScrollAlignment::Nearest;
         current->ScrollIntoView(options);return;
@@ -8422,7 +8729,7 @@ std::vector<std::string> Ui::dev_actions() {
     std::vector<std::string> names;
     for(const auto& action:dev_action_items)names.emplace_back(action.name);
     // Not on the Dev menu, which the login screen does not have (ui_login.cpp).
-    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample","layout_reuse","dm_sample","update_sample","ao_sample","now_playing_sample"})names.emplace_back(name);
+    for(const char* name:{"login_sample","login_transit","login_leave","link_preview_sample","layout_reuse","dm_sample","chat_object_sample","group_chat_sample","profile_sample","update_sample","ao_sample","money_history_sample","now_playing_sample","animation_upload_sample","texture_upload_sample","contents_sample"})names.emplace_back(name);
     return names;
 }
 namespace {bool layout_reuse_on=true;}
@@ -8431,6 +8738,9 @@ Ui::LayoutReuse Ui::layout_reuse() {
     return {layout_reuse_on,formatted,reused};
 }
 bool Ui::run_dev_action(std::string_view name) {
+    if(name=="texture_upload_sample")return load_texture_upload(std::filesystem::path(PRISM_ANIMATION_SAMPLE).parent_path().parent_path()/"ui"/"login-assets"/"background.png",{});
+    if(name=="contents_sample")return show_contents_sample();
+    if(name=="animation_upload_sample")return load_animation_upload(std::filesystem::path(PRISM_ANIMATION_SAMPLE));
     if(name=="layout_reuse") {layout_reuse_on=!layout_reuse_on;Rml::Element::SetLayoutReuse(layout_reuse_on);return true;}
     // A long conversation without a login, to measure layout with: 300 lines from both sides, then one more a run, as a
     // message arriving adds one.
@@ -8444,9 +8754,22 @@ bool Ui::run_dev_action(std::string_view name) {
             for(std::size_t words=n*7%40;words;--words)line+=" and some more words";
             conversation.messages.emplace_back(n%3==0,std::move(line));
         }
-        open_direct_message(peer,conversation.name);render_direct_messages();return true;
+        open_direct_message(peer,conversation.name);render_direct_messages();conversation.window->SetClass("peer-online",true);return true;
     }
+    if(name=="chat_object_sample") { // an object's line in nearby chat, which keeps what the menu on its name shows
+        session::LocalChat line;line.name="Example Doorbell";line.message="Someone is at the door.";line.source_type=2;line.type=1;line.audible=1;
+        line.source=*session::parse_uuid("a3c1a1e2-5f7b-4c3e-9d2a-0b6c1e2f3a4b");line.owner=*session::parse_uuid("6f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0");line.position={128,96,23};
+        append_chat(line,std::chrono::steady_clock::now());chat_history_.back().region="Example Region";render_chat();return true;
+    }
+    if(name=="profile_sample") { // a profile with a partner, without a login
+        open_profile(*session::parse_uuid("5b0e7c1a-2d4f-4e6a-9b3c-8f1d2e3a4b5e"),"Profile sample");
+        profile_data_.partner=*session::parse_uuid("5b0e7c1a-2d4f-4e6a-9b3c-8f1d2e3a4b5f");
+        profile_data_.member_since="2009-04-12T00:00:00Z";profile_data_.about="Builds lighthouses.";
+        render_profile();return true;
+    }
+    if(name=="group_chat_sample") {group_chat_sample();return true;}
     if(name=="ao_sample") {ao_sample();return true;}
+    if(name=="money_history_sample") {test_money_history();return true;}
     if(name=="now_playing_sample") {
         if(now_playing_sample_)now_playing_sample_.reset();else now_playing_sample_=std::chrono::steady_clock::now();
         update_now_playing();return true;

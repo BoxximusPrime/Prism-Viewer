@@ -9,7 +9,7 @@
             <button class="flat dm-action" title="Voice call" disabled="disabled"><img src="dm/phone.png" /></button>
             <button id="dm-teleport-offer" class="dm-action" title="Offer teleport"><img src="dm/teleport-offer.png" /></button>
             <button id="dm-teleport-request" class="dm-action" title="Request teleport"><img src="dm/teleport-request.png" /></button>
-            <button class="flat dm-action" title="Add person" disabled="disabled"><img src="dm/add-person.png" /></button>
+            <button id="dm-add-person" class="dm-action" title="Add person" aria-label="Add person"><img src="dm/add-person.png" /></button>
             <button id="dm-more" class="flat dm-action" title="More"><img src="inventory-icons/ellipsis.png" /></button>
             <div id="dm-more-menu" class="dm-more-menu gone"><button id="dm-zoom" class="flat gone">Zoom In</button><button id="dm-pay" class="flat">Pay</button><button id="dm-block" class="flat">Block</button></div>
             <input id="dm-translate" class="dm-translate gone" type="text" maxlength="40" placeholder="Speak in" title="Language your messages to this person are translated into before they are sent. Leave empty to send as typed." aria-label="Translate messages into" />

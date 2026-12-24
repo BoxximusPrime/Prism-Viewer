@@ -5,6 +5,7 @@
 #include "bloom_settings.h"
 #include "depth_of_field_settings.h"
 #include "photo_grade.h"
+#include "sun_flare_settings.h"
 #include "ambient_occlusion_settings.h"
 #include "screen_space_settings.h"
 #include "volumetric_fog_settings.h"
@@ -116,6 +117,8 @@ struct FrameLighting {
     MotionBlurSettings motion_blur{};
     // What RLV draws over the picture or leaves out of it (rlv_vision.h). Nothing as it stands.
     VisionFrame vision{};
+    // The sun's lens flare (shaders/sun_flare.hlsl). Fixtures draw without it.
+    SunFlareSettings sun_flare{.enabled=false};
 };
 struct LightingCounts {
     std::size_t inputs=0,candidates=0,selected=0,projectors=0,maps=0,culled=0,inactive=0,invalid=0,missing_maps=0,dropped=0;
@@ -237,6 +240,8 @@ public:
     SceneId selected_part() const {return selected_part_;}
     // Selects a linkset and the prim of it that was picked (as a click on that prim would).
     void highlight_part(SelectionKey key,SceneId part) {selection_=key;selected_part_=part;selection_pixel_.reset();}
+    // The same, as a click resolved without the picture (a light's or probe's icon): take_selection_pick answers for it.
+    void pick_part(SelectionKey key,SceneId part) {highlight_part(key,part);selection_picked_=true;}
     // Narrows the selection outline: to the picked faces (prim, face) when there are any, else to one prim, else none.
     void set_selection_filter(SceneId part,std::vector<std::pair<SceneId,std::uint32_t>> faces) {outline_part_=part;outline_faces_=std::move(faces);}
     // No selection outline in the next frame drawn (while a build handle is held, so the object is seen as it moves).
@@ -269,8 +274,10 @@ public:
     void set_depth_of_field(float f_number,float focus) {lens_aperture_=f_number;lens_focus_=focus;}
     // Photo mode's look, applied as the frame is tone mapped (shaders/tonemap.hlsl); the defaults change nothing.
     void set_photo_grade(const PhotoGrade& grade) {photo_grade_=bounded_photo_grade(grade);}
-    // Build > Show Transparent: blended faces are tinted red and fully transparent ones drawn, red, as well.
+    // Build > Show Transparent: blended faces are tinted red and fully transparent ones drawn, red, as well, and reflection
+    // probes' volumes, blue.
     void set_show_transparent(bool show) {show_transparent_=show;}
+    bool show_transparent() const {return show_transparent_;}
     // Script particles to draw in lit frames until replaced (renderer_particles.cpp). Swapped in: `frame` gets
     // back the previous frame's buffers to fill next time.
     void set_particles(ParticleFrame& frame) {std::swap(particles_,frame);}
@@ -649,6 +656,8 @@ private:
     nvrhi::BindingSetDesc shadow_receive_items() const;
     void make_tone_binding();
     void make_bloom();
+    void draw_sun_flare(nvrhi::ICommandList*,const FrameLighting&,const DirectX::XMMATRIX& relative_view_projection,
+        const DirectX::XMMATRIX& projection,nvrhi::ITexture* depth); // over the finished bloom
     void make_ambient_occlusion();
     void make_contact_shadows();
     // The window's swap chain: AMD's while frame generation is on, else DXGI's.
@@ -886,6 +895,7 @@ private:
     bool cutout_drawn_=false; // the last frame was drawn that way
     std::atomic<float> lens_aperture_{0},lens_focus_{0};
     std::atomic<PhotoGrade> photo_grade_{};
+    unsigned grain_seed_=0; // another grain each frame
     nvrhi::BufferHandle overlay_buffer_,hud_overlay_buffer_;
     std::size_t overlay_capacity_=0,hud_overlay_capacity_=0;
     nvrhi::BindingSetHandle hud_outline_binding_;nvrhi::ITexture* hud_outline_depth_=nullptr;
@@ -928,6 +938,7 @@ private:
     // the clouds over the scene target.
     struct Clouds;
     std::shared_ptr<Clouds> clouds_; // shared_ptr: defined only in renderer_clouds.cpp
+    nvrhi::ITexture* volumetric_clouds() const; // this frame's, light and transmittance; null when it has none
     // The water's planar reflection (renderer.cpp): its picture, and whose turn the extra view is while a
     // reflection probe capture is waiting for it too.
     struct PlanarReflection;

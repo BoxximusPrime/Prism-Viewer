@@ -26,7 +26,8 @@
 .profile-groups-toggle img { width: 12dp; height: 12dp; margin-right: 6dp; image-color: #8c8c8c; pointer-events: none; }
 .profile-groups-toggle span { pointer-events: none; }
 #profile-groups-count { margin-left: 6dp; color: #7a7a7a; }
-#profile-member { color: #b2b2b2; flex-shrink: 0; }
+#profile-member, #profile-partner { color: #b2b2b2; flex-shrink: 0; }
+#profile-partner { margin-top: 4dp; }
 #profile-page-picks { flex-direction: row; }
 #profile-picks-list { width: 145dp; flex-shrink: 0; margin-right: 10dp; border-right: 1dp #474747; }
 /* Picks read as tabs down the left: no box, a light bar on the chosen one. */

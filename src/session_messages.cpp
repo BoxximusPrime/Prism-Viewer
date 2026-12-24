@@ -816,8 +816,9 @@ std::optional<MoneyBalanceReply> read_money_balance(const Packet& p,const Circui
         return s.empty() || (s.back()==0 && std::find(s.begin(),s.end()-1,0)==s.end()-1);
     };
     if (success>1 || !valid(description)) return {};
+    std::optional<MoneyTransaction> money;
     if (r.remaining()) {
-        const auto type=r.u32();const auto source=r.uuid();r.u8();const auto destination=r.uuid();r.u8();
+        const auto type=r.u32();const auto source=r.uuid();const auto source_group=r.u8();const auto destination=r.uuid();const auto destination_group=r.u8();
         const auto amount=std::bit_cast<std::int32_t>(r.u32());const auto item=r.variable1();
         if (!valid(item)) return {};
         // Giving an item comes back as a transaction of L$0: no money moved, so it is no notification.
@@ -826,11 +827,16 @@ std::optional<MoneyBalanceReply> read_money_balance(const Packet& p,const Circui
             transaction.message=success?(source==id.agent?"Paid L$":"Received L$"):"Transaction failed: L$";
             transaction.message+=std::to_string(amount);
             if (item.size()>1) transaction.message+=" - "+std::string(reinterpret_cast<const char*>(item.data()),item.size()-1);
+            if (success) {
+                const bool paid=source==id.agent;
+                money=MoneyTransaction{transaction.transaction,transaction.sender,(paid?destination_group:source_group)!=0,paid,type,amount,balance,{}};
+                if (item.size()>1) money->item.assign(reinterpret_cast<const char*>(item.data()),item.size()-1);
+            }
         }
     }
     if (!r.done()) return {};
     if (description.size()>1) transaction.message.assign(reinterpret_cast<const char*>(description.data()),description.size()-1);
-    MoneyBalanceReply result{balance,{}};
+    MoneyBalanceReply result{balance,{},std::move(money)};
     if (transaction.transaction!=Uuid{} && !transaction.message.empty()) result.transaction=std::move(transaction);
     return result;
 }
@@ -1181,8 +1187,8 @@ std::optional<AvatarProfileImage> read_avatar_profile(const Packet& p,const Circ
     if (p.message!=MessageId{Frequency::low,171}) return {};
     PacketReader r(p.payload); const auto agent=r.uuid(); AvatarProfileImage result; result.avatar=r.uuid(); result.image=r.uuid();
     const auto string=[](auto bytes) {if(!bytes.empty() && bytes.back()==0)bytes=bytes.first(bytes.size()-1);return std::string(bytes.begin(),bytes.end());};
-    result.first_life_image=r.uuid();r.uuid();result.about=string(r.variable2());result.first_life=string(r.variable1());
-    result.member_since=string(r.variable1());r.variable1();r.variable1();r.u32();
+    result.first_life_image=r.uuid();result.partner=r.uuid();result.about=string(r.variable2());result.first_life=string(r.variable1());
+    result.member_since=string(r.variable1());r.variable1();r.variable1();result.online=(r.u32()&0x10u)!=0;
     if (!r.done() || agent!=id.agent || result.avatar==Uuid{}) return {}; return result;
 }
 Packet parcel_info_request(const CircuitIdentity& id,const Uuid& parcel) { Writer w; identity(w,id); w.uuid(parcel); return packet({Frequency::low,54},true,std::move(w)); }
@@ -1209,11 +1215,14 @@ Packet parcel_request(const CircuitIdentity& id,const ParcelRequest& request)
     case ParcelRequest::Kind::dwell: w.u32(std::uint32_t(request.local_id)); w.uuid({}); return packet({Frequency::low,218},true,std::move(w));
     case ParcelRequest::Kind::covenant: return packet({Frequency::low,203},true,std::move(w));
     case ParcelRequest::Kind::access: w.u32(0); w.u32(request.flags); w.u32(std::uint32_t(request.local_id)); return packet({Frequency::low,215},true,std::move(w));
-    case ParcelRequest::Kind::select: {
+    case ParcelRequest::Kind::select_area:
+        w.u32(std::uint32_t(selected_parcel_sequence)); w.f32(request.area.west); w.f32(request.area.south); w.f32(request.area.east); w.f32(request.area.north); w.u8(request.snap);
+        return packet({Frequency::medium,11},true,std::move(w));
+    case ParcelRequest::Kind::select: case ParcelRequest::Kind::hover: {
         // A 4 m square around the point, on the parcel grid; the simulator answers for the parcel there.
         const auto snap=[](float v){return std::round(v/4.f)*4.f;};
         const float west=std::clamp(snap(request.point[0]-2.f),0.f,252.f),south=std::clamp(snap(request.point[1]-2.f),0.f,252.f);
-        w.u32(std::uint32_t(selected_parcel_sequence)); w.f32(west); w.f32(south); w.f32(west+4.f); w.f32(south+4.f); w.u8(1);
+        w.u32(std::uint32_t(request.kind==ParcelRequest::Kind::hover ? hovered_parcel_sequence : selected_parcel_sequence)); w.f32(west); w.f32(south); w.f32(west+4.f); w.f32(south+4.f); w.u8(1);
         return packet({Frequency::medium,11},true,std::move(w));
     }
     case ParcelRequest::Kind::owners: case ParcelRequest::Kind::go_here: break;
@@ -1291,6 +1300,16 @@ std::vector<Packet> parcel_action(const CircuitIdentity& id,const ParcelAction& 
         w.uuid(action.group); w.u8(action.group_owned); w.u8(action.remove_contribution); w.u32(local); w.u8(1);
         w.u32(std::uint32_t(action.value)); w.u32(std::uint32_t(action.area));
         packets.push_back(packet({Frequency::low,213},true,std::move(w))); break;
+    case Kind::modify_land:
+        // The byte is the old fixed brush sizes' index, the largest of 1, 2 and 4 m below the size, which older regions read.
+        w.u8(action.change); w.u8(action.brush>4.f ? 2 : action.brush>2.f ? 1 : 0); w.f32(action.seconds); w.f32(action.height);
+        w.u8(1); w.u32(local); w.f32(action.area_m.west); w.f32(action.area_m.south); w.f32(action.area_m.east); w.f32(action.area_m.north);
+        w.u8(1); w.f32(action.brush);
+        packets.push_back(packet({Frequency::low,124},!action.stroke,std::move(w))); break;
+    case Kind::undo_land: packets.push_back(packet({Frequency::low,77},true,std::move(w))); break;
+    case Kind::divide: case Kind::join:
+        w.f32(action.area_m.west); w.f32(action.area_m.south); w.f32(action.area_m.east); w.f32(action.area_m.north);
+        packets.push_back(packet({Frequency::low,action.kind==Kind::divide ? std::uint16_t(211) : std::uint16_t(210)},true,std::move(w))); break;
     case Kind::buy_pass: w.u32(local); packets.push_back(packet({Frequency::low,206},true,std::move(w))); break;
     case Kind::access_list: {
         // One transaction; an empty list is one packet of no sections with one null entry.

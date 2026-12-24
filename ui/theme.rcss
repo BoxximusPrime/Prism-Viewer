@@ -9,7 +9,7 @@ body {
     --control-hover: #3e3e3e;
     --edge: #525252;
     --glass-tint: rgba(6, 7, 8, 250);
-    --glass-edge: rgba(211, 211, 211, 38);
+    --glass-edge: rgba(110, 110, 110, 38);
     --radius: 8dp;
     --control-radius: 5dp;
     --space: 12dp;
@@ -66,15 +66,18 @@ prism-window {
     height: 36dp;
     margin: -6dp -6dp 12dp -6dp;
     padding: 0dp 8dp 6dp 10dp;
-    border-radius: var(--control-radius);
-    background-color: #161616;
+    border-radius: var(--control-radius) var(--control-radius) 0dp 0dp;
     transition: background-color 0.15s cubic-out;
-    border:1dp #000000;
+    border:1dp transparent;
+    border-bottom:1dp #333333;
 }
-.window-focused .window-titlebar {  }
-.window-titlebar:hover { background-color: #252525; }
+/* The focused window: an accent line under its title; the other windows' titles and icons are dimmed. */
+.window-focused .window-titlebar { border-bottom-color: var(--accent); }
+prism-window:not(.window-focused) .window-title { color: #8a8a8a; }
+prism-window:not(.window-focused) .window-title-icon { opacity: 0.45; }
 .window-title-icon { display: none; width: 20dp; height: 20dp; margin-right: 8dp; pointer-events: none; }
 .has-title-icon .window-title-icon { display: block; }
+.window-title-dot { display: none; pointer-events: none; }
 .window-extra { display: none; width: 24dp; height: 24dp; padding: 3dp; margin-right: 12dp; flex-shrink: 0; }
 .has-window-action .window-extra { display: block; }
 .window-extra-icon { width: 16dp; height: 16dp; pointer-events: none; }
@@ -109,7 +112,6 @@ prism-window {
     border-radius: var(--radius);
     pointer-events: none;
 }
-.window-focused .window-titlebar { background-color:#3B3B3B; border:1dp #7F7F7F; }
 .window-focused .window-focus-edge { display: block; }
 .window-content {
     flex: 1 1 auto;

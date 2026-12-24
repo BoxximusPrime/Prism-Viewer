@@ -40,6 +40,8 @@ struct LoginReply {
     std::vector<std::pair<Uuid,Uuid>> gestures;
     // account_level_benefits' group_membership_limit, or the older max-agent-groups.
     std::optional<std::uint32_t> group_limit;
+    // account_level_benefits' texture_upload_cost, and the least of large_texture_upload_cost.
+    std::optional<std::uint32_t> texture_cost,large_texture_cost;
     LoginReply() = default;
     LoginReply(LoginReply&&) noexcept = default;
     LoginReply& operator=(LoginReply&&) noexcept = delete;

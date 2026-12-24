@@ -374,7 +374,7 @@ std::optional<Packet> rez_object(const CircuitIdentity& id,const RezRequest& rez
     if(item.id==Uuid{} || item.type!=asset_object)return std::nullopt;
     for(const auto* point:{&rez.ray_start,&rez.ray_end})for(const float v:*point)if(!std::isfinite(v))return std::nullopt;
     Writer w;w.identity(id);w.uuid({}); // GroupID: no active group is known
-    w.uuid({});                         // FromTaskID: not from a prim's inventory
+    w.uuid(rez.from_task);              // FromTaskID
     w.u8(rez.bypass_raycast ? 1 : 0);
     for(const float v:rez.ray_start)w.f32(v);
     for(const float v:rez.ray_end)w.f32(v);
@@ -476,6 +476,11 @@ std::vector<Packet> TaskDownloads::request(const CircuitIdentity& id,const TaskR
         auto item=request.item;item.parent=object.id;
         auto packet=item.type==asset_lsl_text ? rez_script(id,object.local,item,request.running) : update_task_inventory(id,object.local,item);
         if(packet)out.push_back(std::move(*packet));
+        break;
+    }
+    case TaskRequest::Kind::update_item: {
+        auto item=request.item;item.parent=object.id;
+        if(auto packet=update_task_inventory(id,object.local,item))out.push_back(std::move(*packet));
         break;
     }
     case TaskRequest::Kind::rez_object:
@@ -683,6 +688,37 @@ std::string error_of(const Value::Object& map) {
     }
     return {};
 }
+}
+
+std::string create_task_notecard_body(const Uuid& object,std::string_view name,std::string_view description) {
+    const auto text=[](std::string_view in) {
+        std::string out;
+        for(const char c:in)switch(c) {
+        case '&': out+="&amp;";break;
+        case '<': out+="&lt;";break;
+        case '>': out+="&gt;";break;
+        default: if(static_cast<unsigned char>(c)>=32)out+=c;
+        }
+        return out;
+    };
+    const auto number=[](std::string_view key,std::uint32_t value){return "<key>"+std::string(key)+"</key><integer>"+std::to_string(value)+"</integer>";};
+    return "<?xml version=\"1.0\" ?><llsd><map><key>object_id</key><uuid>"+uuid_text(object)+"</uuid>"+
+        number("inventory_type",std::uint32_t(asset_notecard))+number("asset_type",std::uint32_t(asset_notecard))+number("sub_type",0)+
+        "<key>name</key><string>"+text(name)+"</string><key>description</key><string>"+text(description)+"</string><key>permissions</key><map>"+
+        number("base",0x7fffffffu)+number("owner",0x7fffffffu)+number("everyone",0)+number("group",0)+
+        number("next_owner",permission_move|permission_transfer)+"</map><key>params</key><map/></map></llsd>";
+}
+
+std::string read_task_item_created(std::string_view llsd) {
+    const auto value=parse_llsd(llsd);
+    const auto* map=value ? std::get_if<Value::Object>(&value->data) : nullptr;
+    if(!map)return "The simulator's reply could not be read.";
+    if(const auto* success=member(*map,"success")) {
+        if(const auto* b=std::get_if<bool>(&success->data);b && *b)return {};
+        if(const auto* i=std::get_if<std::int64_t>(&success->data);i && *i)return {};
+    }
+    const auto message=text_of(member(*map,"message"));
+    return message.empty() ? std::string("The simulator refused the new notecard.") : message;
 }
 
 UploadStart read_upload_start(std::string_view llsd) {

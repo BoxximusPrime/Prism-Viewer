@@ -77,7 +77,7 @@ std::optional<session::TaskItem> task_item(const session::InventoryItem& in) {
     return item;
 }
 
-std::string drop_refusal(const session::TaskItem& item,std::uint32_t flags,const session::Uuid& agent) {
+std::string drop_refusal(const session::TaskItem& item,std::uint32_t flags,const session::Uuid& agent,bool attachment) {
     if(item.type==session::asset_category || item.type==24 || item.type==25)return "Folders and links can't go into an object.";
     if(item.type==session::asset_callcard)return "Calling cards can't go into an object.";
     const bool modify=(flags&world::object_modify_flag)!=0,allow_drop=(flags&world::object_allow_drop_flag)!=0;
@@ -86,19 +86,67 @@ std::string drop_refusal(const session::TaskItem& item,std::uint32_t flags,const
     const bool owns_item=item.owner==agent || item.owner==session::Uuid{};
     const bool owns_object=(flags&world::object_you_owner_flag)!=0;
     if(!(owns_item && owns_object) && !(item.owner_mask&session::permission_transfer))return item.name+" is not transferable.";
+    constexpr auto all=session::permission_copy|session::permission_modify|session::permission_transfer;
+    if(attachment && (item.base_mask&all)!=all)return "Only items without restrictions can go into a worn object.";
     return {};
+}
+
+DropPlan plan_drop(session::Inventory& inventory,const std::vector<std::string>& entries,std::uint32_t flags,bool attachment,
+                   const session::Uuid& agent,const std::function<std::string(const session::InventoryItem&)>& kept) {
+    constexpr std::size_t most=1000;
+    DropPlan plan;
+    const auto refuse=[&](std::string why){plan.items.clear();plan.refused=std::move(why);return plan;};
+    const bool owns_object=(flags&world::object_you_owner_flag)!=0;
+    for(const auto& id:entries) {
+        if(const auto folder=inventory.folder_record(id)) {
+            if(attachment)return refuse("Folders can't go into a worn object.");
+            const auto tree=inventory.give_tree(id,most);
+            if(!tree)return refuse("That can't go into an object.");
+            if(!tree->complete)return refuse("The folder "+folder->name+" is still loading.");
+            if(tree->folders.size()+tree->items.size()>=most)return refuse("The folder "+folder->name+" holds too many items.");
+            // What must stay behind does; anything else in it that can't go in stops the drop.
+            for(const auto& found:tree->items) {
+                const auto item=task_item(found);
+                if(!item || !kept(found).empty() || (!owns_object && !(item->owner_mask&session::permission_transfer)))continue;
+                if(auto why=drop_refusal(*item,flags,agent,attachment);!why.empty())return refuse(std::move(why));
+                plan.items.push_back({found.id,*item});
+            }
+            continue;
+        }
+        const auto found=inventory.item_record(id);
+        const auto item=found ? task_item(*found) : std::nullopt;
+        if(!item)return refuse("That can't go into an object.");
+        if(!found->linked.empty() || item->type==24 || item->type==25)return refuse("Links can't go into an object.");
+        if(auto why=kept(*found);!why.empty())return refuse(std::move(why));
+        if(auto why=drop_refusal(*item,flags,agent,attachment);!why.empty())return refuse(std::move(why));
+        plan.items.push_back({found->id,*item});
+    }
+    if(plan.items.empty())return refuse("There is nothing there that can go into an object.");
+    if(plan.items.size()>most)return refuse("That is too many items at once.");
+    return plan;
+}
+
+session::TaskItem with_permissions(session::TaskItem item,const ContentsPermissions& set) {
+    using namespace session;
+    item.group_mask=set.group ? permission_copy|permission_move|permission_modify : 0u;
+    item.everyone_mask=set.everyone_copy ? permission_copy : 0u;
+    // Settings items always stay copyable.
+    item.next_owner_mask=permission_move|(set.next_modify ? permission_modify : 0u)|(set.next_copy || item.type==asset_settings ? permission_copy : 0u)|
+        (set.next_transfer || !set.next_copy ? permission_transfer : 0u);
+    return item;
 }
 
 ContentsModel describe_contents(const ContentsInput& in) {
     ContentsModel model;model.state=in.state;
     using State=ContentsModel::State;
+    model.update_flags=in.update_flags;model.attachment=in.attachment;model.agent=in.agent;
     if(in.state==State::none){model.message="Select an object to see its contents";return model;}
     if(!in.inventory) {
         model.message=in.state==State::failed ? "The contents could not be loaded." : "Loading contents...";
         return model;
     }
     const bool modify=(in.update_flags&world::object_modify_flag)!=0;
-    model.can_add=modify;model.accepts_drops=modify || (in.update_flags&world::object_allow_drop_flag);
+    model.can_add=modify;model.can_add_notecard=modify && in.can_make_notecards;model.accepts_drops=modify || (in.update_flags&world::object_allow_drop_flag);
     std::vector<std::pair<const session::TaskItem*,ContentsRow>> rows;
     for(const auto& item:in.inventory->items) {
         // Folders, and the old compiled-script type the reference viewer does not list either.
@@ -113,7 +161,16 @@ ContentsModel describe_contents(const ContentsInput& in) {
         row.note=std::move(note);
         row.script=item.type==session::asset_lsl_text;
         row.notecard=item.type==session::asset_notecard;
+        row.type=item.type;
         row.can_delete=modify;
+        row.can_rename=modify && (rights&session::permission_modify) && item.type!=session::asset_callcard;
+        const bool copy=(rights&session::permission_copy)!=0;
+        const bool to_agent=item.owner==in.agent || (item.base_mask&session::permission_transfer);
+        row.can_take=(copy || !in.attachment) && ((copy && to_agent) || (in.update_flags&world::object_you_owner_flag));
+        row.can_rez=item.type==session::asset_object && copy && (item.base_mask&session::permission_transfer);
+        // Textures, sounds, animations and landmarks open by their asset, which the simulator may leave out.
+        row.can_open=item.asset!=session::Uuid{} && (item.type==session::asset_texture || item.type==session::asset_sound ||
+                                                     item.type==session::asset_animation || item.type==session::asset_landmark);
         if(row.notecard) {
             // Reading a notecard needs copy rights to it; changing it, modify rights (the controller decides).
             row.can_open=(rights&session::permission_copy)!=0;

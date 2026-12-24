@@ -125,7 +125,7 @@ void Ui::close_rlv_windows() {
     if(grey(B::showinv,{"dock-inventory","dock-outfits"})) {
         if(inventory_visible_ || outfits_visible_)apply_settings(); // which puts them out
         clear_inventory_drag();
-        close("item-properties");close("share-picker");share_items_.clear();share_shown_.clear();
+        close("item-properties");close("share-picker");close_share_picker();
         if(auto* window=dynamic_cast<UiWindow*>(kept_element("compare-items"));window && window->IsOpen()){close_compare_items(true);window->SetOpen(false);}
     }
     if(grey(B::showworldmap,{"dock-map","menu-world-map"}) && world_map_.open){close_world_map();close("world-map");}
@@ -177,7 +177,7 @@ std::size_t Ui::names_said() const {
 // every two seconds: what the person has open, types in or has the focus on must live through it.
 void Ui::redraw_names(bool rules) {
     const auto said=names_said();const bool reads_anew=std::exchange(rlv_names_said_,said)!=said || rules;
-    if(reads_anew) {render_chat();render_notifications();name_script_dialog();}
+    if(reads_anew) {redraw_group_chats();render_chat();render_notifications();name_script_dialog();}
     direct_dirty_=true;
     // Conversations are only added to: the status lines in them ("... is online") are written again here.
     for(auto& [peer,conversation]:direct_messages_)if(conversation.window && !conversation.notices.empty()) {
@@ -192,7 +192,7 @@ void Ui::redraw_names(bool rules) {
         radar_shown_.clear();radar_mini_shown_.clear();radar_vip_shown_=false;radar_refresh_={};
         minimap_.shown.clear();minimap_.rendered={};
     }
-    if(!share_items_.empty())render_share_picker();
+    if(share_picker_open())render_share_picker();
     if(area_search_.open){set_area_owner(area_search_.owner,area_search_.owner_name);}
     if(search_.open){render_search_results();render_search_detail();}
     worn_dirty_=true;

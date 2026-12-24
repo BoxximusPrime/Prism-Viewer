@@ -38,6 +38,7 @@ public:
         build,      // world, in build mode
         mouselook,  // world, in mouselook
         inventory,  // the Inventory window is focused or under the mouse, and no field in it is being typed in
+        contents,   // the Build window is focused with items selected in its Contents tab
     };
     using Scopes=std::uint8_t;
     static constexpr Scopes bit(Scope scope) {return Scopes(1u<<unsigned(scope));}

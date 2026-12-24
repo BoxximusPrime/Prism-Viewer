@@ -64,13 +64,21 @@ float4 ps_across(float4 position : SV_Position) : SV_Target
 }
 // `scene` is added to the scene, its alpha left alone. `change` is the change in light itself, for the
 // blended faces drawn over skin after this pass (scene.hlsl, skinChange); the target is cleared first.
+// Red travels furthest, so beside a shadow, and across a narrow patch of light, lit skin lost most of its red and
+// kept its blue: a grey-blue rim just inside the light. Where light is lost, red loses no larger a share than green.
+// What red gains in the shadow, the warm edge, is left as it is.
+float3 keep_warmth(float3 spreadLight,float3 own)
+{
+    float kept=min(spreadLight.g/max(own.g,1e-5),1);
+    return float3(max(spreadLight.r,own.r*kept),spreadLight.gb);
+}
 struct DownOutput {float4 scene : SV_Target0; float4 change : SV_Target1;};
 DownOutput ps_down(float4 position : SV_Position)
 {
     int2 pixel=int2(position.xy);
     float4 own=surface.Load(int3(pixel,0));
     if(own.a<=0)discard;
-    float3 change=(spread(pixel,int2(0,1))-drawn.Load(int3(pixel,0)).rgb)*own.a;
+    float3 before=drawn.Load(int3(pixel,0)).rgb,change=(keep_warmth(spread(pixel,int2(0,1)),before)-before)*own.a;
     DownOutput result;result.scene=float4(own.rgb*own.rgb*change,0);result.change=float4(change,0);
     return result;
 }

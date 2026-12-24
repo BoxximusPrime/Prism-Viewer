@@ -78,14 +78,14 @@ std::filesystem::path photo_folder() {
 constexpr const char* photo_buttons[]{"photo-lens","photo-light","photo-freeze","photo-aspect","photo-guides","photo-shutter","photo-backdrop","photo-huds",
     "photo-folder","photo-exit","photo-env-region","photo-env-sunrise","photo-env-midday","photo-env-sunset","photo-env-midnight",
     "photo-focal-value","photo-aperture-value","photo-focus-value","photo-yaw-value","photo-pitch-value","photo-roll-value","photo-time-value",
-    "photo-look","photo-eyes","photo-pose","photo-full","photo-clouds","photo-sky-prev","photo-sky-next","photo-water-prev","photo-water-next",
+    "photo-look","photo-effects","photo-eyes","photo-pose","photo-full","photo-clouds","photo-sky-prev","photo-sky-next","photo-water-prev","photo-water-next",
     "photo-day-prev","photo-day-next","photo-sky-name","photo-water-name","photo-day-name"};
 constexpr std::pair<const char*,environment::Kind> photo_picks[]{{"sky",environment::Kind::sky},{"water",environment::Kind::water},{"day",environment::Kind::day}};
 constexpr const char* photo_sliders[]{"photo-focal","photo-aperture","photo-focus","photo-yaw","photo-pitch","photo-roll","photo-time"};
 // A look control's slider stands at log2 of a logarithmic value.
 float grade_slider(const PhotoGradeControl& control,float value) {return control.logarithmic ? std::log2(value) : value;}
 std::string grade_label(const PhotoGradeControl& control,float value) {
-    return control.member==&PhotoGrade::brightness ? std::format("{:+.2f}",value+0.f) : std::format("{:.2f}",value);
+    return !control.logarithmic && control.minimum<0 ? std::format("{:+.2f}",value+0.f) : std::format("{:.2f}",value);
 }
 }
 
@@ -100,6 +100,13 @@ float Ui::photo_roll() const {return photo_mode() ? photo_.roll*std::numbers::pi
 float Ui::photo_yaw() const {return photo_mode() ? photo_.yaw*std::numbers::pi_v<float>/180.f : 0.f;}
 float Ui::photo_pitch() const {return photo_mode() ? photo_.pitch*std::numbers::pi_v<float>/180.f : 0.f;}
 float Ui::photo_aperture() const {return photo_mode() && photo_.aperture>0 ? stop_at(photo_.aperture) : 0.f;}
+
+PhotoGrade Ui::photo_grade() const {
+    auto grade=photo_.grade;
+    const auto rect=frame_rect(width_,height_,shapes[photo_.aspect].ratio);
+    if(width_ && height_) {grade.frame_x=float(rect.width)/float(width_);grade.frame_y=float(rect.height)/float(height_);}
+    return grade;
+}
 
 void Ui::load_photo_document() {
     photo_document_=context_->LoadDocument((document_path_.parent_path()/"photo-mode.rml").generic_string());
@@ -122,7 +129,10 @@ void Ui::open_photo_mode() {
     if(!pictures_allowed()) {refuse_rlv("Photo mode");return;}
     // The picture's shape, guide and look are kept from the last visit; the lens starts as the view was.
     const int aspect=photo_.aspect,guide=photo_.guide;const auto grade=photo_.grade;
-    photo_={};photo_.aspect=aspect;photo_.guide=guide;photo_.grade=grade;
+    photo_={};photo_.aspect=aspect;photo_.guide=guide;
+    // What Settings has as well starts as it is there, and is for the pictures only: leaving goes back to Settings' own.
+    const auto post=bounded_post_settings(graphics_settings().post);
+    photo_.start=post_grade({},post);photo_.grade=post_grade(grade,post);
     photo_.focal=normal_focal;photo_.day=sky_day_position_;
     photo_.full=UserPrefs::Get("photo.full_resolution",true);
     photo_.time_before=time_of_day_;photo_.day_before=day_position_;
@@ -182,7 +192,7 @@ void Ui::show_photo_values() {
     for(const auto& control:photo_grade_controls) {
         const float value=photo_.grade.*control.member;const Rml::String id=control.id;
         text(d->GetElementById(id+"-value"),grade_label(control,value));
-        d->GetElementById(id+"-reset")->SetClass("idle",value==control.fallback);
+        d->GetElementById(id+"-reset")->SetClass("idle",value==photo_.start.*control.member);
     }
     d->GetElementById("photo-eyes")->SetClass("on",photo_.eyes);
     // Full resolution shows only where resolution scaling would draw the scene smaller.
@@ -258,7 +268,7 @@ bool Ui::photo_tools_event(Rml::Event& event) {
         else if(id=="photo-yaw")photo_.yaw=std::clamp(number(element,0.f),-45.f,45.f);
         else if(id=="photo-pitch")photo_.pitch=std::clamp(number(element,0.f),-30.f,30.f);
         else for(const auto& control:photo_grade_controls)if(id==control.id) {
-            const float slider=number(element,grade_slider(control,control.fallback));
+            const float slider=number(element,grade_slider(control,photo_.start.*control.member));
             photo_.grade.*control.member=control.logarithmic ? std::exp2(slider) : slider;
             photo_.grade=bounded_photo_grade(photo_.grade);
         }
@@ -267,7 +277,7 @@ bool Ui::photo_tools_event(Rml::Event& event) {
         return true;
     }
     if(type!="click")return true;
-    if(id=="photo-lens" || id=="photo-light" || id=="photo-look") {
+    if(id=="photo-lens" || id=="photo-light" || id=="photo-look" || id=="photo-effects") {
         // A click keeps the tool's panel open (and its rail in sight) until it is clicked again.
         auto* tool=element->GetParentNode();const bool pin=!tool->IsClassSet("pinned");
         Rml::ElementList tools;d->GetElementsByClassName(tools,"photo-tool");
@@ -285,7 +295,7 @@ bool Ui::photo_tools_event(Rml::Event& event) {
     if(id=="photo-yaw-value") {photo_.yaw=0;sync_photo_controls();return true;}
     if(id=="photo-pitch-value") {photo_.pitch=0;sync_photo_controls();return true;}
     for(const auto& control:photo_grade_controls)if(id==Rml::String(control.id)+"-reset" || id==Rml::String(control.id)+"-value") {
-        photo_.grade.*control.member=control.fallback;sync_photo_controls();return true;
+        photo_.grade.*control.member=photo_.start.*control.member;sync_photo_controls();return true;
     }
     // The sky a script set without holding it gives way to one chosen here; held, this mode is closed.
     if((id=="photo-time-value" || id.starts_with("photo-env-") || id.ends_with("-prev") || id.ends_with("-next")) && !choose_environment())return true;

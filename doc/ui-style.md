@@ -101,6 +101,8 @@ For edge-aligned glass, combine `.glass` with `.glass-bottom-edge` and add a `<d
 
 Enter focuses the bottom-left chat field when the world has focus. While it is focused, movement keys are suppressed; Escape or a left-click outside the field removes focus without clearing the draft. Enter sends normal chat on channel 0, clears the field, and keeps it focused; Enter on an empty field returns focus to the world. A failed send keeps the draft and displays an error. Incoming simulator messages appear as unboxed text above the bar, with up to 20 recent messages retained in a height-limited area. Each remains fully visible for ten seconds, fades over the next second and is then removed. UI hot reload preserves the remaining lifetime. The chat bubble and microphone icons are decorative; voice is not implemented. Draft and visible history are not saved to disk. Chat is not included in session evidence logs.
 
+The Chat History window has the people nearby in a column at its left (`.people-list`, `src/ui_people_list.cpp`), the list group chats use. Voice marks change by opacity and colour only, so they cost no layout.
+
 The simulator exchange is covered by packet fixtures and a loopback circuit test, including reliable packet deduplication. Live chat has not been verified in a connected session. Other channels, chat commands and voice are not implemented.
 
 ## Frame rate HUD

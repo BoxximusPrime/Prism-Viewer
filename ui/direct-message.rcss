@@ -6,6 +6,8 @@
 .dm-window .window-move { height: auto; min-height: 60dp; margin-top: -12dp; margin-left: -12dp; padding-top: 18dp; padding-bottom: 6dp; padding-left: 12dp; white-space: normal; overflow: visible; clip: auto; }
 .dm-window .window-title { white-space: normal; overflow: visible; line-height: 1.2; }
 .dm-window .window-title-icon { width: 36dp; height: 36dp; border-radius: 6dp; margin-right: 10dp; }
+/* The person is online: a dot on the picture's lower right corner, taking no width of its own. */
+.dm-window.peer-online .window-title-dot { display: block; flex-shrink: 0; position: relative; top: 14dp; width: 12dp; height: 12dp; margin-left: -19dp; margin-right: 7dp; decorator: image(online-dot.png contain); }
 /* Layout cost (doc/performance/2026-11-10-rendering-review.md, "UI layout"): a flex item of automatic size is formatted once to measure it and again to place it, and
    nested flex boxes multiply that. The window has a height, so its content and the history start from nothing and
    grow (flex-basis 0, no measuring), and the history is a plain block, which formats each row once. */

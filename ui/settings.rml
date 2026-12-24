@@ -36,6 +36,7 @@
                     <button id="settings-link-hdr" class="settings-link flat" data-page="hdr" data-group="graphics">HDR</button>
                     <button id="settings-link-motion-blur" class="settings-link flat" data-page="motion-blur" data-group="graphics">Motion blur</button>
                     <button id="settings-link-physical-sky" class="settings-link flat" data-page="physical-sky" data-group="graphics">Physical sky</button>
+                    <button id="settings-link-post-processing" class="settings-link flat" data-page="post-processing" data-group="graphics">Post processing</button>
                     <button id="settings-link-ssr" class="settings-link flat" data-page="ssr" data-group="graphics">Reflections</button>
                     <button id="settings-link-resolution" class="settings-link flat" data-page="resolution" data-group="graphics">Resolution</button>
                     <button id="settings-link-rez" class="settings-link flat" data-page="rez" data-group="graphics">Rez effect</button>
@@ -443,6 +444,35 @@
                             <div class="setting slider"><label for="motion-blur-camera-strength">Camera strength</label><input id="motion-blur-camera-strength" type="range" min="0.1" max="2" step="0.05" value="0.5" /><span id="motion-blur-camera-strength-value" class="setting-value">0.50</span></div>
                             <div class="setting"><label for="motion-blur-objects">Object movement</label><input id="motion-blur-objects" type="checkbox" /></div>
                             <div class="setting slider"><label for="motion-blur-object-strength">Object strength</label><input id="motion-blur-object-strength" type="range" min="0.1" max="2" step="0.05" value="0.5" /><span id="motion-blur-object-strength-value" class="setting-value">0.50</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div id="settings-page-post-processing" class="settings-page gone" data-page="post-processing">
+                    <div class="settings-heading"><h1>Post processing</h1><button id="post-reset">Reset</button></div>
+                    <div class="settings-section">
+                        <h2>Colour</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="post-temperature">Temperature</label><input id="post-temperature" type="range" min="-1" max="1" step="0.05" value="0" /><span id="post-temperature-value" class="setting-value">0.00</span></div>
+                            <div class="setting slider"><label for="post-tint">Tint</label><input id="post-tint" type="range" min="-1" max="1" step="0.05" value="0" /><span id="post-tint-value" class="setting-value">0.00</span></div>
+                            <div class="setting slider"><label for="post-highlights">Highlights</label><input id="post-highlights" type="range" min="-1" max="1" step="0.05" value="0" /><span id="post-highlights-value" class="setting-value">0.00</span></div>
+                            <div class="setting slider"><label for="post-shadows">Shadows</label><input id="post-shadows" type="range" min="-1" max="1" step="0.05" value="0" /><span id="post-shadows-value" class="setting-value">0.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Effects</h2>
+                        <div class="settings-card">
+                            <div class="setting slider"><label for="post-vignette">Vignette</label><input id="post-vignette" type="range" min="0" max="1" step="0.05" value="0" /><span id="post-vignette-value" class="setting-value">0.00</span></div>
+                            <div class="setting slider"><label for="post-aberration">Chromatic aberration</label><input id="post-aberration" type="range" min="0" max="1" step="0.05" value="0" /><span id="post-aberration-value" class="setting-value">0.00</span></div>
+                            <div class="setting slider"><label for="post-grain">Film grain</label><input id="post-grain" type="range" min="0" max="1" step="0.05" value="0" /><span id="post-grain-value" class="setting-value">0.00</span></div>
+                        </div>
+                    </div>
+                    <div class="settings-section">
+                        <h2>Sun flare</h2>
+                        <div class="settings-card">
+                            <div class="setting"><label for="sun-flare">Sun flare</label><input id="sun-flare" type="checkbox" checked /></div>
+                            <div class="setting slider"><label for="sun-flare-strength">Strength</label><input id="sun-flare-strength" type="range" min="0.1" max="3" step="0.05" value="1" /><span id="sun-flare-strength-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="sun-flare-rays">Rays</label><input id="sun-flare-rays" type="range" min="0" max="2" step="0.05" value="1" /><span id="sun-flare-rays-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="sun-flare-ghosts">Ghosts</label><input id="sun-flare-ghosts" type="range" min="0" max="2" step="0.05" value="1" /><span id="sun-flare-ghosts-value" class="setting-value">1.00</span></div>
                         </div>
                     </div>
                 </div>

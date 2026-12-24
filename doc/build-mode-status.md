@@ -314,7 +314,7 @@ re-apply the real values (1.5 s), so a refused change reverts on its own.
      `FeatureSection::light_paste`). A sculpt map or projector image is copied only when the agent may use it (the
      texture picker's rule), as the reference viewer copies only textures the agent may copy. Flexible and the reflection
      probe have no Copy/Paste (the reference viewer puts flexible under Features and the probe under Light).
-   - The part counter: with Edit linked parts and one object selected, "Part N" as scripts count (0 alone, 1 the root, 2
+   - The part counter: with Edit linked parts and one object selected, "Link N of M" (was "Part N") as scripts count (0 alone, 1 the root, 2
      on), and its arrows step through the linkset (`WorldScene::link_order`: the root, then children by arrival, the
      reference viewer's order; the simulator's link order is not sent, so it can differ, most likely just after linking).
      Hidden otherwise.
@@ -334,6 +334,26 @@ re-apply the real values (1.5 s), so a refused change reverts on its own.
    rebindable in Settings > General > Keybindings with the same defaults. Ctrl+B and Ctrl+L no longer repeat while held;
    Delete and Ctrl+B need no other modifier now (Shift+Delete and Ctrl+Shift+B did the same before). Ctrl+Shift+Z in the
    script and notecard editors reaches their redo: Midnight's key no longer fires while typing. Escape is unchanged.
+29. **Contents tab completed (2026-12-23).** Built. Offline, `dev_run contents_sample` (each run: the list, the
+   Permissions panel, a rename) showed the layout, and a click and a right click on a row worked. **No drag, message or
+   server answer has been run on a grid**, nor Shift/Ctrl selection, Delete, F2 or saving a rename. The rules are the
+   reference viewer's.
+   - Into the list: every type but links and calling cards, all of what is dragged or none (`build::plan_drop`, asked on
+     hover too; the tab says why it refused). Folders give everything below them that may be given away, once loaded.
+     Nothing worn; into a worn object only unrestricted items and no folders. No-copy items leave the inventory at once
+     (`Inventory::item_left`). Requests go through an outbox, four every 100 ms.
+   - Onto an object in the world (`contents_drops` in `main.cpp`): scripts, notecards, sounds, animations, gestures,
+     landmarks, clothing, body parts and settings go into the root prim (Ctrl: scripts not running); with Ctrl held objects,
+     textures, materials, meshes and folders go into the prim under the pointer. The object is outlined while it accepts.
+     Without Ctrl an object is rezzed, as before.
+   - Out of the list: onto an inventory folder or the pane (MoveTaskInventory; `Inventory::can_receive`). Items that can't
+     be copied ask first, as they are moved. Objects that can be copied and transferred can be dropped in the world
+     (RezObject with FromTaskID).
+   - Selection with Ctrl and Shift; right-click menu (Open or Play, Rename, Delete); Delete and F2 are keymap actions in the new
+     scope `contents`, which wins over deleting the object. The Edit and Delete buttons on each row went: double-click
+     opens. Textures, sounds, animations and landmarks open when the simulator names their asset.
+   - Rename and Permissions send UpdateTaskInventory (`TaskRequest::Kind::update_item`; scripts too). Permissions works on
+     every prim being edited, four at a time. New notecard POSTs to `CreateTaskInventoryItem`, off where the region has none.
 
 ### Turn 10 in detail
 
@@ -347,7 +367,7 @@ re-apply the real values (1.5 s), so a refused change reverts on its own.
 - **The tab** lists items by name with type icons and what the agent may not do ("no copy, no modify"). Edit opens a script
   when the agent may modify the prim and may copy and modify the script (the reference viewer's rule); a double click does
   the same. Delete (any item, when the prim is modifiable) asks first, sends RemoveTaskInventory (Low 287) and refreshes.
-  The filter box narrows by name. New script, New notecard and Permissions are disabled ("Not available yet").
+  The filter box narrows by name. (Turn 29 replaced the row buttons and added New notecard and Permissions.)
 - **Opening a script.** The text comes by Transfer: TransferRequest (Low 153, channel 2 = asset, source 3 = simulator
   inventory item, priority 101, 100 bytes of params: agent, session, item owner, prim, item, asset, type 10), TransferInfo
   (Low 154) and TransferPacket (High 17). Packets that come before the info, or out of order, wait (up to 100). The text ends
@@ -490,14 +510,16 @@ Unfinished or uncertain, grouped. "Verify" means it needs a live-grid check befo
   forced to None for textures without alpha (the texture's alpha is not known here). A material that failed to load
   is treated as none when edited. Paste gives one face's values to every face selected (the reference viewer pastes
   face by face when the counts match).
-- **Land tool, Focus tool, Move (grab) tool** are markup only. Select face has no handles for moving a face's texture.
+- **Focus tool and Move (grab) tool** are markup only and hidden (2026-12-24, `gone` on their buttons in
+  `ui/build.rml`) while the user asks creators whether anyone uses them; remove them, or build the grab tool, on the answer. Select face has no handles for moving a face's texture.
 - **Edit tool options** (checked 2026-11-28): no grid is drawn, so Extents, Opacity and Snap to sub-units do nothing
-  (Units sets the snap step); the Reference grid acts as World. Stretch textures works since turn 27, except on PBR
+  (Units sets the snap step); the Reference grid acts as World. Snap to grid, Stretch both sides, Stretch textures, Keep
+  tool selected, Lock layers and Units are kept in the preferences (`saved_options` in `ui_build.cpp`, 2026-12-23). Stretch textures works since turn 27, except on PBR
   faces.
 - **Linked part counter** (turn 27): link order is by arrival, not the simulator's (which no message carries).
-- **Contents tab gaps.** New notecard (only the `CreateTaskInventoryItem` capability makes one), Permissions (bulk
-  next-owner rights), renaming (UpdateTaskInventory), dropping onto the prim in the world (only the Contents list takes
-  drops), dragging items out to inventory, and opening anything but scripts (notecards, textures, sounds, animations).
+- **Contents tab gaps.** Turn 29 needs a login to check. Dropping a texture or material on an object without Ctrl does
+  nothing (the reference viewer puts it on the face). No Properties window for an item in an object; gestures, materials
+  and settings don't open from there. The Permissions choices are not kept.
   New scripts are made with RezScript, not the `CreateTaskInventoryItem` capability, and always as LSL with the default
   next-owner rights (move and transfer); the description is the reference viewer's ("<local time> lsl2 script"). The `RequestTaskInventory` capability some grids offer is
   not used; only UDP. Folders inside a prim are not shown. No running/not-running mark per script in the list.
@@ -508,6 +530,31 @@ Unfinished or uncertain, grouped. "Verify" means it needs a live-grid check befo
 
 - **Create tool** (turn 27): trees and grass are made but not drawn by Prism. The ObjectAdd group id is blank (no
   active group yet); ObjectDuplicateOnRay sends the active group.
+- **Top of the window (2026-12-24).** The tools are one joined strip, the only green one; a tool's modes are a second strip,
+  grey when chosen. In Edit, Link and Unlink stand beside Edit linked parts, and the grid's choice and Options beside Snap to
+  grid, its panel opening under that row. The hint lines are gone. The part arrows are hidden for a prim on its own.
+- **Aim at cursor (2026-12-24, from the previous Prism).** Built; the turn checked by numbers, not seen in-game. In a drag of the
+  Rotate tool's free sphere, Ctrl+Shift points the selection's -Z (the way a projector shines) at the surface under the
+  pointer, with a dotted line to it; letting go of the keys goes on turning freely from there. `Editor` asks for the point every
+  frame through surface snap's pick (`take_surface_pick`), and `Manipulator::aim` turns to it. Not on the HUD.
+- **Land tool (2026-12-24).** Built; the layout and the brush's arrows seen offline, nothing sent to a simulator yet, the drag
+  rectangle not seen. `src/land_tool.{h,cpp}` (drags, brush, Apply), `src/ui_build_land.cpp` (the window), `draw_land_owners` in
+  `main.cpp`. Protocol as the reference viewer: ModifyLand (Low 124), UndoLand (77), ParcelDivide (211), ParcelJoin (210), and
+  ParcelPropertiesRequest without SnapSelection for a rectangle (`Session::select_land`). Brush messages go about 30 a second with
+  the time since the last one, not one a frame; Apply is sent reliably. To check in-world: each brush and its speed, Undo, Apply on
+  a rectangle and on a parcel, Subdivide and Join and the parcel reselected after, the messages where land can't be changed.
+  Not done: brushing or selecting in a neighbouring region (the reference viewer brushes across the border).
+- **Shortcuts button (2026-12-24).** The Build title bar's Prism button shows surface snap, vertex snap and aim at cursor
+  while the pointer is on it (`#build-tips` in `ui/build.rml`); add new build shortcuts of Prism's own there.
+- **Texture tab layout (2026-12-24).** Surface is two columns (values, then Full bright and Hide water); the map switch is a
+  grey joined strip; selects, U/V fields and buttons run to the right edge; Rotation and Repeats / m share a row. Lock layers and
+  Align layers are now the Layers row's Lock and Align.
+- **Probes and light icons (2026-12-24).** Probe prims are kept in the scene (`Instance::probe`; they used to be dropped) with
+  one invisible surface (`BoundSurface::probe_volume`), drawn blue and picked only under Build > Show Transparent. Build-mode
+  left clicks take transparent faces while it is on. Show Lights and Show Probes draw `build::draw_source_icon`. Checked in an
+  offline replay: volumes, icons, right-click selection on and off. Icons take clicks (`Window::pick_source_icon`,
+  `Ui::edit_linked_part`); built, the clicks themselves not tried yet. Not seen with a login: a build-mode left click on a probe,
+  moving and editing one, and ticking Reflection probe with Show Transparent off (it stays selected until deselected).
 - **Reflection probe.** Enabling one also sets phantom and a sphere shape, but not the reference viewer's "all faces fully
   transparent" and "clear the GLTF material" steps (they need texture-entry editing). The confirmation text is ours. The
   four "Update" choices map to flags static 0, dynamic 2, mirror 4, mirror + dynamic 6; the last pairing is a guess.
@@ -516,8 +563,18 @@ Unfinished or uncertain, grouped. "Verify" means it needs a live-grid check befo
 - **Changing shape type** keeps cuts, hollow, hole shape, twist and shear and resets the rest. The reference viewer
   reinterprets the held spinner values instead, which can give odd results.
 - **Sit-on check for stretch.** The reference viewer refuses to scale an object someone sits on; we leave it to the simulator.
+- **HUD handles past the edge** (2026-12-23, not seen with a login): Move and Rotate handles are brought inside the window
+  (`on_screen` in `build_editor.cpp`) when the centre of the selection's box would leave them off it, as with HUDs that park
+  most of themselves past the edge. A turn is still about the box's centre. Stretch handles stay on the box.
 - **HUD outline.** Selecting a HUD object for edit draws no outline.
 - **Share with group** shows ticked if any of its three permission bits is set; the reference viewer has a mixed state.
+
+- **Land impact (2026-12-23).** On the selection line: `Session::request_land_impact` asks the agent's region's
+  `GetObjectCost` for the selected roots and adds up `linked_set_resource_cost`, cut to a whole number, as the reference
+  viewer does. Asked again a second after a selected prim is resized, reshaped, linked, or its flags or physics shape
+  change (`WorldScene::cost_roots`). Nothing shows for worn objects, another region's, or when the region would not answer.
+  Built; not seen with a login. The reference viewer's Details window (download, physics and server weights, the parcel's
+  remaining capacity) is not there.
 
 ### Small things worth knowing
 - Edit from the inventory (turn 15) has not been tried in the viewer: whether the Build window's tabs fill in for a

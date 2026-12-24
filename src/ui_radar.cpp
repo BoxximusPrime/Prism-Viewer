@@ -76,7 +76,7 @@ void Ui::set_radar(std::span<const avatar::NameplateAnchor> anchors,const Camera
     meet_avatars(anchors,self); // whose names an object hides (RLV)
     radar_avatars_.clear();
     radar_yaw_=camera.yaw;radar_camera_={camera.position.x,-camera.position.z};
-    if(!radar_visible_ && !radar_mini_visible_ && !friends_visible_ && !minimap_.open && share_items_.empty())return; // the Friends window shows how far friends are
+    if(!radar_visible_ && !radar_mini_visible_ && !friends_visible_ && !minimap_.open && !chat_nearby_shown() && !share_picker_open())return; // the Friends window shows how far friends are
     // The own avatar's anchor is the origin; the camera stands in until it exists.
     radar_origin_={camera.position.x,-camera.position.z,camera.position.y};
     for(const auto& anchor:anchors) {
@@ -84,7 +84,7 @@ void Ui::set_radar(std::span<const avatar::NameplateAnchor> anchors,const Camera
         radar_avatars_.push_back({anchor.id,anchor.position.x,anchor.position.y,anchor.position.z,anchor.first,anchor.last,std::ranges::find(typing,anchor.id)!=typing.end()});
     }
     // The Share picker lists who is nearby: looked at twice a second while it is open.
-    if(static std::chrono::steady_clock::time_point next{};!share_items_.empty() && std::chrono::steady_clock::now()>=next){next=std::chrono::steady_clock::now()+std::chrono::milliseconds(500);render_share_picker();}
+    if(static std::chrono::steady_clock::time_point next{};share_picker_open() && std::chrono::steady_clock::now()>=next){next=std::chrono::steady_clock::now()+std::chrono::milliseconds(500);render_share_picker();}
 }
 
 std::string Ui::radar_name(const RadarAvatar& avatar,std::string* username) const {

@@ -34,6 +34,8 @@ std::string join_message(bool primary);
 std::string position_message(const Pose& speaker, const Pose& listener);
 // Stops (true) or resumes (false) the server sending these people's voices.
 std::string mute_message(std::span<const std::pair<AgentId,bool>> changes);
+// How loud the server mixes these people in for you, as a share of normal: 0 to 2.
+std::string gain_message(std::span<const std::pair<AgentId,float>> changes);
 // SLData messages from the server: per agent, what changed.
 struct ParticipantUpdate {
     AgentId agent{};

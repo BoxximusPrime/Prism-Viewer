@@ -60,6 +60,7 @@ struct World {
     std::string not_allowed;          // set when your region or parcel has voice off: no connections, no talking
     std::optional<std::int32_t> parcel_channel; // your parcel keeps voice to itself: its local id
     std::vector<AgentId> blocked;     // people whose voices the servers stop sending you
+    std::map<AgentId,float> gains;    // people turned up or down: 0..2, those at 1 (normal) left out
 };
 // The meter's position for an RMS level (linear, 0..1 of full scale): 0 at -60 dBFS and below, 1 at full scale.
 float meter_level(float rms);
@@ -90,6 +91,7 @@ private:
         bool answered=false, gathered=false, done_sent=false, connected=false, data_open=false;
         bool closing=false, primary=false, joined=false, joined_primary=false, sending=false;
         std::set<AgentId> muted;   // whom this server has been told to stop sending
+        std::map<AgentId,float> gains; // whom this server has been told to mix louder or quieter; told again when they join
     };
     struct Job { int connection=0; enum Kind { provision, candidates, done, logout } kind=provision; std::shared_ptr<const session::VoiceCapabilities> caps; std::string body; };
     struct Reply { int connection=0; Job::Kind kind=Job::provision; bool ok=false; unsigned status=0; std::string body; };

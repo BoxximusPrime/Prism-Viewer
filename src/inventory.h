@@ -48,6 +48,7 @@ struct InventoryBootstrap {
     std::vector<InventoryFolder> folders;
 };
 bool protected_inventory_folder(std::int64_t type);
+inline constexpr std::int64_t received_items_type=50; // the Received Items folder's type (52 is the basic root)
 struct InventoryPrefix { std::string_view text; bool contents=false; };
 // Inventory search text: terms joined by + (all of them) or | (either side; | binds loosest), and a - at the start of a word excluding the word or phrase after it ("red -hat").
 // A query without operators is one literal phrase. Text and names are case-folded by the caller.
@@ -138,6 +139,8 @@ public:
     void toggle_pin(std::string id);
     void search(std::string text);
     void set_filter(InventoryFilter filter);
+    // How far back the Recent tab goes: this many seconds, or 0 for since the last logout.
+    void set_recent_range(std::int64_t seconds);
     // On (Second Life's default, "folders always by name"), folders and items sort by name; off, by their newest activity,
     // newest first. Either way the system folders lead by name, and their own contents are newest first (sort_in_locked).
     void set_folders_by_name(bool on);
@@ -189,6 +192,18 @@ public:
     std::optional<std::string> created_folder(std::uint64_t ticket);
     bool can_move(const std::set<std::string>& ids,std::string_view destination) const;
     bool move(const std::set<std::string>& ids,std::string_view destination);
+    // A new folder beside these, holding them: they must share a folder. Its id (made here), or empty when refused.
+    bool can_group(const std::set<std::string>& ids) const;
+    std::string group(const std::set<std::string>& ids);
+    // What a folder holds moved out beside it, and the folder, now empty, to Trash. Refused until all it holds is known.
+    bool can_ungroup(std::string_view folder) const;
+    bool ungroup(std::string_view folder);
+    // What a folder holds directly; nothing until that is known.
+    std::optional<std::set<std::string>> children(std::string_view folder) const;
+    // Below the agent's system folder of this type (14 Trash, received_items_type).
+    bool under(std::string_view id,std::int64_t type) const;
+    // The system folder for an entry's kind, else My Inventory: where one goes back to from Trash.
+    std::string default_folder(std::string_view id) const;
     // The circuit sends the oldest edit when it is a move, and says whether the region took every packet.
     std::optional<InventoryMove> take_move();
     void move_sent(bool delivered);
@@ -292,14 +307,20 @@ public:
     bool edit_pending(std::string_view id) const; // the server has not answered yet for an edit made to it here
     void refresh(std::string_view id);
     void refresh_item_parent(const Uuid& item);
+    // An item the simulator has just been asked to take out (a no-copy item dropped into an object): gone from here at once.
+    void item_left(std::string_view id);
+    // Whether a new item of this asset type may go in the folder from outside the inventory (an object's contents).
+    bool can_receive(std::string_view folder,std::int64_t asset_type) const;
     // Fetches the folder an item is in again (after its asset changed); an item create_named_item or copy_named_item made
     // counts as in the folder it arrived in before the fetch that shows it is written.
     void refresh_item_folder(std::string_view id);
     void observe_update(const InventoryUpdate& update);
+    // An upload made this item in this folder. The simulator sends no inventory update for one: its reply is all that says so.
+    void item_arrived(const Uuid& item,const Uuid& folder);
     // Arrivals in Received Items since the last call, once their names are known.
     std::vector<InventoryDelivery> take_deliveries();
     // The folder's subfolders and items, links left out; folders not yet loaded are asked for.
-    std::optional<InventoryGiveTree> give_tree(std::string_view folder);
+    std::optional<InventoryGiveTree> give_tree(std::string_view folder,std::size_t limit=64);
     InventoryView view(std::size_t folder_offset, std::size_t item_offset, std::size_t count,
                        InventoryTab tab=InventoryTab::all, InventoryPrefix prefix={}) const;
     std::uint64_t revision() const;
@@ -350,6 +371,9 @@ private:
     std::set<std::string,std::less<>> expanded_, queued_;
     std::set<std::string,std::less<>> invalidated_;
     std::deque<std::string> queue_;
+    // New or changed items to fetch by themselves, ahead of their folders: a folder of thousands takes seconds.
+    std::deque<std::string> arrived_;
+    void show_arrived_locked(InventoryItem item);
     std::vector<InventoryView::FolderRow> tree_;
     std::optional<std::size_t> selected_folder_index_;
     std::unordered_set<std::string> search_paths_, search_collapsed_, expanded_pins_;
@@ -362,12 +386,20 @@ private:
     std::set<std::string> equipped_;
     mutable std::optional<std::set<std::string>> shown_worn_;
     std::optional<std::set<std::string>> worn_clothing_locked() const;
-    std::set<std::string> recent_items_, recent_folders_;
+    std::set<std::string> recent_items_, recent_folders_; // what arrived this session, whatever date it carries
+    std::int64_t recent_seconds_=0, last_logout_=0;
+    mutable std::vector<std::string> recent_ids_; // the Recent tab's items, found again when the inventory or the range changes
+    mutable std::uint64_t recent_revision_=UINT64_MAX;
+    const std::vector<std::string>& recent_ids_locked(std::int64_t now) const;
+    std::filesystem::path logout_path() const;
     struct PendingDelivery { bool folder=false, fetched=false; std::chrono::steady_clock::time_point since{}; };
     std::map<std::string,PendingDelivery,std::less<>> deliveries_;
-    std::set<std::string,std::less<>> delivered_; // shown already, whichever way it was noticed
-    bool inbox_loaded_=false; // Received Items has been fetched this session: anything new in it after is a delivery
-    void note_delivery_locked(const std::string& id,bool folder);
+    std::set<std::string,std::less<>> delivered_; // shown already, whichever way it was noticed, or put there by this viewer
+    std::set<std::string,std::less<>> away_; // folders in Received Items at login that the cache did not hold: may have come since the last logout
+    bool inbox_loaded_=false; // what is directly in Received Items is known (cached or fetched): anything new in it after is a delivery
+    bool folders_listed_=false; // the login named the agent's folders: one it did not name is new since
+    std::string inbox_locked() const; // the Received Items folder; empty when there is none
+    void note_delivery_locked(const std::string& id,bool folder,const char* how);
     std::set<std::string> favorite_ids_;
     const std::int64_t session_started_;
     InventorySort sort_ = InventorySort::name_ascending;
@@ -395,7 +427,14 @@ private:
     // from 0x40000000, and every answer comes here.
     std::uint32_t make_callback_locked() {return 0x20000000u|(next_callback_++&0x0fffffffu);}
     bool owned_folder_locked(std::string_view id) const;
-    bool in_trash_locked(std::string_view id) const;
+    bool in_trash_locked(std::string_view id) const {return under_locked(id,14);}
+    bool under_locked(std::string_view id,std::int64_t type) const;
+    bool can_group_locked(const std::set<std::string>& ids) const;
+    std::optional<std::set<std::string>> children_locked(std::string_view folder) const;
+    // The moves an ungroup makes, at most 256 entries each; empty when it cannot be done.
+    std::vector<std::set<std::string>> ungroup_plan_locked(std::string_view folder) const;
+    std::uint64_t queue_move_locked(const std::set<std::string>& ids,std::string_view destination,bool follows=false);
+    std::string create_folder_locked(std::string_view parent);
     bool can_create_locked(std::string_view parent) const;
     std::string system_folder_locked(std::int64_t type) const; // My Inventory when there is none
     bool editable_locked(std::string_view id) const;

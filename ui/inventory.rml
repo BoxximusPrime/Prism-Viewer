@@ -6,7 +6,7 @@
         <div class="inventory-toolbar">
             <div class="inventory-search-box"><img src="inventory-icons/search.png" /><input id="inventory-search" type="text" placeholder="Search inventory" data-placeholder="Search inventory" /><button id="inventory-search-clear" class="flat gone" title="Clear search" aria-label="Clear search"><img src="inventory-icons/x.png" /></button></div>
             <div class="inventory-display"><button id="inventory-display" class="inventory-tool" title="Display options" aria-label="Display options"><img src="inventory-icons/sliders-horizontal.png" /><img class="small-icon" src="inventory-icons/chevron-down.png" /></button>
-                <div id="inventory-display-menu" class="inventory-display-menu gone"><label class="inventory-display-option"><input id="inventory-show-dates" type="checkbox" /><span>Created date</span></label><label class="inventory-display-option"><input id="inventory-folders-by-name" type="checkbox" /><span>Folders always by name</span></label></div></div>
+                <div id="inventory-display-menu" class="inventory-display-menu gone"><label class="inventory-display-option"><input id="inventory-show-dates" type="checkbox" /><span>Created date</span></label><label class="inventory-display-option"><input id="inventory-folders-by-name" type="checkbox" /><span>Folders always by name</span></label><div class="inventory-filter-rule"></div><button id="inventory-more" class="inventory-display-option"><span>Inventory keywords</span></button></div></div>
             <div class="inventory-filter-wrap"><button id="inventory-filter" class="inventory-tool" title="Filter" aria-label="Filter"><img src="inventory-icons/filter.png" /><img class="small-icon" src="inventory-icons/chevron-down.png" /></button>
                 <div id="inventory-filter-menu" class="inventory-display-menu inventory-filter-menu gone">
                     <div id="inventory-filter-kinds" class="inventory-filter-kinds">
@@ -34,7 +34,7 @@
                 </div></div>
             <button id="inventory-create" class="button-accent inventory-create" title="Make something new in the selected folder"><img src="inventory-icons/plus.png" /><span>Create</span><img class="small-icon" src="inventory-icons/chevron-down.png" /></button>
         </div>
-        <div class="inventory-tabs"><button id="inventory-all" class="flat active">All</button><button id="inventory-recent" class="flat">Recent</button><button id="inventory-worn" class="flat">Worn</button><button id="inventory-favorites" class="flat">Favorites</button></div>
+        <div class="inventory-tabs"><button id="inventory-all" class="flat active">All</button><button id="inventory-recent" class="flat">Recent</button><button id="inventory-worn" class="flat">Worn</button><button id="inventory-favorites" class="flat">Favorites</button><select id="inventory-recent-range" class="gone"><option value="0">Since last logout</option><option value="3600">Past hour</option><option value="86400">Past day</option><option value="259200">Past 3 days</option><option value="604800">Past week</option><option value="2592000">Past month</option><option value="15552000">Past 6 months</option><option value="31536000">Past year</option></select></div>
         <div class="inventory-columns">
             <div class="inventory-folders">
                 <div id="inventory-pins" class="inventory-pins gone"></div>
@@ -47,13 +47,12 @@
         </div>
         <div id="inventory-edit-row" class="inventory-edit-row gone"><span id="inventory-edit-label"></span><button id="inventory-edit-confirm" class="button-accent">Delete</button><button id="inventory-edit-cancel">Cancel</button></div>
         <div class="inventory-progress"><span id="inventory-status"></span><button id="inventory-retry" class="flat gone">Retry</button></div>
-        <div class="inventory-actions"><button id="inventory-upload"><img src="inventory-icons/cloud-upload.png" /><span>Upload</span><img class="small-icon" src="inventory-icons/chevron-down.png" /></button><span class="inventory-action-spacer"></span><button id="inventory-copy" class="inventory-tool" title="Copy" disabled="disabled"><img src="inventory-icons/copy.png" /></button><button id="inventory-cut" class="inventory-tool" title="Cut" disabled="disabled"><img src="inventory-icons/scissors.png" /></button><button id="inventory-paste" class="inventory-tool" title="Paste" disabled="disabled"><img src="inventory-icons/clipboard.png" /></button><button id="inventory-star" class="inventory-tool" title="Add to favorites" aria-label="Add to favorites" disabled="disabled"><img src="inventory-icons/star.png" /></button><button id="inventory-delete" class="inventory-tool" title="Delete" disabled="disabled"><img src="inventory-icons/trash-2.png" /></button><button id="inventory-more" class="inventory-tool" title="Inventory keywords"><img src="inventory-icons/ellipsis.png" /></button></div>
+        <div class="inventory-actions"><button id="inventory-upload"><img src="inventory-icons/cloud-upload.png" /><span>Upload</span><img class="small-icon" src="inventory-icons/chevron-down.png" /></button><span class="inventory-action-spacer"></span><button id="inventory-copy" class="inventory-tool" title="Copy" disabled="disabled"><img src="inventory-icons/copy.png" /></button><button id="inventory-cut" class="inventory-tool" title="Cut" disabled="disabled"><img src="inventory-icons/scissors.png" /></button><button id="inventory-paste" class="inventory-tool" title="Paste" disabled="disabled"><img src="inventory-icons/clipboard.png" /></button><button id="inventory-star" class="inventory-tool" title="Add to favorites" aria-label="Add to favorites" disabled="disabled"><img src="inventory-icons/star.png" /></button><button id="inventory-delete" class="inventory-tool" title="Delete" disabled="disabled"><img src="inventory-icons/trash-2.png" /></button></div>
         <div id="inventory-create-menu" class="inventory-new-menu inventory-create-menu gone"></div>
         <div id="inventory-upload-menu" class="inventory-upload-menu gone">
             <button class="flat"><img src="inventory-icons/cloud-upload.png" /><span>Upload Object...</span></button>
             <button id="inventory-upload-texture" class="flat"><img src="inventory-icons/image.png" /><span>Upload Texture...</span></button>
-            <button class="flat"><img src="inventory-icons/shirt.png" /><span>Upload Clothing...</span></button>
-            <button class="flat"><img src="inventory-icons/accessibility.png" /><span>Upload Animation...</span></button>
+            <button id="inventory-upload-animation" class="flat"><img src="inventory-icons/accessibility.png" /><span>Upload Animation...</span></button>
             <button class="flat"><img src="inventory-icons/box.png" /><span>Bulk Upload...</span></button>
         </div>
         <div id="inventory-item-menu" class="inventory-item-menu inventory-context-menu gone">
@@ -198,7 +197,11 @@
                 <button id="inventory-menu-copy" class="flat">Copy</button>
                 <button id="inventory-menu-paste" class="flat">Paste</button>
                 <button id="inventory-menu-paste-link" class="flat">Paste as Link</button>
+                <button id="inventory-menu-duplicate" class="flat gone">Duplicate</button>
                 <button id="inventory-menu-rename" class="flat">Rename</button>
+                <button id="inventory-menu-group" class="flat gone">New Folder from Selected</button>
+                <button id="inventory-menu-ungroup" class="flat gone">Ungroup</button>
+                <button id="inventory-menu-to-inventory" class="flat gone">Move to My Inventory</button>
             </div>
             <div class="menu-group">
                 <button id="inventory-menu-favorite" class="flat">Add to Favorites</button>
@@ -208,6 +211,8 @@
                 <button id="inventory-menu-copy-asset" class="flat">Copy Asset UUID</button>
             </div>
             <div class="menu-group">
+                <button id="inventory-menu-restore" class="flat gone">Restore</button>
+                <button id="inventory-menu-empty-lost" class="flat gone">Empty Lost and Found</button>
                 <button id="inventory-menu-empty-trash" class="flat">Empty Trash</button>
                 <button id="inventory-menu-delete" class="flat">Delete</button>
             </div>

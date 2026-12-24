@@ -1,0 +1,9 @@
+<template name="money-history"><head></head><body>
+<prism-window id="money-history" title="Money History" class="hidden window-animated">
+    <div class="mh-row mh-head"><span class="mh-time">When</span><span class="mh-who">To / From</span><span class="mh-what">Details</span><span class="mh-amount">Amount</span><span class="mh-balance">Balance</span></div>
+    <div id="mh-list"></div>
+    <div id="mh-empty">No transactions yet.</div>
+    <div class="mh-foot"><span id="mh-total-in" class="mh-in"></span><span id="mh-total-out" class="mh-out"></span><div class="mh-space"></div>
+        <button id="mh-clear">Clear History</button><button id="mh-clear-no" class="gone">Cancel</button><button id="mh-clear-yes" class="gone">Delete All</button></div>
+</prism-window>
+</body></template>

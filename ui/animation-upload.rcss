@@ -1,0 +1,20 @@
+/* Animation upload window (src/ui_animation_upload.cpp). */
+#animation-upload { left: 36vw; top: 12vh; width: 340dp; height: 505dp; min-width: 320dp; min-height: 505dp; }
+#animation-upload .window-content { display: flex; flex-direction: column; overflow: hidden; padding: 12dp; }
+#animation-upload .window-content > label { flex-shrink: 0; margin-bottom: 4dp; }
+#animation-upload-name, #animation-upload-description { flex-shrink: 0; margin-bottom: 8dp; }
+.animation-upload-preview { display: flex; align-items: center; flex-shrink: 0; margin: 4dp 0 10dp; }
+#animation-upload-play { width: 62dp; height: 30dp; padding: 0; line-height: 28dp; text-align: center; flex-shrink: 0; }
+#animation-upload-progress { flex: 1 1 0; min-width: 0; margin-left: 10dp; }
+#animation-upload-time { flex-shrink: 0; width: 42dp; text-align: right; color: var(--muted); }
+.animation-upload-row { display: flex; align-items: center; flex-shrink: 0; height: 30dp; margin-bottom: 6dp; }
+.animation-upload-row > label { width: 100dp; flex-shrink: 0; margin-bottom: 0; }
+.animation-upload-row > select { flex: 1 1 0; min-width: 0; height: 30dp; }
+#animation-upload-loop { flex-shrink: 0; margin-right: 12dp; }
+.animation-upload-pair { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+.animation-upload-pair.gone { display: none; }
+.animation-upload-pair input[type=text] { flex: 1 1 0; width: 40dp; min-width: 0; }
+.animation-upload-pair span { flex-shrink: 0; margin: 0 6dp; color: var(--muted); }
+#animation-upload-status { flex: 1 1 auto; min-height: 18dp; margin-top: 4dp; font-size: 12dp; color: var(--muted); }
+.animation-upload-buttons { display: flex; flex-direction: row; justify-content: flex-end; flex-shrink: 0; }
+.animation-upload-buttons button { margin-left: 8dp; }

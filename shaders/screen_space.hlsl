@@ -18,8 +18,11 @@ cbuffer ScreenSpace : register(b0) {
     float reflectReach;             // metres a reflected ray is followed
     float reflectThickness;         // metres behind a surface within which a ray counts as meeting it
     uint reflectSteps;              // depth samples along a ray; zero when there are no reflections
-    uint reflectNoise;              // advances per frame only while temporal antialiasing averages it
+    uint reflectNoise;              // advances per frame only under temporal antialiasing
     float4 worldToView[3];          // the view's axes in the world, for the normals the faces were lit with
+    float2 jitter,jitterBefore;     // temporal antialiasing's shift of this frame and the last, in scene pixels
+    float reflectHistory;           // frames of reflections averaged; zero when there are none to join
+    float3 unused;
 };
 static const float pi=3.14159265,halfPi=1.57079633;
 // Nothing brighter than this is passed on, so that one glint cannot light a room.
@@ -325,28 +328,31 @@ void smooth(uint3 thread : SV_DispatchThreadID) {
 // The surface's own roughness is not known here; scene.hlsl reads a blurred level for rough surfaces.
 // The ray leaves along the normal the face was lit with (PREPARE, shading0): smooth across a curved surface's
 // facets and bent by its normal map, as the reflection probes see it. Where the four scene pixels under a texel
-// had normals that disagree, each frame's ray takes a different one of the spread they had, for temporal
-// antialiasing to average. Where it starts, and what it must leave, is the face that depth gives.
+// had normals that disagree, each frame's ray takes a different one of the spread they had, for STEADY
+// to average. Where it starts, and what it must leave, is the face that depth gives.
 Texture2D<float4> sceneColor : register(t1);
 Texture2D<float4> shadingNormal : register(t3);
 SamplerState linearClamp : register(s1);
 RWTexture2D<float4> result : register(u0); // the colour found times how surely, and how surely
+RWTexture2D<float> met : register(u1);     // metres from the surface to what the ray met, negative where its rays are spread (STEADY)
 [numthreads(8,8,1)]
 void mirror(uint3 thread : SV_DispatchThreadID) {
     if(any(thread.xy>=size))return;
     int2 pixel=int2(thread.xy);
     float2 texel=1/float2(size),uv=(pixel+.5)*texel;
     float depth=viewDepth.Load(int3(pixel,0));
-    result[pixel]=0;
+    float4 lit=shadingNormal.Load(int3(pixel,0));
+    float side=lit.w<.995 ? -1 : 1;
+    result[pixel]=0;met[pixel]=side*1e-3;
     if(depth>=.999*sky_depth())return;
     float3 position=view_position(uv,depth),face=surface_normal(pixel);
-    float4 lit=shadingNormal.Load(int3(pixel,0));
     float3 normal=normalize(lit.xyz+float3(0,0,-1e-4));
     // Toksvig: an average of unit normals as long as `agreement` has a variance of slopes about (1-a)/a. A disc
     // of slopes sqrt(2) times its root has the same.
     [branch] if(lit.w<.999) {
-        float2 jitter=pixel_noise(thread.xy,reflectNoise+32);
-        float spread=min(1.4142*sqrt((1-lit.w)/max(lit.w,.1)),1)*sqrt(jitter.y),angle=2*pi*jitter.x;
+        // Each frame's step from the last fills the disc evenly, which steadies in far fewer frames than chance does.
+        float2 turn=frac(pixel_noise(thread.xy,32)+reflectNoise*float2(.75487767,.56984029));
+        float spread=min(1.4142*sqrt((1-lit.w)/max(lit.w,.1)),1)*sqrt(turn.y),angle=2*pi*turn.x;
         float3 across=normalize(cross(normal,abs(normal.y)<.9 ? float3(0,1,0) : float3(1,0,0)));
         normal=normalize(normal+(across*cos(angle)+cross(normal,across)*sin(angle))*spread);
     }
@@ -372,7 +378,7 @@ void mirror(uint3 thread : SV_DispatchThreadID) {
     if(reach<=0 || last<=0)return;
     // Samples no closer together than a pixel and a half.
     uint count=min(reflectSteps,uint(length(span*last*float2(size))/1.5));
-    float noise=pixel_noise(thread.xy,reflectNoise).x;
+    float noise=frac(pixel_noise(thread.xy,0).x+reflectNoise*.61803399);
     float previous=0,found=-1;
     // Once the ray has gone behind something without meeting it, it meets nothing until it comes out again.
     bool hidden=false;
@@ -392,8 +398,8 @@ void mirror(uint3 thread : SV_DispatchThreadID) {
                 if(1/lerp(inverseFrom,inverseTo,middle)>viewDepth.SampleLevel(pointClamp,from+span*middle,0))back=middle;else front=middle;
             }
             // Met, if it is just behind the surface there; otherwise it passed behind an edge.
-            float met=1/lerp(inverseFrom,inverseTo,back);
-            if(met-viewDepth.SampleLevel(pointClamp,from+span*back,0)<reflectThickness+.01*met)found=back;else hidden=true;
+            float reached=1/lerp(inverseFrom,inverseTo,back);
+            if(reached-viewDepth.SampleLevel(pointClamp,from+span*back,0)<reflectThickness+.01*reached)found=back;else hidden=true;
         }
         previous=t;
     }
@@ -404,6 +410,93 @@ void mirror(uint3 thread : SV_DispatchThreadID) {
     // The texel is the top left of its four scene pixels (PREPARE).
     float3 color=clamp(sceneColor.SampleLevel(linearClamp,(at*size*2-.5)/float2(sceneSize),0).rgb,0,brightest);
     result[pixel]=float4(color*sure,sure);
+    met[pixel]=side*max(length(view_position(at,1/lerp(inverseFrom,inverseTo,found))-position),1e-3);
+}
+#endif
+
+#ifdef STEADY
+// Reflections joined with what earlier frames found. One frame's flicker on their own: a ray's few samples meet a thin
+// thing, or the last of a wall before its edge, on some frames' noise and not on others', and temporal antialiasing's shift
+// moves the half-size picture they are found in by up to a texel of the window's. Antialiasing cannot average that: it sees
+// a still surface whose colour keeps changing. So the result is kept where the picture would be unshifted (scene.hlsl takes
+// the shift off again as it reads), and each frame's is brought there first.
+Texture2D<float4> current : register(t0);    // MIRROR's
+Texture2D<float> met : register(t1);
+Texture2D<float> viewDepth : register(t2);
+Texture2D<float4> history : register(t3);
+Texture2D<float2> historySurface : register(t4); // the view depth it was found at, and how many frames it holds
+SamplerState linearClamp : register(s0);
+RWTexture2D<float4> result : register(u0);
+RWTexture2D<float4> kept : register(u1);
+RWTexture2D<float2> keptSurface : register(u2);
+// Where a point seen at `uv`, at this view depth, was in the last frame's results, and its view depth then (z; negative: behind the eye).
+float3 place_before(float2 uv,float depth) {
+    float4 clip=mul(float4(uv.x*2-1,1-uv.y*2,projectionW/depth-projectionZ,1),reproject);
+    if(clip.w<=0)return float3(0,0,-1);
+    // A texel is the top left of its four scene pixels.
+    float2 scene=(clip.xy/clip.w*float2(.5,-.5)+.5)*float2(sceneSize)-jitterBefore;
+    return float3((scene*.5+.25)/float2(size),clip.w*depth);
+}
+float luminance(float3 color) {return dot(color,float3(.2126,.7152,.0722));}
+bool inside(float3 at) {return at.z>0 && all(at.xy>0) && all(at.xy<1);}
+[numthreads(8,8,1)]
+void steady(uint3 thread : SV_DispatchThreadID) {
+    if(any(thread.xy>=size))return;
+    int2 pixel=int2(thread.xy),limit=int2(size)-1;
+    float2 place=pixel+.5*jitter,part=frac(place);
+    int2 corner=int2(floor(place)),centre=clamp(int2(floor(place+.5)),0,limit);
+    float depth=viewDepth.Load(int3(centre,0));
+    float4 now=0;float total=0;
+    [unroll] for(int i=0;i<4;++i) {
+        int2 at=clamp(corner+int2(i&1,i>>1),0,limit);
+        float weight=((i&1) ? part.x : 1-part.x)*((i>>1) ? part.y : 1-part.y)*saturate(1-abs(viewDepth.Load(int3(at,0))-depth)/(.04*depth+.04));
+        now+=current.Load(int3(at,0))*weight;total+=weight;
+    }
+    now/=max(total,1e-4);
+    float frames=1,rough=0;
+    if(reflectHistory>0 && depth<.999*sky_depth()) {
+        // What lies around it this frame, and how far off that is.
+        float4 mean=0,square=0,pooled=0;float count=0,distance=0,found=0,alike=0;
+        for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x) {
+            int2 at=clamp(centre+int2(x,y),0,limit);
+            float weight=saturate(1-abs(viewDepth.Load(int3(at,0))-depth)/(.08*depth+.04));
+            float4 value=current.Load(int3(at,0));
+            mean+=value*weight;square+=value*value*weight;count+=weight;
+            float way=met.Load(int3(at,0));
+            distance+=abs(way)*value.a*weight;found+=value.a*weight;
+            // One ray that meets a lamp is far brighter than all the others: here and below bright ones count for less, or each is a speck.
+            float share=way<0 ? weight/(1+luminance(value.rgb)) : 0;
+            pooled+=value*share;alike+=share;rough+=way<0 ? weight : 0;
+        }
+        // Where fine detail spreads the rays there is no sharp picture to lose: a texel takes its neighbours' as its own.
+        rough/=count;now=lerp(now,pooled/max(alike,1e-6),alike>0 ? rough : 0);
+        mean/=count;distance/=max(found,1e-4);
+        float4 spread=sqrt(max(square/count-mean*mean,0));
+        float2 uv=(pixel*2+.5+jitter)/float2(sceneSize);
+        float3 surface=place_before(uv,depth);
+        [branch] if(inside(surface)) {
+            // As the eye moves a mirror image moves with what it shows, as if that stood behind the surface, not with the
+            // surface; in a curved one, somewhere between. Whichever of the two is nearer to what is found now.
+            float3 image=place_before(uv,depth*(1+distance/length(view_position(uv,depth))));
+            float4 old=history.SampleLevel(linearClamp,surface.xy,0);
+            float moved=length((surface.xy-(pixel+.5)/float2(size))*float2(size));
+            if(inside(image)) {
+                float4 other=history.SampleLevel(linearClamp,image.xy,0);
+                if(dot(abs(other-mean),1)<=dot(abs(old-mean),1)) {old=other;moved=length((image.xy-(pixel+.5)/float2(size))*float2(size));}
+            }
+            float2 before=historySurface.SampleLevel(linearClamp,surface.xy,0);
+            float same=saturate(2-abs(before.x-surface.z)/(.03*surface.z+.03));
+            // It is held to what is found around it now, so nothing trails behind: tightly while the picture moves, and
+            // loosely while it is still, where a thin thing may be missed by every ray near it for a frame.
+            float moving=saturate(moved);
+            float4 held=clamp(old,mean-1.5*spread,mean+1.5*spread);
+            old=lerp(old,held,lerp(lerp(.1,.02,rough),1,moving));
+            frames=min(before.y*same,reflectHistory*(1+rough)*(1-.5*moving)-1)+1;
+            float2 weight=float2(1-1/frames,1/frames)/(1+float2(luminance(old.rgb),luminance(now.rgb)));
+            now=(old*weight.x+now*weight.y)/(weight.x+weight.y);
+        }
+    }
+    result[pixel]=now;kept[pixel]=now;keptSurface[pixel]=float2(depth,frames);
 }
 #endif
 

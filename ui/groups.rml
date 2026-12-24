@@ -21,8 +21,9 @@
             <div id="group-page-mine" class="group-mine gone">
                 <div class="group-field group-title-field"><span>Your title</span><select id="group-page-title" aria-label="Your title"></select></div>
                 <label class="group-option"><input id="group-page-notices" type="checkbox" /><span>Receive group notices</span></label>
+                <label class="group-option"><input id="group-page-mute" type="checkbox" /><span>Mute Group DMs</span></label>
                 <label class="group-option"><input id="group-page-listed" type="checkbox" /><span>Show in my profile</span></label>
-                <div class="group-actions"><button id="group-page-activate" class="button-accent">Activate</button><button id="group-page-leave">Leave group</button></div>
+                <div class="group-actions"><button id="group-page-chat" class="button-accent">Chat</button><button id="group-page-activate">Activate</button><button id="group-page-leave">Leave group</button></div>
             </div>
             <div id="group-page-join" class="group-join gone"><div id="group-page-join-note"></div><button id="group-page-join-button" class="button-accent">Join</button></div>
             <div id="group-page-confirm" class="group-confirm gone"><div id="group-confirm-text"></div><div class="group-confirm-actions"><button id="group-confirm-cancel">Cancel</button><button id="group-confirm-ok" class="primary">Join</button></div></div>

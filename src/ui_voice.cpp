@@ -1,6 +1,7 @@
 // Voice in the interface (doc/voice.md): Settings > Voice, the chat bar's microphone, and the dot and waves above
 // the name of someone in voice.
 #include "ui.h"
+#include "ui_elements.h"
 #include "user_prefs.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
@@ -14,6 +15,7 @@ constexpr const char* voice_enabled_key="voice.enabled";
 constexpr const char* voice_input_key="voice.input_device";
 constexpr const char* voice_output_key="voice.output_device";
 constexpr const char* voice_gain_key="voice.input_gain_db";
+constexpr const char* voice_volumes_key="voice.volumes";
 std::string two_places(float value) {char text[32];std::snprintf(text,sizeof text,"%.2f",value);return text;}
 std::string decibels(float value) {char text[32];std::snprintf(text,sizeof text,"%+.0f dB",value);return value==0 ? std::string("0 dB") : std::string(text);}
 // Sets an element's opacity when it moves by more than a step, so a steady level restyles nothing.
@@ -31,8 +33,8 @@ void set_waves(Rml::Element* parent,float level,bool shown) {
 }
 
 void Ui::bind_voice(Rml::ElementDocument* document) {
-    for (const char* id:{"voice-enabled","voice-input-device","voice-output-device","voice-input-gain"}) document->GetElementById(id)->AddEventListener("change",this);
-    document->GetElementById("chat-voice")->AddEventListener("click",this);
+    for (const char* id:{"voice-enabled","voice-input-device","voice-output-device","voice-input-gain","avatar-voice-volume"}) document->GetElementById(id)->AddEventListener("change",this);
+    for (const char* id:{"chat-voice","avatar-voice-mute"}) document->GetElementById(id)->AddEventListener("click",this);
     voice_settings_.enabled=UserPrefs::Get(voice_enabled_key,true);
     voice_settings_.input=UserPrefs::Get(voice_input_key,std::string{});
     voice_settings_.output=UserPrefs::Get(voice_output_key,std::string{});
@@ -45,7 +47,7 @@ void Ui::bind_voice(Rml::ElementDocument* document) {
     voice_syncing_=false;
     document->GetElementById("voice-input-gain-value")->SetInnerRML(decibels(voice_settings_.input_gain_db));
     // The device lists are filled again for the new document.
-    voice_devices_revision_=UINT32_MAX;
+    voice_devices_revision_=UINT32_MAX;chat_nearby_.shown.clear();
 }
 
 void Ui::update_voice_devices() {
@@ -80,8 +82,23 @@ bool Ui::voice_event(Rml::Event& event) {
         element->SetAttribute("title",voice_muted_ ? "Microphone muted: click to unmute" : "Mute your microphone");
         return true;
     }
-    if (event.GetType()!="change") return false;
     const auto& id=element->GetId();
+    // The avatar menu's slider, and its speaker: silent, and back to normal.
+    if (id=="avatar-voice-mute" || id=="avatar-voice-volume") {
+        const auto person=session::parse_uuid(kept_element("avatar-menu")->GetAttribute<Rml::String>("data-avatar",""));
+        if (!person || voice_syncing_) return true;
+        const auto known=voice_volumes_.find(*person);
+        int percent=known==voice_volumes_.end() ? 100 : known->second;
+        if (id=="avatar-voice-mute") percent=percent ? 0 : 100;
+        else {
+            float value=100;const auto written=static_cast<Rml::ElementFormControlInput*>(element)->GetValue();
+            if (std::from_chars(written.data(),written.data()+written.size(),value).ec!=std::errc{} || !std::isfinite(value)) return true;
+            percent=int(std::lround(value));
+        }
+        set_voice_volume(*person,percent);
+        return true;
+    }
+    if (event.GetType()!="change") return false;
     if (id!="voice-enabled" && id!="voice-input-device" && id!="voice-output-device" && id!="voice-input-gain") return false;
     if (voice_syncing_) return true;
     if (id=="voice-enabled") {
@@ -102,9 +119,56 @@ bool Ui::voice_event(Rml::Event& event) {
     return true;
 }
 
+std::map<session::Uuid,float> Ui::voice_gains() {
+    if (voice_volumes_account_!=notifications_account_) {
+        save_voice_volumes();
+        voice_volumes_account_=notifications_account_;voice_volumes_.clear();
+        for (const auto& [id,percent]:UserPrefs::GetForAccount(voice_volumes_account_,voice_volumes_key,std::map<std::string,int>{}))
+            if (const auto uuid=session::parse_uuid(id)) voice_volumes_[*uuid]=std::clamp(percent,0,200);
+    }
+    std::map<session::Uuid,float> gains;
+    for (const auto& [id,percent]:voice_volumes_) gains.emplace(id,float(percent)/100.f);
+    return gains;
+}
+void Ui::set_voice_volume(const session::Uuid& id,int percent) {
+    percent=std::clamp(percent,0,200);
+    if (percent==100) voice_volumes_.erase(id);else voice_volumes_[id]=percent;
+    voice_volumes_changed_=std::chrono::steady_clock::now();
+    show_avatar_voice();
+}
+void Ui::save_voice_volumes() {
+    if (voice_volumes_changed_==std::chrono::steady_clock::time_point{}) return;
+    voice_volumes_changed_={};
+    if (voice_volumes_account_.empty()) return;
+    std::map<std::string,int> saved;for (const auto& [id,percent]:voice_volumes_) saved.emplace(session::inventory_uuid(id),percent);
+    UserPrefs::SaveForAccount(voice_volumes_account_,voice_volumes_key,saved);
+}
+// The slider at the foot of an open avatar menu shows when the person's voice dot would, and never on your own.
+void Ui::show_avatar_voice() {
+    auto* menu=kept_element("avatar-menu");
+    if (menu->IsClassSet("gone")) return;
+    const auto person=session::parse_uuid(menu->GetAttribute<Rml::String>("data-avatar",""));
+    const bool shown=person && *person!=voice_self_ && voice_status_.available && voice_status_.enabled && voice_status_.participants.contains(*person);
+    auto* row=kept_element("avatar-voice");
+    if (row->IsClassSet("gone")==shown) row->SetClass("gone",!shown);
+    if (!shown) return;
+    const auto known=voice_volumes_.find(*person);
+    const int percent=known==voice_volumes_.end() ? 100 : known->second;
+    const auto label=std::to_string(percent)+"%";
+    kept_element("avatar-voice-mute")->SetClass("muted",percent==0);
+    auto* slider=static_cast<Rml::ElementFormControlInput*>(kept_element("avatar-voice-volume"));
+    float held=0;const auto value=slider->GetValue();std::from_chars(value.data(),value.data()+value.size(),held);
+    if (int(std::lround(held))!=percent) {voice_syncing_=true;slider->SetValue(std::to_string(percent));voice_syncing_=false;}
+    text("avatar-voice-value",label);
+}
+
 void Ui::set_voice(const voice::Status& status,const session::Uuid& self) {
-    voice_status_=status;voice_self_=self;
+    voice_status_=voice_sample_ ? *voice_sample_ : status;voice_self_=self;
     if (!document_) return;
+    if (voice_volumes_changed_!=std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now()-voice_volumes_changed_>std::chrono::milliseconds(600)) save_voice_volumes();
+    show_avatar_voice();
+    if (chat_nearby_shown()) update_people_voice(chat_nearby_);
+    for (auto& [id,room]:group_chats_) if (room.window && room.window->IsOpen() && room.people_shown) update_people_voice(room.people);
     update_voice_devices();
     const bool on=status.available && status.enabled;
     const bool here=status.not_allowed.empty(); // the region and parcel allow voice

@@ -18,7 +18,9 @@ std::optional<AvatarProfileImage> read_avatar_profile_llsd(std::string_view xml,
     AvatarProfileImage result;result.avatar=*id;result.extended=true;
     result.image=parse_uuid(string(*object,"sl_image_id")).value_or(Uuid{});
     result.first_life_image=parse_uuid(string(*object,"fl_image_id")).value_or(Uuid{});
+    result.partner=parse_uuid(string(*object,"partner_id")).value_or(Uuid{});
     result.about=string(*object,"sl_about_text");result.first_life=string(*object,"fl_about_text");
+    if(const auto online=object->find("online");online!=object->end())if(const auto* on=std::get_if<bool>(&online->second.data))result.online=*on;
     const auto hidden=object->find("hide_age");
     if(hidden==object->end() || !std::holds_alternative<bool>(hidden->second.data) || !std::get<bool>(hidden->second.data))result.member_since=string(*object,"member_since");
     for(const auto* key:{"groups","picks"}) {

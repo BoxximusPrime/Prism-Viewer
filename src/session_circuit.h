@@ -11,6 +11,7 @@
 #include "object_cache.h"
 #include "task_inventory.h"
 #include "block_list.h"
+#include "group_chat.h"
 #include <atomic>
 #include <functional>
 #include <deque>
@@ -75,6 +76,7 @@ struct CircuitCallbacks {
     std::function<void(CommerceQuote)> incoming_commerce;
     std::function<void(std::uint64_t,ParcelOverlayChunk)> incoming_parcel_overlay; // any simulator's, by its region handle
     std::function<void(std::int32_t)> money_balance;
+    std::function<void(MoneyTransaction)> money_transaction;
     std::function<void()> received;
     std::function<std::deque<material::OverrideUpdate>()> material_overrides;
     std::function<std::optional<std::vector<AttachmentItem>>()> outfit_attachments;
@@ -99,6 +101,8 @@ struct CircuitCallbacks {
     std::function<std::optional<std::pair<std::vector<std::pair<Uuid,Uuid>>,std::vector<Uuid>>>()> outgoing_gestures;
     std::function<std::optional<DirectMessage>()> outgoing_dm;
     std::function<void(DirectMessage)> incoming_dm;
+    std::function<std::optional<GroupChatCommand>()> outgoing_group_chat;
+    std::function<void(GroupChatEvent)> incoming_group_chat;
     std::function<void(Notification)> incoming_notification;
     std::function<std::optional<NotificationResponse>()> outgoing_notification;
     std::function<void(std::uint64_t,bool)> notification_sent;

@@ -106,19 +106,39 @@ static std::shared_ptr<const ParcelDetails> read_parcel_details(const Value& bod
     boolean("RegionAllowAccessBlock","RegionAllowAccessOverride",d.region_access_override);
     return parcel;
 }
-std::optional<ParcelSelection> read_parcel_selection(const Value& body)
+std::vector<std::uint8_t> area_bitmap(const LandArea& area)
+{
+    std::vector<std::uint8_t> bits(512,0);
+    const auto cell=[](float metres){return std::clamp(int(metres/4.f+.5f),0,64);};
+    for (int y=cell(area.south);y<cell(area.north);++y) for (int x=cell(area.west);x<cell(area.east);++x) bits[std::size_t(y*64+x)/8]|=std::uint8_t(1u<<(x%8));
+    return bits;
+}
+LandArea bitmap_area(const std::vector<std::uint8_t>& bits)
+{
+    int west=64,south=64,east=0,north=0;
+    for (int y=0;y<64;++y) for (int x=0;x<64;++x) {
+        const auto bit=std::size_t(y*64+x);
+        if (bit/8>=bits.size() || !(bits[bit/8]>>(bit%8)&1)) continue;
+        west=(std::min)(west,x);south=(std::min)(south,y);east=(std::max)(east,x+1);north=(std::max)(north,y+1);
+    }
+    if (east<=west) return {};
+    return {west*4.f,south*4.f,east*4.f,north*4.f};
+}
+std::optional<ParcelSelection> read_parcel_selection(const Value& body,std::int32_t wanted)
 {
     const auto number=[&](std::string_view key)->std::optional<std::int64_t> {
         const auto* value=block_field(body,"ParcelData",key);const auto* n=value ? std::get_if<std::int64_t>(&value->data) : nullptr;
         return n ? std::optional(*n) : std::nullopt;
     };
     const auto sequence=number("SequenceID"),result=number("RequestResult"),local=number("LocalID");
-    if (!sequence || *sequence!=selected_parcel_sequence || !result || *result!=0 || !local || *local<0 || *local>INT32_MAX) return {};
+    if (!sequence || *sequence!=wanted || !result || (*result!=0 && *result!=1) || !local || *local<0 || *local>INT32_MAX) return {};
     ParcelMusicUpdate update{std::int32_t(*local),0,{}};
     if (const auto* name=block_field(body,"ParcelData","Name")) if (const auto* text=std::get_if<std::string>(&name->data)) update.name=*text;
     if (const auto* see=block_field(body,"ParcelData","SeeAVs")) if (const auto* value=std::get_if<bool>(&see->data)) update.see_avatars=*value;
     update.flags=llsd_u32(block_field(body,"ParcelData","ParcelFlags"));
     ParcelSelection selection; selection.parcel=read_parcel_details(body,update);
+    selection.multiple=*result==1;
+    if (const auto* snap=block_field(body,"ParcelData","SnapSelection")) if (const auto* value=std::get_if<bool>(&snap->data)) selection.whole=*value;
     if (const auto* bitmap=block_field(body,"ParcelData","Bitmap"))
         if (const auto* encoded=std::get_if<std::string>(&bitmap->data))
             if (auto bytes=decode_base64(*encoded,2048)) selection.bitmap=std::move(*bytes);
@@ -225,7 +245,7 @@ bool run_capabilities(HttpsUrl seed, std::stop_token stop, CapabilityProgress& p
                       const std::function<void(VoiceCapabilities)>& on_voice)
 {
     // Requesting this capability also advertises PBR support to the simulator.
-    constexpr std::string_view seed_request = "<llsd><array><string>EventQueueGet</string><string>ViewerAsset</string><string>GetMesh2</string><string>GetMesh</string><string>RenderMaterials</string><string>ModifyMaterialParams</string><string>ModifyRegion</string><string>FetchInventoryDescendents2</string><string>FetchLibDescendents2</string><string>InventoryAPIv3</string><string>LibraryAPIv3</string><string>UpdateAvatarAppearance</string><string>ObjectAnimation</string><string>FetchInventory2</string><string>GetDisplayNames</string><string>AgentProfile</string><string>NewFileAgentInventory</string><string>AgentPreferences</string><string>AcceptGroupInvite</string><string>GroupMemberData</string><string>DeclineGroupInvite</string><string>AcceptFriendship</string><string>DeclineFriendship</string><string>ExperiencePreferences</string><string>ExtEnvironment</string><string>EnvironmentSettings</string><string>UpdateScriptTask</string><string>UpdateScriptAgent</string><string>UpdateNotecardTaskInventory</string><string>UpdateNotecardAgentInventory</string><string>UpdateSettingsTaskInventory</string><string>UpdateSettingsAgentInventory</string><string>RemoteParcelRequest</string><string>ProvisionVoiceAccountRequest</string><string>VoiceSignalingRequest</string><string>ObjectMedia</string><string>ParcelPropertiesUpdate</string><string>GetExperienceInfo</string><string>FindExperienceByName</string><string>LandResources</string><string>SimulatorFeatures</string><string>ScriptDefinitions</string></array></llsd>";
+    constexpr std::string_view seed_request = "<llsd><array><string>EventQueueGet</string><string>ViewerAsset</string><string>GetMesh2</string><string>GetMesh</string><string>RenderMaterials</string><string>ModifyMaterialParams</string><string>ModifyRegion</string><string>FetchInventoryDescendents2</string><string>FetchLibDescendents2</string><string>InventoryAPIv3</string><string>LibraryAPIv3</string><string>UpdateAvatarAppearance</string><string>ObjectAnimation</string><string>FetchInventory2</string><string>GetDisplayNames</string><string>AgentProfile</string><string>NewFileAgentInventory</string><string>AgentPreferences</string><string>AcceptGroupInvite</string><string>GroupMemberData</string><string>DeclineGroupInvite</string><string>AcceptFriendship</string><string>DeclineFriendship</string><string>ExperiencePreferences</string><string>ExtEnvironment</string><string>EnvironmentSettings</string><string>UpdateScriptTask</string><string>UpdateScriptAgent</string><string>UpdateNotecardTaskInventory</string><string>UpdateNotecardAgentInventory</string><string>UpdateSettingsTaskInventory</string><string>UpdateSettingsAgentInventory</string><string>RemoteParcelRequest</string><string>ProvisionVoiceAccountRequest</string><string>VoiceSignalingRequest</string><string>ObjectMedia</string><string>ParcelPropertiesUpdate</string><string>GetExperienceInfo</string><string>FindExperienceByName</string><string>LandResources</string><string>GetObjectCost</string><string>CreateTaskInventoryItem</string><string>SimulatorFeatures</string><string>ScriptDefinitions</string><string>ChatSessionRequest</string></array></llsd>";
     auto seed_result = transport(seed,bytes(seed_request),HttpContent::llsd,stop,15s);
     progress.http_error = unsigned(seed_result.error); progress.http_status = seed_result.status;
     progress.native_error = seed_result.native_error;
@@ -239,7 +259,7 @@ bool run_capabilities(HttpsUrl seed, std::stop_token stop, CapabilityProgress& p
     if (object) {
         if (on_notifications) {
             const auto endpoint=[&](std::string_view key) { const auto* value=field(*object,key); const auto* text=value?std::get_if<std::string>(&value->data):nullptr; return text?parse_https_url_utf8(*text):std::nullopt; };
-            on_notifications({endpoint("AcceptGroupInvite"),endpoint("DeclineGroupInvite"),endpoint("AcceptFriendship"),endpoint("DeclineFriendship"),endpoint("ExperiencePreferences"),endpoint("GroupMemberData")});
+            on_notifications({endpoint("AcceptGroupInvite"),endpoint("DeclineGroupInvite"),endpoint("AcceptFriendship"),endpoint("DeclineFriendship"),endpoint("ExperiencePreferences"),endpoint("GroupMemberData"),endpoint("ChatSessionRequest")});
         }
         if (on_environment) {
             const auto endpoint=[&](std::string_view name) { const auto* value=field(*object,name); const auto* text=value?std::get_if<std::string>(&value->data):nullptr; return text?parse_https_url_utf8(*text):std::nullopt; };
@@ -250,7 +270,7 @@ bool run_capabilities(HttpsUrl seed, std::stop_token stop, CapabilityProgress& p
             on_scripts({endpoint("UpdateScriptTask"),endpoint("UpdateScriptAgent"),endpoint("UpdateNotecardTaskInventory"),endpoint("UpdateNotecardAgentInventory"),
                         endpoint("ModifyMaterialParams"),endpoint("ObjectMedia"),endpoint("ParcelPropertiesUpdate"),endpoint("GetExperienceInfo"),endpoint("FindExperienceByName"),
                         endpoint("RemoteParcelRequest"),endpoint("LandResources"),endpoint("SimulatorFeatures"),endpoint("ScriptDefinitions"),
-                        endpoint("UpdateSettingsTaskInventory"),endpoint("UpdateSettingsAgentInventory")});
+                        endpoint("UpdateSettingsTaskInventory"),endpoint("UpdateSettingsAgentInventory"),endpoint("GetObjectCost"),endpoint("CreateTaskInventoryItem")});
         }
         if (on_avatar_profile) {
             const auto* value=field(*object,"AgentProfile"); const auto* text=value?std::get_if<std::string>(&value->data):nullptr;

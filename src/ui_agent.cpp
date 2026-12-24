@@ -16,7 +16,7 @@ namespace {
 using json=nlohmann::json;
 // Windows where every control acts on the grid or on what the person owns.
 constexpr std::string_view refused_windows[]{
-    "object-commerce","object-delete","friend-request-dialog","script-dialog","texture-upload","dm-live","dm-preview","build",
+    "object-commerce","object-delete","friend-request-dialog","script-dialog","texture-upload","animation-upload","dm-live","dm-room","dm-preview","build",
     "object-contents","item-properties","notecard-editor","script-editor","wearable-editor","shape-editor","physics-editor","outfits",
     "collections-editor","profile-edit","landmark-create","worn-attachments","poses","ao","hover-height","notifications","login","restrictions"};
 // Words in a control's id or text that act on the grid as the person, wherever the control is.

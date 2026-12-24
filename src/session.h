@@ -190,6 +190,7 @@ public:
     bool give_inventory(const Uuid& peer,const std::vector<std::pair<std::int8_t,Uuid>>& entries,std::string name);
     bool send_friend_request(const Uuid& peer,std::string message);
     std::optional<std::int32_t> money_balance();
+    std::deque<MoneyTransaction> poll_money_transactions();
     std::string parcel_music_url();
     // The world map: regions by grid area (in regions) and a region's items of a type (map_item_*). Replies are kept;
     // map_revision() changes whenever they do. Requests the circuit has not sent yet are dropped beyond a few dozen.
@@ -236,6 +237,16 @@ public:
     bool can_show_script_info();
     std::uint64_t request_script_info(const Uuid& region,const Vec3& point); // 0 when it can't be asked
     ScriptInfo script_info();
+    // Land impact, as the reference viewer reads it: GetObjectCost for linkset roots in the agent's region, their
+    // linked_set_resource_cost added up. No total when the region would not say for every one of them.
+    struct LandImpact { std::uint64_t query=0; bool done=false; std::optional<double> total; };
+    std::uint64_t request_land_impact(std::vector<Uuid> roots); // 0 when it can't be asked
+    LandImpact land_impact();
+    // A new notecard in a prim (CreateTaskInventoryItem, which not every region offers). `error` is empty when it was made.
+    struct TaskItemMade { std::uint64_t query=0; bool done=false; std::string error; };
+    bool can_create_task_notecard();
+    std::uint64_t create_task_notecard(const Uuid& object,std::string description); // 0 when it can't be asked
+    TaskItemMade task_item_made();
     // About Land's changes: messages on the agent's circuit (deed, abandon, buy, return objects, access lists...).
     bool parcel_action(ParcelAction);
     // Asks again for the object owners of the parcel About Land shows.
@@ -291,7 +302,12 @@ public:
     // Land selection (a right-click on the ground): asks for the parcel at a point of the agent's region; it shows in
     // selected_parcel() once the simulator answers, until deselect_parcel() or the agent changes region.
     bool select_parcel(const Vec3& point);
+    // The Land tool's rectangle (on the 4 m grid): what it covers, or with `snap` the whole parcel there.
+    bool select_land(const LandArea&,bool snap=false);
     void deselect_parcel();
+    // The parcel at a point, asked for without selecting it; none until the simulator answers.
+    bool request_hovered_parcel(const Vec3& point);
+    std::shared_ptr<const ParcelDetails> hovered_parcel();
     std::shared_ptr<const ParcelSelection> selected_parcel();
     // Every region's parcel grid the simulators sent (ParcelOverlay), the agent's and its neighbours'.
     std::vector<std::shared_ptr<const ParcelOverlay>> parcel_overlays();
@@ -309,6 +325,16 @@ public:
     void hold_detached(bool on);
     std::vector<Uuid> take_detached();
     std::deque<DirectMessage> poll_direct_messages();
+    // Group chats (group_chat.h). A group's session has the group's id; a conference's id here is a temporary one until
+    // its `started` event gives the real one. Nothing said by the agent shows until the server sends it back.
+    bool start_group_chat(const Uuid& group);
+    std::optional<Uuid> start_conference(std::vector<Uuid> people);
+    bool say_group_chat(const Uuid& session,const Uuid& to,std::string message); // to: the group, or someone in the conference
+    bool leave_group_chat(const Uuid& session,const Uuid& to);
+    bool request_group_chat(GroupChatRequest request); // invite, history or mute
+    std::deque<GroupChatEvent> poll_group_chat();
+    // Groups whose chat the person has muted: what comes of it is dropped, and a chat the server opens is left.
+    void set_muted_groups(std::set<Uuid> groups);
     std::deque<Notification> poll_notifications();
     bool respond_notification(NotificationResponse response);
     void friendship_accepted(const Uuid& peer);
@@ -325,6 +351,8 @@ public:
     bool leave_group(const Uuid& group);
     // How many groups the account may belong to (account_level_benefits at login); none when the grid did not say.
     std::optional<std::uint32_t> group_limit();
+    // L$ to upload a texture of this many pixels, as the login said; none when it did not.
+    std::optional<std::uint32_t> texture_upload_price(std::uint64_t pixels);
     std::deque<GroupProfileImage> poll_group_profiles();
     // A group's roles, titles and notices, a notice's text, and the agent's own changes to the group (their title,
     // ejecting a member, sending a notice). Replies come from poll_group_replies; a notice's text as a notification.
@@ -538,6 +566,10 @@ private:
     std::shared_ptr<const HttpsUrl> remote_parcel_endpoint_,land_resources_endpoint_; // the agent's region's
     std::shared_ptr<const HttpsUrl> simulator_features_endpoint_,script_definitions_endpoint_; // likewise
     ScriptInfo script_info_;std::uint64_t script_info_queries_=0;
+    std::shared_ptr<const HttpsUrl> object_cost_endpoint_; // likewise
+    std::shared_ptr<const HttpsUrl> create_task_item_endpoint_; // likewise
+    TaskItemMade task_item_made_;std::uint64_t task_item_queries_=0;
+    LandImpact land_impact_;std::uint64_t land_impact_queries_=0;
     std::shared_ptr<const EnvironmentCapabilities> environment_endpoints_; // the agent's region's
     std::vector<AgentGroup> groups_;
     AgentData agent_data_;
@@ -558,8 +590,11 @@ private:
     std::deque<CommerceCommand> commerce_out_;
     std::deque<CommerceQuote> commerce_in_;
     std::optional<std::int32_t> money_balance_;
+    std::deque<MoneyTransaction> money_transactions_;
     std::optional<ParcelMusicUpdate> parcel_music_;
     std::deque<ParcelRequest> parcel_requests_out_;
+    std::optional<LandArea> selection_area_; // the rectangle asked for, unless a whole parcel was
+    std::shared_ptr<const ParcelDetails> hovered_parcel_;
     AboutLand about_land_; // the replies, for the parcel request_about_land() last asked about; guarded by mutex_
     std::int32_t about_land_parcel_=0;
     bool about_land_selected_=false,selection_wanted_=false;
@@ -594,13 +629,21 @@ private:
     std::deque<world::Sound> sound_in_;
     std::deque<bool> typing_out_;
     std::deque<DirectMessage> dm_in_,dm_out_;
+    std::deque<GroupChatEvent> group_chat_in_;
+    std::deque<GroupChatCommand> group_chat_out_;
+    std::deque<GroupChatRequest> group_chat_http_;
+    std::set<Uuid> muted_groups_;
+    bool group_chat_muted(const GroupChatEvent& event); // mutex_ held; leaves the chat when it has to
+    std::shared_ptr<const HttpsUrl> group_chat_endpoint_;
+    void clear_group_chat() {group_chat_in_.clear();group_chat_out_.clear();group_chat_http_.clear();group_chat_endpoint_.reset();} // mutex_ held
+    void group_chat_arrived(GroupChatEvent event); // mutex_ held
     std::deque<Notification> notifications_in_;
     std::deque<NotificationResponse> notifications_out_, notification_http_out_;
     bool notification_accept_cap_=false, notification_decline_cap_=false, friendship_accept_cap_=false, friendship_decline_cap_=false, experience_cap_=false;
     std::deque<std::pair<std::uint64_t,bool>> notification_results_;
     std::deque<Uuid> groups_out_;
     std::deque<GroupSetting> group_settings_out_;
-    std::optional<std::uint32_t> group_limit_;
+    std::optional<std::uint32_t> group_limit_,texture_cost_,large_texture_cost_;
     bool agent_data_wanted_=false; // a join or leave went through: ask for the group list and active group again
     std::deque<GroupRequest> group_requests_out_;
     std::deque<GroupReply> group_replies_in_;

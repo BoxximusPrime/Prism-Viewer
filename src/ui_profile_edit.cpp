@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "ui_elements.h"
+#include "inventory.h"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <RmlUi/Core/Elements/ElementFormControlTextArea.h>
@@ -30,6 +31,7 @@ void Ui::bind_profile_edit(Rml::ElementDocument* document) {
     document->GetElementById("profile-edit")->AddEventListener("windowclose",this);
     for(const char* id:{"avatar-edit-profile","profile-edit-open","pe-tab-main","pe-tab-picks","pe-tab-life","pe-image","pe-life-image","pe-pick-image",
                         "pe-pick-add","pe-pick-remove","pe-cancel","pe-save","pe-picks-list"})document->GetElementById(id)->AddEventListener("click",this);
+    for(const char* id:{"pe-image","pe-life-image","pe-pick-image"})for(const char* type:{"dragover","dragout","dragdrop"})document->GetElementById(id)->AddEventListener(type,this);
     for(const char* id:{"pe-about","pe-life","pe-pick-name","pe-pick-description"})document->GetElementById(id)->AddEventListener("change",this);
     if(profile_edit_.open)render_profile_edit();
 }
@@ -215,6 +217,27 @@ bool Ui::profile_edit_event(Rml::Event& event) {
             if(id=="pe-pick-description"){pick.description=value;pick.changed=true;}
         }
         auto* save=kept_element("pe-save");if(profile_edit_dirty() && !e.saving)save->RemoveAttribute("disabled");else save->SetAttribute("disabled","");
+        return true;
+    }
+    // A texture dragged from the inventory onto a picture becomes it, as choosing it in the texture picker does.
+    if(type=="dragover" || type=="dragout" || type=="dragdrop") {
+        if(inventory_drag_.empty())return true;
+        auto* ghost=inventory_drag_ghost();
+        if(type=="dragout") {
+            if(event.GetTargetElement()==element){element->SetClass("drop-hover",false);ghost->SetClass("can-drop",false);ghost->SetClass("no-drop",false);}
+            return true;
+        }
+        std::optional<session::Uuid> texture;
+        if(e.loaded && !e.saving && inventory_model_ && inventory_drag_.size()==1)
+            if(const auto item=inventory_model_->resolve_item(*inventory_drag_.begin());item && (item->type=="texture" || item->type=="0") && (item->owner_mask&0x8000u))
+                if(const auto asset=session::parse_uuid(item->asset);asset && *asset!=session::Uuid{})texture=asset;
+        if(type=="dragover"){element->SetClass("drop-hover",texture.has_value());ghost->SetClass("can-drop",texture.has_value());ghost->SetClass("no-drop",!texture);return true;}
+        element->SetClass("drop-hover",false);clear_inventory_drag();
+        if(!texture)return true;
+        // The picker may be open on a picture: what it applied stays.
+        if(texture_picker_.open && texture_picker_.target==picker::Target::profile)close_texture_picker(true);
+        e.picking=id=="pe-image" ? 0 : id=="pe-life-image" ? 1 : 2;
+        profile_edit_picker(picker::Request::Action::apply,*texture);
         return true;
     }
     if(type!="click" || element->HasAttribute("disabled"))return true;

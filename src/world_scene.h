@@ -159,6 +159,10 @@ public:
     // One prim in the world by its id, in the same way: its middle, the length of its size as the radius, itself as anchor.
     std::optional<ObjectFrame> prim_frame(const session::Uuid&) const;
     // Build mode (world_edit.cpp). Placements are in Second Life world coordinates.
+    // The linkset roots land impact is asked for: the selected objects' in `region`, each once, worn ones left out; none
+    // when one is in another region. `signature` changes with any of their prims (added, removed, resized, reshaped, flags).
+    struct CostRoots {std::vector<session::Uuid> roots;std::uint64_t signature=0;};
+    CostRoots cost_roots(std::span<const SelectionKey> keys,std::uint64_t region) const;
     struct EditTarget {
         SelectionKey key;
         session::CommerceObject root;
@@ -212,6 +216,9 @@ public:
     // A new revision replaces the picture wherever it is shown; a file no longer listed keeps its last picture.
     struct LocalImage {session::Uuid id{};std::shared_ptr<const texture::Image> image;std::uint64_t revision=0;};
     void set_local_textures(std::span<const LocalImage>);
+    // A local image (set_local_textures) shown here alone on the faces chosen: those listed, else every face of the prim
+    // `part`, else of the whole selected linkset. A zero image or no selection ends it. Safe to call every frame.
+    void set_face_preview(const session::Uuid& image,const SelectionKey&,SceneId part,std::span<const std::pair<SceneId,std::uint32_t>> faces);
     // One avatar's unbaked previews (layer_composites.h): for each bake slot, a local image (set_local_textures)
     // drawn instead of the server's bake wherever that avatar uses the bake, system body and bakes-on-mesh alike;
     // a zero id shows the bake. A slot switches only once what replaces it is resident (or ten seconds passed),
@@ -395,6 +402,10 @@ private:
     std::array<std::optional<TextureKey>,11> bake_preview_held_{};
     std::array<std::chrono::steady_clock::time_point,11> bake_preview_since_{};
     void advance_bake_previews(const streaming::AssetClient&);
+    struct FacePreview {session::Uuid image{};SelectionKey selection;SceneId part=0;std::vector<std::pair<SceneId,std::uint32_t>> faces;bool operator==(const FacePreview&) const=default;};
+    FacePreview face_preview_,face_preview_wanted_;
+    bool face_previewed(const Entry&,SceneId,std::uint32_t face) const;
+    void advance_face_preview(const streaming::AssetClient&);
     // Puts the entry's texture animation on the faces it names; true when any face changed.
     static bool animate_faces(Entry&);
     // World prims with a motion prediction (some may since have gone; predict_motion drops them).

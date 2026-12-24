@@ -1,0 +1,21 @@
+/* Money History (src/ui_money_history.cpp). */
+#money-history { left: 16vw; top: 14vh; width: 720dp; height: 460dp; min-width: 520dp; min-height: 240dp; max-width: 94vw; max-height: 90vh; }
+#money-history .window-content { display: flex; flex-direction: column; overflow: hidden; gap: 6dp; padding: 10dp; }
+#mh-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4dp; background-color: #131313; border: 1dp #3a3a3a; border-radius: 6dp; }
+.mh-row { display: flex; align-items: center; gap: 10dp; height: 28dp; padding: 0 8dp; border-radius: 4dp; color: #dcdcdc; }
+#mh-list .mh-row:hover { background-color: #262626; }
+.mh-head { flex-shrink: 0; height: 20dp; padding: 0 13dp; color: #8a8a8a; font-size: 12dp; }
+.mh-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mh-time { flex: 0 0 124dp; color: #8a8a8a; }
+.mh-who { flex: 1 1 0; min-width: 0; }
+.mh-link { cursor: pointer; }
+.mh-link:hover { color: #ffffff; text-decoration: underline; }
+.mh-what { flex: 1.3 1 0; min-width: 0; color: #b4b4b4; }
+.mh-head .mh-what { color: #8a8a8a; }
+.mh-amount, .mh-balance { flex: 0 0 92dp; text-align: right; }
+.mh-in { color: #7ccf8a; }
+.mh-out { color: #ef7d7d; }
+#mh-empty { flex-shrink: 0; color: var(--muted); padding: 2dp 4dp; }
+.mh-foot { flex-shrink: 0; display: flex; align-items: center; gap: 14dp; padding: 0 4dp; }
+.mh-space { flex: 1 1 0; }
+#money-history .gone { display: none; }

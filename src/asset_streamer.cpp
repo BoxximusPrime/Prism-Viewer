@@ -1,4 +1,5 @@
 #include "asset_streamer.h"
+#include "animation_file.h"
 #include "asset_priority.h"
 #include "io_counters.h"
 #include "session.h"
@@ -113,6 +114,7 @@ Handle<texture::Asset> AssetClient::request_baked_texture(const session::Uuid& a
     return runtime->textures.acquire_baked(*source,{demand.priority,demand.max_dimension,unsigned(demand.sampling)});
 }
 Handle<animation::Asset> AssetClient::request_animation(const session::Uuid& id,int priority) const {
+    if(auto clip=animation::local_clip(id))return Handle<animation::Asset>::rejected({animation::State::ready,std::move(clip)}); // already here
     const auto runtime=runtime_.lock();
     if(!runtime || runtime->closed) return Handle<animation::Asset>::rejected(unavailable<animation::Asset>(Failure::service_stopped));
     return runtime->animations.acquire(id,priority);

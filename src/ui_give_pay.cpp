@@ -116,7 +116,7 @@ void Ui::bind_share_picker(Rml::ElementDocument* document) {
 void Ui::open_share_picker(std::vector<std::string> ids) {
     if(ids.empty() || !document_)return;
     if(rlv_held(rlv::Behaviour::showinv)){refuse_rlv("Share");return;}
-    share_items_=std::move(ids);share_shown_.clear();
+    close_share_picker();share_items_=std::move(ids);
     std::string what=share_items_.size()==1 ? std::string{} : std::to_string(share_items_.size())+" items";
     if(what.empty() && inventory_model_)what=inventory_model_->name(share_items_.front()).value_or(std::string{});
     auto* window=static_cast<UiWindow*>(kept_element("share-picker"));
@@ -126,8 +126,17 @@ void Ui::open_share_picker(std::vector<std::string> ids) {
     window->SetOpen(true);window->Focus();kept_element("share-search")->Focus();
 }
 
+void Ui::open_person_picker(const std::string& title,std::function<void(const session::Uuid&,const std::string&)> picked) {
+    if(!document_)return;
+    close_share_picker();share_pick_=std::move(picked);
+    auto* window=static_cast<UiWindow*>(kept_element("share-picker"));window->SetAttribute("title",title);
+    static_cast<Rml::ElementFormControlInput*>(kept_element("share-search"))->SetValue("");
+    render_share_picker();
+    window->SetOpen(true);window->Focus();kept_element("share-search")->Focus();
+}
+
 void Ui::render_share_picker() {
-    if(share_items_.empty() || !document_)return;
+    if(!share_picker_open() || !document_)return;
     const auto fold=[](std::string text){for(auto& c:text)c=char(std::tolower(static_cast<unsigned char>(c)));return text;};
     const auto query=fold(static_cast<Rml::ElementFormControlInput*>(kept_element("share-search"))->GetValue());
     struct Person {session::Uuid id;std::string name,username;bool online=true;};
@@ -184,17 +193,18 @@ void Ui::render_share_picker() {
 
 bool Ui::share_picker_event(Rml::Event& event) {
     const auto& id=event.GetCurrentElement()->GetId();
-    if(id=="share-picker") {if(event.GetType()=="windowclose"){share_items_.clear();share_shown_.clear();}return true;}
+    if(id=="share-picker") {if(event.GetType()=="windowclose")close_share_picker();return true;}
     if(id=="share-search"){render_share_picker();return true;}
     if(id!="share-list" || event.GetType()!="click")return false;
     Rml::Element* person=event.GetTargetElement();
     while(person && person!=event.GetCurrentElement() && !person->IsClassSet("share-person"))person=person->GetParentNode();
     if(!person || person==event.GetCurrentElement())return true;
     const auto peer=session::parse_uuid(person->GetAttribute<Rml::String>("data-id",""));
-    if(!peer || share_items_.empty())return true;
+    if(!peer || !share_picker_open())return true;
     const auto items=share_items_;const auto who=person->GetAttribute<Rml::String>("data-name","");
-    share_items_.clear();share_shown_.clear();
+    const auto picked=std::move(share_pick_);close_share_picker();
     static_cast<UiWindow*>(kept_element("share-picker"))->SetOpen(false);
+    if(picked){picked(*peer,who);return true;}
     if(const auto refused=offer_inventory(*peer,who,items);!refused.empty() && !static_cast<UiWindow*>(kept_element("object-delete"))->IsOpen())
         confirm_action("Give inventory",refused,"OK",[]{});
     return true;

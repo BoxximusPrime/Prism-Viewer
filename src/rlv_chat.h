@@ -23,6 +23,10 @@ bool hears(const Engine&,const session::LocalChat&,const Uuid& self);
 bool may_send_im(const Engine&,const Uuid& person);
 bool may_receive_im(const Engine&,const Uuid& person);
 bool may_start_im(const Engine&,const Uuid& person); // a conversation that is not open yet
+// The same for a group's chat. Scripts name a group by its id or its name, or all of them by "allgroups".
+bool may_send_group(const Engine&,const Uuid& group,std::string_view name);
+bool may_receive_group(const Engine&,const Uuid& group,std::string_view name);
+bool may_start_group(const Engine&,const Uuid& group,std::string_view name);
 // An instant message that is always let in: one kept while the agent was offline, or from Linden staff.
 bool always_received(const session::DirectMessage&);
 

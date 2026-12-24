@@ -58,7 +58,9 @@ while antivirus software scans it) never holds up the viewer. Without the DLL, v
   neighbours. Walking on or off such a parcel closes the old channel before the new one opens. Flags not yet
   received count as the region's channel.
 - **Volume:** other people's voices play at Settings → Audio's master volume times its voice volume, on the speakers
-  chosen in Settings → Voice.
+  chosen in Settings → Voice. The slider at the foot of a person's right-click menu, there while they are in voice,
+  turns them up or down: 0 to 200 %, 100 % being normal. That is the reference viewer's range (its 0 to 1 with 0.5
+  normal, sent as `ug` = 0 to 220). The server applies it. Kept per account and sent again whenever they join.
 - **Settings → General → Voice:** voice on or off, microphone and speakers (Windows default, or a named device; an
   unplugged device stays chosen and Windows' default is used until it returns), microphone gain from −12 to +24 dB,
   and the level meter. The meter's zones: normal speech −24 to −12 dBFS (green band), loud −12 to −6 (yellow), too
@@ -83,7 +85,7 @@ received, the data messages each way, and whether playout is running.
 - The `ParcelVoiceInfo` event, which can change the parcel's voice after its properties arrive, is not read.
 - Checking each region's `VoiceServerType` in its simulator features before connecting (every main-grid region is
   WebRTC now).
-- Group, conference and person-to-person calls; per-person volume and muting (`ug`, `m`); estate moderation.
+- Group, conference and person-to-person calls; estate moderation.
 - A compressor on the received mix (planned; WebRTC's render pre-processing hook is where it goes, so the echo
   canceller hears the processed sound).
 - Only the main grid's STUN servers (`agni`) are used.

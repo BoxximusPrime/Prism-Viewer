@@ -151,7 +151,7 @@ body.test-preview #hud-page #login-toggle { display: block; }
 #chat-history { font-size: 16dp; line-height: 1.4; margin: 0 8dp 6dp; max-height: 65vh; overflow: hidden; clip: always; margin-bottom:60dp; margin-left:60dp; background-color:rgba(0,0,0,160); border-radius:4dp; padding: 10dp; width: 600dp;}
 /* Avatars' names and words take their colours from Settings > General > Chat (src/ui_chat_colors.cpp). */
 .chat-name { color: var(--accent); }
-/* Avatars' names take the pointer, though the chat lines over the world otherwise let it through. */
+/* The names of avatars and objects take the pointer, though the chat lines over the world otherwise let it through. */
 .chat-name-link { pointer-events: auto; cursor: pointer; }
 .chat-name-link:hover { text-decoration: underline; }
 /* Nearby chat by source, in Second Life's colours: avatars, the own avatar, objects, llOwnerSay, llRegionSayTo, script
@@ -174,8 +174,15 @@ body.test-preview #hud-page #login-toggle { display: block; }
 #chat-bar { width: 430dp; box-sizing: border-box; }
 #chat-history-toggle { display: flex; align-items: center; flex-shrink: 0; padding: 5dp; }
 #chat-history-toggle img { width: 18dp; height: 18dp; pointer-events: none; }
-#chat-history-window { top: auto; bottom: 68dp; width: 440dp; height: 320dp; max-height: 65vh; }
-#chat-history-window .window-content {
+#chat-history-window { top: auto; bottom: 68dp; width: 600dp; height: 320dp; max-height: 65vh; }
+#chat-history-window .window-content { display: flex; overflow: hidden; padding: 0; }
+#chat-nearby { flex: 0 0 160dp; margin-right: 8dp; }
+#chat-transcript {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
     padding: 8dp 10dp;
     background-color: var(--content-pane);
     border: 1dp var(--content-pane-border);
@@ -184,6 +191,18 @@ body.test-preview #hud-page #login-toggle { display: block; }
     white-space: pre-wrap;
     word-break: break-word;
 }
+/* People beside a conversation (src/ui_people_list.cpp): those nearby in Chat History, those in a group chat. The voice
+   mark keeps its room at the end of the row, so someone joining voice moves nothing. */
+.people-list { box-sizing: border-box; height: 100%; overflow-y: auto; padding: 4dp; background-color: var(--content-pane); border: 1dp var(--content-pane-border); border-radius: var(--control-radius); }
+.person-row { display: flex; align-items: center; height: 26dp; padding: 0 2dp 0 6dp; border-radius: 5dp; cursor: pointer; }
+.person-row:hover { background-color: #2f2f2f; }
+.person-row span.person-name { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.person-row.friend .person-name { color: #99DE38; }
+.person-row.moderator .person-name { font-weight: bold; }
+.person-voice { position: relative; flex: 0 0 36dp; width: 36dp; height: 20dp; overflow: hidden; pointer-events: none; opacity: 0; }
+.person-voice img { position: absolute; left: -6dp; top: 0; width: 48dp; height: 20dp; image-color: #f5f5f5; }
+.person-voice img.voice-wave { opacity: 0; image-color: #62d65a; }
+.person-voice.clipping img { image-color: #ee4a3f; }
 #chat-bar .chat-icon { width: 18dp; height: 18dp; flex-shrink: 0; margin-left: 7dp; pointer-events: none; }
 /* Voice: the microphone turns green while push-to-talk is held (red while it clips), and waves to its right show the level. */
 #chat-voice { position: relative; width: 40dp; height: 26dp; flex-shrink: 0; margin: 0 2dp 0 7dp; pointer-events: auto; cursor: pointer; }
@@ -236,7 +255,7 @@ body.test-preview #hud-page #login-toggle { display: block; }
 #viewer-dock.dock-folded #dock-items { max-height: 0dp; }
 #viewer-dock.dock-folded.dock-peek #dock-items { max-height: 640dp; overflow: visible; }
 #viewer-dock.dock-folded.dock-peek.dock-rolling #dock-items { overflow: hidden; }
-.dock-divider { width: 28dp; height: 1dp; margin: 6dp 0 9dp; background-color: #595959; flex-shrink: 0; }
+.dock-divider { width: 28dp; height: 1dp; margin: 6dp 0 9dp; background-color: #323232; flex-shrink: 0; }
 .dock-item { position: relative; width: 38dp; height: 38dp; margin-bottom: 3dp; }
 .dock-button { position: relative; z-index: 1; width: 38dp; height: 38dp; padding: 0; display: flex; align-items: center; justify-content: center; }
 .dock-label { width: 144dp; position: absolute; z-index: 0; left: 0; top: 0; height: 38dp; box-sizing: border-box; padding: 10dp 12dp 8dp 46dp; white-space: nowrap; color: #f0f0f0; background-color: #242424f5; border: 1dp #81818160; border-radius: 6dp; pointer-events: none; opacity: 0; transform: translateX(-12dp); transition: opacity 0.1s cubic-out, transform 0.12s cubic-out; }

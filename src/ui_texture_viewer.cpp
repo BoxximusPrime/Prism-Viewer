@@ -28,12 +28,8 @@ const char* load_status(streaming::Status status) {
     return status.phase==streaming::Phase::pending || status.phase==streaming::Phase::preview
         ? "Loading texture..." : "Texture unavailable";
 }
+}
 
-// For a readout that changes on every frame. Any change of text has RmlUi lay the whole interface out again (it has
-// no partial layout) and the draw waits for that: 10 ms of every frame while an animation played in a busy region
-// (2026-12-19). This puts the new text where the line laid out last stands, keeping the edge its alignment holds,
-// and nothing is laid out; the next real layout places it as it would have. Only for one line in a box that does
-// not take its size from its text. False when the text has no line yet: the caller sets it the ordinary way.
 bool live_text(Rml::Element* element,const std::string& value) {
     auto* node=element->GetNumChildren()==1 ? dynamic_cast<Rml::ElementText*>(element->GetFirstChild()) : nullptr;
     if(!node || node->GetLines().size()!=1)return false;
@@ -47,6 +43,14 @@ bool live_text(Rml::Element* element,const std::string& value) {
     node->ClearLines();node->AddLine(at,value);
     return true;
 }
+
+void Ui::open_animation_viewer(const session::Uuid& asset,const std::string& name) {
+    stop_animation_preview();animation_asset_=asset;
+    text("animation-viewer-name",name);
+    text("animation-viewer-status","");
+    if(auto* pause_ao=kept_element("animation-pause-ao");UserPrefs::Get("animation.pause-ao",true))pause_ao->SetAttribute("checked","");else pause_ao->RemoveAttribute("checked");
+    auto* window=static_cast<UiWindow*>(kept_element("animation-viewer"));
+    window->SetOpen(true);window->Focus();
 }
 
 void Ui::inventory_action(const std::string& id) {
@@ -73,14 +77,7 @@ void Ui::inventory_action(const std::string& id) {
         return;
     }
     if (item->type=="animation" || item->type=="animatn" || item->type=="20") {
-        if (const auto asset=session::parse_uuid(item->asset); asset && *asset!=session::Uuid{}) {
-            stop_animation_preview();animation_asset_=*asset;
-            text("animation-viewer-name",item->name);
-            text("animation-viewer-status","");
-            if(auto* pause_ao=kept_element("animation-pause-ao");UserPrefs::Get("animation.pause-ao",true))pause_ao->SetAttribute("checked","");else pause_ao->RemoveAttribute("checked");
-            auto* window=static_cast<UiWindow*>(kept_element("animation-viewer"));
-            window->SetOpen(true);window->Focus();
-        }
+        if (const auto asset=session::parse_uuid(item->asset); asset && *asset!=session::Uuid{}) open_animation_viewer(*asset,item->name);
         return;
     }
     if (item->type=="lsltext" || item->type=="10") {
@@ -105,11 +102,12 @@ void Ui::stop_animation_preview() {
     animation_mode_=0;animation_hold_.reset();animation_phase_=animation_duration_=0;animation_keys_.reset();
     if(document_) {
         text("animation-play-local","Play Local");text("animation-play-world","Play World");
-        show_animation_progress();
+        show_animation_progress();render_animation_upload();
     }
 }
 
 void Ui::set_animation_progress(std::optional<float> phase,float duration,std::shared_ptr<const std::vector<float>> keys) {
+    if(animation_mode_==3){animation_upload_progress(phase);return;}
     if(!animation_mode_ || !phase)return;
     animation_phase_=animation_hold_ ? *animation_hold_ : *phase;animation_duration_=duration;animation_keys_=std::move(keys);
     show_animation_progress();

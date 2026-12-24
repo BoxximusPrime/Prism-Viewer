@@ -41,14 +41,17 @@ float4 sky_ps(float4 p:SV_Position):SV_Target {
     // Alpha in the scene target is glow (scene.hlsl surface_glow); the sky has none.
     float3 ray=normalize(unproject(p.xy/waterViewport.xy,.999)-waterEye.xyz),c=background(ray);
     // The main view's clouds are laid over it later (clouds.hlsl); the planar reflection has only this.
-    [branch] if(waterReflectionState.y*cloudReflection.y>0)c=reflect_clouds(c,ray,0,cloudReflection.y);
+    [branch] if(waterReflectionState.y*cloudReflection.y>0) {cloudRise=cloudReflection.y;c=reflect_clouds(c,ray,0,1);}
     // The sky already holds Second Life's haze; volumetric fog's extra mist lies in front of it.
     float2 volume;float3 mist;
     if(fog_sample(ray*(2*fogFlags.z),2*fogFlags.z,volume,mist))c=c*volume.y+mist;
     return float4(c,0);
 }
-// The sky seen in `ray` just below the horizon, with the mist sky_ps adds: what far water fades into.
-float3 water_horizon(float3 ray) {
+// The sky seen in `ray` just below the horizon, with the mist sky_ps adds: what far water fades into. From high up all the
+// water is that far, down to straight below, and the clouds in it stood as sharp and bright as in the sky: they are
+// blurred by the waves (`roughness`, water_blur), and reflected as water does, whole at the horizon and hardly from above.
+// `ends` goes to 0 where the surface stops being drawn (waterEnd) and the bare sky takes over.
+float3 water_horizon(float3 ray,float roughness,float ends) {
     // Second Life's sky turns to 32 km of full haze .65 degrees below level however thin its air (atmosphere.hlsli,
     // rel.y<0), a bright line on the sea under a sky with almost none: there far water takes the sky at level instead,
     // the one it meets. Unchanged from a max_y times density_multiplier of .04 up, where the horizon is all haze anyway;
@@ -56,7 +59,7 @@ float3 water_horizon(float3 ray) {
     float3 view=ray;if(atmosphere_on() && ray.y<0) {float air=saturate(25*atmosphereBlueDensity.w*atmosphereHaze.y);view.y*=air*air*air;view=normalize(view);}
     float3 sky=sky_radiance(view);float2 volume;float3 mist;
     // The clouds as far above level as it lies below, which are the sky itself at the horizon.
-    [branch] if(cloudReflection.y>0)sky=reflect_clouds(sky,float3(ray.x,abs(ray.y),ray.z),0,cloudReflection.y);
+    [branch] if(cloudReflection.y>0)sky=reflect_clouds(sky,float3(ray.x,abs(ray.y),ray.z),roughness,ends*(.02037+.97963*pow(1-saturate(abs(ray.y)),5)));
     if(fog_sample(ray*(2*fogFlags.z),2*fogFlags.z,volume,mist))sky=sky*volume.y+mist;
     return sky;
 }
@@ -89,6 +92,16 @@ Waves waves(float2 p,float footprint) {
     float4 lost=smoothstep(-3,1,log2(footprint/(wavePeak*waterWaveSettings.x)));
     w.hidden=(dot(lost,waveVariance*float4(1,1,ripples*ripples,ripples*ripples))+.025*saturate(lod.y/5))*strength*strength;
     return w;
+}
+// How rough the water is to what it mirrors, its own roughness and the waves a pixel no longer shows, from high up: flat
+// for want of them, it mirrored the clouds as a pond does. `across` is the metres a pixel covers across the look and
+// `down` how steep that look is. Seen low over the water, where waves stand one behind the other and their fronts show, it
+// is left as it was, however far off. It comes in as the chop goes.
+float water_blur(float across,float down) {
+    float4 lost=smoothstep(-3,1,log2(max(across*sqrt(saturate(down)),1e-5)/(wavePeak*waterWaveSettings.x)));
+    float ripples=waterWaveSettings.w,strength=waterWaveSettings.y;
+    float hidden=(dot(lost,waveVariance*float4(1,1,ripples*ripples,ripples*ripples))+.025)*strength*strength*lost.y*lost.y;
+    return min(1,pow(pow(waterOptics.y,4)+2*hidden,.25));
 }
 // The wakes of what moves through the surface (water_wake.hlsl) at `p`, as a pixel `footprint` metres across
 // sees them: the slopes they add, and the foam they left. None outside the square that is simulated, and
@@ -245,6 +258,18 @@ void water_showing(float4 pixel:SV_Position) {
     float4 projected=mul(float4(waterEye.xyz+ray*t,1),waterVP);
     if(min(projected.z/projected.w,.9999999)>waterDepth.Load(int3(int2(pixel.xy),0)))discard;
 }
+static const float waterEnd=50000; // metres
+// How many metres of haze lie over water `t` metres off, down `ray`, from an eye `height` over it. Second Life's haze is as
+// thick at every height, and the physical sky's is that of an eye at sea level unless altitude_effect says otherwise, so a
+// look down ran on below the ground, where it only thickens: from a few kilometres up either hid the sea straight below.
+// Here it is what really lies between that height and the sea. Up to 200 m it is left as it was, as the land beside has it.
+float haze_path(float t,float3 ray,float height) {
+    float eased=smoothstep(200,1000,height);
+    [branch] if(eased<=0)return t;
+    float x=height/physicalMieHeight,path=t*(1-exp(-x))/x;
+    if(atmosphereGlow.z!=0)path=min(t,physicalMieHeight/max(-ray.y,1e-4)*log(1+exp(max(physicalMoon.w-physicalGround,0)/physicalMieHeight)*(1-exp(-x))));
+    return lerp(t,path,eased);
+}
 struct WaterOutput {float4 color:SV_Target0;float depth:SV_Depth;};
 WaterOutput water_ps(float4 pixel:SV_Position) {
     float2 uv=pixel.xy/waterViewport.xy;
@@ -257,7 +282,7 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     float t=(waterEye.w-waterEye.y)/(abs(ray.y)>1e-6 ? ray.y:1e-6);
     float sceneDepth=waterDepth.Load(int3(int2(pixel.xy),0));
     bool underwater=waterEye.y<waterEye.w;
-    if(t<=0 || t>50000) {
+    if(t<=0 || t>waterEnd) {
         // Under the water a look that never meets the surface, past everything, ends in the water's own light.
         if(underwater && sceneDepth>=.999999) {
             WaterOutput deep;deep.color=float4(safe_hdr(water_fog(0,waterEye.xyz,ray*1000)),1);deep.depth=.9999999;return deep;
@@ -272,13 +297,17 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     // in front of it: in fog it drew a dark dotted line around every coast. Within six steps the ground is brought up to
     // the light of the air before it, the least any hazed surface shows; ground already hazed is left as it is.
     if(surfaceDepth-(underwater ? 0 : 3.6e-7)>sceneDepth)discard;
-    float footprint=max(length(ddx(p.xz)),length(ddy(p.xz))); // before the early exit, while the whole quad runs
+    float2 spans=float2(length(ddx(p.xz)),length(ddy(p.xz)));float footprint=max(spans.x,spans.y); // before the early exit, while the whole quad runs
+    float blur=underwater ? waterOptics.y : water_blur(min(spans.x,spans.y),-ray.y);
+    cloudRise=cloudReflection.y>0 ? cloudReflection.y : 1;
     if(surfaceDepth>sceneDepth) {
         WaterOutput edge;edge.color=float4(safe_hdr(max(waterScene.SampleLevel(waterClamp,uv,0).rgb,atmosphere_haze(0,ray*t))),1);edge.depth=sceneDepth;return edge;
     }
-    // Past twice the draw distance the water has become the sky (below); nothing else is needed.
-    float far=smoothstep(waterViewport.w*.6,waterViewport.w*2,t);
-    if(!underwater && far>=1) {WaterOutput sky;sky.color=float4(safe_hdr(water_horizon(ray)),1);sky.depth=surfaceDepth;return sky;}
+    // Past twice the draw distance the water has become the sky (below); nothing else is needed. Only toward the horizon,
+    // where the two meet: from a few hundred metres up all of it lies that far off, and the sea below was bare sky.
+    float ends=1-smoothstep(.5*waterEnd,waterEnd,t);
+    float far=max(smoothstep(waterViewport.w*.6,waterViewport.w*2,t)*(1-smoothstep(.02,.14,-ray.y)),1-ends);
+    if(!underwater && far>=1) {WaterOutput sky;sky.color=float4(safe_hdr(water_horizon(ray,blur,ends)),1);sky.depth=surfaceDepth;return sky;}
     float shore=bottom_depth(p);
     float damping=smoothstep(.03,2.5,shore),calm=lerp(1,lerp(.15,1,damping),waterWaveSettings.z);
     Waves wave=waves(p.xz,footprint);
@@ -319,14 +348,16 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     float3 reflectedRay=reflect(ray,mirror);
     // Where the planar reflection covers the pixel, the probes and the nearby reflections are not needed.
     float4 planar=underwater ? 0 : planar_reflection(p,ray,mirror,t);
-    planar.a*=mirror_share();
+    // Nor can it blur: as the waves are lost from high up the blurred sky takes its place.
+    planar.a*=mirror_share()*(1-smoothstep(.06,.14,blur*blur-waterOptics.y*waterOptics.y));
     float3 radiance=0;float4 ssr=0;
     // Inside the window from below the surface mirrors a few hundredths at most: nothing is traced there.
-    [branch] if(planar.a<1 && (!underwater || dot(n,v)<.75))ssr=local_reflection(p+n*.015,reflectedRay,underwater ? -1 : 1);
+    // Nor past where the scene is drawn, for want of anything near the surface to find.
+    [branch] if(planar.a<1 && t<waterViewport.w*2 && (!underwater || dot(n,v)<.75))ssr=local_reflection(p+n*.015,reflectedRay,underwater ? -1 : 1);
     ssr.a*=mirror_share();
     if(!underwater && planar.a<1) {
         float3 ambient=diffuse_sky(n);
-        radiance=surroundings(p,n,reflectedRay,waterOptics.y,ambient,cloudReflection.y);
+        radiance=surroundings(p,n,reflectedRay,blur,ambient,cloudReflection.y>0 ? 1 : 0);
         // What the trace above found near by covers them.
         radiance=lerp(radiance,ssr.rgb,ssr.a);
     }
@@ -363,7 +394,8 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     // The water becomes the sky at a fixed distance (below), over two or three rows of pixels at the horizon from near
     // the surface, where a real sea runs on for kilometres into the haze. The glint, far brighter than white, held out
     // to the end of that and stopped in a cut: it goes sooner, with the distance and over the last degree before the edge.
-    glint*=(1-far)*smoothstep(0,.015,-ray.y-(waterEye.y-waterEye.w)/(waterViewport.w*2));
+    // Looking down from high up there is no such edge.
+    glint*=(1-far)*max(smoothstep(0,.015,-ray.y-(waterEye.y-waterEye.w)/(waterViewport.w*2)),smoothstep(.02,.14,-ray.y));
     [branch] if(dot(glint,1)>1e-3)glint*=glint_visibility(p,clamp(sqrt(a2)*.5,.005,.1),pixel.xy);
     float noise=.5+.25*sin(p.x*3.7+p.z*2.1)+.25*sin(p.z*5.3-p.x*1.3);
     float surge=.5+.5*sin(shore*7-waterViewport.z*1.6+sin(p.x*.4+p.z*.6));
@@ -384,7 +416,7 @@ WaterOutput water_ps(float4 pixel:SV_Position) {
     if(underwater)color=lerp(water_fog(color,waterEye.xyz,ray*t),ssr.rgb,ssr.a*fresnel*(1-foam*.85));
     // A Second Life sky's haze toward the eye, as on other surfaces; not from below the surface. Far off,
     // the water becomes the sky, so that the two meet at the horizon without an edge.
-    else color=lerp(atmosphere_haze(color,ray*t),water_horizon(ray),far);
+    else color=lerp(atmosphere_haze(color,ray*haze_path(t,ray,waterEye.y-waterEye.w)),water_horizon(ray,blur,ends),far);
     WaterOutput result;result.color=float4(safe_hdr(color),1);result.depth=surfaceDepth;return result;
 }
 

@@ -1,0 +1,24 @@
+/* Group chats (ui_group_chat.cpp): a direct message's window with the people in it at the left. */
+.room-window { width: 640dp; min-width: 420dp; }
+.room-body { display: flex; flex: 1 1 0; min-height: 0; }
+.room-people { flex: 0 0 170dp; margin: 8dp 8dp 0 0; height: auto; }
+.room-window.people-hidden .room-people { display: none; }
+.room-talk { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; }
+.room-status { flex-shrink: 0; margin-bottom: 6dp; font-size: 13dp; color: #e0a24f; }
+.room-status.gone { display: none; }
+.dm-action.room-count { display: flex; align-items: center; width: auto; min-width: 36dp; }
+.dm-action.room-count span { margin-left: 6dp; font-size: 13dp; pointer-events: none; }
+.dm-action.gone { display: none; }
+/* Who said it, over the first of the messages they said in a row. */
+.room-name { display: block; margin: 2dp 0 3dp 4dp; font-size: 13dp; font-weight: bold; color: #a9b4c6; }
+.room-name span { cursor: pointer; }
+.room-name span:hover { color: #ffffff; }
+.room-name.past span { color: #7d828b; }
+/* In the dock: the pictures of up to three people in it, as a fanned stack of cards. */
+.dm-chiclet.room.cards-2 { width: 66dp; }
+.dm-chiclet.room.cards-3 { width: 84dp; }
+.dm-chiclet.room .room-card { position: absolute; top: 3dp; left: 3dp; box-sizing: border-box; width: 40dp; height: 40dp; border-radius: 7dp; border: 1dp #181818; background-color: #2a2a2a; overflow: hidden; clip: always; pointer-events: none; }
+.dm-chiclet.room .room-card.at-1 { left: 21dp; }
+.dm-chiclet.room .room-card.at-2 { left: 39dp; }
+.dm-chiclet.room .room-card img { width: 38dp; height: 38dp; border-radius: 6dp; }
+@media (max-width: 700dp) { .room-window { width: 92vw; min-width: 0; } .room-people { flex: 0 0 120dp; } }

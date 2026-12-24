@@ -93,6 +93,7 @@ struct RezRequest {
     TaskItem item;
     Vec3 ray_start{},ray_end{};
     Uuid ray_target{};
+    Uuid from_task{}; // the prim whose contents hold the item, or null for the agent's inventory
     bool bypass_raycast=false,rez_selected=false,remove_item=false;
 };
 std::optional<Packet> rez_object(const CircuitIdentity&,const RezRequest&);
@@ -112,12 +113,13 @@ bool task_message(MessageId);
 // What the Build window asks of a prim, and what comes back.
 struct TaskRequest {
     // create_script and add_item use `item` (add_item: a script goes by RezScript, anything else by UpdateTaskInventory).
+    // update_item: an item already in the prim, with a new name or permissions (always UpdateTaskInventory, scripts too).
     // rez_object needs only object.region (the agent's) and `rez`.
     // covenant: the agent's region's estate covenant, asset.asset its notecard (as EstateCovenantReply named it).
-    enum class Kind : std::uint8_t {contents,script_text,running,set_running,reset,remove,create_script,add_item,rez_object,move,covenant} kind=Kind::contents;
+    enum class Kind : std::uint8_t {contents,script_text,running,set_running,reset,remove,create_script,add_item,update_item,rez_object,move,covenant} kind=Kind::contents;
     CommerceObject object; // the prim; for script_text, a null prim means a script in the agent's inventory
     TaskAsset asset;       // script_text: the item; running, set_running, reset and remove use asset.item
-    TaskItem item;         // create_script, add_item
+    TaskItem item;         // create_script, add_item, update_item
     bool running=false;    // set_running; create_script and add_item: whether a script starts running
     RezRequest rez;        // rez_object
     Uuid folder{};         // move: the agent's folder asset.item goes into
@@ -184,6 +186,10 @@ std::string update_script_agent_body(const Uuid& item,std::string_view target);
 // UpdateNotecardTaskInventory (a null object: UpdateNotecardAgentInventory): the first request's body; the uploader and
 // the result read as a script's do.
 std::string update_notecard_body(const Uuid& object,const Uuid& item);
+// CreateTaskInventoryItem: a new notecard made in a prim, with the rights new_script_item gives a script; and why the
+// simulator refused it (empty when it was made).
+std::string create_task_notecard_body(const Uuid& object,std::string_view name,std::string_view description);
+std::string read_task_item_created(std::string_view llsd);
 struct UploadStart {std::string uploader,error;};
 UploadStart read_upload_start(std::string_view llsd);
 struct ScriptSave {

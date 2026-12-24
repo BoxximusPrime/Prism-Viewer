@@ -45,6 +45,10 @@ void Ui::render_profile() {
     if(is_friend(profile_avatar_))add_friend->SetAttribute("disabled","");else add_friend->RemoveAttribute("disabled");
     linked_text(kept_element("profile-about"),profile_data_.about);linked_text(kept_element("profile-life"),profile_data_.first_life);
     text("profile-member",profile_data_.member_since.empty()?"":"Member since "+profile_data_.member_since.substr(0,10)+[&]{const auto age=strings::account_age(profile_data_.member_since,std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now()));return age.empty()?std::string():" ("+age+")";}());
+    // A link with the name filled in when it arrives, as a group's founder has.
+    const bool partnered=profile_data_.partner!=session::Uuid{};auto* partner=kept_element("profile-partner");
+    linked_text(partner,partnered ? "Partner: secondlife:///app/agent/"+session::inventory_uuid(profile_data_.partner)+"/about" : std::string());
+    partner->SetClass("gone",!partnered);
     for(const auto* tab:{"main","picks","life"}) {
         kept_element(std::string("profile-tab-")+tab)->SetClass("selected",profile_tab_==tab);
         kept_element(std::string("profile-page-")+tab)->SetClass("gone",profile_tab_!=tab);

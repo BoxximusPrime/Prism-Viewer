@@ -198,7 +198,15 @@ LoginReply read_login_reply(const XmlResponse& response)
         if (id) reply.inventory_root=parse_uuid(*id);
     }
     reply.identity = {*agent_id,*session_id,*circuit};
-    if (const auto* benefits=field(*object,"account_level_benefits")) if (const auto* map=std::get_if<Value::Object>(&benefits->data)) reply.group_limit=number(*map,"group_membership_limit");
+    if (const auto* benefits=field(*object,"account_level_benefits")) if (const auto* map=std::get_if<Value::Object>(&benefits->data)) {
+        reply.group_limit=number(*map,"group_membership_limit");
+        reply.texture_cost=number(*map,"texture_upload_cost");
+        if (const auto* large=field(*map,"large_texture_upload_cost")) if (const auto* list=std::get_if<Value::Array>(&large->data)) for (const auto& entry:*list)
+            if (const auto* cost=std::get_if<std::int64_t>(&entry.data);cost && *cost>=0 && *cost<=1000000 && (!reply.large_texture_cost || *cost<*reply.large_texture_cost))
+                reply.large_texture_cost=std::uint32_t(*cost);
+        // As the reference viewer (LLAgentBenefits::init): no price of its own is the ordinary one.
+        if (!reply.large_texture_cost) reply.large_texture_cost=reply.texture_cost;
+    }
     if (!reply.group_limit) reply.group_limit=number(*object,"max-agent-groups");
     if (const auto* secure=text(*object,"secure_session_id")) if (auto id=parse_uuid(*secure)) reply.secure_session=*id;
     if (const auto* buddies=field(*object,"buddy-list")) if (const auto* array=std::get_if<Value::Array>(&buddies->data); array && array->size()<=100000) {

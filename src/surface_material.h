@@ -65,6 +65,8 @@ struct BoundSurface {
     // Hair: strands that reflect and pass light along their length (shaders/scene.hlsl, hair_*), and whose
     // strands run across the base map (along u) rather than down it (texture::strands_across).
     bool hair=false,hair_across=false;
+    // A reflection probe's volume: never seen but under Build > Show Transparent, in its own colour (show_transparent).
+    bool probe_volume=false;
     bool operator==(const BoundSurface&) const = default;
 };
 

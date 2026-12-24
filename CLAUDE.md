@@ -8,7 +8,7 @@ A performance pass on avatar and general geometry rendering, before new features
 
 ## Build and run
 
-- Build: `build.bat --no-pause` (configures and builds the `release` preset).
+- Build: `build.bat --no-pause` (configures and builds the `release` preset). Always build through it, small rebuilds and error checks too, never `cmake --build` directly: it sets `_CL_=/MP12`, which compiles up to 12 files at once and is much faster.
 - There is no automated test suite: it was removed on 2026-11-19 because it made builds slow. Check changes in the viewer, or offline with `build\release\Release\prism.exe --world-replay fixtures\m3.events --frames 240 --capture <file.bmp>`.
 - Test scenes (`doc/test-scenes.md`): `prism.exe --test-scene shadows|lighting|ocean [--test-view <view>]` opens a flat-coloured offline world built to show shadows, AO/GI, or sky and water; `tools/test_scenes.py` writes them to `data/scenes/`.
 - D3D12 debug layer build: `cmake --preset validation`, `cmake --build --preset validation`. For correctness, not timing.

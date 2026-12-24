@@ -326,9 +326,18 @@ struct Notification {
     std::int32_t seconds=0; // region_restart: until the region restarts; name is the region
 };
 struct Value;
+// L$ that changed hands, to or from the agent; `other` is null when it was the grid itself (an upload, a stipend).
+struct MoneyTransaction {
+    Uuid id{},other{};
+    bool group=false,paid=false; // the other side is a group; the agent paid (else received)
+    std::uint32_t type=0;
+    std::int32_t amount=0,balance=0; // balance: after it
+    std::string item;
+};
 struct MoneyBalanceReply {
     std::int32_t balance;
     std::optional<Notification> transaction;
+    std::optional<MoneyTransaction> money;
 };
 Packet money_balance_request(const CircuitIdentity&);
 std::optional<MoneyBalanceReply> read_money_balance(const Packet&, const CircuitIdentity&);
@@ -376,11 +385,12 @@ std::optional<GroupReply> read_group_reply(const Packet&,const CircuitIdentity&)
 struct GroupMember { Uuid id{}; std::string title,last_login; std::uint64_t powers=0; bool owner=false,online=false; };
 std::optional<std::vector<GroupMember>> read_group_members(std::string_view llsd);
 struct AvatarProfileImage {
-    Uuid avatar{}, image{}, first_life_image{};
+    Uuid avatar{}, image{}, first_life_image{}, partner{};
     std::string about,first_life,member_since;
     std::vector<std::string> groups;
     std::vector<std::pair<Uuid,std::string>> picks;
     bool extended=false;
+    std::optional<bool> online; // as the grid tells this agent; none when the reply did not say
 };
 struct AvatarPick {
     Uuid avatar{},id{},image{};
@@ -424,16 +434,20 @@ inline constexpr std::uint32_t parcel_for_sale=1u<<2,parcel_create_objects_flag=
     parcel_contribute_deed=1u<<14,parcel_sound_local=1u<<15,parcel_sell_objects=1u<<16,parcel_mature_publish=1u<<18,
     parcel_deny_anonymous=1u<<22,parcel_create_group_objects=1u<<26,parcel_all_object_entry=1u<<27,parcel_group_object_entry=1u<<28,
     parcel_deny_age_unverified=1u<<31;
+// A rectangle of the region's ground, in metres.
+struct LandArea { float west=0,south=0,east=0,north=0; bool operator==(const LandArea&) const=default; };
+inline constexpr std::uint32_t parcel_allow_terraform=1u<<4,region_block_terraform=1u<<6;
 // Region flags About Land and the location bar read (RegionFlags in RegionHandshake).
 inline constexpr std::uint32_t region_allow_damage=1u<<0,region_block_land_resell=1u<<7,region_skip_scripts=1u<<13,region_block_fly=1u<<19,
     region_estate_skip_scripts=1u<<21,region_restrict_push=1u<<22,region_allow_parcel_changes=1u<<26;
 // About Land's own requests about the agent's parcel and its estate, and their replies. Access lists are asked with the
 // AL_* flags; each list comes back in its own reply.
 inline constexpr std::uint32_t access_allowed=1u<<0,access_banned=1u<<1,access_allow_experience=1u<<3,access_block_experience=1u<<4;
-// select asks for the parcel at `point` (region-local) with ParcelPropertiesRequest; go_here walks there (the
+// select asks for the parcel at `point` (region-local) with ParcelPropertiesRequest, select_area for what `area` covers
+// (the whole parcel there with `snap`), hover for the parcel at `point` without selecting it; go_here walks there (the
 // simulator's autopilot, a GenericMessage), with `point` made global by the circuit.
-struct ParcelRequest { enum class Kind : std::uint8_t { dwell, covenant, access, owners, select, go_here } kind=Kind::dwell; std::int32_t local_id=0; std::uint32_t flags=0; Vec3 point{}; };
-inline constexpr std::int32_t selected_parcel_sequence=-10000;
+struct ParcelRequest { enum class Kind : std::uint8_t { dwell, covenant, access, owners, select, go_here, select_area, hover } kind=Kind::dwell; std::int32_t local_id=0; std::uint32_t flags=0; Vec3 point{}; LandArea area{}; bool snap=false; };
+inline constexpr std::int32_t selected_parcel_sequence=-10000,hovered_parcel_sequence=-50000;
 struct ParcelDwell { std::int32_t local_id=0; float dwell=0; };
 struct EstateCovenant { Uuid covenant{},owner{}; std::uint32_t timestamp=0; std::string estate; };
 struct ParcelAccessEntry { Uuid id{}; std::int32_t time=0; std::uint32_t flags=0; };
@@ -447,12 +461,19 @@ Packet parcel_request(const CircuitIdentity&,const ParcelRequest&);
 // an access list (sent whole, 48 to a packet, as the reference viewer does). ReturnType bits for select and return.
 inline constexpr std::uint32_t return_owner=1u<<1,return_group=1u<<2,return_other=1u<<3,return_list=1u<<4,return_sell=1u<<5;
 struct ParcelAction {
-    enum class Kind : std::uint8_t { clean_time, select_objects, return_objects, deed, release, reclaim, buy, buy_pass, access_list } kind=Kind::clean_time;
+    enum class Kind : std::uint8_t { clean_time, select_objects, return_objects, deed, release, reclaim, buy, buy_pass, access_list,
+        modify_land, undo_land, divide, join } kind=Kind::clean_time;
     std::int32_t local_id=0,value=0,area=0; // value: auto return minutes, or a purchase's price
     std::uint32_t type=0;                   // return type, or the access list (access_*)
     Uuid group{};bool group_owned=false,remove_contribution=false;
     std::vector<Uuid> ids;
     std::vector<ParcelAccessEntry> entries;
+    // The Land tool. modify_land: `area` is a parcel's or a selection's bounds, or one point for the brush (`stroke`: one of
+    // the many a drag sends, so not resent when lost); local_id -1 unless it is for a whole parcel. divide and join take the area.
+    LandArea area_m{};
+    std::uint8_t change=0;                  // 0 flatten towards `height`, 1 raise, 2 lower, 3 smooth, 4 roughen, 5 revert
+    float seconds=0,height=0,brush=0;
+    bool stroke=false;
 };
 std::vector<Packet> parcel_action(const CircuitIdentity&,const ParcelAction&);
 Packet autopilot_request(const CircuitIdentity&,double x,double y,double z); // global metres

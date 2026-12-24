@@ -628,6 +628,8 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
                 if (!packet) std::fprintf(stderr,"Direct message dropped: kind %u, %zu-byte text, %zu-byte bucket could not be written\n",unsigned(message->kind),message->message.size(),message->bucket.size());
                 else if (!send_packet(std::move(*packet))) co_return CircuitResult::network;
             }
+            if (callbacks.outgoing_group_chat) if (auto command=callbacks.outgoing_group_chat())
+                if (auto packet=group_chat_packet(identity,callbacks.notification_sender_name,*command)) if (!send_packet(std::move(*packet))) co_return CircuitResult::network;
             if (!teleport && callbacks.outgoing_friend_presence) if (auto peer=callbacks.outgoing_friend_presence())
                 if (!send_packet(friend_presence_request(identity,*peer))) co_return CircuitResult::network;
             if (callbacks.outgoing_friend_rights) if (auto grant=callbacks.outgoing_friend_rights())
@@ -1151,6 +1153,7 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
                 balance_sequence=packet->sequence;
                 callbacks.money_balance(balance->balance);
             }
+            if (balance->money && callbacks.money_transaction) callbacks.money_transaction(std::move(*balance->money));
             if (balance->transaction && callbacks.incoming_notification)
                 callbacks.incoming_notification(std::move(*balance->transaction));
         } else if (primary && packet->message == MessageId{Frequency::low,134} || packet->message == MessageId{Frequency::low,135} || packet->message == MessageId{Frequency::low,188} || packet->message == MessageId{Frequency::low,190} || packet->message == MessageId{Frequency::low,194} || packet->message == MessageId{Frequency::low,195} || packet->message == MessageId{Frequency::low,300} || packet->message == MessageId{Frequency::low,301} || packet->message == MessageId{Frequency::low,302} || packet->message == MessageId{Frequency::low,303} || packet->message == MessageId{Frequency::low,344} || packet->message == MessageId{Frequency::low,346} || packet->message == MessageId{Frequency::low,348}) {
@@ -1173,7 +1176,8 @@ Circuit poll_circuit(const CircuitIdentity& identity, std::string_view address, 
             if(auto quote=read_commerce_quote(*packet,region_handle);quote && callbacks.incoming_commerce)
                 callbacks.incoming_commerce(std::move(*quote));
         } else if (primary && packet->message == MessageId{Frequency::low,254}) {
-            if (auto message=read_direct_message(*packet,identity); message && callbacks.incoming_dm) callbacks.incoming_dm(std::move(*message));
+            if (auto said=read_group_chat_message(*packet); said && callbacks.incoming_group_chat) callbacks.incoming_group_chat(std::move(*said));
+            else if (auto message=read_direct_message(*packet,identity); message && callbacks.incoming_dm) callbacks.incoming_dm(std::move(*message));
             else if (auto notification=read_notification(*packet,identity); notification && callbacks.incoming_notification) callbacks.incoming_notification(std::move(*notification));
         } else if (primary && packet->message == MessageId{Frequency::low,352}) {
             if(auto group=read_group_profile(*packet,identity);group && callbacks.incoming_group_profile)callbacks.incoming_group_profile(*group);

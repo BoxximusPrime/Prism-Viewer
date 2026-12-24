@@ -1,12 +1,19 @@
 <template name="build"><head></head><body>
-<prism-window id="build" title="Build" class="build-window hidden window-animated">
+<prism-window id="build" title="Build" action-icon="dock/logo.png" action-title="" class="build-window hidden window-animated">
+<!-- Shown under the title bar's Prism button while the pointer is on it (bind_build moves it in there). -->
+<div id="build-tips">
+    <div class="build-tip"><div>Surface snap</div><span>Drag the center square</span></div>
+    <div class="build-tip"><div>Vertex snap</div><span>Hold <span class="menu-shortcut" data-action="build.vertex_snap">V</span></span></div>
+    <div class="build-tip"><div>Aim at cursor</div><span>Drag the sphere, then hold Ctrl+Shift</span></div>
+</div>
 <div class="build-layout">
     <div class="build-seg build-tools">
-        <button class="build-switch" data-group="tool" data-page="focus">Focus</button>
-        <button class="build-switch" data-group="tool" data-page="move">Move</button>
+        <!-- Focus and Move (SL's grab) do nothing yet: hidden here, their pages below kept until it is decided whether they go. -->
+        <button class="build-switch gone" data-group="tool" data-page="focus">Focus</button>
+        <button class="build-switch gone" data-group="tool" data-page="move">Move</button>
         <button id="build-tool-edit" class="build-switch selected" data-group="tool" data-page="edit">Edit</button>
         <button id="build-tool-create" class="build-switch" data-group="tool" data-page="create">Create</button>
-        <button class="build-switch" data-group="tool" data-page="land" disabled="disabled">Land</button>
+        <button class="build-switch" data-group="tool" data-page="land">Land</button>
     </div>
 
     <div class="build-tool-options">
@@ -17,7 +24,6 @@
                 <button class="build-switch" data-group="focus-mode" data-page="pan" title="Ctrl+Shift">Pan</button>
             </div>
             <div class="build-row"><label for="build-focus-zoom">Zoom</label><input id="build-focus-zoom" type="range" min="0" max="0.5" step="0.01" value="0.125" /></div>
-            <div class="build-hint">Click and drag to move the camera.</div>
         </div>
         <div class="build-page gone" data-group="tool" data-page="move">
             <div class="build-seg">
@@ -25,7 +31,6 @@
                 <button class="build-switch" data-group="move-mode" data-page="lift" title="Ctrl">Lift</button>
                 <button class="build-switch" data-group="move-mode" data-page="spin" title="Ctrl+Shift">Spin</button>
             </div>
-            <div class="build-hint">Drag to move, Ctrl to lift, Ctrl+Shift to spin.</div>
         </div>
         <div class="build-page" data-group="tool" data-page="edit">
             <div class="build-seg">
@@ -34,26 +39,30 @@
                 <button class="build-switch" data-group="edit-mode" data-page="stretch" title="Ctrl+Shift">Stretch</button>
                 <button class="build-switch" data-group="edit-mode" data-page="face">Select face</button>
             </div>
-            <div class="build-checks">
-                <div class="build-check"><input id="build-edit-linked" type="checkbox" /><label for="build-edit-linked">Edit linked parts</label></div>
-                <div class="build-check"><input id="build-stretch-both" type="checkbox" /><label for="build-stretch-both">Stretch both sides</label></div>
-                <div class="build-check"><input id="build-snap" type="checkbox" checked /><label for="build-snap">Snap to grid</label></div>
-                <div class="build-check"><input id="build-stretch-textures" type="checkbox" checked /><label for="build-stretch-textures">Stretch textures</label></div>
-            </div>
-            <div class="build-row">
-                <label for="build-grid-mode">Grid</label>
-                <select id="build-grid-mode"><option value="world" selected="selected">World</option><option value="local">Local</option><option value="reference">Reference</option></select>
-                <button id="build-grid-options" class="build-toggle" data-target="build-grid-panel">Options</button>
-                <div class="build-spacer"></div>
-                <button id="build-link">Link</button><button id="build-unlink">Unlink</button>
-            </div>
-            <div id="build-grid-panel" class="build-inset gone">
-                <div class="build-row">
-                    <label for="build-grid-units">Units</label><input id="build-grid-units" data-step="0.1" data-min="0.01" class="build-num" type="text" value="1.000" /><span class="build-unit">m</span>
-                    <label class="build-label-inline" for="build-grid-extents">Extents</label><input id="build-grid-extents" data-step="1" data-min="1" class="build-num" type="text" value="5.0" /><span class="build-unit">m</span>
+            <div class="build-options">
+                <div class="build-option">
+                    <div class="build-check"><input id="build-edit-linked" type="checkbox" /><label for="build-edit-linked">Edit linked parts</label></div>
+                    <div class="build-option-controls"><button id="build-link">Link</button><button id="build-unlink">Unlink</button></div>
                 </div>
-                <div class="build-row"><label for="build-grid-opacity">Opacity</label><input id="build-grid-opacity" type="range" min="0" max="1" step="0.05" value="0.7" /></div>
-                <div class="build-check"><input id="build-grid-subunits" type="checkbox" /><label for="build-grid-subunits">Snap to sub-units</label></div>
+                <div class="build-option">
+                    <div class="build-check"><input id="build-snap" type="checkbox" checked /><label for="build-snap">Snap to grid</label></div>
+                    <div class="build-option-controls">
+                        <select id="build-grid-mode"><option value="world" selected="selected">World</option><option value="local">Local</option><option value="reference">Reference</option></select>
+                        <button id="build-grid-options" class="build-toggle" data-target="build-grid-panel">Options</button>
+                    </div>
+                </div>
+                <div id="build-grid-panel" class="build-inset gone">
+                    <div class="build-row">
+                        <label for="build-grid-units">Units</label><input id="build-grid-units" data-step="0.1" data-min="0.01" class="build-num" type="text" value="1.000" /><span class="build-unit">m</span>
+                        <label class="build-label-inline" for="build-grid-extents">Extents</label><input id="build-grid-extents" data-step="1" data-min="1" class="build-num" type="text" value="5.0" /><span class="build-unit">m</span>
+                    </div>
+                    <div class="build-row"><label for="build-grid-opacity">Opacity</label><input id="build-grid-opacity" type="range" min="0" max="1" step="0.05" value="0.7" /></div>
+                    <div class="build-check"><input id="build-grid-subunits" type="checkbox" /><label for="build-grid-subunits">Snap to sub-units</label></div>
+                </div>
+                <div class="build-option">
+                    <div class="build-check"><input id="build-stretch-both" type="checkbox" checked /><label for="build-stretch-both">Stretch both sides</label></div>
+                    <div class="build-check"><input id="build-stretch-textures" type="checkbox" checked /><label for="build-stretch-textures">Stretch textures</label></div>
+                </div>
             </div>
         </div>
         <div id="build-create-page" class="build-page gone" data-group="tool" data-page="create">
@@ -74,27 +83,28 @@
                 <button class="build-switch" data-group="create-shape" data-page="tree">Tree</button>
                 <button class="build-switch" data-group="create-shape" data-page="grass">Grass</button>
             </div>
-            <div class="build-checks">
-                <div class="build-check"><input id="build-create-keep" type="checkbox" /><label for="build-create-keep">Keep tool selected</label></div>
+            <div class="build-checks build-create-checks">
                 <div class="build-check"><input id="build-create-copy" type="checkbox" /><label for="build-create-copy">Copy selection</label></div>
                 <div class="build-check"><input id="build-create-center" type="checkbox" checked disabled="disabled" /><label for="build-create-center">Center copy</label></div>
                 <div class="build-check"><input id="build-create-rotate" type="checkbox" disabled="disabled" /><label for="build-create-rotate">Rotate copy</label></div>
+                <div class="build-check"><input id="build-create-keep" type="checkbox" /><label for="build-create-keep">Keep tool selected</label></div>
             </div>
-            <div class="build-hint">Click in the world to build.</div>
         </div>
         <div class="build-page gone" data-group="tool" data-page="land">
             <div class="build-shapes build-land-modes">
                 <button class="build-switch selected" data-group="land-mode" data-page="select">Select</button>
-                <button class="build-switch" data-group="land-mode" data-page="flatten">Flatten</button>
                 <button class="build-switch" data-group="land-mode" data-page="raise">Raise</button>
                 <button class="build-switch" data-group="land-mode" data-page="lower">Lower</button>
+                <button class="build-switch" data-group="land-mode" data-page="flatten">Flatten</button>
                 <button class="build-switch" data-group="land-mode" data-page="smooth">Smooth</button>
                 <button class="build-switch" data-group="land-mode" data-page="roughen">Roughen</button>
                 <button class="build-switch" data-group="land-mode" data-page="revert">Revert</button>
             </div>
-            <div class="build-row"><label for="build-land-size">Brush size</label><input id="build-land-size" type="range" min="1" max="11" step="1" value="2" /></div>
-            <div class="build-row"><label for="build-land-strength">Strength</label><input id="build-land-strength" type="range" min="-1" max="2" step="0.05" value="0" /><button id="build-land-apply" title="Modify the selected land">Apply</button></div>
-            <div class="build-hint">Click and drag to select land; click and hold to modify it.</div>
+            <div class="build-page build-land-brush gone" data-group="land-mode" data-page="flatten raise lower smooth roughen revert">
+                <div class="build-row"><label for="build-land-size">Brush size</label><input id="build-land-size" type="range" min="1" max="11" step="1" value="2" /></div>
+                <div class="build-row"><label for="build-land-strength">Strength</label><input id="build-land-strength" type="range" min="-1" max="2" step="0.05" value="0" /></div>
+                <div class="build-land-actions"><button id="build-land-apply" disabled="disabled">Apply to selection</button><button id="build-land-undo" title="Ctrl+Z">Undo</button></div>
+            </div>
         </div>
     </div>
 
@@ -102,8 +112,9 @@
         <div class="build-selection">
             <div id="build-selection-status">Nothing selected</div>
             <div class="build-spacer"></div>
+            <div id="build-land-impact" class="gone"></div>
             <button id="build-part-previous" class="flat build-step gone" title="Previous linked part" disabled="disabled">&lt;</button>
-            <div id="build-part" class="gone" title="Link number for scripts">Part 0</div>
+            <div id="build-part" class="gone" title="Link number for scripts">Link 0</div>
             <button id="build-part-next" class="flat build-step gone" title="Next linked part" disabled="disabled">&gt;</button>
         </div>
         <div class="build-tabs">
@@ -290,11 +301,17 @@
             <div id="build-texture-note" class="build-texture-note gone"></div>
             <div class="build-section">
                 <div class="build-section-head"><div class="build-section-title">Surface</div><button id="build-surface-copy" class="flat build-action">Copy</button><button id="build-surface-paste" class="flat build-action">Paste</button></div>
-                <div class="build-row"><label>Color</label><button id="build-color" class="build-swatch" disabled="disabled"><div class="build-swatch-fill"></div></button></div>
-                <div class="build-row"><label for="build-transparency">Transparency</label><input id="build-transparency" data-step="1" data-min="0" data-max="100" class="build-num-s" type="text" value="0" disabled="disabled" /><span class="build-unit">%</span></div>
-                <div class="build-row"><label for="build-glow">Glow</label><input id="build-glow" data-step="0.01" data-min="0" data-max="1" class="build-num-s" type="text" value="0.00" /></div>
-                <div class="build-row"><label></label><div class="build-check"><input id="build-fullbright" type="checkbox" /><label for="build-fullbright">Full bright</label></div>
-                    <div class="build-check"><input id="build-hide-water" type="checkbox" /><label for="build-hide-water">Hide water</label></div></div>
+                <div class="build-columns">
+                    <div class="build-column">
+                        <div class="build-row"><label>Color</label><button id="build-color" class="build-swatch" disabled="disabled"><div class="build-swatch-fill"></div></button></div>
+                        <div class="build-row"><label for="build-transparency">Transparency</label><input id="build-transparency" data-step="1" data-min="0" data-max="100" class="build-num-s" type="text" value="0" disabled="disabled" /><span class="build-unit">%</span></div>
+                        <div class="build-row"><label for="build-glow">Glow</label><input id="build-glow" data-step="0.01" data-min="0" data-max="1" class="build-num-s" type="text" value="0.00" /></div>
+                    </div>
+                    <div class="build-column">
+                        <div class="build-row"><div class="build-check"><input id="build-fullbright" type="checkbox" /><label for="build-fullbright">Full bright</label></div></div>
+                        <div class="build-row"><div class="build-check"><input id="build-hide-water" type="checkbox" /><label for="build-hide-water">Hide water</label></div></div>
+                    </div>
+                </div>
             </div>
             <div class="build-section">
                 <div class="build-section-head"><div class="build-section-title">Material</div><button id="build-material-copy" class="flat build-action">Copy</button><button id="build-material-paste" class="flat build-action">Paste</button></div>
@@ -353,23 +370,40 @@
             </div>
             <div class="build-section">
                 <div class="build-section-head"><div class="build-section-title">Mapping</div><button id="build-mapping-copy" class="flat build-action">Copy</button><button id="build-mapping-paste" class="flat build-action">Paste</button></div>
-                <div class="build-row"><label for="build-mapping">Mapping</label>
+                <div class="build-row"><label for="build-mapping">Type</label>
                     <select id="build-mapping" class="build-choice" data-group="mapping"><option value="default" selected="selected">Default</option><option value="planar">Planar</option></select></div>
                 <div class="build-page gone" data-group="mapping" data-page="planar">
-                    <div class="build-row"><label></label><div class="build-check"><input id="build-align-planar" type="checkbox" disabled="disabled" /><label for="build-align-planar">Align planar faces</label></div><button id="build-align-faces" disabled="disabled">Align</button></div>
+                    <div class="build-row"><label></label><div class="build-cell"><span class="build-axis"></span><div class="build-check"><input id="build-align-planar" type="checkbox" disabled="disabled" /><label for="build-align-planar">Align planar faces</label></div></div><div class="build-cell"><span class="build-axis"></span><button id="build-align-faces" disabled="disabled">Align</button></div></div>
                 </div>
-                <div class="build-row"><label>Scale</label><span class="build-axis">U</span><input id="build-scale-u" data-step="0.1" data-min="-10000" data-max="10000" class="build-num" type="text" value="1.00000" /><span class="build-axis">V</span><input id="build-scale-v" data-step="0.1" data-min="-10000" data-max="10000" class="build-num" type="text" value="1.00000" /></div>
-                <div class="build-row"><label>Offset</label><span class="build-axis">U</span><input id="build-offset-u" data-step="0.01" data-min="-1" data-max="1" class="build-num" type="text" value="0.00000" /><span class="build-axis">V</span><input id="build-offset-v" data-step="0.01" data-min="-1" data-max="1" class="build-num" type="text" value="0.00000" /></div>
-                <div class="build-row"><label for="build-texture-rotation">Rotation</label><span class="build-axis"></span><input id="build-texture-rotation" data-step="1" data-min="-360" data-max="360" class="build-num" type="text" value="0.00" /><span class="build-unit">&#176;</span></div>
-                <div class="build-row"><label for="build-repeats">Repeats / m</label><span class="build-axis"></span><input id="build-repeats" data-step="0.1" data-min="-100" data-max="100" class="build-num" type="text" value="2.0" /></div>
-                <div class="build-row"><label></label><div class="build-check"><input id="build-lock-repeat" type="checkbox" /><label for="build-lock-repeat">Lock layers</label></div><button id="build-texture-align">Align layers</button></div>
+                <div class="build-row"><label>Scale</label><div class="build-cell"><span class="build-axis">U</span><input id="build-scale-u" data-step="0.1" data-min="-10000" data-max="10000" class="build-num" type="text" value="1.00000" /></div><div class="build-cell"><span class="build-axis">V</span><input id="build-scale-v" data-step="0.1" data-min="-10000" data-max="10000" class="build-num" type="text" value="1.00000" /></div></div>
+                <div class="build-row"><label>Offset</label><div class="build-cell"><span class="build-axis">U</span><input id="build-offset-u" data-step="0.01" data-min="-1" data-max="1" class="build-num" type="text" value="0.00000" /></div><div class="build-cell"><span class="build-axis">V</span><input id="build-offset-v" data-step="0.01" data-min="-1" data-max="1" class="build-num" type="text" value="0.00000" /></div></div>
+                <div class="build-row"><label for="build-texture-rotation">Rotation &#176;</label><div class="build-cell"><span class="build-axis"></span><input id="build-texture-rotation" data-step="1" data-min="-360" data-max="360" class="build-num" type="text" value="0.00" /></div><div class="build-cell"><label class="build-cell-label" for="build-repeats">Repeats / m</label><input id="build-repeats" data-step="0.1" data-min="-100" data-max="100" class="build-num" type="text" value="2.0" /></div></div>
+                <div class="build-row"><label>Layers</label><div class="build-cell"><span class="build-axis"></span><div class="build-check"><input id="build-lock-repeat" type="checkbox" /><label for="build-lock-repeat">Lock</label></div></div><div class="build-cell"><span class="build-axis"></span><button id="build-texture-align">Align</button></div></div>
             </div>
         </div>
 
         <div class="build-page build-content gone" data-group="tab" data-page="content">
             <div class="build-row">
-                <button id="build-content-script" disabled="disabled" title="Add a new script to this object">New script</button><button id="build-content-notecard" disabled="disabled">New notecard</button>
-                <div class="build-spacer"></div><button id="build-content-permissions" disabled="disabled">Permissions</button>
+                <button id="build-content-script" disabled="disabled">New script</button><button id="build-content-notecard" disabled="disabled">New notecard</button>
+                <div class="build-spacer"></div><button id="build-content-permissions" class="build-toggle" data-target="build-permissions" disabled="disabled">Permissions</button>
+            </div>
+            <div id="build-permissions" class="build-inset gone">
+                <div class="build-checks">
+                    <div class="build-check"><input id="build-permissions-animation" type="checkbox" checked /><label for="build-permissions-animation">Animations</label></div>
+                    <div class="build-check"><input id="build-permissions-bodypart" type="checkbox" checked /><label for="build-permissions-bodypart">Body parts</label></div>
+                    <div class="build-check"><input id="build-permissions-clothing" type="checkbox" checked /><label for="build-permissions-clothing">Clothing</label></div>
+                    <div class="build-check"><input id="build-permissions-gesture" type="checkbox" checked /><label for="build-permissions-gesture">Gestures</label></div>
+                    <div class="build-check"><input id="build-permissions-material" type="checkbox" checked /><label for="build-permissions-material">Materials</label></div>
+                    <div class="build-check"><input id="build-permissions-notecard" type="checkbox" checked /><label for="build-permissions-notecard">Notecards</label></div>
+                    <div class="build-check"><input id="build-permissions-object" type="checkbox" checked /><label for="build-permissions-object">Objects</label></div>
+                    <div class="build-check"><input id="build-permissions-script" type="checkbox" checked /><label for="build-permissions-script">Scripts</label></div>
+                    <div class="build-check"><input id="build-permissions-settings" type="checkbox" checked /><label for="build-permissions-settings">Settings</label></div>
+                    <div class="build-check"><input id="build-permissions-sound" type="checkbox" checked /><label for="build-permissions-sound">Sounds</label></div>
+                    <div class="build-check"><input id="build-permissions-texture" type="checkbox" checked /><label for="build-permissions-texture">Textures</label></div>
+                    <div class="build-check"><button id="build-permissions-all" class="build-action">All</button><button id="build-permissions-none" class="build-action">None</button></div>
+                </div>
+                <div class="build-row"><label>Next owner</label><div class="build-check"><input id="build-permissions-modify" type="checkbox" /><label for="build-permissions-modify">Modify</label></div><div class="build-check"><input id="build-permissions-copy" type="checkbox" /><label for="build-permissions-copy">Copy</label></div><div class="build-check"><input id="build-permissions-transfer" type="checkbox" checked disabled="disabled" /><label for="build-permissions-transfer">Transfer</label></div></div>
+                <div class="build-row"><label>Group</label><div class="build-check"><input id="build-permissions-group" type="checkbox" /><label for="build-permissions-group">Share</label></div><label class="build-label-inline">Anyone</label><div class="build-check"><input id="build-permissions-everyone" type="checkbox" /><label for="build-permissions-everyone">Copy</label></div><div class="build-spacer"></div><button id="build-permissions-apply" disabled="disabled">Apply</button></div>
             </div>
             <input id="build-content-filter" type="text" maxlength="300" placeholder="Filter contents" />
             <div id="build-content-list" class="build-list"><div class="build-empty">Select an object to see its contents</div></div>
@@ -377,20 +411,26 @@
     </div>
 
     <div class="build-page build-body build-scroll gone" data-group="tool" data-page="land">
-        <div class="build-section">
-            <div class="build-section-head"><div class="build-section-title">Parcel</div><button id="build-land-about">About land</button></div>
-            <div class="build-row"><label>Area</label><div id="build-land-area" class="build-value">&#8212;</div></div>
-            <div class="build-row"><label>Price</label><div id="build-land-price" class="build-value">&#8212;</div></div>
-            <div class="build-row"><label></label><div class="build-check"><input id="build-land-owners" type="checkbox" /><label for="build-land-owners" title="Colors land by who owns it">Show owners</label></div></div>
+        <div class="build-selection">
+            <div id="build-land-status">No land selected</div>
+            <div class="build-spacer"></div>
+            <div id="build-land-area"></div>
         </div>
-        <div class="build-section">
-            <div class="build-section-head"><div class="build-section-title">Modify parcel</div></div>
-            <div class="build-row"><button id="build-land-subdivide">Subdivide</button><button id="build-land-join">Join</button></div>
+        <div class="build-land-actions">
+            <button id="build-land-about" disabled="disabled">About land</button>
+            <button id="build-land-subdivide" disabled="disabled">Subdivide</button>
+            <button id="build-land-join" disabled="disabled">Join</button>
         </div>
-        <div class="build-section">
-            <div class="build-section-head"><div class="build-section-title">Transactions</div></div>
-            <div class="build-row"><button id="build-land-buy">Buy land</button><button id="build-land-abandon">Abandon land</button></div>
+        <div class="build-land-actions">
+            <button id="build-land-buy" disabled="disabled">Buy land</button>
+            <button id="build-land-abandon" disabled="disabled">Abandon land</button>
         </div>
+        <div class="build-check build-land-owners"><input id="build-land-owners" type="checkbox" /><label for="build-land-owners">Show owners</label></div>
+    </div>
+    <div id="build-contents-menu" class="inventory-item-menu inventory-context-menu gone">
+        <button id="build-contents-menu-open" class="flat">Open</button>
+        <button id="build-contents-menu-rename" class="flat">Rename</button>
+        <button id="build-contents-menu-delete" class="flat">Delete</button>
     </div>
 </div>
 </prism-window>

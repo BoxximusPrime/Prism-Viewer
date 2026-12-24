@@ -80,6 +80,11 @@ public:
     // Moves the drag to the pointer; false when nothing changed (or the pointer gives no answer).
     bool update(const View&,float x,float y);
     void end() {active_={};}
+    // Aim at cursor, in a drag of the free rotation sphere: turns the target's underside (its own -Z, the way a projector
+    // shines) to face `point`, by the shortest way from how it stood when aiming began. end_aim gives the drag back to the
+    // sphere from there, the pointer being at x, y. aim is false when nothing changed.
+    bool aim(const Vec3& point);
+    void end_aim(const View&,float x,float y);
     // Replaces the drag's move (surface and vertex snap work out where it goes themselves).
     void set_translation(const Vec3& translation) {transform_.translation=translation;}
     bool dragging() const {return bool(active_);}
@@ -94,6 +99,7 @@ private:
     Vec3 grab_{},axis_{},previous_{};
     float grab_param_=0,extent_=0,angle_=0;
     Quat accumulated_{0,0,0,1};
+    std::optional<Quat> aim_from_; // the turn so far when aiming began
     bool screen_ring_=false;
     float ring_pixels_=0;
     std::array<float,2> pointer_{},tangent_{};
@@ -110,6 +116,17 @@ float pixel_slope(const View&);
 // drawn as an outline with a dot.
 inline constexpr std::uint32_t marker_yellow=0xff26ccffu,marker_green=0xff99ff33u; // RGBA8, red in the low byte
 void draw_point_marker(std::vector<OverlayVertex>&,const View&,const Vec3& point,std::uint32_t color,bool filled,float size=12);
+
+// Many screen-facing lines `width` 96-dpi pixels wide (the Land tool's brush).
+void draw_lines(std::vector<OverlayVertex>&,const View&,const std::vector<std::array<Vec3,2>>& lines,float width,std::uint32_t color);
+// Aim at cursor's dotted line.
+void draw_dotted_line(std::vector<OverlayVertex>&,const View&,const Vec3& from,const Vec3& to,std::uint32_t color);
+
+// Build > Show Lights and Show Probes: a badge `source_icon_size` 96-dpi pixels across on a light's or a reflection
+// probe's own position (renderer space), a bulb or a ringed ball. Drawn over everything, as in the previous viewer.
+enum class SourceIcon : std::uint8_t { light, probe };
+inline constexpr float source_icon_size=28,source_icon_range=128; // pixels; metres from the eye
+void draw_source_icon(std::vector<OverlayVertex>&,const View&,const DirectX::XMFLOAT3& position,SourceIcon);
 
 // Where an object dragged from the inventory would be rezzed: a flat target on the surface at `point` (renderer space,
 // y up), sized for its distance from `eye`, with a ring that pulses outward over time. Green when it can go there, red

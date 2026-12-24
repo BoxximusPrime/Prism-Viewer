@@ -95,6 +95,7 @@ UiWindow::UiWindow(const Rml::String& tag) : Element(tag)
     auto* bar = child(this,"div","window-titlebar");
     move_ = child(bar,"handle","window-move");
     title_icon_ = child(move_,"img","window-title-icon");
+    child(move_,"span","window-title-dot");
     title_ = text_child(child(move_,"span","window-title"),"");
     action_ = child(bar,"button","flat window-extra");
     action_->SetAttribute("title","Pop out");

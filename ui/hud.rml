@@ -12,6 +12,7 @@
         <link type="text/template" href="wearable-editor.rml" />
         <link type="text/template" href="object-contents.rml" />
         <link type="text/template" href="teleport-history.rml" />
+        <link type="text/template" href="money-history.rml" />
         <link type="text/template" href="restrictions.rml" />
         <link type="text/template" href="test-scenes.rml" />
         <link type="text/template" href="about.rml" />
@@ -35,6 +36,7 @@
         <link type="text/template" href="script-editor.rml" />
         <link type="text/template" href="profile-edit.rml" />
         <link type="text/template" href="texture-upload.rml" />
+        <link type="text/template" href="animation-upload.rml" />
         <link type="text/template" href="compare-items.rml" />
         <link type="text/template" href="inventory-keywords.rml" />
         <link type="text/template" href="share-picker.rml" />
@@ -46,6 +48,7 @@
         <link type="text/template" href="inventory.rml" />
         <link type="text/template" href="outfits.rml" />
         <link type="text/template" href="direct-message.rml" />
+        <link type="text/template" href="group-chat.rml" />
     </head>
 
     <body>
@@ -69,6 +72,8 @@
                 <button id="avatar-edit-profile" class="flat gone">Edit Profile</button>
                 <button id="avatar-stop-animations" class="flat gone">Stop Animations</button>
                 <button id="avatar-reset-skeleton" class="flat">Reset Skeleton</button>
+                <button id="avatar-group-mute" class="flat gone">Mute Group Text</button>
+                <div id="avatar-voice" class="gone"><button id="avatar-voice-mute" class="flat speaker-mute" title="Mute"><span class="music-speaker"></span><span class="music-cone"></span><span class="music-wave"></span><span class="music-slash"></span></button><input id="avatar-voice-volume" type="range" min="0" max="200" step="5" value="100" aria-label="Voice volume" /><span id="avatar-voice-value">100%</span></div>
             </div>
             <div id="object-menu" class="gone">
                 <button id="object-menu-sit" class="flat gone">Sit</button>
@@ -82,6 +87,11 @@
                 <button id="object-menu-delete" class="flat gone">Delete</button>
                 <button id="object-menu-detach" class="flat gone">Detach</button>
                 <button id="object-menu-show-inventory" class="flat gone">Show in Inventory</button>
+                <button id="object-menu-map" class="flat gone">Show on Map</button>
+                <button id="object-menu-teleport" class="flat gone">Teleport There</button>
+                <button id="object-menu-owner" class="flat gone">Owner's Profile</button>
+                <button id="object-menu-copy" class="flat gone">Copy Object Key</button>
+                <button id="object-menu-block" class="flat gone">Block</button>
             </div>
             <div id="land-menu" class="gone">
                 <button id="land-menu-about" class="flat">About Land</button>
@@ -92,7 +102,7 @@
                 <button id="land-menu-pass" class="flat" disabled="disabled">Buy Pass</button>
                 <div class="land-menu-rule"></div>
                 <button id="land-menu-build" class="flat">Build</button>
-                <button id="land-menu-terrain" class="flat" disabled="disabled">Edit Terrain</button>
+                <button id="land-menu-terrain" class="flat">Edit Terrain</button>
                 <button id="land-menu-particles" class="flat" disabled="disabled">Block Particle Owner</button>
             </div>
             <prism-window id="region-restart" title="Region restarting" class="no-minimize hidden fixed-size">
@@ -161,6 +171,7 @@
                                     class="menu-shortcut" data-action="world.home">Ctrl+Shift+H</span></button>
                             <button id="menu-pose-studio" class="flat"><span class="menu-label">Pose studio</span></button>
                             <button id="menu-posebox-stop" class="flat gone"><span class="menu-label">Stop poseBOX link</span></button>
+                            <button id="menu-money-history" class="flat"><span class="menu-label">Money History</span></button>
                             <button id="menu-restrictions" class="flat gone"><span class="menu-label">Restrictions</span></button>
                             <button id="settings-toggle" class="flat"><span class="menu-label">Settings</span><span
                                     class="menu-shortcut" data-action="window.settings">Ctrl+P</span></button>
@@ -223,6 +234,10 @@
                             <button id="menu-show-transparent" class="flat"><span class="menu-label">Show
                                     Transparent</span><span class="menu-shortcut"
                                     data-action="view.show_transparent">Ctrl+Alt+T</span></button>
+                            <button id="menu-show-lights" class="flat"><span class="menu-label">Show
+                                    Lights</span></button>
+                            <button id="menu-show-probes" class="flat"><span class="menu-label">Show
+                                    Probes</span></button>
                         </div>
                     </div>
                     <div id="menu-dev-item" class="top-menu gone"><button id="menu-dev" class="flat">Dev</button>
@@ -429,6 +444,7 @@
             <template src="wearable-editor" />
             <template src="object-contents" />
             <template src="teleport-history" />
+            <template src="money-history" />
             <template src="restrictions" />
             <template src="test-scenes" />
             <template src="about" />
@@ -452,6 +468,7 @@
             <template src="script-editor" />
             <template src="profile-edit" />
             <template src="texture-upload" />
+            <template src="animation-upload" />
             <template src="compare-items" />
             <template src="inventory-keywords" />
             <template src="share-picker" />
@@ -489,7 +506,7 @@
                     </div>
                 </div>
             </div>
-            <prism-window id="chat-history-window" title="Chat History" class="hidden"></prism-window>
+            <prism-window id="chat-history-window" title="Chat History" class="hidden"><div id="chat-nearby" class="people-list"></div><div id="chat-transcript"></div></prism-window>
             <button id="notifications-toggle" title="Notifications"><img src="chat-bubble.png" /><span
                     id="notifications-count" class="dm-unread gone">0</span></button>
             <prism-window id="notifications" title="Notifications" class="no-minimize notifications-window hidden window-animated">
@@ -513,7 +530,7 @@
                 </div>
             </prism-window>
             <div id="dm-live-chiclets"></div>
-            <div id="dm-live-windows"><template src="direct-message" /></div>
+            <div id="dm-live-windows"><template src="direct-message" /><template src="group-chat" /></div>
             <div id="performance-notice" class="gone"></div>
         </div>
     </body>

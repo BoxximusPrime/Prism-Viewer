@@ -125,6 +125,11 @@ struct Window {
     std::optional<SelectionKey> object_menu_zoom,zoom_object;
     // Build mode: the pending selection click was Shift+click (adds to, or takes from, the objects selected).
     bool select_add=false;
+    // The light and probe icons last drawn (Build > Show Lights and Show Probes), the nearest last, and what a click on
+    // one does: selects the prim it stands for. False when there is none there.
+    struct SourceIcon {float x,y,radius;SceneId id;};
+    std::vector<SourceIcon> source_icons;
+    std::function<bool(int,int)> pick_source_icon;
     std::optional<POINT> build_click; // where, until what it selected is known
     bool left_pending=false,left_dragging=false;
     int left_x=0,left_y=0;
@@ -155,6 +160,7 @@ struct Window {
     std::function<void(SceneId)> inspect_object_commerce;
     bool commerce_highlight=false,build_mode=false;
     build::Editor* editor=nullptr;
+    build::LandTool* land=nullptr;DWORD land_press_time=0;POINT land_press{};
     // Pose studio's handles (pose_studio.h), and whether the player's avatar is held in a pose made there (it does not walk then;
     // one poseBOX sends goes along as it walks).
     pose::Gizmo* pose_gizmo=nullptr;
@@ -285,6 +291,32 @@ void draw_property_lines(std::vector<build::OverlayVertex>& out,const session::P
         if(col==grids-1 || (overlay.at(col+1,row)&session::overlay_west_line))strip(left+4,bottom,0,1,-width,0,color);
         if(cell&session::overlay_south_line)strip(left,bottom,1,0,0,width,color);
         if(row==grids-1 || (overlay.at(col,row+1)&session::overlay_south_line))strip(left,bottom+4,1,0,0,-width,color);
+    }
+}
+
+// The Land tool's Show owners: the ground tinted by who owns each 4 m square, in the property lines' colours. A square is one
+// piece where the ground is flat, else a piece to each square metre, split as the ground's own triangles are.
+void draw_land_owners(std::vector<build::OverlayVertex>& out,const session::ParcelOverlay& overlay,const world::Terrain& ground,const session::Vec3& offset)
+{
+    constexpr float lift=.04f;
+    constexpr std::uint32_t colors[8]{0,0x4c0000ffu,0x4cb7b700u,0x4c00ff00u,0x4c0080ffu,0x4cff0080u,0,0}; // RGBA8, red low
+    const float extent=overlay.grids*4.f;
+    for(int row=0;row<overlay.grids;++row) for(int col=0;col<overlay.grids;++col) {
+        const auto color=colors[overlay.at(col,row)&session::overlay_ownership];
+        if(!color)continue;
+        float z[5][5];
+        for(int j=0;j<5;++j)for(int i=0;i<5;++i)
+            z[j][i]=ground.height_at(std::min(col*4.f+i,extent-1),std::min(row*4.f+j,extent-1)).value_or(0.f)+lift;
+        bool flat=true;
+        for(int j=0;j<5 && flat;++j)for(int i=0;i<5;++i) {
+            const float u=i*.25f,v=j*.25f,plane=u+v<=1 ? z[0][0]+(z[0][4]-z[0][0])*u+(z[4][0]-z[0][0])*v : z[4][4]+(z[4][0]-z[4][4])*(1-u)+(z[0][4]-z[4][4])*(1-v);
+            if(std::abs(z[j][i]-plane)>.02f){flat=false;break;}
+        }
+        const int step=flat ? 4 : 1;
+        for(int j=0;j<4;j+=step)for(int i=0;i<4;i+=step) {
+            const auto corner=[&](int a,int b){out.push_back({{col*4.f+a+offset[0],z[b][a]+offset[2],-(row*4.f+b+offset[1])},color,{},build::overlay_behind_scene});};
+            corner(i,j);corner(i+step,j);corner(i,j+step);corner(i+step,j);corner(i+step,j+step);corner(i,j+step);
+        }
     }
 }
 
@@ -768,6 +800,7 @@ Keymap::Scopes key_scopes(const Window& window) {
     using Scope=Keymap::Scope;
     Keymap::Scopes live=Keymap::bit(Scope::global);
     if(window.ui && window.ui->inventory_keys())live|=Keymap::bit(Scope::inventory);
+    if(window.ui && window.ui->contents_keys())live|=Keymap::bit(Scope::contents);
     if(window.ui && window.ui->keyboard_captured())return live;
     live|=Keymap::bit(Scope::world);
     if(window.ui && window.ui->build_mode())live|=Keymap::bit(Scope::build);
@@ -916,6 +949,15 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             update_camera_cursor(*window);return 0;
         }
     }
+    // The Land tool's drags own the pointer likewise. Escape drops the rectangle, or stops the brush.
+    if(window && window->land && window->land->dragging()) {
+        auto& land=*window->land;
+        if(message==WM_MOUSEMOVE) {land.move(float(GET_X_LPARAM(lparam)),float(GET_Y_LPARAM(lparam)));return 0;}
+        if(message==WM_LBUTTONUP) {land.release();if(GetCapture()==hwnd)ReleaseCapture();return 0;}
+        if(message==WM_KEYDOWN && wparam==VK_ESCAPE) {land.cancel();if(GetCapture()==hwnd)ReleaseCapture();return 0;}
+        if(message==WM_KILLFOCUS || message==WM_CANCELMODE || message==WM_CAPTURECHANGED)land.cancel();
+        if(message==WM_LBUTTONDOWN || message==WM_RBUTTONDOWN || message==WM_RBUTTONUP || message==WM_MOUSEWHEEL)return 0;
+    }
     // A drag on a build handle owns the pointer until the button is released. Escape puts the object back.
     if(window && window->editor && window->editor->dragging()) {
         auto& editor=*window->editor;
@@ -978,6 +1020,18 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
         const int x=GET_X_LPARAM(lparam),y=GET_Y_LPARAM(lparam);
         const bool scene=window->width==window->renderer->width() && window->height==window->renderer->height() &&
             (!window->ui || window->ui->scene_at(x,y));
+        if(window->land && window->land->active()) {
+            if(message==WM_MOUSEMOVE)window->land->move(scene ? float(x) : -1e6f,scene ? float(y) : -1e6f);
+            if(message==WM_LBUTTONDOWN && scene && !key_down(VK_MENU) && (GetForegroundWindow()==hwnd || window->test_camera_capture)) {
+                const auto time=DWORD(GetMessageTime());
+                const bool again=time-window->land_press_time<=GetDoubleClickTime() && std::abs(x-window->land_press.x)<=4 && std::abs(y-window->land_press.y)<=4;
+                window->land_press_time=again ? 0 : time;window->land_press={x,y};
+                window->ui_releasing_mouse=true;if(window->ui)window->ui->cancel_input();window->ui_releasing_mouse=false;
+                window->left_pending=window->left_dragging=false;
+                if(window->land->press(float(x),float(y),again) && window->land->dragging() && GetCapture()!=hwnd)SetCapture(hwnd);
+                return 0;
+            }
+        }
         if(message==WM_MOUSEMOVE)window->editor->move(scene ? float(x) : -1e6f,scene ? float(y) : -1e6f);
         if(message==WM_LBUTTONDOWN && scene && !key_down(VK_MENU) && (GetForegroundWindow()==hwnd || window->test_camera_capture) &&
            window->editor->press(float(x),float(y),key_down(VK_SHIFT))) {
@@ -1032,6 +1086,11 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
         window->free_pending_motion.clear();
         window->renderer->queue_camera_focus(GET_X_LPARAM(lparam),GET_Y_LPARAM(lparam));
         update_camera_cursor(*window);return 0;
+    }
+    if(window && message==WM_KEYDOWN && wparam=='Z' && key_down(VK_CONTROL) && !key_down(VK_SHIFT) && !key_down(VK_MENU) && window->land && window->land->active() &&
+       (!window->ui || !window->ui->keyboard_captured())) {
+        if(!(lparam&(1<<30)))window->land->undo();
+        return 0;
     }
     if(window && window->gesture_key && (message==WM_KEYDOWN || message==WM_SYSKEYDOWN || message==WM_KEYUP || message==WM_SYSKEYUP) &&
        (!window->ui || (!window->ui->keyboard_captured() && !(message==WM_KEYDOWN && window->ui->inventory_hotkey_ready(wparam))))) {
@@ -1135,6 +1194,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
             window->ui_releasing_mouse=true;if(GetCapture()==hwnd)ReleaseCapture();window->ui_releasing_mouse=false;
             if(click && window->renderer && !window->hud.active() && (!window->ui || !window->ui->object_commerce_open()) &&
                window->width==window->renderer->width() && window->height==window->renderer->height()) {
+                if(window->ui)window->ui->forget_linked_part();
                 if(const auto hud=window->renderer->pick_hud(x,y)) {
                     if(window->select_hud_part)window->select_hud_part(hud->id);
                     if(window->ui)window->ui->show_object_menu(x,y,[window,id=hud->id] {
@@ -1143,7 +1203,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
                     if(window->ui && window->limit_object_menu)window->limit_object_menu(hud->id);
                 } else if(!(window->covered && window->covered(x,y))) {
                     // As the previous viewer's "Allow right-click on transparent objects" (on by default).
-                    window->renderer->select_object(x,y,window->ui && window->ui->right_click_transparent());
+                    if(!window->pick_source_icon || !window->pick_source_icon(x,y))
+                        window->renderer->select_object(x,y,window->renderer->show_transparent() || (window->ui && window->ui->right_click_transparent()));
                     window->object_menu_press=POINT{x,y};window->object_menu_zoom.reset();
                     window->object_menu_right_held=false;
                 }
@@ -1198,8 +1259,10 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpar
                 window->renderer->queue_world_touch(window->left_x,window->left_y,true,true);
                 window->face_pick_pending=std::chrono::steady_clock::now();window->face_pick_add=key_down(VK_SHIFT);
             }
-            // In build mode a click selects what it lands on (or nothing) instead of touching it.
-            else if(build_click){window->select_add=key_down(VK_SHIFT);window->build_click=POINT{window->left_x,window->left_y};window->renderer->select_object(window->left_x,window->left_y);}
+            // In build mode a click selects what it lands on (or nothing) instead of touching it: what is seen, so invisible
+            // prims and reflection probes too while Show Transparent draws them.
+            else if(build_click){window->select_add=key_down(VK_SHIFT);window->build_click=POINT{window->left_x,window->left_y};
+                if(!window->pick_source_icon || !window->pick_source_icon(window->left_x,window->left_y))window->renderer->select_object(window->left_x,window->left_y,window->renderer->show_transparent());}
             window->left_pending=window->left_dragging=false;
             window->ui_releasing_mouse=true;if(GetCapture()==hwnd)ReleaseCapture();window->ui_releasing_mouse=false;
             if(dragged)return 0;
@@ -2016,7 +2079,7 @@ int main(int argc, char** argv)
             // The selected parcel's outline, built again when the selection, the ground or the scene's origin changes.
             struct ParcelLines {std::uint64_t revision=0;std::shared_ptr<const world::Terrain> ground;session::Vec3 offset{};std::vector<build::OverlayVertex> vertices;} parcel_lines;
             // Each region's property lines and parcel walls, made again when what they were made from changes.
-            struct PropertyLines {std::uint64_t revision=0;std::shared_ptr<const world::Terrain> ground;session::Vec3 offset{};bool lines=false;
+            struct PropertyLines {std::uint64_t revision=0;std::shared_ptr<const world::Terrain> ground;session::Vec3 offset{};bool lines=false,owners=false;
                                   std::optional<float> top,water;std::vector<build::OverlayVertex> vertices;};
             std::map<std::uint64_t,PropertyLines> property_lines;
             bool crossing_controller=false;
@@ -2073,6 +2136,7 @@ int main(int argc, char** argv)
             };
             struct ResetHud {HudController& controller;~ResetHud(){controller.bind({},{});}} reset_hud{window.hud};
             build::Editor build_editor;window.editor=&build_editor;
+            build::LandTool land_tool;window.land=&land_tool;
             pose::Studio pose_studio;pose::Gizmo pose_gizmo;window.pose_gizmo=&pose_gizmo;
             struct ResetPose {Window& window;std::unique_ptr<Ui>& ui;~ResetPose(){window.pose_gizmo=nullptr;window.posing=false;if(ui)ui->set_pose_studio(nullptr);}} reset_pose{window,ui};
             // The Build window's Contents tab and the script editor (declared after the session, so it goes first).
@@ -2081,7 +2145,7 @@ int main(int argc, char** argv)
             ScriptLink script_link;
             // poseBOX showing its pose on the player's avatar (posebox_link.h).
             PoseBoxLink posebox_link;bool posebox_offline=false;
-            struct ResetEditor {Window& window;~ResetEditor(){window.editor=nullptr;window.offer_object_delete={};window.delete_selected={};window.select_hud={};window.select_hud_part={};window.gesture_key={};window.land_menu={};window.rlv_world=nullptr;window.note_click={};window.prim_id={};window.limit_object_menu={};window.covered={};window.rlv=nullptr;}} reset_editor{window};
+            struct ResetEditor {Window& window;~ResetEditor(){window.editor=nullptr;window.land=nullptr;window.offer_object_delete={};window.delete_selected={};window.select_hud={};window.pick_source_icon={};window.select_hud_part={};window.gesture_key={};window.land_menu={};window.rlv_world=nullptr;window.note_click={};window.prim_id={};window.limit_object_menu={};window.covered={};window.rlv=nullptr;}} reset_editor{window};
             // The Build window's General tab: what the simulator has said about the selected linkset, shown as the
             // agent's rights allow, and changes sent back only where they do.
             std::map<session::Uuid,session::ObjectProperties> object_properties;
@@ -2116,6 +2180,17 @@ int main(int argc, char** argv)
                 } else picked_faces={face};
                 picked_key=key;
                 renderer.highlight_part(key,prim);
+            };
+            // A child prim is selected by itself, with Edit linked parts on; a root's icon selects as a click on the root does.
+            window.pick_source_icon=[&](int x,int y) {
+                for(auto icon=window.source_icons.rbegin();icon!=window.source_icons.rend();++icon) {
+                    if(std::hypot(float(x)-icon->x,float(y)-icon->y)>icon->radius)continue;
+                    const auto key=world_scene.selection_of(icon->id);if(!key)continue;
+                    const auto target=world_scene.edit_target(*key,icon->id);if(!target)continue;
+                    if(ui && target->child)ui->edit_linked_part();
+                    renderer.pick_part(*key,icon->id);return true;
+                }
+                return false;
             };
             window.select_hud=[&](int x,int y,bool face,bool add) {
                 const auto pick=renderer.pick_hud(x,y);if(!pick)return false;
@@ -2506,6 +2581,8 @@ int main(int argc, char** argv)
             };
             // The linked part counter's link order, found again when the selection changes and once a second.
             struct PartOrder {SelectionKey key;std::vector<SceneId> order;Clock::time_point at{};} part_order;
+            // The selection's land impact, asked for again a second after its prims last changed.
+            struct LandImpactShown {std::vector<SelectionKey> keys;std::uint64_t signature=0,query=0;bool due=false;std::optional<int> value;Clock::time_point polled{},ask_at{};} land_impact;
             // The Object tab's transform rows: typed values go to the simulator as a placement of the linkset
             // root, where move rights allow (size also needs modify rights, as stretching does).
             const auto send_transform=[&](build::TransformField field,const build::Vec3& typed) {
@@ -2777,9 +2854,21 @@ int main(int argc, char** argv)
                 return {};
             };
             // Local files the picker has loaded are shown on faces that use their ids, and follow their changes.
-            std::uint64_t local_textures_seen=UINT64_MAX;
+            std::uint64_t local_textures_seen=UINT64_MAX,upload_preview_seen=0;
+            constexpr session::Uuid upload_preview_id{0x70,0x72,0x69,0x73,0x6d,0x75,0x40,0x70,0x80,0x6c,0x6f,0x61,0x64,0x70,0x72,0x76};
             const auto sync_local_textures=[&] {
                 if(!ui)return;
+                // The picture about to be uploaded, tried on what is selected (the texture upload window).
+                {
+                    const auto& upload=ui->upload_on_faces();
+                    if(upload.revision!=upload_preview_seen) {
+                        upload_preview_seen=upload.revision;
+                        const world::WorldScene::LocalImage image{upload_preview_id,upload.image,upload.revision};world_scene.set_local_textures({&image,1});
+                    }
+                    const auto selected=renderer.selected_object();ui->set_upload_selected(selected.root!=0);
+                    world_scene.set_face_preview(upload.image ? upload_preview_id : session::Uuid{},selected,ui->build_edit_parts() ? renderer.selected_part() : 0,
+                        picked_key==selected ? std::span<const std::pair<SceneId,std::uint32_t>>(picked_faces) : std::span<const std::pair<SceneId,std::uint32_t>>{});
+                }
                 const auto local=ui->local_textures();
                 if(local->revision()==local_textures_seen)return;
                 local_textures_seen=local->revision();
@@ -2862,7 +2951,10 @@ int main(int argc, char** argv)
             // Objects dragged from the inventory window onto the world, rezzed where the pointer meets land or an object. As in
             // the reference viewer, on land the simulator's ray is bypassed and the point used; on an object the ray goes on
             // past the hit (it can fall a little short) and is cast against that object only.
-            std::optional<std::vector<std::string>> rez_pending;
+            // `entries` from the inventory; or `items` out of the contents of the prim `from`. Not `rez`: into the contents of
+            // the object the pointer is on, scripts running unless Ctrl is held.
+            struct WorldDrop {std::vector<std::string> entries;std::vector<session::TaskItem> items;session::Uuid from{};bool rez=true,control=false;};
+            std::optional<WorldDrop> rez_pending;
             std::vector<session::Uuid> skeleton_resets; // the avatar menu's Reset Skeleton, handed over between frames
             // Where a rez would land: in the agent's region, on land or an object (not an avatar or attachment).
             const auto rez_target=[&](const Renderer::CameraPick& hit,std::optional<session::CommerceObject>& target) {
@@ -2874,6 +2966,32 @@ int main(int argc, char** argv)
                 const float x=hit.point.x-offset[0],y=-hit.point.z-offset[1];
                 return x>=0 && x<256 && y>=0 && y<256 && (!window.rlv_world || window.rlv_world->may_rez());
             };
+            // Where inventory dropped on an object goes, as in the reference viewer: into the root prim, but with Ctrl held
+            // objects, textures, materials, meshes and folders go into the very prim the pointer is on. Without Ctrl those
+            // are not for the contents. None unless every entry may go in.
+            struct ContentsDrop {build::ContentsController::Target target;SelectionKey key;SceneId part=0;std::vector<std::string> entries;};
+            const auto contents_drops=[&](const Renderer::CameraPick& hit,const std::vector<std::string>& entries,bool control) {
+                std::vector<ContentsDrop> drops;
+                const auto inventory=online ? online->inventory() : nullptr;
+                const auto prim=hit.anchor.id ? world_scene.world_part(hit.anchor.id,hit.anchor.lifetime) : std::nullopt;
+                const auto key=prim ? world_scene.selection_of(hit.anchor.id) : std::nullopt;
+                if(!ui || !inventory || !key || prim->region!=avatar_region)return drops;
+                std::array<std::vector<std::string>,2> into; // the root, the prim itself
+                for(const auto& id:entries) {
+                    const auto item=inventory->item_record(id);const auto task=item ? build::task_item(*item) : std::nullopt;
+                    const bool prim_only=!task || task->type==session::asset_object || task->type==session::asset_texture || task->type==session::asset_material || task->type==session::asset_mesh;
+                    if(prim_only && !control)return drops;
+                    into[prim_only].push_back(id);
+                }
+                for(unsigned i=0;i<2;++i)if(!into[i].empty()) {
+                    const auto target=world_scene.edit_target(*key,i ? hit.anchor.id : 0);
+                    if(!target || target->attachment || (window.rlv_world && !window.rlv_world->may_edit(target->root.id)) ||
+                       !ui->may_drop_into(into[i],target->flags,false)){drops.clear();return drops;}
+                    drops.push_back({{target->root,target->flags,false},*key,i ? hit.anchor.id : SceneId{0},std::move(into[i])});
+                }
+                return drops;
+            };
+            std::optional<Renderer::Selected> drop_outlined; // the object under a drag that would go into it
             // The marker shown while an object is dragged over the world: the last pick under the pointer, picked again when
             // the pointer moves (a camera pick waits for the GPU, so not every frame).
             // The same target shows where the Create tool would make its prim, with a ghost of that prim on it.
@@ -2885,26 +3003,34 @@ int main(int argc, char** argv)
             } rez_marker;
             // Build mode's surface snap has a camera pick on its way (Editor::take_surface_pick).
             bool surface_picking=false;
-            const auto rez_at=[&](const Renderer::CameraPick& hit,const Camera& view,const std::vector<std::string>& ids) {
+            const auto rez_at=[&](const Renderer::CameraPick& hit,const Camera& view,const WorldDrop& drop) {
                 if(!online || !locomotion_online)return;
                 const auto inventory=online->inventory();if(!inventory)return;
+                if(!drop.rez) {
+                    for(const auto& into:contents_drops(hit,drop.entries,drop.control))
+                        if(build_contents.drop(into.target,into.entries,!drop.control) && ui && renderer.selected_object()==into.key)ui->show_build_contents();
+                    return;
+                }
                 std::optional<session::CommerceObject> target;
                 if(!rez_target(hit,target))return;
                 const auto offset=session::region_offset(avatar_region,scene_origin);
                 const auto region_point=[&](const DirectX::XMFLOAT3& p){return session::Vec3{p.x-offset[0],-p.z-offset[1],p.y};};
                 const auto point=region_point(hit.point),eye=region_point(view.position);
                 unsigned sent=0;
-                for(const auto& id:ids) {
+                auto items=drop.items;
+                for(const auto& id:drop.entries) {
                     const auto found=inventory->resolve_item(id);
                     const auto item=found ? build::task_item(*found) : std::nullopt;
-                    if(!item || item->type!=session::asset_object || (rlv_parts && !rlv_parts->wardrobe.may_let_go(found->id)))continue;
+                    if(item && item->type==session::asset_object && !(rlv_parts && !rlv_parts->wardrobe.may_let_go(found->id)))items.push_back(*item);
+                }
+                for(const auto& item:items) {
                     session::TaskRequest request;request.kind=session::TaskRequest::Kind::rez_object;request.object.region=avatar_region;
-                    auto& rez=request.rez;rez.item=*item;rez.ray_start=eye;rez.bypass_raycast=!target;
+                    auto& rez=request.rez;rez.item=item;rez.from_task=drop.from;rez.ray_start=eye;rez.bypass_raycast=!target;
                     for(unsigned i=0;i<3;++i)rez.ray_end[i]=target ? point[i]+(point[i]-eye[i]) : point[i];
                     if(target)rez.ray_target=target->id;
                     rez.rez_selected=ui && ui->build_mode();
                     // A no-copy object leaves the inventory when it is rezzed.
-                    rez.remove_item=!(item->owner_mask&session::permission_copy);
+                    rez.remove_item=drop.from==session::Uuid{} && !(item.owner_mask&session::permission_copy);
                     if(online->task_request(request) && ++sent>=8)break;
                 }
             };
@@ -3863,6 +3989,7 @@ int main(int argc, char** argv)
                 metadata["temporal_aa"]=graphics.temporal_aa;metadata["ambient_occlusion"]=graphics.ambient_occlusion.enabled;metadata["ambient_occlusion_strength"]=graphics.ambient_occlusion.strength;
                 metadata["volumetric_fog"]=graphics.volumetric_fog.enabled;metadata["volumetric_fog_shadowing"]=graphics.volumetric_fog.shadowing;metadata["volumetric_fog_density"]=graphics.volumetric_fog.density;metadata["volumetric_fog_start"]=graphics.volumetric_fog.start;metadata["volumetric_fog_ambient"]=graphics.volumetric_fog.ambient;
                 metadata["motion_blur"]=graphics.motion_blur.enabled;metadata["motion_blur_camera"]=graphics.motion_blur.camera;metadata["motion_blur_objects"]=graphics.motion_blur.objects;metadata["motion_blur_camera_strength"]=graphics.motion_blur.camera_strength;metadata["motion_blur_object_strength"]=graphics.motion_blur.object_strength;
+                metadata["sun_flare"]=graphics.sun_flare.enabled;metadata["sun_flare_strength"]=graphics.sun_flare.strength;metadata["post_aberration"]=graphics.post.aberration;metadata["post_vignette"]=graphics.post.vignette;metadata["post_grain"]=graphics.post.grain;
                 metadata["physical_sky"]=graphics.physical_sky;
                 metadata["water_planar_reflections"]=graphics.water.planar_reflections;metadata["water_cloud_reflections"]=graphics.water.cloud_reflections;metadata["water_planar_resolution"]=graphics.water.planar_resolution;metadata["water_planar_minimum"]=graphics.water.planar_minimum;
                 metadata["water_wakes"]=graphics.water.wakes;metadata["water_wake_speed"]=graphics.water.wake_speed;metadata["water_wake_life"]=graphics.water.wake_life;metadata["water_wake_foam"]=graphics.water.wake_foam;
@@ -3952,6 +4079,20 @@ int main(int argc, char** argv)
                 if(const auto* self=rlv_self())for(const auto& object:self->attachments)if(object->description.global_id==id)return object.get();
                 return nullptr;
             };
+            if(ui)ui->set_chat_object_handler([&](const session::Uuid& id) {
+                Ui::ChatObject found;
+                if(rlv_worn(id)) {found.worn=true;return found;}
+                found.key=world_scene.object_selection(id);
+                if(found.key)if(const auto target=world_scene.edit_target(*found.key))found.group_owned=(target->flags&world::object_group_owned_flag)!=0;
+                return found;
+            },[&](const session::Uuid& id) -> std::optional<session::AttachmentItem> {
+                // A child prim speaks for its linkset: the item is its root's.
+                const auto* self=rlv_self();const auto* part=rlv_worn(id);
+                if(!self || !part || !online || !locomotion_online)return {};
+                for(const auto& object:self->attachments)if(!part->description.attachment_item && object->description.local_id==part->description.parent_id) {part=object.get();break;}
+                session::AttachmentItem item;item.id=part->description.attachment_item.value_or(session::Uuid{});item.owner=self_id;
+                return item;
+            });
             rlv::Host rlv_host;
             rlv_host.reply=[&](std::int32_t channel,const std::string& text) {if(online)online->send_script_reply(channel,text);};
             rlv_host.presence=[&](std::span<const session::Uuid> ids) {
@@ -4180,11 +4321,34 @@ int main(int argc, char** argv)
                     const auto i=std::size_t(at-order.begin());
                     renderer.highlight_part(key,order[next ? (i+1)%order.size() : (i+order.size()-1)%order.size()]);
                 });
+                ui->set_build_land_handlers([&]{
+                    const auto settings=ui->build_land();const auto selection=online ? online->selected_parcel() : nullptr;
+                    const auto ground=avatar_region ? world_worker.terrain(avatar_region) : nullptr;
+                    return settings && selection && ground && build::change_selected_land(*online,*selection,*settings,*ground);
+                },[&]{land_tool.undo();});
                 ui->set_build_duplicate_handler([&]{if(!build_editor.dragging())duplicate_selection({.5f,.5f,0},true);});
                 ui->set_reset_skeleton_handler([&](const session::Uuid& avatar){if(skeleton_resets.size()<16)skeleton_resets.push_back(avatar);});
                 ui->set_world_drop_handler([&](const std::vector<std::string>& items,int x,int y) {
                     if(!online || !locomotion_online || window.free_pick_pending || window.create_pick_pending)return;
-                    renderer.queue_camera_focus(x,y);rez_pending=items;
+                    const bool control=(GetKeyState(VK_CONTROL)&0x8000)!=0;
+                    const auto inventory=online->inventory();
+                    const bool rez=!control && inventory && std::any_of(items.begin(),items.end(),[&](const std::string& id){const auto item=inventory->resolve_item(id);return item && (item->type=="object" || item->type=="6");});
+                    renderer.queue_camera_focus(x,y);rez_pending=WorldDrop{items,{},{},rez,control};
+                });
+                ui->set_contents_rez_handler([&](const std::vector<session::Uuid>& items,int x,int y) {
+                    if(!online || !locomotion_online || window.free_pick_pending || window.create_pick_pending)return;
+                    auto [from,objects]=build_contents.rezzable(items);if(objects.empty())return;
+                    renderer.queue_camera_focus(x,y);rez_pending=WorldDrop{{},std::move(objects),from};
+                });
+                // Every prim the Build window is editing: each selected linkset's, or the prims picked with Edit linked parts.
+                build_contents.set_prims([&] {
+                    build::ContentsController::Prims prims;
+                    const auto add=[&](const std::optional<world::WorldScene::EditTarget>& target) {
+                        if(target && editable_target(*target))for(const auto& member:target->members)prims.emplace_back(member.object,member.flags);
+                    };
+                    add(edit_target_now(renderer.selected_object()));
+                    for(const auto& s:more_selected)add(world_scene.edit_target(s.key,s.part));
+                    return prims;
                 });
                 ui->set_texture_picker_handler(texture_request);ui->set_texture_picker_scene(texture_scene);
             }
@@ -5288,6 +5452,7 @@ int main(int argc, char** argv)
                         if(online)for(auto& region:online->voice_regions().second)world.regions.push_back({region.handle,std::move(region.caps)});
                         const auto volumes=ui->audio_volumes();world.volume=volumes.master*volumes.voice;
                         if(online)world.blocked=online->blocked_voices();
+                        world.gains=ui->voice_gains();
                         if(online && world.online) {
                             const auto permission=online->voice_permission(avatar_region);
                             if(!permission.region)world.not_allowed="Voice is turned off in this region.";
@@ -5446,21 +5611,46 @@ int main(int argc, char** argv)
                         }
                         // Building and buying own the outline.
                         const bool parcel_shown=ui && !ui->build_mode() && !ui->object_commerce_open() && !parcel_outline.empty();
-                        renderer.set_more_selected(parcel_shown ? parcel_outline : more_selected);
+                        auto outlined=parcel_shown ? parcel_outline : more_selected;
+                        if(drop_outlined && drop_outlined->key!=renderer.selected_object())outlined.push_back(*drop_outlined);
+                        renderer.set_more_selected(std::move(outlined));
                         if(ui)ui->set_build_selected(last_selected.key.root ? more_selected.size()+1 : 0);
                         // The linked part counter: with Edit linked parts and one object selected, the prim's link number.
                         if(ui) {
-                            std::optional<int> number;bool cycle=false;
+                            std::optional<int> number;std::size_t count=0;bool cycle=false;
                             if(ui->build_mode() && parts && last_selected.key.root && more_selected.empty()) {
                                 if(!(part_order.key==last_selected.key) || Clock::now()-part_order.at>std::chrono::seconds(1))
                                     part_order={last_selected.key,world_scene.link_order(last_selected.key),Clock::now()};
                                 const auto& order=part_order.order;
                                 const SceneId part=last_selected.part ? last_selected.part : order.empty() ? 0 : order.front();
                                 if(const auto at=std::find(order.begin(),order.end(),part);at!=order.end()) {
-                                    number=order.size()==1 ? 0 : int(at-order.begin())+1;cycle=order.size()>1;
+                                    number=order.size()==1 ? 0 : int(at-order.begin())+1;count=order.size();cycle=count>1;
                                 }
                             }
-                            ui->set_build_part(number,cycle);
+                            ui->set_build_part(number,count,cycle);
+                        }
+                        if(ui) {
+                            std::vector<SelectionKey> keys;
+                            if(ui->build_mode() && online && last_selected.key.root) {
+                                keys.push_back(last_selected.key);
+                                for(const auto& s:more_selected)if(std::find(keys.begin(),keys.end(),s.key)==keys.end())keys.push_back(s.key);
+                            }
+                            if(keys!=land_impact.keys){land_impact={};land_impact.keys=std::move(keys);land_impact.due=!land_impact.keys.empty();}
+                            if(!land_impact.keys.empty() && now-land_impact.polled>=std::chrono::milliseconds(500)) {
+                                const bool first=land_impact.polled==Clock::time_point{};land_impact.polled=now;
+                                auto cost=world_scene.cost_roots(land_impact.keys,avatar_region);
+                                if(cost.signature!=land_impact.signature) {
+                                    land_impact.signature=cost.signature;land_impact.due=true;
+                                    if(!first)land_impact.ask_at=now+std::chrono::seconds(1);
+                                }
+                                if(cost.roots.empty())land_impact.value.reset();
+                                else if(land_impact.due && now>=land_impact.ask_at)
+                                    if(const auto query=online->request_land_impact(std::move(cost.roots))){land_impact.query=query;land_impact.due=false;}
+                            }
+                            if(land_impact.query)if(const auto reply=online->land_impact();reply.query==land_impact.query) {
+                                land_impact.query=0;land_impact.value=reply.total ? std::optional(int(*reply.total)) : std::nullopt;
+                            }
+                            ui->set_build_land_impact(land_impact.value);
                         }
                     }
                     edit_frame.selected=renderer.selected_object();edit_frame.agent_region=avatar_region;
@@ -5482,6 +5672,8 @@ int main(int argc, char** argv)
                     // Vertex snap held (V): the move tool snaps vertices (not while typing).
                     edit_frame.vertex_key=ui && ui->build_mode() && GetForegroundWindow()==window.handle && !key_down(VK_MENU) &&
                         !ui->keyboard_captured() && window.keymap.down(window.vertex_snap_key);
+                    // Aim at cursor: Ctrl+Shift once the free rotation sphere is being dragged (before that they choose Stretch).
+                    edit_frame.aim_key=build_editor.dragging() && GetForegroundWindow()==window.handle && key_down(VK_CONTROL) && key_down(VK_SHIFT);
                     edit_frame.view={camera,window.width,window.height,float(GetDpiForWindow(window.handle))/96.f};
                     {
                         const auto hud=renderer.hud_view();
@@ -5506,16 +5698,37 @@ int main(int argc, char** argv)
                         if(const auto pixel=build_editor.take_surface_pick()) {
                             renderer.queue_surface_pick((*pixel)[0],(*pixel)[1],build_editor.surface_skip());surface_picking=true;
                         }
+                    // Build > Show Lights and Show Probes, under the handles, the farthest first. A probe that is a light too shows as a probe.
+                    std::vector<build::OverlayVertex> source_icons;window.source_icons.clear();
+                    if(ui && (ui->show_lights() || ui->show_probes()) && !ui->photo_wanted() && world_scene.active() && !rlv_parts->vision.forbids_transparent()) {
+                        struct Source {float distance;DirectX::XMFLOAT3 position;build::SourceIcon icon;SceneId id;};
+                        std::vector<Source> sources;std::set<SceneId> probes;
+                        const auto add=[&](const DirectX::XMFLOAT3& p,build::SourceIcon icon,SceneId id) {
+                            const float distance=std::hypot(p.x-camera.position.x,p.y-camera.position.y,p.z-camera.position.z);
+                            if(distance<=build::source_icon_range)sources.push_back({distance,p,icon,id});
+                        };
+                        if(ui->show_probes())for(const auto& probe:world_scene.probes()) {probes.insert(probe.id);add(probe.position,build::SourceIcon::probe,probe.id);}
+                        if(ui->show_lights())for(const auto& light:world_scene.lights())if(!probes.contains(light.id))add(light.position,build::SourceIcon::light,light.id);
+                        std::ranges::sort(sources,std::greater{},&Source::distance);
+                        for(const auto& source:sources) {
+                            build::draw_source_icon(source_icons,edit_frame.view,source.position,source.icon);
+                            if(const auto at=build::screen_point(edit_frame.view,{source.position.x,-source.position.z,source.position.y}))
+                                window.source_icons.push_back({(*at)[0],(*at)[1],build::source_icon_size*.5f*edit_frame.view.dpi,source.id});
+                        }
+                    }
                     // A HUD object's handles are drawn over the HUD, in its space.
                     if(build_editor.on_hud()){renderer.set_hud_overlay(std::move(overlay));overlay.clear();}
                     else renderer.set_hud_overlay({});
+                    overlay.insert(overlay.begin(),source_icons.begin(),source_icons.end());
                     // The HUD's zoom eases toward the wheel's, half way every 30 ms; a selection off the HUD puts it back at once.
                     if(!build_editor.on_hud())window.hud_zoom_target=window.hud_zoom=1;
                     else window.hud_zoom+=(window.hud_zoom_target-window.hud_zoom)*float(1-std::exp2(-std::min(delta,.1)/.03));
                     renderer.set_hud_zoom(window.hud_zoom);
                     {
                         const bool live=ui && online && locomotion_online;
-                        auto marker_at=live ? ui->world_drag_pointer() : std::nullopt;
+                        const auto drag=live ? ui->world_drag() : std::nullopt;
+                        auto marker_at=drag ? std::optional(drag->at) : std::nullopt;
+                        if(!drag || drag->rez){drop_outlined.reset();if(drag)ui->set_world_drag_accepted(std::nullopt);}
                         // The Create tool: the pointer over the world (not a window), while nothing else uses the mouse.
                         bool ghost=false;
                         if(!marker_at && live && ui->build_mode() && GetForegroundWindow()==window.handle && !window.left_dragging && !window.right_dragging &&
@@ -5560,7 +5773,21 @@ int main(int argc, char** argv)
                             if(rez_marker.ghost)build::draw_ghost(overlay,rez_marker.triangles,rez_marker.prim,*rez_marker.shown,rez_marker.allowed);
                         } else rez_marker.shown.reset();
                     }
-                    if(online && locomotion_online && avatar_region) {
+                    // The Land tool: its brush, or the rectangle being dragged.
+                    if(ui)ui->update_build_land();
+                    {
+                        build::LandTool::Frame land_frame;
+                        if(ui && !ui->photo_wanted() && world_scene.active())land_frame.settings=ui->build_land();
+                        if(land_frame.settings) {
+                            land_frame.ground=world_worker.terrain(avatar_region);land_frame.offset=session::region_offset(avatar_region,scene_origin);
+                            land_frame.view=edit_frame.view;
+                        }
+                        land_tool.update(land_frame,edit_frame.session,overlay);
+                        if(const auto at=land_tool.take_stroke())ui->land_stroke(*at);
+                        if(const auto area=land_tool.area();area && land_frame.ground)
+                            draw_parcel_outline(overlay,{.bitmap=session::area_bitmap(*area)},*land_frame.ground,land_frame.offset);
+                    }
+                    if(online && locomotion_online && avatar_region && !land_tool.brushing()) {
                         const auto selection=online->selected_parcel();
                         const auto ground=selection ? world_worker.terrain(avatar_region) : nullptr;
                         const auto offset=session::region_offset(avatar_region,scene_origin);
@@ -5570,12 +5797,12 @@ int main(int argc, char** argv)
                             draw_parcel_outline(parcel_lines.vertices,*selection,*ground,offset);
                         }
                         overlay.insert(overlay.end(),parcel_lines.vertices.begin(),parcel_lines.vertices.end());
-                    } else parcel_lines={};
+                    } else if(!land_tool.brushing())parcel_lines={};
                     // Property lines and parcel walls (World menu) and ban lines (Settings > General), under everything
                     // else the overlay draws. Region axes (z up) from here; the renderer's are x, z, -y.
                     {
                         std::vector<build::OverlayVertex> land;
-                        const bool lines=ui && ui->property_lines(),walls=ui && ui->parcel_walls();
+                        const bool lines=ui && (ui->property_lines() || land_tool.active()),owners=land_tool.active() && ui->build_land_owners(),walls=ui && ui->parcel_walls();
                         if(online && locomotion_online && avatar_region && (lines || walls)) {
                             const float cx=camera.position.x,cy=-camera.position.z,cz=camera.position.y;
                             // Walls reach 10 m over the eye or the camera, whichever is higher, in 2 m steps.
@@ -5593,9 +5820,10 @@ int main(int argc, char** argv)
                                 const auto local_top=top ? std::optional(*top-offset[2]) : std::nullopt;
                                 const auto local_water=water && cz>=*water ? std::optional(*water-offset[2]) : std::nullopt;
                                 auto& cached=property_lines[overlay_grid->region];shown.insert(overlay_grid->region);
-                                if(cached.revision!=overlay_grid->revision || cached.ground!=ground || cached.offset!=offset || cached.lines!=lines ||
+                                if(cached.revision!=overlay_grid->revision || cached.ground!=ground || cached.offset!=offset || cached.lines!=lines || cached.owners!=owners ||
                                    cached.top!=local_top || cached.water!=local_water) {
-                                    cached={overlay_grid->revision,ground,offset,lines,local_top,local_water,{}};
+                                    cached={overlay_grid->revision,ground,offset,lines,owners,local_top,local_water,{}};
+                                    if(owners)draw_land_owners(cached.vertices,*overlay_grid,*ground,offset);
                                     draw_property_lines(cached.vertices,*overlay_grid,*ground,offset,local_water,lines,local_top);
                                 }
                                 land.insert(land.end(),cached.vertices.begin(),cached.vertices.end());
@@ -5626,6 +5854,7 @@ int main(int argc, char** argv)
                         object_properties[item.id]=std::move(item);
                     }
                     if(online)for(const auto& item:online->poll_physics()) {
+                        land_impact.due=true;land_impact.ask_at=std::max(land_impact.ask_at,now+std::chrono::seconds(1)); // its physics shape counts
                         if(object_physics.size()>=512 && !object_physics.contains(item.local))object_physics.clear();
                         object_physics[item.local]=item.params;
                     }
@@ -5639,11 +5868,13 @@ int main(int argc, char** argv)
                         if(key.root){renderer.highlight_object(key);attachment_outlined=true;}
                         else if(attachment_outlined){renderer.clear_selection();attachment_outlined=false;}
                     }
-                    // A right click on an Area Search row: the object menu for it, as a right click on the object opens it.
-                    if(const auto menu=ui ? ui->take_area_search_menu() : std::nullopt) {
+                    // A right click on an Area Search row, or a click on an object's name in chat: the object menu for it, as a right
+                    // click on the object opens it.
+                    if(const auto menu=ui ? ui->take_object_menu_request() : std::nullopt) {
                         attachment_outlined=false;
                         renderer.highlight_part(menu->key,menu->key.root);
-                        window.object_menu_press=POINT{menu->x,menu->y};window.object_menu_right_held=false;window.object_menu_zoom=menu->key;
+                        ui->forget_linked_part();
+                        window.object_menu_press=POINT{menu->x,menu->y};window.object_menu_right_held=menu->held && key_down(VK_RBUTTON);window.object_menu_zoom=menu->key;
                     }
                     if(ui) {
                         std::optional<world::WorldScene::EditTarget> shown;
@@ -5662,7 +5893,7 @@ int main(int argc, char** argv)
                         const auto general=shown ? build::describe_general(general_input(*shown)) : build::GeneralModel{};
                         ui->set_build_general(general,refresh);
                         ui->set_build_object_model(shown ? build::describe_object(object_state(*shown,general.self_owned)) : build::ObjectModel{},refresh);
-                        build_contents.update(edit_frame.session,shown ? std::optional(build::ContentsController::Target{shown->root,shown->flags}) : std::nullopt,self_id,*ui);
+                        build_contents.update(edit_frame.session,shown ? std::optional(build::ContentsController::Target{shown->root,shown->flags,shown->attachment}) : std::nullopt,self_id,*ui);
                     }
                 }
                 app_metrics.app_build_ms=elapsed_ms(build_start);
@@ -5793,7 +6024,7 @@ int main(int argc, char** argv)
                 const FrameLighting scene_lighting{frame_environment(graphics.time_of_day),scene_lights,scene_probes,world_scene.epoch(),world_scene.active(),world_scene.static_scene_revision(),graphics.automatic_exposure,graphics.reflection_probes,water_level,graphics.water,graphics.temporal_aa || graphics.resolution_scaling || graphics.dlss,graphics.taa_sharpen,graphics.bloom,graphics.ambient_occlusion,graphics.shadows.contact,
                     graphics.skin,graphics.volumetric_fog,sky_handles(sky_textures.update(sky_images,renderer,assets)),
                     probe_refresh_hold,frame_clouds(elapsed),
-                    graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) && !(ui && ui->photo_full_resolution()) ? graphics.resolution_scale : 1.f,graphics.screen_gi,graphics.screen_reflections,graphics.rez,water_wakes,graphics.depth_of_field,region_water,graphics.hair,graphics.motion_blur,rlv_parts->vision.frame(camera.position,renderer,assets)};
+                    graphics.resolution_scaling && !(graphics.variable_rate_shading && !graphics.dlss) && !(ui && ui->photo_full_resolution()) ? graphics.resolution_scale : 1.f,graphics.screen_gi,graphics.screen_reflections,graphics.rez,water_wakes,graphics.depth_of_field,region_water,graphics.hair,graphics.motion_blur,rlv_parts->vision.frame(camera.position,renderer,assets),graphics.sun_flare};
                 app_metrics.app_lighting_ms=elapsed_ms(lighting_start);
                 if (profile) {
                     const auto collect_start=stamp();
@@ -5890,7 +6121,7 @@ int main(int argc, char** argv)
                 } else {
                     photo_focus=0;window.photo_focus_point.reset();
                     renderer.set_depth_of_field(0,0);
-                    renderer.set_photo_grade({});
+                    renderer.set_photo_grade(post_grade({},bounded_post_settings(graphics.post)));
                 }
                 const bool see_through=!rlv_parts->vision.forbids_transparent();
                 if(!see_through && ui)ui->hide_transparent();
@@ -6008,13 +6239,21 @@ int main(int argc, char** argv)
                 if(!renderer.camera_focus_pending() && std::exchange(rez_marker.picking,false) && !rez_pending && !window.free_pick_pending && !window.create_pick_pending) {
                     if(const auto hit=renderer.take_camera_focus()) {
                         std::optional<session::CommerceObject> target;
+                        // Items for an object's contents: it is outlined while it would take them all.
+                        if(const auto drag=ui ? ui->world_drag() : std::nullopt;drag && !drag->rez) {
+                            const auto drops=contents_drops(*hit,drag->entries,(GetKeyState(VK_CONTROL)&0x8000)!=0);
+                            drop_outlined.reset();rez_marker.point.reset();
+                            if(!drops.empty())drop_outlined=Renderer::Selected{drops.back().key,drops.back().part};
+                            ui->set_world_drag_accepted(!drops.empty());
+                        } else {
                         rez_marker.point=hit->point;rez_marker.allowed=rez_target(*hit,target);
                         // The Create tool also needs the point within its reach of the camera (see create_at).
                         if(rez_marker.ghost) {
                             const float dx=hit->point.x-camera.position.x,dy=hit->point.y-camera.position.y,dz=hit->point.z-camera.position.z;
                             rez_marker.allowed=rez_marker.allowed && dx*dx+dy*dy+dz*dz<=127.f*127.f;
                         }
-                    } else rez_marker.point.reset();
+                        }
+                    } else {rez_marker.point.reset();drop_outlined.reset();}
                 }
                 if(rez_pending && !window.free_pick_pending && !window.create_pick_pending && !renderer.camera_focus_pending()) {
                     if(const auto hit=renderer.take_camera_focus())rez_at(*hit,camera,*rez_pending);

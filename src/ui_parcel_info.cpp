@@ -40,7 +40,7 @@ std::string local_date(std::int64_t unix,bool time=false) {
 }
 std::string rating(std::uint8_t access) {return access==13?"General":access==21?"Moderate":access==42?"Adult":"\xE2\x80\x94";}
 // Group powers About Land checks (roles_constants.h in the reference viewer).
-constexpr std::uint64_t gp_deed=1ull<<12,gp_release=1ull<<13,gp_set_sale=1ull<<14,gp_find_places=1ull<<17,gp_identity=1ull<<18,gp_landing=1ull<<19,
+constexpr std::uint64_t gp_deed=1ull<<12,gp_release=1ull<<13,gp_divide_join=1ull<<15,gp_edit_land=1ull<<23,gp_set_sale=1ull<<14,gp_find_places=1ull<<17,gp_identity=1ull<<18,gp_landing=1ull<<19,
     gp_media=1ull<<20,gp_options=1ull<<22,gp_manage_allowed=1ull<<29,gp_manage_banned=1ull<<30,gp_return_group_set=1ull<<33,gp_return_non_group=1ull<<34,
     gp_environment=1ull<<46,gp_return_group_owned=1ull<<48;
 constexpr std::uint32_t region_block_parcel_search=1u<<29;
@@ -81,10 +81,12 @@ void Ui::bind_parcel_info(Rml::ElementDocument* document) {
     Rml::ElementList tabs;window->GetElementsByClassName(tabs,"pl-tab");
     for(auto* tab:tabs)tab->AddEventListener("click",this);
     for(const char* id:text_controls)for(const char* event:{"blur","keydown"})document->GetElementById(id)->AddEventListener(event,this);
+    // Ahead of the fields themselves, so a read-only one never sees the keys that would change it.
+    for(const char* event:{"keydown","textinput"})document->GetElementById("pl-pages")->AddEventListener(event,this,true);
     for(const char* id:change_controls)document->GetElementById(id)->AddEventListener("change",this);
     for(const char* id:click_controls)document->GetElementById(id)->AddEventListener("click",this);
     document->GetElementById("pl-picker-search")->AddEventListener("keydown",this);
-    for(const char* id:{"land-menu-about","land-menu-go","land-menu-build"})document->GetElementById(id)->AddEventListener("click",this);
+    for(const char* id:{"land-menu-about","land-menu-go","land-menu-build","land-menu-terrain"})document->GetElementById(id)->AddEventListener("click",this);
     land_menu_point_.reset();land_menu_press_.reset();
     parcel_info_.flags_shown.reset();parcel_info_.revision.reset();
     parcel_info_.snapshot.set=parcel_info_.media.set=false;
@@ -357,8 +359,10 @@ void Ui::render_parcel_info(const session::Session::AboutLand& land) {
     if(region.access==13)check("pl-moderate",false);else if(region.access==42)check("pl-moderate",true);
     enable("pl-snapshot",rights.identity);
     enable("pl-landing-set",rights.landing);enable("pl-landing-clear",rights.landing);enable("pl-routing",rights.landing);
-    for(const char* id:{"pl-media-type","pl-media-url","pl-media-url-set","pl-media-description","pl-media-texture","pl-media-width","pl-media-height",
-                        "pl-media-scale","pl-media-loop","pl-music-url","pl-sound-local","pl-moap-local"})enable(id,rights.media);
+    for(const char* id:{"pl-media-type","pl-media-url-set","pl-media-description","pl-media-texture","pl-media-width","pl-media-height",
+                        "pl-media-scale","pl-media-loop","pl-sound-local","pl-moap-local"})enable(id,rights.media);
+    // Not disabled: their text can still be selected and copied.
+    for(const char* id:{"pl-media-url","pl-music-url"})kept_element(id)->SetClass("read-only",!rights.media);
     const bool region_voice=region_flags&session::region_allow_voice;
     enable("pl-voice",rights.media && region_voice);enable("pl-voice-local",rights.media && region_voice && flag(session::parcel_allow_voice));
     enable("pl-avatar-sounds",rights.options);
@@ -532,8 +536,34 @@ void Ui::hide_land_menu() {
     land_menu_closed();
 }
 void Ui::land_menu_closed() {
-    if(!session_ || land_menu_point_ || (parcel_info_.open && parcel_info_.selected))return;
+    if(!session_ || land_menu_point_ || (parcel_info_.open && parcel_info_.selected) || build_land())return;
     session_->deselect_parcel();
+}
+
+std::string Ui::parcel_area(const session::ParcelDetails& parcel) {return grouped(parcel.area)+" m\xC2\xB2";}
+// About Land's and the Land tool's.
+void Ui::buy_land(const session::ParcelDetails& parcel,bool for_group) {
+    const auto balance=session_->money_balance();
+    if(!for_group && balance && *balance<parcel.sale_price) {
+        const auto message=std::format("You need L${} more to buy this parcel.",grouped(parcel.sale_price-*balance));
+        parcel_status(message);set_build_message(message);return;
+    }
+    const auto active=session_->agent_data();
+    const auto buyer=for_group?" for "+(active.group_name.empty()?std::string("your active group"):active.group_name):std::string();
+    session::ParcelAction a;a.kind=session::ParcelAction::Kind::buy;a.local_id=parcel.local_id;
+    a.group=active.active_group;a.group_owned=for_group;a.value=parcel.sale_price;a.area=parcel.area;
+    confirm_land("Buy Land",std::format("Buy {} ({}){} for L${}? Buying it agrees to the estate covenant.",parcel.name.empty()?std::string("this parcel"):parcel.name,parcel_area(parcel),buyer,
+                                        grouped(parcel.sale_price)),"Buy",std::move(a));
+}
+void Ui::abandon_land(const session::ParcelDetails& parcel) {
+    session::ParcelAction a;a.kind=session::ParcelAction::Kind::release;a.local_id=parcel.local_id;
+    confirm_land("Abandon Land",std::format("Release {}? It is removed from your holdings and no L$ is given for it.",parcel_area(parcel)),"Abandon",std::move(a));
+}
+void Ui::confirm_land(const char* title,const std::string& message,const char* label,session::ParcelAction a) {
+    confirm_action(title,message,label,[this,a=std::move(a)] {
+        if(session_ && session_->parcel_action(a)){land_changed();return;}
+        parcel_status("That can't be done right now.");set_build_message("That can't be done right now.");
+    });
 }
 
 bool Ui::parcel_info_event(Rml::Event& event) {
@@ -548,9 +578,10 @@ bool Ui::parcel_info_event(Rml::Event& event) {
         return true;
     }
     if(id=="parcel-info") {if(type=="windowclose"){parcel_info_.open=false;close_parcel_picker();land_menu_closed();if(session_)session_->clear_parcel_highlight();}return type=="windowclose";}
-    if(type=="click" && (id=="land-menu-about" || id=="land-menu-go" || id=="land-menu-build")) {
+    if(type=="click" && (id=="land-menu-about" || id=="land-menu-go" || id=="land-menu-build" || id=="land-menu-terrain")) {
         const auto point=land_menu_point_;
         if(id=="land-menu-about")open_parcel_info(true);
+        if(id=="land-menu-terrain")use_land_tool(); // before the menu goes, so its parcel stays selected
         hide_land_menu();
         if(id=="land-menu-go" && point && session_)session_->go_here(*point);
         if(id=="land-menu-build")set_build_mode(true,"create");
@@ -568,6 +599,15 @@ bool Ui::parcel_info_event(Rml::Event& event) {
     auto& p=parcel_info_;
     using Pick=ParcelInfoState::Pick;
     if(p.rendering)return true; // the controls being filled, not edited
+    if(id=="pl-pages") {
+        const auto* target=event.GetTargetElement();
+        if(!target || !target->IsClassSet("read-only"))return true;
+        const auto key=event.GetParameter<int>("key_identifier",0);
+        const bool ctrl=event.GetParameter<int>("ctrl_key",0)!=0;
+        if(type=="textinput" || key==Rml::Input::KI_BACK || key==Rml::Input::KI_DELETE || key==Rml::Input::KI_DECIMAL || key==Rml::Input::KI_RETURN ||
+            key==Rml::Input::KI_NUMPADENTER || (ctrl && (key==Rml::Input::KI_X || key==Rml::Input::KI_V)))event.StopPropagation();
+        return true;
+    }
     if(id=="pl-picker-search" && type=="keydown") {
         const auto key=event.GetParameter<int>("key_identifier",0);
         if(key==Rml::Input::KI_ESCAPE){close_parcel_picker();return true;}
@@ -584,7 +624,8 @@ bool Ui::parcel_info_event(Rml::Event& event) {
     }
     if(type=="blur" || type=="keydown") {
         const bool commit=type=="blur" || event.GetParameter<int>("key_identifier",0)==Rml::Input::KI_RETURN;
-        if(commit && !current->HasAttribute("disabled"))commit_parcel_control(current);
+        if(current->IsClassSet("read-only")){if(type=="blur")p.revision.reset();}
+        else if(commit && !current->HasAttribute("disabled"))commit_parcel_control(current);
         return true;
     }
     if(type=="change") {
@@ -607,7 +648,7 @@ bool Ui::parcel_info_event(Rml::Event& event) {
             if(at->HasAttribute("data-id"))return session::parse_uuid(at->GetAttribute<Rml::String>("data-id",""));
         return std::nullopt;
     };
-    const auto area=grouped(parcel->area)+" m\xC2\xB2";
+    const auto area=parcel_area(*parcel);
     const auto action=[&](session::ParcelAction::Kind kind){session::ParcelAction a;a.kind=kind;a.local_id=parcel->local_id;return a;};
     const auto confirm_send=[&](const char* title,const std::string& message,const char* label,session::ParcelAction a) {
         confirm_action(title,message,label,[this,a=std::move(a)]{if(!session_ || !session_->parcel_action(a))parcel_status("That can't be done right now.");});
@@ -684,23 +725,13 @@ bool Ui::parcel_info_event(Rml::Event& event) {
         return true;
     }
     if(id=="pl-sale-cancel"){edit_parcel([](session::ParcelDetails& d){d.flags&=~session::parcel_for_sale;d.sale_price=0;d.buyer={};});return true;}
-    if(id=="pl-buy" || id=="pl-buy-group") {
-        const bool for_group=id=="pl-buy-group";
-        const auto balance=session_->money_balance();
-        if(!for_group && balance && *balance<parcel->sale_price){parcel_status(std::format("You need L${} more to buy this parcel.",grouped(parcel->sale_price-*balance)));return true;}
-        const auto active=session_->agent_data();
-        const auto buyer=for_group?" for "+(active.group_name.empty()?std::string("your active group"):active.group_name):std::string();
-        auto a=action(session::ParcelAction::Kind::buy);a.group=active.active_group;a.group_owned=for_group;a.value=parcel->sale_price;a.area=parcel->area;
-        confirm_send("Buy Land",std::format("Buy {} ({}){} for L${}? Buying it agrees to the estate covenant.",parcel->name.empty()?std::string("this parcel"):parcel->name,area,buyer,
-                                            grouped(parcel->sale_price)),"Buy",std::move(a));
-        return true;
-    }
+    if(id=="pl-buy" || id=="pl-buy-group"){buy_land(*parcel,id=="pl-buy-group");return true;}
     if(id=="pl-buy-pass") {
         confirm_send("Buy Pass",std::format("For L${} you can enter this land ('{}') for {:.2f} hours. Buy a pass?",grouped(parcel->pass_price),parcel->name,parcel->pass_hours),"Buy Pass",
                      action(session::ParcelAction::Kind::buy_pass));
         return true;
     }
-    if(id=="pl-abandon"){confirm_send("Abandon Land",std::format("Release {}? It is removed from your holdings and no L$ is given for it.",area),"Abandon",action(session::ParcelAction::Kind::release));return true;}
+    if(id=="pl-abandon"){abandon_land(*parcel);return true;}
     if(id=="pl-reclaim"){confirm_send("Reclaim Land",std::format("Reclaim {} from its owner?",area),"Reclaim",action(session::ParcelAction::Kind::reclaim));return true;}
     // Objects. Show outlines the category's objects in the world (the simulator names them in ForceObjectSelect).
     if(id=="pl-show-owner" || id=="pl-show-group" || id=="pl-show-other") {
@@ -798,6 +829,11 @@ Ui::LandRights Ui::land_rights(const session::ParcelDetails& parcel) {
     const auto active=session_->agent_data().active_group;
     r.buy_group=for_sale && authorized && power_in(active,gp_deed) && parcel.owner!=active;
     r.buy_pass=parcel.owner!=agent && (parcel.flags&session::parcel_pass_list);
+    // The Land tool. Dividing is the owner's only where the region lets parcels change; the estate's managers divide the estate's.
+    const bool estate_land=estate && parcel.owner==region.owner;
+    r.divide=(owned(gp_divide_join) && (estate || (region_flags&session::region_allow_parcel_changes))) || estate_land;
+    r.terraform=(estate || !(region_flags&session::region_block_terraform)) &&
+        (estate || parcel.owner==region.owner || owned(gp_edit_land) || (parcel.flags&session::parcel_allow_terraform));
     return r;
 }
 

@@ -94,8 +94,24 @@
                         <div class="photo-slide"><input id="photo-contrast" type="range" min="0" max="2" step="0.01" value="1" /><button id="photo-contrast-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
                     </div>
                     <div class="photo-control">
+                        <div class="photo-row"><span>Highlights</span><span id="photo-highlights-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-highlights" type="range" min="-1" max="1" step="0.01" value="0" /><button id="photo-highlights-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Shadows</span><span id="photo-shadows-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-shadows" type="range" min="-1" max="1" step="0.01" value="0" /><button id="photo-shadows-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
                         <div class="photo-row"><span>Gamma</span><span id="photo-gamma-value" class="photo-value">1.00</span></div>
                         <div class="photo-slide"><input id="photo-gamma" type="range" min="-1" max="1" step="0.01" value="0" /><button id="photo-gamma-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Temperature</span><span id="photo-temperature-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-temperature" type="range" min="-1" max="1" step="0.01" value="0" /><button id="photo-temperature-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Tint</span><span id="photo-tint-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-tint" type="range" min="-1" max="1" step="0.01" value="0" /><button id="photo-tint-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
                     </div>
                     <div class="photo-control">
                         <div class="photo-row"><span>Saturation</span><span id="photo-saturation-value" class="photo-value">1.00</span></div>
@@ -104,6 +120,24 @@
                     <div class="photo-control">
                         <div class="photo-row"><span>Sepia</span><span id="photo-sepia-value" class="photo-value">0.00</span></div>
                         <div class="photo-slide"><input id="photo-sepia" type="range" min="0" max="1" step="0.01" value="0" /><button id="photo-sepia-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                </div>
+            </div>
+            <div id="photo-tool-effects" class="photo-tool">
+                <button id="photo-effects" class="photo-icon"><img src="photo/effects.png" /></button>
+                <div class="photo-bridge"></div>
+                <div class="photo-fly photo-glass">
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Vignette</span><span id="photo-vignette-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-vignette" type="range" min="0" max="1" step="0.01" value="0" /><button id="photo-vignette-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Chromatic aberration</span><span id="photo-aberration-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-aberration" type="range" min="0" max="1" step="0.01" value="0" /><button id="photo-aberration-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
+                    </div>
+                    <div class="photo-control">
+                        <div class="photo-row"><span>Film grain</span><span id="photo-grain-value" class="photo-value">0.00</span></div>
+                        <div class="photo-slide"><input id="photo-grain" type="range" min="0" max="1" step="0.01" value="0" /><button id="photo-grain-reset" class="photo-reset idle"><img src="photo/reset.png" /></button></div>
                     </div>
                 </div>
             </div>

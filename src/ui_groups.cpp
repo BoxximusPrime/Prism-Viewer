@@ -41,10 +41,10 @@ std::string notice_date(std::uint32_t timestamp) {
 }
 
 void Ui::bind_groups(Rml::ElementDocument* document) {
-    for(const char* id:{"dock-groups","group-back","group-page-activate","group-page-leave","group-page-join-button","group-confirm-ok","group-confirm-cancel",
+    for(const char* id:{"dock-groups","group-back","group-page-activate","group-page-chat","group-page-leave","group-page-join-button","group-confirm-ok","group-confirm-cancel",
                         "group-tab-general","group-tab-members","group-tab-roles","group-tab-notices","group-notices-new","group-notice-send","group-notice-cancel"})
         document->GetElementById(id)->AddEventListener("click",this);
-    for(const char* id:{"groups-search","group-page-notices","group-page-listed","group-page-title","group-members-search"})document->GetElementById(id)->AddEventListener("change",this);
+    for(const char* id:{"groups-search","group-page-notices","group-page-mute","group-page-listed","group-page-title","group-members-search"})document->GetElementById(id)->AddEventListener("change",this);
     document->GetElementById("groups")->AddEventListener("windowclose",this);
     groups_key_.clear();groups_page_key_.clear();groups_members_.key.clear();groups_roles_.key.clear();groups_roles_.titles_key.clear();groups_notices_.key.clear();
 }
@@ -225,7 +225,7 @@ void Ui::render_group_page(const std::vector<session::AgentGroup>& groups,const 
     const auto asset=data ? data->image : member ? mine->insignia : session::Uuid{};
     const bool picture=group_insignia(groups_page_,asset,pictures);
     std::string key=session::inventory_uuid(groups_page_)+(data ? "d" : "-")+(groups_page_pending_ ? "p" : "-")+(picture ? "i" : "-")+(groups_page_==active ? "a" : "-");
-    if(member)key+=std::string(mine->accept_notices ? "n" : "-")+(mine->list_in_profile ? "l" : "-")+mine->name;
+    if(member)key+=std::string(mine->accept_notices ? "n" : "-")+(mine->list_in_profile ? "l" : "-")+(muted_groups_.contains(groups_page_) ? "m" : "-")+mine->name;
     const auto blocker=member ? std::string() : group_join_blocker(groups.size());
     key+='|'+std::to_string(int(groups_confirm_))+std::to_string(int(groups_waiting_))+blocker;
     if(key==groups_page_key_ && !pictures)return;
@@ -245,6 +245,9 @@ void Ui::render_group_page(const std::vector<session::AgentGroup>& groups,const 
     if(member) {
         set_checked(kept_element("group-page-notices"),mine->accept_notices);
         set_checked(kept_element("group-page-listed"),mine->list_in_profile);
+        const bool muted=muted_groups_.contains(groups_page_);auto* chat=kept_element("group-page-chat");
+        set_checked(kept_element("group-page-mute"),muted);
+        if(muted)chat->SetAttribute("disabled","");else chat->RemoveAttribute("disabled");
         text("group-page-activate",groups_page_==active ? "Deactivate" : "Activate");
     }
     const auto enable=[&](const char* id,bool on){auto* e=kept_element(id);if(on)e->RemoveAttribute("disabled");else e->SetAttribute("disabled","");};
@@ -486,6 +489,10 @@ bool Ui::groups_event(Rml::Event& event) {
         if(session_)for(auto& group:session_->groups())if(group.id==groups_page_)return group;
         return std::nullopt;
     };
+    if(id=="group-page-mute" && type=="change") {
+        if(mine())mute_group(groups_page_,current->HasAttribute("checked"));
+        groups_page_key_.clear();update_groups();return true;
+    }
     if((id=="group-page-notices" || id=="group-page-listed") && type=="change") {
         const auto group=mine();if(!group || !session_)return true;
         const bool notices=kept_element("group-page-notices")->HasAttribute("checked"),listed=kept_element("group-page-listed")->HasAttribute("checked");
@@ -505,6 +512,7 @@ bool Ui::groups_event(Rml::Event& event) {
         groups_roles_.titles_key.clear();return true;
     }
     if(id=="group-members-search" && type=="change"){groups_members_.key.clear();kept_element("group-members-list")->SetScrollTop(0.f);update_groups();return true;}
+    if(id=="group-page-chat" && type=="click") {if(const auto group=mine())open_group_chat(groups_page_,group->name);return true;}
     if(id=="group-page-activate" && type=="click") {
         if(!mine() || !session_)return true;
         const bool active=session_->agent_data().active_group==groups_page_;

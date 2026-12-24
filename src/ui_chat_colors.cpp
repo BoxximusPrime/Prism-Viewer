@@ -57,7 +57,7 @@ void Ui::set_chat_color(std::size_t index,const std::string& hex) {
     chat_colors_[index]=hex;
     if(!document_)return;
     show_chat_colors(document_);
-    for(auto* pane:{kept_element("chat-history"),static_cast<UiWindow*>(kept_element("chat-history-window"))->Content()})
+    for(auto* pane:{kept_element("chat-history"),kept_element("chat-transcript")})
         for(int i=0;i<pane->GetNumChildren();++i)color_chat_row(pane->GetChild(i));
 }
 

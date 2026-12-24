@@ -7,6 +7,8 @@ if not "%result%"=="0" goto finish
 cmake --preset release
 set "result=%errorlevel%"
 if not "%result%"=="0" goto done
+rem Compile up to 12 files at once (cl adds _CL_ to its options). Not MSBuild's UseMultiToolTask: it skipped files that needed compiling.
+set "_CL_=/MP12"
 cmake --build --preset release
 set "result=%errorlevel%"
 
