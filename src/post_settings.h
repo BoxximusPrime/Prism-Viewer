@@ -10,7 +10,7 @@ struct PostSettings {
     float highlights=0,shadows=0; // the bright and the dark parts of the picture, -1 (darker) to 1 (brighter)
     float vignette=0;   // the corners darkened
     float aberration=0; // chromatic aberration
-    float grain=0;      // film grain
+    float grain=.25f;   // film grain
     bool operator==(const PostSettings&) const = default;
 };
 struct PostControl {
@@ -23,7 +23,7 @@ inline constexpr PostControl post_controls[]{
     {"post-shadows","graphics.post.shadows",&PostSettings::shadows,0.f,-1.f,1.f},
     {"post-vignette","graphics.post.vignette",&PostSettings::vignette,0.f,0.f,1.f},
     {"post-aberration","graphics.post.aberration",&PostSettings::aberration,0.f,0.f,1.f},
-    {"post-grain","graphics.post.grain",&PostSettings::grain,0.f,0.f,1.f},
+    {"post-grain","graphics.post.grain",&PostSettings::grain,.25f,0.f,1.f},
 };
 inline PostSettings bounded_post_settings(PostSettings value) {
     for(const auto& control:post_controls) {
