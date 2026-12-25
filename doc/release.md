@@ -23,7 +23,7 @@ What the user means by it, every time (2026-12-21):
 
 ## Version numbers
 
-`major.minor.patch`, for example `0.1.1`, set by `project(Prism VERSION 0.3.0 ...)` in `CMakeLists.txt`. Change it only when the user asks.
+`major.minor.patch`, for example `0.1.1`, set by `project(Prism VERSION 0.4.0 ...)` in `CMakeLists.txt`. Change it only when the user asks.
 - **major:** major revisions.
 - **minor:** a larger batch of changes; reset patch to 0.
 - **patch:** small bug fixes.
