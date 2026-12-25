@@ -461,7 +461,7 @@
                     <div class="settings-section">
                         <h2>Effects</h2>
                         <div class="settings-card">
-                            <div class="setting slider"><label for="post-vignette">Vignette</label><input id="post-vignette" type="range" min="0" max="1" step="0.05" value="0" /><span id="post-vignette-value" class="setting-value">0.00</span></div>
+                            <div class="setting slider"><label for="post-vignette">Vignette</label><input id="post-vignette" type="range" min="0" max="1" step="0.05" value="0.6" /><span id="post-vignette-value" class="setting-value">0.60</span></div>
                             <div class="setting slider"><label for="post-aberration">Chromatic aberration</label><input id="post-aberration" type="range" min="0" max="1" step="0.05" value="0" /><span id="post-aberration-value" class="setting-value">0.00</span></div>
                             <div class="setting slider"><label for="post-grain">Film grain</label><input id="post-grain" type="range" min="0" max="1" step="0.05" value="0.25" /><span id="post-grain-value" class="setting-value">0.25</span></div>
                         </div>
@@ -471,7 +471,7 @@
                         <div class="settings-card">
                             <div class="setting"><label for="sun-flare">Sun flare</label><input id="sun-flare" type="checkbox" checked /></div>
                             <div class="setting slider"><label for="sun-flare-strength">Strength</label><input id="sun-flare-strength" type="range" min="0.1" max="3" step="0.05" value="1" /><span id="sun-flare-strength-value" class="setting-value">1.00</span></div>
-                            <div class="setting slider"><label for="sun-flare-rays">Rays</label><input id="sun-flare-rays" type="range" min="0" max="2" step="0.05" value="1" /><span id="sun-flare-rays-value" class="setting-value">1.00</span></div>
+                            <div class="setting slider"><label for="sun-flare-rays">Rays</label><input id="sun-flare-rays" type="range" min="0" max="2" step="0.05" value="0.45" /><span id="sun-flare-rays-value" class="setting-value">0.45</span></div>
                             <div class="setting slider"><label for="sun-flare-ghosts">Ghosts</label><input id="sun-flare-ghosts" type="range" min="0" max="2" step="0.05" value="1" /><span id="sun-flare-ghosts-value" class="setting-value">1.00</span></div>
                         </div>
                     </div>
